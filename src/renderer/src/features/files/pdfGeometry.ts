@@ -39,6 +39,8 @@ export interface PdfGeometryTaskOptions {
   sliceMs?: number;
   now?: () => number;
   yieldControl?: () => Promise<void>;
+  /** Optional instrumentation; excludes idle time between actual task yields. */
+  onSlice?: (durationMs: number) => void;
 }
 
 export const pdfGeometryAbortError = () => new DOMException("PDF geometry request was canceled", "AbortError");
@@ -60,8 +62,12 @@ export const runPdfGeometrySteps = async <T>(
   for (;;) {
     checkPdfGeometrySignal(options.signal);
     const next = steps.next();
-    if (next.done) return next.value;
+    if (next.done) {
+      options.onSlice?.(now() - started);
+      return next.value;
+    }
     if (++operations % 64 === 0 && now() - started >= (options.sliceMs ?? 4)) {
+      options.onSlice?.(now() - started);
       await yieldControl();
       checkPdfGeometrySignal(options.signal);
       started = now();

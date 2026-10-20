@@ -2,8 +2,11 @@ import assert from "node:assert/strict";
 import { test, vi } from "vitest";
 import { createPdfTextItemAdvanceMaps } from "../src/renderer/src/features/files/pdfSearch";
 import { createPdfGeometryClient } from "../src/renderer/src/features/files/pdfGeometryClient";
-import { createLocalPdfGeometryWorker } from "../src/renderer/src/features/files/pdfGeometryProtocol";
-import type { PdfGeometryMessage } from "../src/renderer/src/features/files/pdfGeometryProtocol";
+import {
+  createPdfGeometryProcessor,
+  createLocalPdfGeometryWorker,
+} from "../src/renderer/src/features/files/pdfGeometryProtocol";
+import type { PdfGeometryMessage, PdfGeometryReply } from "../src/renderer/src/features/files/pdfGeometryProtocol";
 import type { PdfTextItem, PdfTextOperatorList } from "../src/renderer/src/features/files/pdfSearch";
 import { extractPdfGeometryRuns, runPdfGeometrySteps } from "../src/renderer/src/features/files/pdfGeometry";
 
@@ -212,5 +215,145 @@ test("failed operator extraction retains the accurate DOM fallback and can retry
     assert.ok((await client.getMaps(input))[0]);
   } finally {
     client.dispose();
+  }
+});
+
+test("overlapping page requests coalesce their maps after one preparation", async () => {
+  const messages: PdfGeometryMessage[] = [];
+  const worker = createLocalPdfGeometryWorker();
+  const post = worker.postMessage.bind(worker);
+  worker.postMessage = (message, transfer) => {
+    messages.push(message);
+    post(message, transfer);
+  };
+  const client = createPdfGeometryClient({ workerFactory: () => worker });
+  const input = request({});
+  try {
+    const [first, second] = await Promise.all([
+      client.getMaps(input),
+      client.getMaps({ ...input, itemIndexes: [0, 1] }),
+    ]);
+    assert.equal(first[0], second[0]);
+    assert.equal(input.getOperatorList.mock.calls.length, 1);
+    const mappedIndexes = messages.flatMap((message) =>
+      message.type === "maps" ? message.items.map((item) => item.index) : [],
+    );
+    assert.deepEqual(mappedIndexes, [0, 1]);
+  } finally {
+    client.dispose();
+  }
+});
+
+test("preparation concurrency is bounded and cancellation frees a blocked PDF.js slot", async () => {
+  const client = createPdfGeometryClient({ workerFactory: () => createLocalPdfGeometryWorker() });
+  const blocked = deferred<PdfTextOperatorList>();
+  const abort = new AbortController();
+  const first = client.getMaps({ ...request({}), getOperatorList: () => blocked.promise, signal: abort.signal });
+  const firstRejected = assert.rejects(first, { name: "AbortError" });
+  const second = client.getMaps({ ...request({}), getOperatorList: () => blocked.promise });
+  const secondRejected = assert.rejects(second, { name: "AbortError" });
+  const third = client.getMaps(request({}));
+  assert.equal(client.stats.activePreparations, 2);
+  assert.equal(client.stats.queuedPreparations, 1);
+  abort.abort();
+  assert.ok((await third)[0]);
+  await firstRejected;
+  client.dispose();
+  await secondRejected;
+  blocked.resolve(operators(["late"]));
+});
+
+test("geometry byte accounting includes prepared indexes and returned advance buffers", async () => {
+  const worker = createLocalPdfGeometryWorker();
+  let preparedBytes = 0;
+  const add = worker.addEventListener.bind(worker);
+  worker.addEventListener = ((
+    type: "message" | "error",
+    listener: ((event: MessageEvent<PdfGeometryReply>) => void) | ((event: ErrorEvent) => void),
+  ) => {
+    if (type === "message")
+      add("message", (event) => {
+        if (event.data.type === "prepared") preparedBytes = event.data.bytes;
+        (listener as (event: MessageEvent<PdfGeometryReply>) => void)(event);
+      });
+    else add("error", listener as (event: ErrorEvent) => void);
+  }) as typeof worker.addEventListener;
+  const client = createPdfGeometryClient({ workerFactory: () => worker });
+  try {
+    const maps = await client.getMaps(request({}));
+    assert.ok(maps[0]);
+    assert.equal(client.stats.bytes, preparedBytes + 48 + maps[0].starts.byteLength + maps[0].ends.byteLength);
+  } finally {
+    client.dispose();
+  }
+});
+
+test("worker failure evicts prepared and mapped state, keeps DOM fallback and allows retry", async () => {
+  const broken = createLocalPdfGeometryWorker();
+  let crash: (event: ErrorEvent) => void = () => undefined;
+  const add = broken.addEventListener.bind(broken);
+  broken.addEventListener = ((
+    type: "message" | "error",
+    listener: ((event: MessageEvent<PdfGeometryReply>) => void) | ((event: ErrorEvent) => void),
+  ) => {
+    if (type === "error") crash = listener as (event: ErrorEvent) => void;
+    else add("message", listener as (event: MessageEvent<PdfGeometryReply>) => void);
+  }) as typeof broken.addEventListener;
+  const post = broken.postMessage.bind(broken);
+  broken.postMessage = (message, transfer) => {
+    if (message.type === "maps") queueMicrotask(() => crash({ message: "simulated worker crash" } as ErrorEvent));
+    else post(message, transfer);
+  };
+  const factory = vi
+    .fn()
+    .mockReturnValueOnce(broken)
+    .mockImplementation(() => createLocalPdfGeometryWorker());
+  const client = createPdfGeometryClient({ workerFactory: factory });
+  const input = request({});
+  try {
+    assert.deepEqual(await client.getMaps(input), [null, null]);
+    assert.equal(client.stats.bytes, 0);
+    assert.equal(client.stats.pendingJobs, 0);
+    assert.ok((await client.getMaps(input))[0]);
+    assert.equal(factory.mock.calls.length, 2);
+  } finally {
+    client.dispose();
+  }
+});
+
+test("worker scheduler bounds active jobs and prioritizes visible maps over queued extraction", async () => {
+  const replies: PdfGeometryReply[] = [];
+  const processor = createPdfGeometryProcessor((reply) => replies.push(reply), { sliceMs: 0 });
+  const runs = (text: string) => [
+    { strings: Array.from(text), advances: Float64Array.from(Array.from(text, () => 500)), fontName: "font" },
+  ];
+  const until = async (condition: () => boolean) => {
+    for (let attempt = 0; attempt < 1000 && !condition(); attempt += 1)
+      await new Promise((resolve) => setTimeout(resolve, 1));
+    assert.ok(condition());
+  };
+  try {
+    processor.receive({ type: "prepare", id: 1, pageId: 1, runs: runs("ordinary text") });
+    await until(() => replies.some((reply) => reply.id === 1));
+    processor.receive({ type: "prepare", id: 2, pageId: 2, runs: runs("background".repeat(100)) });
+    processor.receive({ type: "prepare", id: 3, pageId: 3, runs: runs("background".repeat(100)) });
+    processor.receive({ type: "prepare", id: 4, pageId: 4, runs: runs("queued"), priority: 10 });
+    processor.receive({
+      type: "maps",
+      id: 5,
+      pageId: 1,
+      items: [{ index: 0, str: "ordinary text", textScale: 0.01 }],
+      priority: 0,
+    });
+    processor.receive({ type: "prepare", id: 6, pageId: 6, runs: runs("canceled"), priority: 10 });
+    assert.equal(processor.stats.activeJobs, 2);
+    assert.equal(processor.stats.queuedJobs, 3);
+    processor.receive({ type: "cancel", id: 6 });
+    assert.equal(processor.stats.queuedJobs, 2);
+    await until(() => replies.some((reply) => reply.id === 4));
+    assert.ok(replies.findIndex((reply) => reply.id === 5) < replies.findIndex((reply) => reply.id === 4));
+    assert.ok(replies.some((reply) => reply.id === 6 && reply.type === "error" && reply.aborted));
+  } finally {
+    processor.dispose();
   }
 });

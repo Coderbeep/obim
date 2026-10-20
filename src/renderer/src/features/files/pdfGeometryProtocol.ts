@@ -9,8 +9,8 @@ import {
 } from "./pdfGeometry";
 
 export type PdfGeometryMessage =
-  | { type: "prepare"; id: number; pageId: number; runs: PdfCompactTextRun[] }
-  | { type: "maps"; id: number; pageId: number; items: PdfGeometryItem[] }
+  | { type: "prepare"; id: number; pageId: number; runs: PdfCompactTextRun[]; priority?: number }
+  | { type: "maps"; id: number; pageId: number; items: PdfGeometryItem[]; priority?: number }
   | { type: "cancel"; id: number }
   | { type: "release"; pageId: number };
 
@@ -34,24 +34,26 @@ export const createPdfGeometryProcessor = (
   taskOptions: Omit<PdfGeometryTaskOptions, "signal"> = {},
 ) => {
   const pages = new Map<number, PdfPreparedGeometry>();
-  const jobs = new Map<number, { pageId: number; controller: AbortController }>();
+  type Work = { message: Extract<PdfGeometryMessage, { type: "prepare" | "maps" }>; controller: AbortController };
+  const jobs = new Map<number, Work>();
+  const queue: Work[] = [];
+  let activeJobs = 0;
   let disposed = false;
+  const discardCanceled = () => {
+    for (let index = queue.length - 1; index >= 0; index -= 1) {
+      const work = queue[index];
+      if (!work.controller.signal.aborted) continue;
+      queue.splice(index, 1);
+      jobs.delete(work.message.id);
+      reply({ type: "error", id: work.message.id, message: "PDF geometry request was canceled", aborted: true });
+    }
+  };
   const release = (pageId: number) => {
     pages.delete(pageId);
-    for (const job of jobs.values()) if (job.pageId === pageId) job.controller.abort();
+    for (const job of jobs.values()) if (job.message.pageId === pageId) job.controller.abort();
+    discardCanceled();
   };
-  const receive = (message: PdfGeometryMessage) => {
-    if (disposed) return;
-    if (message.type === "cancel") {
-      jobs.get(message.id)?.controller.abort();
-      return;
-    }
-    if (message.type === "release") {
-      release(message.pageId);
-      return;
-    }
-    const controller = new AbortController();
-    jobs.set(message.id, { pageId: message.pageId, controller });
+  const execute = ({ message, controller }: Work) => {
     const options = { ...taskOptions, signal: controller.signal };
     void (async () => {
       if (message.type === "prepare") {
@@ -97,14 +99,51 @@ export const createPdfGeometryProcessor = (
             aborted: controller.signal.aborted,
           });
       })
-      .finally(() => jobs.delete(message.id));
+      .finally(() => {
+        jobs.delete(message.id);
+        activeJobs -= 1;
+        pump();
+      });
+  };
+  const pump = () => {
+    discardCanceled();
+    queue.sort(
+      (left, right) =>
+        (left.message.priority ?? 0) - (right.message.priority ?? 0) ||
+        Number(right.message.type === "maps") - Number(left.message.type === "maps"),
+    );
+    while (!disposed && activeJobs < 2 && queue.length) {
+      const work = queue.shift()!;
+      activeJobs += 1;
+      execute(work);
+    }
+  };
+  const receive = (message: PdfGeometryMessage) => {
+    if (disposed) return;
+    if (message.type === "cancel") {
+      jobs.get(message.id)?.controller.abort();
+      discardCanceled();
+      return;
+    }
+    if (message.type === "release") {
+      release(message.pageId);
+      return;
+    }
+    const work = { message, controller: new AbortController() };
+    jobs.set(message.id, work);
+    queue.push(work);
+    pump();
   };
   return {
     receive,
+    get stats() {
+      return { activeJobs, queuedJobs: queue.length, pages: pages.size };
+    },
     dispose() {
       disposed = true;
       for (const job of jobs.values()) job.controller.abort();
       jobs.clear();
+      queue.length = 0;
       pages.clear();
     },
   };
