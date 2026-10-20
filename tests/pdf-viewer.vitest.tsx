@@ -251,6 +251,8 @@ beforeEach(() => {
   Object.defineProperties(HTMLElement.prototype, {
     clientWidth: { configurable: true, get: () => mockClientWidth },
     clientHeight: { configurable: true, get: () => 700 },
+    scrollWidth: { configurable: true, get: () => 100_000 },
+    scrollHeight: { configurable: true, get: () => 1_000_000 },
   });
   Object.defineProperty(Range.prototype, "getClientRects", {
     configurable: true,
@@ -339,6 +341,49 @@ const mockPdfPageLayout = () => {
     width.mockRestore();
     bounds.mockRestore();
   };
+};
+
+const selectPdfPassage = async (start = 0, end = 9) => {
+  await waitFor(() => expect(document.querySelector(".pdf-page-text span")?.firstChild).toBeTruthy());
+  const span = document.querySelector(".pdf-page-text span")!;
+  const range = document.createRange();
+  range.setStart(span.firstChild!, start);
+  range.setEnd(span.firstChild!, end);
+  fireEvent.pointerDown(span, { button: 0, clientX: 10, clientY: 10 });
+  window.getSelection()!.removeAllRanges();
+  window.getSelection()!.addRange(range);
+  fireEvent.pointerUp(span, { button: 0, clientX: 10, clientY: 10 });
+  return { span, range };
+};
+
+const savedReferenceFixture = () => {
+  const store = createStore();
+  const note = {
+    ...file,
+    id: "/notes/idea.md",
+    path: "/notes/idea.md",
+    relativePath: "idea.md",
+    filename: "idea",
+    mimeType: "text/markdown",
+  };
+  store.set(fileTreeAtom, [file, note]);
+  window.api.queryPdfReferences = vi
+    .fn()
+    .mockResolvedValue([
+      {
+        notePath: note.path,
+        noteRelativePath: note.relativePath,
+        destination: "documents/report.pdf#page=1&selection=0,0,0,9&color=blue",
+        label: "Finding",
+        line: 1,
+      },
+    ]);
+  fileCommands.readTextFile.mockResolvedValue({
+    success: true,
+    content: "[Finding](documents/report.pdf#page=1&selection=0,0,0,9&color=blue)",
+    version: { mtimeMs: 1, sizeBytes: 80 },
+  });
+  return store;
 };
 
 describe("PDFViewer", () => {
@@ -2317,7 +2362,7 @@ describe("PDFViewer", () => {
     }
   });
 
-  it("scrolls the active search highlight itself into the center of the viewport", async () => {
+  it("reveals an active search fragment outside the viewport", async () => {
     const originalBounds = HTMLElement.prototype.getBoundingClientRect;
     Object.defineProperty(HTMLElement.prototype, "getBoundingClientRect", {
       configurable: true,
@@ -2326,7 +2371,7 @@ describe("PDFViewer", () => {
           return { left: 0, top: 100, right: 900, bottom: 800, width: 900, height: 700 } as DOMRect;
         }
         if (this.classList.contains("pdf-search-highlight-active")) {
-          return { left: 40, top: 620, right: 100, bottom: 640, width: 60, height: 20 } as DOMRect;
+          return { left: 40, top: 820, right: 100, bottom: 840, width: 60, height: 20 } as DOMRect;
         }
         return originalBounds.call(this);
       },
@@ -2339,7 +2384,7 @@ describe("PDFViewer", () => {
       const viewport = screen.getByLabelText(/PDF pages/) as HTMLElement;
 
       await user.type(await openPdfSearch(), "revenue");
-      await waitFor(() => expect(viewport.scrollTop).toBe(180));
+      await waitFor(() => expect(viewport.scrollTop).toBe(380));
     } finally {
       Object.defineProperty(HTMLElement.prototype, "getBoundingClientRect", {
         configurable: true,
@@ -2478,5 +2523,386 @@ describe("PDFViewer", () => {
     const renderCount = pdfMocks.render.mock.calls.length;
     fireEvent.click(retry);
     await waitFor(() => expect(pdfMocks.render.mock.calls.length).toBeGreaterThan(renderCount));
+  });
+
+  it("dismisses a selection picker on either scroll axis and ignores its stale pointerup", async () => {
+    render(<PDFViewer file={file} />);
+    const { span, range } = await selectPdfPassage();
+    await screen.findByLabelText("Copy PDF reference with color");
+    const viewport = screen.getByLabelText(/PDF pages/);
+    fireEvent.pointerDown(span, { button: 0 });
+    viewport.scrollLeft = 100;
+    fireEvent.scroll(viewport);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+    fireEvent.pointerUp(span);
+    await waitFor(() => expect(screen.queryByLabelText("Copy PDF reference with color")).toBeNull());
+    await selectPdfPassage(10, 17);
+    await screen.findByLabelText("Copy PDF reference with color");
+    viewport.scrollTop = 100;
+    fireEvent.scroll(viewport);
+    await waitFor(() => expect(screen.queryByLabelText("Copy PDF reference with color")).toBeNull());
+    window.getSelection()!.removeAllRanges();
+  });
+
+  it("returns Escape focus to the viewer without moving the reading position", async () => {
+    render(<PDFViewer file={file} />);
+    await selectPdfPassage();
+    const picker = await screen.findByLabelText("Copy PDF reference with color");
+    const viewport = screen.getByLabelText(/PDF pages/);
+    viewport.scrollTop = 250;
+    fireEvent.keyDown(picker, { key: "Escape" });
+    await waitFor(() => expect(document.activeElement).toBe(viewport));
+    expect(viewport.scrollTop).toBe(250);
+    window.getSelection()!.removeAllRanges();
+  });
+
+  it("preserves an outside focus destination when dismissing the picker", async () => {
+    render(
+      <>
+        <PDFViewer file={file} />
+        <button type="button">Other pane</button>
+      </>,
+    );
+    await selectPdfPassage();
+    await screen.findByLabelText("Copy PDF reference with color");
+    const outside = screen.getByRole("button", { name: "Other pane" });
+    fireEvent.pointerDown(outside, { button: 0 });
+    outside.focus();
+    await waitFor(() => expect(screen.queryByLabelText("Copy PDF reference with color")).toBeNull());
+    expect(document.activeElement).toBe(outside);
+    window.getSelection()!.removeAllRanges();
+  });
+
+  it("keeps a keyboard-captured logical range while picker focus collapses native selection", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    render(<PDFViewer file={file} />);
+    const { span, range } = await selectPdfPassage();
+    fireEvent.keyDown(await screen.findByLabelText("Copy PDF reference with color"), { key: "Escape" });
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+    fireEvent.keyUp(span, { key: "ArrowRight", shiftKey: true });
+    const yellow = await screen.findByRole("button", { name: "Copy yellow reference" });
+    await waitFor(() => expect(document.activeElement).toBe(yellow));
+    window.getSelection()!.removeAllRanges();
+    fireEvent(document, new Event("selectionchange"));
+    expect(screen.getByLabelText("Copy PDF reference with color").dataset.state).toBe("open");
+    fireEvent.click(yellow);
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringContaining("selection=0,0,0,9")));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(/PDF pages/)));
+  });
+
+  it("invalidates the picker on resize, zoom, refresh and pane deactivation", async () => {
+    const store = createStore();
+    store.set(workspacePanesAtom, [
+      { id: "pane-1", activeTabId: "pdf-tab", tabs: ["pdf-tab"], size: 1 },
+      { id: "pane-2", activeTabId: null, tabs: [], size: 1 },
+    ]);
+    const view = render(
+      <Provider store={store}>
+        <PDFViewer file={file} tabId="pdf-tab" />
+      </Provider>,
+    );
+    await selectPdfPassage();
+    await screen.findByLabelText("Copy PDF reference with color");
+    fireEvent(window, new Event("resize"));
+    await waitFor(() => expect(screen.queryByLabelText("Copy PDF reference with color")).toBeNull());
+    await selectPdfPassage(10, 17);
+    await screen.findByLabelText("Copy PDF reference with color");
+    fireEvent.wheel(screen.getByLabelText(/PDF pages/), { ctrlKey: true, deltaY: -100 });
+    await waitFor(() => expect(screen.queryByLabelText("Copy PDF reference with color")).toBeNull());
+    await selectPdfPassage();
+    await screen.findByLabelText("Copy PDF reference with color");
+    view.rerender(
+      <Provider store={store}>
+        <PDFViewer file={{ ...file, version: { mtimeMs: 2, sizeBytes: 200 } }} tabId="pdf-tab" />
+      </Provider>,
+    );
+    await waitFor(() => expect(screen.queryByLabelText("Copy PDF reference with color")).toBeNull());
+    await selectPdfPassage(10, 17);
+    await screen.findByLabelText("Copy PDF reference with color");
+    act(() => store.set(activePaneIdAtom, "pane-2"));
+    await waitFor(() => expect(screen.queryByLabelText("Copy PDF reference with color")).toBeNull());
+    window.getSelection()!.removeAllRanges();
+  });
+
+  it("routes a deliberate text click to passive highlight paint and restores its keyboard action", async () => {
+    const store = savedReferenceFixture();
+    render(
+      <Provider store={store}>
+        <PDFViewer file={file} />
+      </Provider>,
+    );
+    const action = await screen.findByRole("button", { name: "Open PDF highlight actions, annotation 1" });
+    const span = document.querySelector(".pdf-page-text span")!;
+    Object.defineProperty(action, "getBoundingClientRect", {
+      configurable: true,
+      value: () => ({ left: 10, top: 10, right: 100, bottom: 30, width: 90, height: 20 }) as DOMRect,
+    });
+    window.getSelection()!.removeAllRanges();
+    fireEvent.pointerDown(span, { button: 0, clientX: 50, clientY: 20 });
+    fireEvent.pointerUp(span, { button: 0, clientX: 50, clientY: 20 });
+    expect((await screen.findByLabelText("PDF reference actions")).dataset.state).toBe("open");
+    fireEvent.keyDown(screen.getByLabelText("PDF reference actions"), { key: "Escape" });
+    await waitFor(() => expect(document.activeElement).toBe(action));
+    fireEvent.click(action, { detail: 0 });
+    await screen.findByLabelText("PDF reference actions");
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Copy PDF selection reference" })),
+    );
+  });
+
+  it("lets dragging from a saved highlight create a fresh selection instead of saved actions", async () => {
+    const store = savedReferenceFixture();
+    render(
+      <Provider store={store}>
+        <PDFViewer file={file} />
+      </Provider>,
+    );
+    const action = await screen.findByRole("button", { name: "Open PDF highlight actions, annotation 1" });
+    Object.defineProperty(action, "getBoundingClientRect", {
+      configurable: true,
+      value: () => ({ left: 10, top: 10, right: 100, bottom: 30, width: 90, height: 20 }) as DOMRect,
+    });
+    const span = document.querySelector(".pdf-page-text span")!;
+    const range = document.createRange();
+    range.setStart(span.firstChild!, 0);
+    range.setEnd(span.firstChild!, 17);
+    window.getSelection()!.removeAllRanges();
+    fireEvent.pointerDown(span, { button: 0, clientX: 50, clientY: 20 });
+    fireEvent.pointerMove(span, { clientX: 150, clientY: 20 });
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
+    fireEvent.pointerUp(span, { button: 0, clientX: 150, clientY: 20 });
+    expect((await screen.findByLabelText("Copy PDF reference with color")).dataset.state).toBe("open");
+    expect(screen.queryByLabelText("PDF reference actions")).toBeNull();
+    window.getSelection()!.removeAllRanges();
+  });
+
+  it("does not mark a newer saved-reference picker copied when an older copy finishes", async () => {
+    let finish!: () => void;
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: vi.fn(
+          () =>
+            new Promise<void>((resolve) => {
+              finish = resolve;
+            }),
+        ),
+      },
+    });
+    const store = savedReferenceFixture();
+    render(
+      <Provider store={store}>
+        <PDFViewer file={file} />
+      </Provider>,
+    );
+    const action = await screen.findByRole("button", { name: "Open PDF highlight actions, annotation 1" });
+    fireEvent.click(action);
+    fireEvent.click(screen.getByRole("button", { name: "Copy PDF selection reference" }));
+    fireEvent.keyDown(screen.getByLabelText("PDF reference actions"), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByLabelText("PDF reference actions")).toBeNull());
+    fireEvent.click(action);
+    await screen.findByLabelText("PDF reference actions");
+    await act(async () => finish());
+    expect(screen.getByRole("button", { name: "Copy PDF selection reference" }).textContent).toBe("Copy reference");
+  });
+
+  it("fits a shorter current page without using the first page height", async () => {
+    const onViewStateChange = vi.fn();
+    pdfMocks.getDocument.mockReturnValue(
+      loadingTaskFor({
+        isPureXfa: false,
+        numPages: 2,
+        getPage: vi.fn((number: number) => Promise.resolve(number === 1 ? page(1, 600, 1600) : page(2, 600, 400))),
+      }),
+    );
+    render(
+      <PDFViewer
+        file={file}
+        initialPage={2}
+        initialViewState={{ zoomMode: "page" }}
+        onViewStateChange={onViewStateChange}
+      />,
+    );
+    await waitFor(() => expect(document.querySelectorAll(".pdf-page-text span").length).toBe(2));
+    await waitFor(() => expect(onViewStateChange.mock.calls.at(-1)?.[0].scale).toBeCloseTo(1.42, 2));
+  });
+
+  it("reveals search and note fragments on both axes after horizontal panning", async () => {
+    const originalBounds = HTMLElement.prototype.getBoundingClientRect;
+    const bounds = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this.classList.contains("pdf-viewer-viewport"))
+        return { left: 0, top: 0, right: 900, bottom: 700, width: 900, height: 700 } as DOMRect;
+      if (this.classList.contains("pdf-search-highlight")) {
+        const viewport = this.closest(".pdf-viewer-viewport")!;
+        return {
+          left: 700 - viewport.scrollLeft,
+          top: 800 - viewport.scrollTop,
+          right: 760 - viewport.scrollLeft,
+          bottom: 820 - viewport.scrollTop,
+          width: 60,
+          height: 20,
+        } as DOMRect;
+      }
+      return originalBounds.call(this);
+    });
+    try {
+      render(<PDFViewer file={file} initialViewState={{ scale: 3, zoomMode: "custom" }} />);
+      await waitFor(() => expect(document.querySelectorAll(".pdf-page-text span").length).toBe(2));
+      const viewport = screen.getByLabelText(/PDF pages/);
+      viewport.scrollLeft = 1000;
+      await userEvent.setup().type(await openPdfSearch(), "revenue");
+      await waitFor(() => expect(viewport.scrollLeft).toBe(280));
+      expect(viewport.scrollTop).toBe(460);
+      fireEvent.keyDown(screen.getByRole("searchbox", { name: "Search PDF" }), { key: "Escape" });
+      viewport.scrollLeft = 1000;
+      const destination = parsePdfDeepLink("documents/report.pdf#page=1&selection=0,0,0,9")!;
+      act(() => dispatchPdfDeepLink({ ...destination, path: file.path }));
+      await waitFor(() => expect(viewport.scrollLeft).toBe(280));
+      expect(viewport.scrollTop).toBe(460);
+    } finally {
+      bounds.mockRestore();
+    }
+  });
+
+  it("does not reveal a pending search after manual scrolling", async () => {
+    let finish!: (value: MockOperatorList) => void;
+    const first = page(1);
+    first.getOperatorList.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    pdfMocks.getDocument.mockReturnValue(loadingTaskFor({ numPages: 1, getPage: vi.fn(() => Promise.resolve(first)) }));
+    const originalBounds = HTMLElement.prototype.getBoundingClientRect;
+    const bounds = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this.classList.contains("pdf-viewer-viewport"))
+        return { left: 0, top: 0, right: 900, bottom: 700, width: 900, height: 700 } as DOMRect;
+      if (this.classList.contains("pdf-search-highlight")) {
+        const viewport = this.closest(".pdf-viewer-viewport")!;
+        return {
+          left: 700 - viewport.scrollLeft,
+          top: 800 - viewport.scrollTop,
+          right: 760 - viewport.scrollLeft,
+          bottom: 820 - viewport.scrollTop,
+          width: 60,
+          height: 20,
+        } as DOMRect;
+      }
+      return originalBounds.call(this);
+    });
+    try {
+      render(<PDFViewer file={file} />);
+      await userEvent.setup().type(await openPdfSearch(), "revenue");
+      await waitFor(() => expect(first.getOperatorList).toHaveBeenCalled());
+      const viewport = screen.getByLabelText(/PDF pages/);
+      viewport.scrollLeft = 1000;
+      fireEvent.wheel(viewport, { deltaY: 100 });
+      await act(async () => finish({ fnArray: [], argsArray: [] }));
+      await waitFor(() => expect(document.querySelector(".pdf-search-highlight-active")).toBeTruthy());
+      expect(viewport.scrollLeft).toBe(1000);
+    } finally {
+      bounds.mockRestore();
+    }
+  });
+
+  it("abandons a delayed deep-link page when manual navigation supersedes it", async () => {
+    let finish!: (value: ReturnType<typeof page>) => void;
+    const getPage = vi.fn((number: number) =>
+      number === 1
+        ? Promise.resolve(page(1))
+        : new Promise<ReturnType<typeof page>>((resolve) => {
+            finish = resolve;
+          }),
+    );
+    pdfMocks.getDocument.mockReturnValue(loadingTaskFor({ numPages: 2, getPage }));
+    render(<PDFViewer file={file} />);
+    await waitFor(() => expect(document.querySelector(".pdf-page-text span")).toBeTruthy());
+    act(() => dispatchPdfDeepLink({ path: file.path, page: 2 }));
+    await waitFor(() => expect(getPage).toHaveBeenCalledWith(2));
+    fireEvent.wheel(screen.getByLabelText(/PDF pages/), { deltaY: 100 });
+    await act(async () => finish(page(2)));
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Page number" }).value).toBe("1");
+    expect(screen.queryByText("Opening linked page…")).toBeNull();
+  });
+
+  it("reveals a fragment whose geometry becomes ready after the former two-second deadline", async () => {
+    let finish!: (value: MockOperatorList) => void;
+    const first = page(1);
+    first.getOperatorList.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    pdfMocks.getDocument.mockReturnValue(loadingTaskFor({ numPages: 1, getPage: vi.fn(() => Promise.resolve(first)) }));
+    const originalBounds = HTMLElement.prototype.getBoundingClientRect;
+    const bounds = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this.classList.contains("pdf-viewer-viewport"))
+        return { left: 0, top: 0, right: 900, bottom: 700, width: 900, height: 700 } as DOMRect;
+      if (this.classList.contains("pdf-search-highlight")) {
+        const viewport = this.closest(".pdf-viewer-viewport")!;
+        return {
+          left: 700 - viewport.scrollLeft,
+          top: 800 - viewport.scrollTop,
+          right: 760 - viewport.scrollLeft,
+          bottom: 820 - viewport.scrollTop,
+          width: 60,
+          height: 20,
+        } as DOMRect;
+      }
+      return originalBounds.call(this);
+    });
+    try {
+      render(<PDFViewer file={file} />);
+      const search = await openPdfSearch();
+      await waitFor(() => expect(document.querySelector(".pdf-page-text span")).toBeTruthy());
+      const viewport = screen.getByLabelText(/PDF pages/);
+      viewport.scrollLeft = 1000;
+      fireEvent.change(search, { target: { value: "revenue" } });
+      await waitFor(() => expect(first.getOperatorList).toHaveBeenCalled());
+      vi.useFakeTimers();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2500);
+      });
+      expect(document.querySelector(".pdf-search-highlight-active")).toBeNull();
+      await act(async () => finish({ fnArray: [], argsArray: [] }));
+      expect(document.querySelector(".pdf-search-highlight-active")).toBeTruthy();
+      expect(viewport.scrollLeft).toBe(280);
+      expect(viewport.scrollTop).toBe(460);
+    } finally {
+      vi.useRealTimers();
+      bounds.mockRestore();
+    }
+  });
+
+  it("keeps saved actions open while focus and scrolling stay inside its portal", async () => {
+    const store = savedReferenceFixture();
+    render(
+      <Provider store={store}>
+        <PDFViewer file={file} />
+      </Provider>,
+    );
+    const action = await screen.findByRole("button", { name: "Open PDF highlight actions, annotation 1" });
+    fireEvent.click(action);
+    const picker = await screen.findByLabelText("PDF reference actions");
+    const copy = screen.getByRole("button", { name: "Copy PDF selection reference" });
+    fireEvent.pointerDown(copy, { button: 0 });
+    copy.focus();
+    window.getSelection()!.removeAllRanges();
+    fireEvent(document, new Event("selectionchange"));
+    fireEvent.scroll(picker);
+    expect(picker.dataset.state).toBe("open");
+    expect(nativeShortcutMocks.setPdfViewerShortcutFocus.mock.calls.at(-1)?.[0]).toBe(true);
   });
 });
