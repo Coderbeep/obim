@@ -6,6 +6,7 @@ import type {
 } from "@pierre/trees";
 
 import type { FileItem } from "@shared/file-item";
+import { getPdfNotesGroups } from "@shared/explorer-pdf-notes";
 import { isMarkdownFile } from "@shared/mime-types";
 import { basename, getExt, stripLastExt } from "@shared/pathUtils";
 
@@ -14,6 +15,7 @@ export type TreeLookup = {
   byTreePath: Map<string, FileItem>;
   directoryTreePaths: string[];
   paths: readonly string[];
+  pdfGroups?: ReadonlyMap<string, { pdf: FileItem; directory: FileItem }>;
 };
 
 export type FileTreeDropDestination = {
@@ -98,7 +100,8 @@ export const getMovableTreePaths = (draggedPaths: readonly string[], targetTreeP
   normalizeDraggedTreePaths(draggedPaths).filter((treePath) => {
     const sourceItem = lookup.byTreePath.get(treePath);
     if (!sourceItem || treePath === targetTreePath) return false;
-    if (sourceItem.isDirectory && targetTreePath.startsWith(treePath)) return false;
+    if ((sourceItem.isDirectory || lookup.pdfGroups?.has(treePath)) && targetTreePath.startsWith(treePath))
+      return false;
     return getParentTreePath(treePath) !== targetTreePath;
   });
 
@@ -111,7 +114,7 @@ export const getTreeDropDestination = (
   if (treePath === null) return null;
   if (!treePath) return { absolutePath: rootDirectoryPath, directory: null, treePath: "" };
 
-  const directory = lookup.byTreePath.get(treePath);
+  const directory = lookup.pdfGroups?.get(treePath)?.directory ?? lookup.byTreePath.get(treePath);
   return directory?.isDirectory ? { absolutePath: directory.path, directory, treePath } : null;
 };
 
@@ -122,7 +125,10 @@ export const getTreeDropTargetFromHoveredPath = (
   if (!hoveredTreePath) return { directoryPath: null, kind: "root" };
 
   const hoveredItem = lookup.byTreePath.get(hoveredTreePath);
-  const directoryPath = hoveredItem?.isDirectory ? hoveredTreePath : getParentTreePath(hoveredTreePath);
+  const directoryPath =
+    hoveredItem?.isDirectory || lookup.pdfGroups?.has(hoveredTreePath)
+      ? hoveredTreePath
+      : getParentTreePath(hoveredTreePath);
   return directoryPath ? { directoryPath, kind: "directory" } : { directoryPath: null, kind: "root" };
 };
 
@@ -176,6 +182,29 @@ export const buildTreeLookup = (items: FileItem[]): TreeLookup => {
 
   return { byAbsolutePath, byTreePath, directoryTreePaths, paths };
 };
+
+/** Replace only companion wrapper rows; all descendant paths remain real filesystem paths. */
+export const buildExplorerTreeLookup = (items: FileItem[]): TreeLookup => {
+  const lookup = buildTreeLookup(items);
+  const pdfGroups = new Map<string, { pdf: FileItem; directory: FileItem }>();
+  const hiddenPdfPaths = new Set<string>();
+  for (const group of getPdfNotesGroups(items)) {
+    const pdfKey = lookup.byAbsolutePath.get(group.pdfPath);
+    const directoryKey = lookup.byAbsolutePath.get(group.notesDirectoryPath);
+    const pdf = pdfKey ? lookup.byTreePath.get(pdfKey) : undefined;
+    const directory = directoryKey ? lookup.byTreePath.get(directoryKey) : undefined;
+    if (!pdfKey || !directoryKey || !pdf || !directory?.isDirectory) continue;
+    hiddenPdfPaths.add(pdfKey);
+    lookup.byTreePath.delete(pdfKey);
+    lookup.byTreePath.set(directoryKey, pdf);
+    lookup.byAbsolutePath.set(pdf.path, directoryKey);
+    pdfGroups.set(directoryKey, { pdf, directory });
+  }
+  return { ...lookup, paths: lookup.paths.filter((key) => !hiddenPdfPaths.has(key)), pdfGroups };
+};
+
+export const getExplorerRowName = (file: FileItem, treePath: string, lookup: TreeLookup) =>
+  lookup.pdfGroups?.has(treePath) ? basename(file.path) : getMarkdownExplorerName(file);
 
 export const getTreePathName = (path: string) => basename(path.replace(/\/+$/, ""));
 

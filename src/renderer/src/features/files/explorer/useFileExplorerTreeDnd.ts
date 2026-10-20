@@ -5,12 +5,14 @@ import { useCallback } from "react";
 import { useFileMove } from "../fileActions";
 import { Notifications } from "@renderer/features/notifications/notifications";
 import { addNotificationAtom } from "@renderer/store/NotificationsStore";
-import { explorerSelectionPathsAtom } from "@renderer/store/fileExplorerStore";
+import { expandedDirectoriesAtom, fileTreeAtom, explorerSelectionPathsAtom } from "@renderer/store/fileExplorerStore";
 import { getWorkspacePath } from "@renderer/config";
 import { FILE_DRAG_DATA_MIME, type FileDragData } from "@shared/drag-data";
 import { useAppDndActions } from "@renderer/shared/dnd/AppDndProvider";
 
 import {
+  buildExplorerTreeLookup,
+  toRelativeDirectoryPath,
   getFileTreeMoveIntent,
   getTreeDropTargetFromHoveredPath,
   getTreePathName,
@@ -52,7 +54,7 @@ export const useFileExplorerDnd = ({
 }: UseFileExplorerDndOptions) => {
   const appDnd = useAppDndActions();
   const store = useStore();
-  const { moveManyToDirectory } = useFileMove();
+  const { moveManyToDirectory } = useFileMove({ withPdfNotes: true });
   const rootDirectoryPath = getWorkspacePath();
 
   const handleDropComplete = useCallback(
@@ -82,7 +84,15 @@ export const useFileExplorerDnd = ({
         intent.sourceItems.map((item) => movedPaths.get(item.path) ?? item.path),
       );
       if (result.failures.length) {
-        model.resetPaths(currentLookup.paths, { initialExpandedPaths: expandedTreePaths });
+        const items = store.get(fileTreeAtom);
+        const latest = items.length ? buildExplorerTreeLookup(items) : lookupRef.current;
+        model.resetPaths(latest.paths, {
+          initialExpandedPaths: items.length
+            ? latest.directoryTreePaths.filter((key) =>
+                store.get(expandedDirectoriesAtom).has(toRelativeDirectoryPath(key)),
+              )
+            : expandedTreePaths,
+        });
         store.set(addNotificationAtom, {
           id: crypto.randomUUID(),
           ...Notifications.FILE_MOVE_FAILED(result.moved.length, result.failures.length, result.failures[0].error),

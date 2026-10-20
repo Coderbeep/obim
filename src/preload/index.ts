@@ -14,6 +14,10 @@ if (!process.contextIsolated) {
 }
 
 contextBridge.exposeInMainWorld("api", {
+  getExplorerSnapshot: () => ipcRenderer.invoke("get-explorer-snapshot"),
+  createPdfNote: (request) => ipcRenderer.invoke("create-pdf-note", request),
+  attachPdfNote: (request) => ipcRenderer.invoke("attach-pdf-note", request),
+  movePdfWithNotes: (request) => ipcRenderer.invoke("move-pdf-with-notes", request),
   getFiles: (directoryPath) => ipcRenderer.invoke("get-files", directoryPath),
   openFile: (filePath) => ipcRenderer.invoke("open-file", filePath),
   readBinaryFile: (filePath) => ipcRenderer.invoke("read-binary-file", filePath),

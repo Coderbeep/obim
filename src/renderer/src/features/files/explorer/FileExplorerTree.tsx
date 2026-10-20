@@ -8,14 +8,15 @@ import { useFileClipboard } from "../useFileClipboard";
 import { getWorkspacePath } from "@renderer/config";
 import { FILE_DRAG_DATA_MIME } from "@shared/drag-data";
 import type { FileItem } from "@shared/file-item";
-import { getExt, withExt } from "@shared/pathUtils";
+import { PDF_FILE_GLYPH_ID } from "@renderer/shared/icons/FileGlyphs";
+import { basename, getExt, withExt } from "@shared/pathUtils";
 
 import { useAppDropZone } from "@renderer/shared/dnd/useAppDropZone";
 import {
   getFileTreeMoveIntent,
   getTreeDropDestination,
   getTreeDropTargetFromHoveredPath,
-  getMarkdownExplorerName,
+  getExplorerRowName,
   isTreeDirectoryHandle,
   toTreePath,
 } from "./fileExplorerTreeUtils";
@@ -72,7 +73,7 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
   const { open } = useFileOpen();
   const { removeMany } = useFileRemove();
   const { openDirectoryMenuAt, openRootMenuAt } = useDirectoryMenu();
-  const { openFileMenuAt } = useFileMenu();
+  const { openFileMenuAt } = useFileMenu({ explorer: true });
   const { copyItems, pasteClipboardData } = useFileClipboard();
   const pasteTargetPathRef = useRef<string | null>(null);
   const rootDirectoryPath = getWorkspacePath();
@@ -159,21 +160,49 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
         if (!(target instanceof HTMLInputElement) || !target.matches("[data-item-rename-input]")) return null;
         const row = target.closest<HTMLElement>("[data-type='item'][data-item-path]");
         const file = row?.dataset.itemPath ? lookupRef.current.byTreePath.get(row.dataset.itemPath) : null;
-        const displayName = file ? getMarkdownExplorerName(file) : null;
+        const displayName =
+          file && row?.dataset.itemPath ? getExplorerRowName(file, row.dataset.itemPath, lookupRef.current) : null;
         return row && file && displayName !== null ? { file, input: target } : null;
       };
 
       const syncMarkdownRows = () => {
         eventTarget.querySelectorAll<HTMLElement>("[data-type='item'][data-item-path]").forEach((row) => {
           const file = row.dataset.itemPath ? lookupRef.current.byTreePath.get(row.dataset.itemPath) : null;
-          const displayName = file ? getMarkdownExplorerName(file) : null;
+          const displayName =
+            file && row?.dataset.itemPath ? getExplorerRowName(file, row.dataset.itemPath, lookupRef.current) : null;
 
           if (displayName === null) {
+            if (file && row.getAttribute("aria-label") !== basename(file.path))
+              row.setAttribute("aria-label", basename(file.path));
             delete row.dataset.obimMarkdownFile;
+            delete row.dataset.obimPdfGroup;
+            row.querySelector("[data-obim-pdf-glyph]")?.remove();
             return;
           }
 
-          row.dataset.obimMarkdownFile = "true";
+          const grouped = Boolean(row.dataset.itemPath && lookupRef.current.pdfGroups?.has(row.dataset.itemPath));
+          if (grouped) {
+            row.dataset.obimPdfGroup = "true";
+            delete row.dataset.obimMarkdownFile;
+            const label = row.querySelector("[data-item-section='decoration'] > span");
+            if (label && !label.querySelector("[data-obim-pdf-glyph]")) {
+              const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+              icon.dataset.obimPdfGlyph = "true";
+              icon.setAttribute("viewBox", "0 0 16 16");
+              icon.setAttribute("width", "16");
+              icon.setAttribute("height", "16");
+              icon.setAttribute("aria-hidden", "true");
+              icon.style.cssText = "flex-shrink:0;margin-right:5px;vertical-align:middle";
+              const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+              use.setAttribute("href", `#${PDF_FILE_GLYPH_ID}`);
+              icon.append(use);
+              label.prepend(icon);
+            }
+          } else {
+            row.dataset.obimMarkdownFile = "true";
+            delete row.dataset.obimPdfGroup;
+          }
+          if (file && row.title !== file.relativePath) row.title = file.relativePath;
           if (row.getAttribute("aria-label") !== displayName) row.setAttribute("aria-label", displayName);
 
           const input = row.querySelector<HTMLInputElement>("[data-item-rename-input]");
@@ -300,6 +329,7 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
     };
   }, [
     copyItems,
+    items,
     lookupRef,
     model,
     openDirectoryMenuAt,
@@ -526,6 +556,7 @@ const FileExplorerTreeSurface = ({
     <ExplorerTree
       model={model}
       itemsByPath={lookupRef.current.byTreePath}
+      isExpandableFile={(key) => Boolean(lookupRef.current.pdfGroups?.has(key))}
       className={className}
       onOpenItem={onOpenItem}
       onOpenItemInNewTab={onOpenItemInNewTab}

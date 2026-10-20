@@ -93,7 +93,9 @@ const ActionRunner = () => {
   const openFileInNewPane = useFileOpenInNewPane();
   const { openNotePdfExport } = useNotePdfExport();
   const openDailyNote = useDailyNoteOpen();
-  const { moveManyToDirectory } = useFileMove();
+  const { moveManyToDirectory } = useFileMove({
+    withPdfNotes: request?.view === "move-to-folder" && request.withPdfNotes,
+  });
   const { startRenaming } = useFileRename();
   const { addBookmark, removeBookmark } = useManageFileBookmark();
   const { openFileHistory } = useFileHistoryOpen();
@@ -582,7 +584,7 @@ const ActionRunner = () => {
   const destinationResults = useMemo(
     () =>
       request?.view === "move-to-folder"
-        ? getMoveDestinations(fileTree, getWorkspacePath(), request.targets, query)
+        ? getMoveDestinations(fileTree, getWorkspacePath(), request.targets, query, request.withPdfNotes)
         : [],
     [fileTree, query, request],
   );

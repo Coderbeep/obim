@@ -146,19 +146,19 @@ const ExplorerSection = ({
   return (
     <section className={`file-explorer-section ${className ?? ""}`} data-expanded={expanded}>
       <div className="file-explorer-section-header">
-      <button
-        type="button"
-        className="file-explorer-section-heading"
-        aria-controls={contentId}
-        aria-expanded={expanded}
-        aria-label={`${title} section`}
-        onClick={onToggle}
-      >
-        <IconChevron className="file-explorer-section-chevron" size={12} aria-hidden="true" />
-        <span>{title}</span>
-        <span className="file-explorer-section-count">{count}</span>
-      </button>
-      {actions}
+        <button
+          type="button"
+          className="file-explorer-section-heading"
+          aria-controls={contentId}
+          aria-expanded={expanded}
+          aria-label={`${title} section`}
+          onClick={onToggle}
+        >
+          <IconChevron className="file-explorer-section-chevron" size={12} aria-hidden="true" />
+          <span>{title}</span>
+          <span className="file-explorer-section-count">{count}</span>
+        </button>
+        {actions}
       </div>
       <div
         id={contentId}
@@ -279,7 +279,9 @@ export const FileExplorer = memo(({ onSearch }: { onSearch: () => void }) => {
     const loadFiles = async () => {
       setFileTreeLoadState("loading");
       try {
-        const result = await window["api"].getFilesRecursiveAsTree(directoryPath);
+        const result = await (typeof window.api.getExplorerSnapshot === "function"
+          ? window.api.getExplorerSnapshot()
+          : window.api.getFilesRecursiveAsTree(directoryPath));
         if (
           ignore ||
           store.get(pendingFileRenameAtom) ||
@@ -391,11 +393,7 @@ export const FileExplorer = memo(({ onSearch }: { onSearch: () => void }) => {
 
   return (
     <div className="file-explorer h-full flex flex-col flex-1 min-h-0">
-      <FileExplorerHeader
-        onSearch={onSearch}
-        workspaceName={basename(directoryPath)}
-        workspacePath={directoryPath}
-      />
+      <FileExplorerHeader onSearch={onSearch} workspaceName={basename(directoryPath)} workspacePath={directoryPath} />
       {loadError ? (
         <RecoveryState
           compact
@@ -423,7 +421,12 @@ export const FileExplorer = memo(({ onSearch }: { onSearch: () => void }) => {
           <ExplorerSection
             className="file-explorer-section-files"
             title="Files"
-            actions={<FileExplorerActions allDirectoriesExpanded={allDirectoriesExpanded} onToggleAllDirectories={toggleAllDirectories} />}
+            actions={
+              <FileExplorerActions
+                allDirectoriesExpanded={allDirectoriesExpanded}
+                onToggleAllDirectories={toggleAllDirectories}
+              />
+            }
             count={fileCount}
             expanded={expandedSections.files}
             onToggle={() => toggleSection("files")}

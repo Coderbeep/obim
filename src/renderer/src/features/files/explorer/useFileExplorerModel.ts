@@ -41,11 +41,11 @@ import {
 import { shakeElement } from "../shake";
 import {
   EMPTY_LOOKUP,
-  buildTreeLookup,
+  buildExplorerTreeLookup,
   getDirectoryTreePathChain,
   getFileTreeMoveIntent,
   getUniqueTreeMovePath,
-  getMarkdownExplorerName,
+  getExplorerRowName,
   getRenamingItemTreePath,
   getRenameEventDestinationName,
   getRenameEventSourceTreePath,
@@ -102,6 +102,8 @@ const FILE_EXPLORER_TREE_UNSAFE_CSS = `${TREE_UNSAFE_CSS}
     visibility: hidden;
   }
 
+  [data-obim-pdf-group='true'][data-item-git-status] > [data-item-section='git'] { visibility: visible; }
+
   [data-item-section='content']:has([data-item-rename-input]) {
     flex: 1 1 0;
   }
@@ -119,6 +121,7 @@ const FILE_EXPLORER_TREE_UNSAFE_CSS = `${TREE_UNSAFE_CSS}
 
   [data-type='item']:is(
       [data-obim-markdown-file='true'],
+      [data-obim-pdf-group='true'],
       [data-item-path$='.md' i],
       [data-item-path$='.markdown' i]
     ) > [data-item-section='content']:not(:has([data-item-rename-input])) {
@@ -127,11 +130,13 @@ const FILE_EXPLORER_TREE_UNSAFE_CSS = `${TREE_UNSAFE_CSS}
 
   [data-type='item']:is(
       [data-obim-markdown-file='true'],
+      [data-obim-pdf-group='true'],
       [data-item-path$='.md' i],
       [data-item-path$='.markdown' i]
     ) > [data-item-section='decoration'],
   [data-type='item']:is(
       [data-obim-markdown-file='true'],
+      [data-obim-pdf-group='true'],
       [data-item-path$='.md' i],
       [data-item-path$='.markdown' i]
     ) > [data-item-section='decoration'] > span {
@@ -208,12 +213,12 @@ export const useFileExplorerModel = ({
   const revealRequest = useAtomValue(fileExplorerRevealRequestAtom);
   const renamingRequest = useAtomValue(renamingRequestAtom);
   const store = useStore();
-  const { saveRename, stopRenaming } = useFileRename();
+  const { saveRename, stopRenaming } = useFileRename({ withPdfNotes: true });
   const rootDirectoryPath = getWorkspacePath();
   const sortPreference = useAtomValue(explorerSortAtom);
   const sortKey = `${sortPreference.by}:${sortPreference.direction}`;
 
-  const lookup = useMemo(() => (items.length > 0 ? buildTreeLookup(items) : EMPTY_LOOKUP), [items]);
+  const lookup = useMemo(() => (items.length > 0 ? buildExplorerTreeLookup(items) : EMPTY_LOOKUP), [items]);
   const noteTypes = useAtomValue(noteFileTypesAtom);
   const noteIconCss = useMemo(
     () =>
@@ -222,16 +227,25 @@ export const useFileExplorerModel = ({
           const type = noteTypes[file.path];
           return type ? [[treePath, type] as const] : [];
         }),
-      ),
+      ) +
+      [...(lookup.pdfGroups?.keys() ?? [])]
+        .map(
+          (key) =>
+            `[data-item-section='spacing-item'][data-ancestor-path=${JSON.stringify(key)}] { margin-inline-end: ${FILE_GLYPH_SIZE + 4}px; }`,
+        )
+        .join("\n"),
     [lookup, noteTypes],
   );
   const lookupRef = useRef<TreeLookup>(lookup);
   const sortContextRef = useRef({ preference: sortPreference, files: lookup.byTreePath });
   const metadataKey = useMemo(
     () =>
-      sortPreference.by === "type"
-        ? lookup.paths.map((path) => lookup.byTreePath.get(path)?.mimeType ?? "").join("\0")
-        : "",
+      [
+        [...(lookup.pdfGroups ?? [])].map(([key, group]) => `${key}:${group.pdf.relativePath}`).join("\0"),
+        sortPreference.by === "type"
+          ? lookup.paths.map((path) => lookup.byTreePath.get(path)?.mimeType ?? "").join("\0")
+          : "",
+      ].join("\u0001"),
     [lookup, sortPreference.by],
   );
   const lastSyncedMetadataKeyRef = useRef(metadataKey);
@@ -322,7 +336,7 @@ export const useFileExplorerModel = ({
     onSelectionChange: (paths) => handleSelectionChangeRef.current(paths),
     renderRowDecoration: ({ item }) => {
       const file = lookupRef.current.byTreePath.get(item.path);
-      const displayName = file ? getMarkdownExplorerName(file) : null;
+      const displayName = file ? getExplorerRowName(file, item.path, lookupRef.current) : null;
       return displayName === null ? null : { text: displayName };
     },
     renaming: {
@@ -353,7 +367,15 @@ export const useFileExplorerModel = ({
     };
   }, [model, noteIconCss]);
 
-  useEffect(() => model.setGitStatus(gitStatus), [gitStatus, model]);
+  useEffect(() => {
+    const pdfPaths = new Map([...(lookup.pdfGroups ?? [])].map(([key, group]) => [group.pdf.relativePath, key]));
+    model.setGitStatus(
+      gitStatus?.map((entry) => {
+        const path = pdfPaths.get(entry.path);
+        return path ? { ...entry, path } : entry;
+      }),
+    );
+  }, [gitStatus, lookup, model]);
 
   const expandedTreePaths = useMemo(() => {
     if (!currentExpandedDirectories) return [];
@@ -381,13 +403,15 @@ export const useFileExplorerModel = ({
         return;
       }
 
+      const grouped = lookupRef.current.pdfGroups?.has(getRenameEventSourceTreePath(event));
       const result = await saveRename(sourceItem.path, getRenameEventDestinationName(event));
+      if (grouped) model.resetPaths(lookupRef.current.paths, { initialExpandedPaths: expandedTreePathsRef.current });
       if (!result.success) {
         shakeRenameTarget();
         store.set(reloadRevisionAtom, (revision) => revision + 1);
       }
     },
-    [saveRename, shakeRenameTarget, store],
+    [model, saveRename, shakeRenameTarget, store],
   );
 
   const handleSelectionChange = useCallback(
@@ -558,10 +582,14 @@ export const useFileExplorerModel = ({
   useEffect(() => {
     if (!revealRequest) return;
 
-    const targetPath = toDirectoryTreePath(revealRequest.relativePath);
+    const targetPath =
+      lookup.byAbsolutePath.get(`${rootDirectoryPath}/${revealRequest.relativePath}`) ??
+      toDirectoryTreePath(revealRequest.relativePath);
     if (!lookup.byTreePath.has(targetPath)) return;
 
-    const expandedPaths = getDirectoryTreePathChain(targetPath);
+    const expandedPaths = getDirectoryTreePathChain(targetPath).filter((key) =>
+      lookup.directoryTreePaths.includes(key),
+    );
     const nextExpandedDirectories = new Set(expandedDirectoriesRef.current);
     expandedPaths.forEach((path) => nextExpandedDirectories.add(toRelativeDirectoryPath(path)));
     if (!sameStringSet(expandedDirectoriesRef.current, nextExpandedDirectories)) {
@@ -581,7 +609,7 @@ export const useFileExplorerModel = ({
     const selectedFilePath = lookup.byTreePath.get(targetPath)?.path;
     if (selectedFilePath) setSelectedPaths([selectedFilePath]);
     store.set(fileExplorerRevealRequestAtom, null);
-  }, [lookup.byTreePath, model, revealRequest, setExpandedDirectories, setSelectedPaths, store]);
+  }, [lookup.byTreePath, model, revealRequest, rootDirectoryPath, setExpandedDirectories, setSelectedPaths, store]);
 
   useEffect(() => {
     if (!syncSelection) return;

@@ -13,6 +13,7 @@ import {
   trashFile,
   saveFile,
   moveFile,
+  movePdfNotes,
   readTextFile,
   renameFile,
   createFile,
@@ -42,6 +43,8 @@ import {
   addRecentFile,
   fileAccessesAtom,
   fileTreeAtom,
+  expandedDirectoriesAtom,
+  fileExplorerRevealRequestAtom,
   pendingFileRenameAtom,
   recentFilesAtom,
   reloadRevisionAtom,
@@ -53,6 +56,9 @@ import { activateWorkspaceTabAtom, openWorkspaceResourceAtom } from "@renderer/s
 import { bookmarksAtom } from "@renderer/store/bookmarkStore";
 import { useAtomValue, useSetAtom, useStore } from "jotai";
 import { FileItem } from "@shared/file-item";
+import type { MovePdfWithNotesRequest } from "@shared/explorer-pdf-notes";
+import { PDF_NOTES_SUFFIX } from "@shared/explorer-pdf-notes";
+import { workspaceMutationApi } from "./workspaceMutationApi";
 import type { WorkspaceTextFile } from "@shared/file-operations";
 import { isLargeTextFile } from "@shared/large-files";
 import { isEditableFile, isPdfFile, isMarkdownFile } from "@shared/mime-types";
@@ -132,6 +138,7 @@ interface UseFileMoveResult {
 }
 
 interface UseFileCreateResult {
+  createPdfNote: (pdf: FileItem) => Promise<void>;
   createNewFile: (folderPath?: string) => Promise<void>;
   createMarkdownFile: (
     directoryPath: string,
@@ -255,6 +262,108 @@ const persistCurrentBookmarks = async (store: ReturnType<typeof useStore>) => {
   } catch (error) {
     console.error("Could not persist bookmarks:", error);
   }
+};
+
+type PdfNotesMoveOutcome = { success: boolean; newPath?: string; error?: string };
+
+/** Foreground lease saves every linked draft before moving both physical roots. */
+const performPdfNotesMove = async (
+  store: ReturnType<typeof useStore>,
+  request: MovePdfWithNotesRequest,
+): Promise<PdfNotesMoveOutcome> => {
+  const root = getWorkspacePath();
+  store.set(closeContextMenuAtom);
+  const failed = (error: string): PdfNotesMoveOutcome => {
+    notifyFileOperationError(store, "Could not move PDF and notes", error, request.pdfPath);
+    return { success: false, error };
+  };
+  return withSavedLinkBuffers(
+    store,
+    async (lease) => {
+      store.set(pendingFileRenameAtom, true);
+      try {
+        const previous = store.get(fileTreeAtom);
+        const result = await movePdfNotes(request, lease);
+        let snapshot: Awaited<ReturnType<Window["api"]["getExplorerSnapshot"]>> | undefined;
+        try {
+          snapshot = await window.api.getExplorerSnapshot();
+        } catch {
+          notifyFileOperationError(
+            store,
+            "Files could not be refreshed",
+            "Refresh the explorer to see the current file locations.",
+          );
+        }
+        const roots = result.success
+          ? result.movedRoots
+          : (result.recoveryPaths ?? []).filter(
+              (entry) =>
+                entry.sourceExists === false &&
+                entry.destinationExists === true &&
+                snapshot &&
+                findItemNode(snapshot.items, entry.destination),
+            );
+        const moves = roots
+          .map(({ source, destination }) => ({
+            source,
+            destination,
+            directory:
+              findItemNode(previous, source)?.isDirectory ??
+              findItemNode(snapshot?.items ?? [], destination)?.isDirectory ??
+              false,
+          }))
+          .sort((a, b) => b.source.length - a.source.length);
+        const remap = (value: string) => {
+          const move = moves.find(
+            (entry) => value === entry.source || (entry.directory && isPathWithinBase(value, entry.source)),
+          );
+          return move ? move.destination + value.slice(move.source.length) : value;
+        };
+        const recoveryUpdates =
+          !result.success && result.errorCode === "partial" && snapshot
+            ? (
+                await Promise.all(
+                  Object.entries(store.get(fileBuffersByPathAtom)).map(async ([oldPath, buffer]) => {
+                    const path = remap(oldPath);
+                    const file = findItemNode(snapshot.items, path);
+                    if (!file || !isMarkdownFile(file.mimeType, path)) return null;
+                    try {
+                      const disk = await window.api.openTextFile(path);
+                      return { path, previousContent: buffer.savedText, content: disk.content, version: disk.version };
+                    } catch {
+                      return null;
+                    }
+                  }),
+                )
+              ).filter((entry): entry is NonNullable<typeof entry> => entry !== null)
+            : [];
+        if (snapshot) store.set(fileTreeAtom, snapshot.items);
+        if (moves.length)
+          store.set(remapFileReferencesAtom, { notesDirectoryPath: root, remapPath: remap, includeTree: !snapshot });
+        store.set(applyNoteLinkUpdatesAtom, [...(result.linkUpdates ?? []), ...recoveryUpdates]);
+        store.set(renamingRequestAtom, null);
+        lease.release();
+        if (
+          moves.length &&
+          !(await remapTaskBoardOrderAfterFileMoves(
+            moves.map((entry) => ({
+              fromPath: entry.source,
+              toPath: entry.destination,
+              directory: entry.directory,
+            })),
+          ))
+        )
+          notifyTaskOrderRepairFailed(store);
+        await persistCurrentBookmarks(store);
+        if (!result.success) return failed(result.error);
+        return { success: true, newPath: result.output };
+      } finally {
+        store.set(pendingFileRenameAtom, false);
+        store.set(reloadRevisionAtom, (revision) => revision + 1);
+      }
+    },
+    failed,
+  );
 };
 
 export const openLinkedFile = async ({
@@ -590,7 +699,7 @@ export const useFileRemove = (): UseFileRemoveResult => {
 /**
  * Manages rename mode UI state and persists file/directory rename operations.
  */
-export const useFileRename = (): UseFileRenameResult => {
+export const useFileRename = (options: { withPdfNotes?: boolean } = {}): UseFileRenameResult => {
   const store = useStore();
   const showIndicator = useFileTransferIndicator();
 
@@ -614,6 +723,13 @@ export const useFileRename = (): UseFileRenameResult => {
     if (findItemNode(prevTree, requestedPath)) {
       notifyFileAlreadyExists(store, requestedPath);
       return { success: false as const, error: "Destination file already exists" };
+    }
+    if (options.withPdfNotes && isPdfFile(oldItem.mimeType, oldItem.path)) {
+      return performPdfNotesMove(store, {
+        pdfPath: oldItem.path,
+        destinationDirectoryPath: getPathWithoutFilename(oldItem.path),
+        newFilename: finalName,
+      });
     }
     const notesDirectoryPath = getWorkspacePath();
     const diskPath = (path: string) => remapPathAfterMove(path, requestedPath, oldFilePath, oldItem.isDirectory);
@@ -726,11 +842,18 @@ export const useFileRename = (): UseFileRenameResult => {
 /**
  * Moves a file/directory and mirrors the path change across open editor state.
  */
-export const useFileMove = (): UseFileMoveResult => {
+export const useFileMove = (options: { withPdfNotes?: boolean } = {}): UseFileMoveResult => {
   const store = useStore();
 
   const moveItemToDirectory = useCallback(
     async (file: FileItem, targetDirectoryPath: string, repairTaskBoardOrder = true) => {
+      if (options.withPdfNotes && !file.isDirectory && isPdfFile(file.mimeType, file.path)) {
+        const result = await performPdfNotesMove(store, {
+          pdfPath: file.path,
+          destinationDirectoryPath: targetDirectoryPath,
+        });
+        return { moved: result.success, movedPath: result.newPath, error: result.error };
+      }
       return withSavedLinkBuffers(
         store,
         async (lease) => {
@@ -754,7 +877,7 @@ export const useFileMove = (): UseFileMoveResult => {
         (error) => ({ moved: false, error }),
       );
     },
-    [store],
+    [options.withPdfNotes, store],
   );
 
   const moveToDirectory = useCallback(
@@ -766,7 +889,7 @@ export const useFileMove = (): UseFileMoveResult => {
       }
       return result;
     },
-    [moveItemToDirectory, store],
+    [moveItemToDirectory, options.withPdfNotes, store],
   );
 
   const moveManyToDirectory = useCallback(
@@ -775,7 +898,12 @@ export const useFileMove = (): UseFileMoveResult => {
       const failures: { file: FileItem; error: string }[] = [];
 
       const results: { file: FileItem; result: Awaited<ReturnType<typeof moveItemToDirectory>> }[] = [];
-      for (const file of files) {
+      const selectedPdfs = options.withPdfNotes
+        ? files.filter((file) => !file.isDirectory && isPdfFile(file.mimeType, file.path))
+        : [];
+      for (const file of filterTopLevelItems(files).filter(
+        (file) => !selectedPdfs.some((pdf) => isPathWithinBase(file.path, `${pdf.path}${PDF_NOTES_SUFFIX}`)),
+      )) {
         results.push({ file, result: await moveItemToDirectory(file, targetDirectoryPath, false) });
       }
       for (const { file, result } of results) {
@@ -799,7 +927,7 @@ export const useFileMove = (): UseFileMoveResult => {
       }
       return { moved, failures };
     },
-    [moveItemToDirectory, store],
+    [moveItemToDirectory, options.withPdfNotes, store],
   );
 
   return { moveManyToDirectory, moveToDirectory };
@@ -875,7 +1003,52 @@ export const useFileCreate = (): UseFileCreateResult => {
     }
   };
 
-  return { createMarkdownFile, createNewFile };
+  const createPdfNote = async (pdf: FileItem) => {
+    const generation = getWorkspaceTransitionGeneration();
+    const root = getWorkspacePath();
+    if (pdf.isDirectory || !isPdfFile(pdf.mimeType, pdf.path) || !(await saveCurrentFile())) return;
+    const companionPath = `${pdf.path}${PDF_NOTES_SUFFIX}`;
+    const companion = findDirectoryNode(getFiles(), companionPath);
+    const filename = generateNumberedName(companion?.children ?? [], "Untitled", ".md");
+    try {
+      if (typeof window.api.createPdfNote !== "function")
+        throw new Error("Restart obim to enable PDF notes operations.");
+      const result = await workspaceMutationApi.createPdfNote({ pdfPath: pdf.path, filename, content: "" });
+      if (!result.success) {
+        notifyFileOperationError(store, "Could not create note", result.error, pdf.path);
+        requestReload();
+        return;
+      }
+      let snapshot: Awaited<ReturnType<Window["api"]["getExplorerSnapshot"]>> | undefined;
+      try {
+        snapshot = await window.api.getExplorerSnapshot();
+      } catch {
+        notifyFileOperationError(
+          store,
+          "Note created",
+          "The note was saved. Refresh the explorer to see its location.",
+          result.file.path,
+        );
+      }
+      if (generation !== getWorkspaceTransitionGeneration() || root !== getWorkspacePath()) return;
+      if (snapshot) store.set(fileTreeAtom, snapshot.items);
+      const relativeCompanion = `${pdf.relativePath}${PDF_NOTES_SUFFIX}`;
+      store.set(expandedDirectoriesAtom, (paths) => new Set([...paths, relativeCompanion]));
+      store.set(fileExplorerRevealRequestAtom, { relativePath: result.file.relativePath });
+      requestReload();
+      await open(result.file, { openInNewTab: true, skipSave: true });
+      store.set(renamingRequestAtom, { filePath: result.file.path, target: "note-header" });
+    } catch (error) {
+      requestReload();
+      notifyFileOperationError(
+        store,
+        "Could not create note",
+        error instanceof Error ? error.message : String(error),
+        pdf.path,
+      );
+    }
+  };
+  return { createMarkdownFile, createNewFile, createPdfNote };
 };
 
 /**
