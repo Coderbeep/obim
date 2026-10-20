@@ -115,3 +115,20 @@ it("uses explicit PDF note-relative identity and rejects only affected legacy am
     "[PDF](Paper.pdf#page=1)",
   );
 });
+
+it("does not bypass shared PDF ambiguity checks for fragment-free links", () => {
+  const move = {
+    beforePaths: ["Paper.pdf", "Notes/Paper.pdf", "Notes/n.md"],
+    afterPaths: ["New.pdf", "Notes/Paper.pdf", "Notes/n.md"],
+    sourceBefore: "Notes/n.md",
+    sourceAfter: "Notes/n.md",
+  };
+  expect(() => rewriteNoteLinks("[PDF](Paper.pdf)", move)).toThrow("Ambiguous PDF link");
+  const encoded = {
+    ...move,
+    beforePaths: ["My Paper.pdf", "My%20Paper.pdf", "Notes/n.md"],
+    afterPaths: ["New.pdf", "My%20Paper.pdf", "Notes/n.md"],
+  };
+  expect(() => rewriteNoteLinks("[PDF](My%20Paper.pdf)", encoded)).toThrow("Ambiguous PDF link");
+  expect(rewriteNoteLinks("[PDF](./Paper.pdf)", move)).toBe("[PDF](./Paper.pdf)");
+});

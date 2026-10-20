@@ -72,7 +72,10 @@ export const markdownSourceLinks = (source: string) => {
       }
       if (node.name === "Link" || node.name === "Image") {
         nodes.push(node.node);
-        return false;
+        // A link label may contain an image using a shared definition. Its
+        // consumer must remain visible to safe definition edits. Image alt
+        // syntax itself does not introduce additional clickable text links.
+        return node.name === "Image" ? false : undefined;
       }
       return undefined;
     },

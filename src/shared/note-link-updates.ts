@@ -115,7 +115,10 @@ export const rewriteNoteLinksWithCount = (content: string, move: NoteLinkMove) =
     const angled = raw.startsWith("<") && raw.endsWith(">");
     const literalUrl = angled ? raw.slice(1, -1) : raw;
     const normalizedUrl = markdown.utils.unescapeAll(literalUrl);
-    const exactPdf = /\.pdf$/i.test(normalizedUrl) && (remap.has(normalizedUrl) || remap.has(decode(normalizedUrl)));
+    const exactPdf =
+      normalizedUrl.includes("#") &&
+      /\.pdf$/i.test(normalizedUrl) &&
+      (remap.has(normalizedUrl) || remap.has(decode(normalizedUrl)));
     const pdf = exactPdf || isPdfWorkspaceDestination(normalizedUrl);
     const pdfHash = pdf && !exactPdf ? literalUrl.lastIndexOf("#") : -1;
     const [target, originalFragment] = exactPdf
