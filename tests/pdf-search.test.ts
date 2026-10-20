@@ -170,3 +170,25 @@ test("PDF search falls back when mapped fractions leave the text item", () => {
     null,
   );
 });
+
+test("PDF search deduplicates astral matches and preserves complete normalized source spans", () => {
+  const index = createPdfPageTextIndex([{ str: "A 😀 𝑥 ﬁ e\u0301 😀" }]);
+  assert.deepEqual(
+    findPdfPageTextMatches(index, "😀").map((match) => match.itemRanges),
+    [[{ itemIndex: 0, start: 2, end: 4 }], [{ itemIndex: 0, start: 13, end: 15 }]],
+  );
+  assert.deepEqual(findPdfPageTextMatches(index, "x")[0].itemRanges, [{ itemIndex: 0, start: 5, end: 7 }]);
+  assert.deepEqual(findPdfPageTextMatches(index, "fi")[0].itemRanges, [{ itemIndex: 0, start: 8, end: 9 }]);
+  assert.deepEqual(findPdfPageTextMatches(index, "e")[0].itemRanges, [{ itemIndex: 0, start: 10, end: 12 }]);
+});
+
+test("PDF normalized supplementary characters keep source spans across touching text items", () => {
+  const index = createPdfPageTextIndex([
+    { str: "𝑥", width: 10, transform: [10, 0, 0, 10, 0, 0] },
+    { str: "ﬁ", width: 10, transform: [10, 0, 0, 10, 10, 0] },
+  ]);
+  assert.deepEqual(findPdfPageTextMatches(index, "xfi")[0].itemRanges, [
+    { itemIndex: 0, start: 0, end: 2 },
+    { itemIndex: 1, start: 0, end: 1 },
+  ]);
+});
