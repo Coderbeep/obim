@@ -1,3 +1,5 @@
+export { createPdfTextItemAdvanceMaps } from "./pdfGeometry";
+
 export interface PdfTextItem {
   str: string;
   dir?: string;
@@ -6,11 +8,6 @@ export interface PdfTextItem {
   width?: number;
   height?: number;
   transform?: number[];
-}
-
-interface PdfOperatorGlyph {
-  unicode?: string;
-  width?: number;
 }
 
 export interface PdfTextOperatorList {
@@ -30,9 +27,11 @@ export interface PdfPageTextIndex {
   items: string[];
   sourceItemIndexes: Int32Array;
   sourceOffsets: Uint32Array;
+  sourceEndOffsets: Uint32Array;
   normalizedText: string;
   normalizedSourceItemIndexes: Int32Array;
   normalizedSourceOffsets: Uint32Array;
+  normalizedSourceEndOffsets: Uint32Array;
 }
 
 export interface PdfItemMatchRange {
@@ -51,144 +50,6 @@ export interface PdfTextItemMatchGeometry {
   startFraction: number;
   endFraction: number;
 }
-
-interface PositionedTextRun {
-  text: string;
-  starts: number[];
-  ends: number[];
-  fontName?: string;
-}
-
-const isOperatorGlyph = (value: unknown): value is PdfOperatorGlyph =>
-  Boolean(value && typeof value === "object" && "unicode" in value);
-
-const appendPositionedText = (run: PositionedTextRun, text: string, start: number, end: number) => {
-  const normalizedText = text.normalize("NFKC");
-  if (!normalizedText) return;
-  const width = end - start;
-  for (let offset = 0; offset < normalizedText.length; offset += 1) {
-    run.text += normalizedText[offset];
-    run.starts.push(start + (width * offset) / normalizedText.length);
-    run.ends.push(start + (width * (offset + 1)) / normalizedText.length);
-  }
-};
-
-const positionedTextRuns = (
-  operatorList: PdfTextOperatorList,
-  showTextOperatorCodes: ReadonlySet<number>,
-  setFontOperatorCode?: number,
-) => {
-  const runs: PositionedTextRun[] = [];
-  let fontName: string | undefined;
-  for (let operatorIndex = 0; operatorIndex < operatorList.fnArray.length; operatorIndex += 1) {
-    const operatorCode = operatorList.fnArray[operatorIndex];
-    if (operatorCode === setFontOperatorCode) {
-      const fontArgument = operatorList.argsArray[operatorIndex]?.[0];
-      fontName = typeof fontArgument === "string" ? fontArgument : undefined;
-      continue;
-    }
-    if (!showTextOperatorCodes.has(operatorCode)) continue;
-    const entries = operatorList.argsArray[operatorIndex]?.[0];
-    if (!Array.isArray(entries)) continue;
-
-    const run: PositionedTextRun = { text: "", starts: [], ends: [], fontName };
-    let advance = 0;
-    for (const entry of entries) {
-      if (typeof entry === "number") {
-        // TJ adjustments are subtracted from the current text position. PDF.js
-        // turns sufficiently large forward adjustments into searchable spaces.
-        const adjustment = -entry;
-        if (adjustment >= 100) appendPositionedText(run, " ", advance, advance + adjustment);
-        advance += adjustment;
-        continue;
-      }
-      if (!isOperatorGlyph(entry) || !entry.unicode) continue;
-      const glyphWidth = Number.isFinite(entry.width) ? (entry.width ?? 0) : 0;
-      appendPositionedText(run, entry.unicode, advance, advance + glyphWidth);
-      advance += glyphWidth;
-    }
-    if (run.text) runs.push(run);
-  }
-  return runs;
-};
-
-/**
- * Maps normalized PDF.js text-item offsets to the glyph advances used to draw
- * the page. This avoids partial DOM Range bounds, which can include neighboring
- * glyphs when PDF.js applies one horizontal transform to a long combined item.
- */
-export const createPdfTextItemAdvanceMaps = (
-  items: readonly PdfTextItem[],
-  operatorList: PdfTextOperatorList,
-  showTextOperatorCodes: ReadonlySet<number>,
-  setFontOperatorCode?: number,
-): Array<PdfTextItemAdvanceMap | null> => {
-  const runs = positionedTextRuns(operatorList, showTextOperatorCodes, setFontOperatorCode);
-  const maps: Array<PdfTextItemAdvanceMap | null> = Array.from({ length: items.length }, () => null);
-
-  items.forEach((item, itemIndex) => {
-    if (!item.str) return;
-    let bestMap: PdfTextItemAdvanceMap | null = null;
-    let bestLength = 0;
-    let bestScore = Number.POSITIVE_INFINITY;
-    const transform = item.transform;
-    const textScale = transform ? Math.hypot(transform[0] ?? 0, transform[1] ?? 0) / 1000 : 0;
-
-    for (const run of runs) {
-      if (item.fontName && run.fontName && item.fontName !== run.fontName) continue;
-      for (let matchLength = item.str.length; matchLength >= Math.max(1, bestLength); matchLength -= 1) {
-        const itemPrefix = item.str.slice(0, matchLength);
-        let searchFrom = 0;
-        let matchedThisLength = false;
-        while (searchFrom <= run.text.length - matchLength) {
-          const matchOffset = run.text.indexOf(itemPrefix, searchFrom);
-          if (matchOffset < 0) break;
-          const matchEnd = matchOffset + matchLength;
-          matchedThisLength = true;
-          const starts = run.starts.slice(matchOffset, matchEnd);
-          const ends = run.ends.slice(matchOffset, matchEnd);
-          if (starts.length === matchLength && ends.length === matchLength) {
-            const directionalStart = starts[0];
-            const directionalEnd = ends.at(-1) ?? directionalStart;
-            if (item.dir !== "rtl" && directionalEnd <= directionalStart) {
-              searchFrom = matchOffset + Math.max(1, matchLength);
-              continue;
-            }
-            const itemStart = Math.min(...starts);
-            const matchedEnd = Math.max(...ends);
-            const itemEnd =
-              textScale > 0 && (item.width ?? 0) > 0 ? itemStart + (item.width ?? 0) / textScale : matchedEnd;
-            const estimatedWidth = (matchedEnd - itemStart) * textScale;
-            const score =
-              matchLength === item.str.length && textScale > 0 && (item.width ?? 0) > 0
-                ? Math.abs(estimatedWidth - (item.width ?? 0)) / (item.width ?? 1)
-                : Math.max(0, estimatedWidth - (item.width ?? estimatedWidth)) /
-                  Math.max(1, item.width ?? estimatedWidth);
-            if (matchLength > bestLength || score < bestScore - 0.000001) {
-              const mappedStarts = new Float64Array(item.str.length).fill(Number.NaN);
-              const mappedEnds = new Float64Array(item.str.length).fill(Number.NaN);
-              mappedStarts.set(starts);
-              mappedEnds.set(ends);
-              bestLength = matchLength;
-              bestScore = score;
-              bestMap = {
-                starts: mappedStarts,
-                ends: mappedEnds,
-                itemStart,
-                itemEnd,
-              };
-            }
-          }
-          searchFrom = matchOffset + Math.max(1, matchLength);
-        }
-        if (matchedThisLength) break;
-      }
-    }
-    maps[itemIndex] = bestMap;
-  });
-
-  return maps;
-};
 
 const MATCH_GEOMETRY_EPSILON = 0.001;
 
@@ -261,6 +122,7 @@ interface MutableTextVariant {
   text: string;
   sourceItemIndexes: number[];
   sourceOffsets: number[];
+  sourceEndOffsets: number[];
 }
 
 const appendVariantCharacter = (
@@ -268,6 +130,7 @@ const appendVariantCharacter = (
   character: string,
   itemIndex: number,
   sourceOffset: number,
+  sourceEndOffset = sourceOffset + character.length,
 ) => {
   if (isWhitespace(character)) {
     if (!variant.text || variant.text.endsWith(" ")) return;
@@ -275,8 +138,13 @@ const appendVariantCharacter = (
   } else {
     variant.text += character;
   }
-  variant.sourceItemIndexes.push(itemIndex);
-  variant.sourceOffsets.push(sourceOffset);
+  // A searchable unit is UTF-16, while a source character can span two units
+  // or normalize into several. Every output unit points to the full source span.
+  for (let offset = 0; offset < character.length; offset += 1) {
+    variant.sourceItemIndexes.push(itemIndex);
+    variant.sourceOffsets.push(sourceOffset);
+    variant.sourceEndOffsets.push(sourceEndOffset);
+  }
 };
 
 const appendNormalizedSourceCharacter = (
@@ -287,12 +155,12 @@ const appendNormalizedSourceCharacter = (
 ) => {
   const normalized = normalizeSearchText(sourceCharacter);
   for (let offset = 0; offset < normalized.length; offset += 1) {
-    appendVariantCharacter(variant, normalized[offset], itemIndex, sourceOffset);
+    appendVariantCharacter(variant, normalized[offset], itemIndex, sourceOffset, sourceOffset + sourceCharacter.length);
   }
 };
 
 const createNormalizedTextVariant = (items: readonly PdfTextItem[]) => {
-  const variant: MutableTextVariant = { text: "", sourceItemIndexes: [], sourceOffsets: [] };
+  const variant: MutableTextVariant = { text: "", sourceItemIndexes: [], sourceOffsets: [], sourceEndOffsets: [] };
 
   items.forEach((item, itemIndex) => {
     const previous = items[itemIndex - 1];
@@ -307,6 +175,16 @@ const createNormalizedTextVariant = (items: readonly PdfTextItem[]) => {
       const codePoint = item.str.codePointAt(sourceOffset);
       if (codePoint === undefined) break;
       const sourceCharacter = String.fromCodePoint(codePoint);
+      if (/^\p{M}+$/u.test(sourceCharacter) && variant.sourceItemIndexes.at(-1) === itemIndex) {
+        const previousStart = variant.sourceOffsets.at(-1);
+        for (
+          let cursor = variant.sourceOffsets.length - 1;
+          cursor >= 0 && variant.sourceOffsets[cursor] === previousStart;
+          cursor -= 1
+        ) {
+          variant.sourceEndOffsets[cursor] = sourceOffset + sourceCharacter.length;
+        }
+      }
       if (trailingDashOffset < 0 || sourceOffset < trailingDashOffset) {
         appendNormalizedSourceCharacter(variant, sourceCharacter, itemIndex, sourceOffset);
       }
@@ -321,6 +199,7 @@ const createNormalizedTextVariant = (items: readonly PdfTextItem[]) => {
     text,
     sourceItemIndexes: Int32Array.from(variant.sourceItemIndexes.slice(0, text.length)),
     sourceOffsets: Uint32Array.from(variant.sourceOffsets.slice(0, text.length)),
+    sourceEndOffsets: Uint32Array.from(variant.sourceEndOffsets.slice(0, text.length)),
   };
 };
 
@@ -333,11 +212,13 @@ export const createPdfPageTextIndex = (items: readonly PdfTextItem[]): PdfPageTe
   let text = "";
   const sourceItemIndexes: number[] = [];
   const sourceOffsets: number[] = [];
+  const sourceEndOffsets: number[] = [];
   const itemStrings = items.map((item) => item.str);
 
-  const appendCharacterSource = (itemIndex: number, offset: number) => {
+  const appendCharacterSource = (itemIndex: number, offset: number, endOffset = offset + 1) => {
     sourceItemIndexes.push(itemIndex);
     sourceOffsets.push(offset);
+    sourceEndOffsets.push(endOffset);
   };
 
   const appendSpace = (itemIndex = -1, offset = 0) => {
@@ -350,14 +231,21 @@ export const createPdfPageTextIndex = (items: readonly PdfTextItem[]): PdfPageTe
     const previous = items[itemIndex - 1];
     if (previous && needsSpaceBetween(previous, item)) appendSpace();
 
-    for (let offset = 0; offset < item.str.length; offset += 1) {
-      const character = item.str[offset];
+    for (let offset = 0; offset < item.str.length;) {
+      const character = String.fromCodePoint(item.str.codePointAt(offset)!);
+      let sourceEnd = offset + character.length;
+      while (sourceEnd < item.str.length) {
+        const mark = String.fromCodePoint(item.str.codePointAt(sourceEnd)!);
+        if (!/^\p{M}$/u.test(mark)) break;
+        sourceEnd += mark.length;
+      }
       if (isWhitespace(character)) {
         appendSpace(itemIndex, offset);
-        continue;
+      } else {
+        text += character;
+        for (let unit = 0; unit < character.length; unit += 1) appendCharacterSource(itemIndex, offset, sourceEnd);
       }
-      text += character;
-      appendCharacterSource(itemIndex, offset);
+      offset += character.length;
     }
 
     if (item.hasEOL) appendSpace();
@@ -372,9 +260,11 @@ export const createPdfPageTextIndex = (items: readonly PdfTextItem[]): PdfPageTe
     items: itemStrings,
     sourceItemIndexes: Int32Array.from(sourceItemIndexes.slice(0, sourceLength)),
     sourceOffsets: Uint32Array.from(sourceOffsets.slice(0, sourceLength)),
+    sourceEndOffsets: Uint32Array.from(sourceEndOffsets.slice(0, sourceLength)),
     normalizedText: normalized.text,
     normalizedSourceItemIndexes: normalized.sourceItemIndexes,
     normalizedSourceOffsets: normalized.sourceOffsets,
+    normalizedSourceEndOffsets: normalized.sourceEndOffsets,
   };
 };
 
@@ -389,6 +279,7 @@ interface PdfSearchTextVariant {
   text: string;
   sourceItemIndexes: Int32Array;
   sourceOffsets: Uint32Array;
+  sourceEndOffsets: Uint32Array;
 }
 
 const itemRangesForMatch = (index: PdfSearchTextVariant, start: number, end: number) => {
@@ -397,11 +288,12 @@ const itemRangesForMatch = (index: PdfSearchTextVariant, start: number, end: num
     const itemIndex = index.sourceItemIndexes[cursor] ?? -1;
     if (itemIndex < 0) continue;
     const offset = index.sourceOffsets[cursor];
+    const sourceEnd = index.sourceEndOffsets[cursor];
     const previous = ranges.at(-1);
     if (previous && previous.itemIndex === itemIndex && offset <= previous.end) {
-      previous.end = Math.max(previous.end, offset + 1);
+      previous.end = Math.max(previous.end, sourceEnd);
     } else {
-      ranges.push({ itemIndex, start: offset, end: offset + 1 });
+      ranges.push({ itemIndex, start: offset, end: sourceEnd });
     }
   }
   return ranges;
@@ -441,6 +333,7 @@ export const findPdfPageTextMatches = (index: PdfPageTextIndex, query: string): 
     text: index.normalizedText,
     sourceItemIndexes: index.normalizedSourceItemIndexes,
     sourceOffsets: index.normalizedSourceOffsets,
+    sourceEndOffsets: index.normalizedSourceEndOffsets,
   };
   for (const match of findMatchesInVariant(normalizedVariant, normalizedQuery)) {
     const identity = matchSourceIdentity(match);
