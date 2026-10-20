@@ -153,3 +153,15 @@ it("round-trips encoded hash, question and percent names without stripping path 
   };
   expect(rewriteNoteLinks(`[PDF](${legacy})`, move)).toBe("[PDF](Archive/Next.pdf#page=1&selection=0,0,0,4)");
 });
+it("keeps nested image consumers bound to their original shared definition", () => {
+  const source = `[Passage][id]\n[![Preview][id]](https://example.com)\n\n[id]: Paper.pdf${passage} "Original title"`;
+  const projection = markdownSourceLinks(source);
+  expect(projection.links.find((link) => link.image)?.destination).toBe(`Paper.pdf${passage}`);
+  const selected = projection.links.filter((link) => !link.image && link.destination === `Paper.pdf${passage}`);
+  const next = recolorMarkdownSourceLinks(source, projection, selected, "red");
+  const reparsed = markdownSourceLinks(next);
+  expect(reparsed.links.find((link) => link.image)?.destination).toBe(`Paper.pdf${passage}`);
+  expect(reparsed.links.find((link) => link.label === "Passage")?.destination).toBe(`Paper.pdf${passage}&color=red`);
+  expect(next).toContain("[![Preview][id]](https://example.com)");
+  expect(next).toContain(`[id]: Paper.pdf${passage} "Original title"`);
+});
