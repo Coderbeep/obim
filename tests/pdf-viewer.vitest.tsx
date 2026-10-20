@@ -367,17 +367,15 @@ const savedReferenceFixture = () => {
     mimeType: "text/markdown",
   };
   store.set(fileTreeAtom, [file, note]);
-  window.api.queryPdfReferences = vi
-    .fn()
-    .mockResolvedValue([
-      {
-        notePath: note.path,
-        noteRelativePath: note.relativePath,
-        destination: "documents/report.pdf#page=1&selection=0,0,0,9&color=blue",
-        label: "Finding",
-        line: 1,
-      },
-    ]);
+  window.api.queryPdfReferences = vi.fn().mockResolvedValue([
+    {
+      notePath: note.path,
+      noteRelativePath: note.relativePath,
+      destination: "documents/report.pdf#page=1&selection=0,0,0,9&color=blue",
+      label: "Finding",
+      line: 1,
+    },
+  ]);
   fileCommands.readTextFile.mockResolvedValue({
     success: true,
     content: "[Finding](documents/report.pdf#page=1&selection=0,0,0,9&color=blue)",
@@ -2904,5 +2902,51 @@ describe("PDFViewer", () => {
     fireEvent.scroll(picker);
     expect(picker.dataset.state).toBe("open");
     expect(nativeShortcutMocks.setPdfViewerShortcutFocus.mock.calls.at(-1)?.[0]).toBe(true);
+  });
+
+  it("reveals a sole search result again after manually scrolling away", async () => {
+    const originalBounds = HTMLElement.prototype.getBoundingClientRect;
+    const bounds = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this.classList.contains("pdf-viewer-viewport"))
+        return { left: 0, top: 0, right: 900, bottom: 700, width: 900, height: 700 } as DOMRect;
+      if (this.classList.contains("pdf-search-highlight")) {
+        const viewport = this.closest(".pdf-viewer-viewport")!;
+        return {
+          left: 700 - viewport.scrollLeft,
+          top: 800 - viewport.scrollTop,
+          right: 760 - viewport.scrollLeft,
+          bottom: 820 - viewport.scrollTop,
+          width: 60,
+          height: 20,
+        } as DOMRect;
+      }
+      return originalBounds.call(this);
+    });
+    try {
+      render(<PDFViewer file={file} initialViewState={{ scale: 3, zoomMode: "custom" }} />);
+      await waitFor(() => expect(document.querySelectorAll(".pdf-page-text span").length).toBe(2));
+      const viewport = screen.getByLabelText(/PDF pages/);
+      const search = await openPdfSearch();
+      viewport.scrollLeft = 1000;
+      fireEvent.change(search, { target: { value: "revenue" } });
+      await screen.findByText("1 / 1");
+      await waitFor(() => expect(viewport.scrollLeft).toBe(280));
+      fireEvent.wheel(viewport, { deltaY: 100 });
+      viewport.scrollLeft = 1000;
+      viewport.scrollTop = 0;
+      fireEvent.click(screen.getByRole("button", { name: "Next search result" }));
+      await waitFor(() => expect(viewport.scrollLeft).toBe(280));
+      expect(viewport.scrollTop).toBe(460);
+      fireEvent.wheel(viewport, { deltaY: 100 });
+      viewport.scrollLeft = 1000;
+      viewport.scrollTop = 0;
+      fireEvent.keyDown(search, { key: "Enter", shiftKey: true });
+      await waitFor(() => expect(viewport.scrollLeft).toBe(280));
+      expect(viewport.scrollTop).toBe(460);
+    } finally {
+      bounds.mockRestore();
+    }
   });
 });
