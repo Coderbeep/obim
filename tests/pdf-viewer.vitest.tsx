@@ -847,7 +847,7 @@ describe("PDFViewer", () => {
     fireEvent.click(blue);
     await waitFor(() =>
       expect(writeText).toHaveBeenCalledWith(
-        "[report, p. 1](documents/report.pdf#page=1&selection=0,0,0,9&color=blue)",
+        "[report, p. 1](/documents/report.pdf#page=1&selection=0,0,0,9&color=blue&obim-scope=workspace)",
       ),
     );
     await waitFor(() => expect(screen.queryByRole("button", { name: "Copy blue reference" })).toBeNull());
@@ -1100,7 +1100,7 @@ describe("PDFViewer", () => {
     fireEvent.click(screen.getByRole("button", { name: "Copy PDF selection reference" }));
     await waitFor(() =>
       expect(writeText).toHaveBeenCalledWith(
-        "[report, p. 1](documents/report.pdf#page=1&selection=0,0,0,9&color=blue)",
+        "[report, p. 1](/documents/report.pdf#page=1&selection=0,0,0,9&color=blue&obim-scope=workspace)",
       ),
     );
     fireEvent.click(screen.getByRole("button", { name: "purple" }));
@@ -1525,7 +1525,7 @@ describe("PDFViewer", () => {
     selection.addRange(range);
     fireEvent.pointerUp(institution);
     fireEvent.click(await screen.findByRole("button", { name: "Copy yellow reference" }));
-    const markdown = "[report, p. 1](documents/report.pdf#page=1&selection=10,0,12,19)";
+    const markdown = "[report, p. 1](/documents/report.pdf#page=1&selection=10,0,12,19&obim-scope=workspace)";
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(markdown));
     selection.removeAllRanges();
     act(() => dispatchPdfDeepLink(parsePdfDeepLink(`${file.path}#page=1&selection=10,0,12,19`)!));
