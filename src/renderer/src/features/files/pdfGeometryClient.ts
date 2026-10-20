@@ -21,6 +21,8 @@ export interface PdfGeometryRequest {
   showTextOperatorCodes: readonly number[];
   setFontOperatorCode?: number;
   signal?: AbortSignal;
+  /** Lower numbers run first; callers may deprioritize near-viewport prefetch. */
+  priority?: number;
 }
 
 export interface PdfGeometryClientOptions extends Omit<PdfGeometryTaskOptions, "signal"> {
@@ -36,9 +38,11 @@ interface GeometryPage {
   bytes: number;
   ready: boolean;
   available: boolean;
+  failed: boolean;
   users: number;
   controller: AbortController;
   promise: Promise<void>;
+  mapping: Promise<void>;
 }
 
 const defaultWorkerFactory = (): PdfGeometryWorker =>
@@ -56,6 +60,52 @@ export const createPdfGeometryClient = (options: PdfGeometryClientOptions = {}) 
   let nextId = 0;
   let disposed = false;
   let evictions = 0;
+  let activePreparations = 0;
+  const preparationQueue: Array<{
+    start: () => void;
+    reject: (error: unknown) => void;
+    signal: AbortSignal;
+    priority: number;
+  }> = [];
+  const pumpPreparations = () => {
+    preparationQueue.sort((left, right) => left.priority - right.priority);
+    while (!disposed && activePreparations < 2 && preparationQueue.length) {
+      const job = preparationQueue.shift()!;
+      if (job.signal.aborted) {
+        job.reject(pdfGeometryAbortError());
+        continue;
+      }
+      activePreparations += 1;
+      job.start();
+    }
+  };
+  const prepare = (run: () => Promise<void>, signal: AbortSignal, priority: number) =>
+    new Promise<void>((resolve, reject) => {
+      const abort = () => {
+        const index = preparationQueue.indexOf(job);
+        if (index >= 0) {
+          preparationQueue.splice(index, 1);
+          reject(pdfGeometryAbortError());
+        }
+      };
+      const job = {
+        signal,
+        priority,
+        reject,
+        start: () => {
+          signal.removeEventListener("abort", abort);
+          void run()
+            .then(resolve, reject)
+            .finally(() => {
+              activePreparations -= 1;
+              pumpPreparations();
+            });
+        },
+      };
+      signal.addEventListener("abort", abort, { once: true });
+      preparationQueue.push(job);
+      pumpPreparations();
+    });
   const onMessage = ({ data }: MessageEvent<PdfGeometryReply>) => {
     const task = pending.get(data.id);
     if (!task) return;
@@ -66,7 +116,10 @@ export const createPdfGeometryClient = (options: PdfGeometryClientOptions = {}) 
   const onError = (event: ErrorEvent) => {
     for (const task of pending.values()) task.reject(new Error(event.message || "PDF geometry worker failed"));
     pending.clear();
-    for (const entry of pages.values()) entry.controller.abort();
+    for (const entry of pages.values()) {
+      entry.failed = true;
+      entry.controller.abort();
+    }
     pages.clear();
     worker?.terminate();
     worker = null;
@@ -154,35 +207,41 @@ export const createPdfGeometryClient = (options: PdfGeometryClientOptions = {}) 
         bytes: 0,
         ready: false,
         available: false,
+        failed: false,
         users: 0,
         controller,
         promise: Promise.resolve(),
+        mapping: Promise.resolve(),
       };
       entry = created;
       pages.set(request.page, created);
-      created.promise = (async () => {
-        const operators = await request.getOperatorList();
-        checkPdfGeometrySignal(controller.signal);
-        const runs = await runPdfGeometrySteps(
-          extractPdfGeometryRuns(
-            operators,
-            new Set(request.showTextOperatorCodes),
-            request.setFontOperatorCode,
-            maxBytes,
-          ),
-          { ...options, signal: controller.signal },
-        );
-        if (!runs) return;
-        const reply = await call(
-          { type: "prepare", id: ++nextId, pageId: created.id, runs },
-          controller.signal,
-          runs.map((run) => run.advances.buffer as ArrayBuffer),
-        );
-        if (reply.type === "prepared") {
-          created.available = reply.available;
-          created.bytes = reply.bytes;
-        }
-      })().finally(() => {
+      created.promise = prepare(
+        async () => {
+          const operators = await wait(request.getOperatorList(), controller.signal);
+          checkPdfGeometrySignal(controller.signal);
+          const runs = await runPdfGeometrySteps(
+            extractPdfGeometryRuns(
+              operators,
+              new Set(request.showTextOperatorCodes),
+              request.setFontOperatorCode,
+              maxBytes,
+            ),
+            { ...options, signal: controller.signal },
+          );
+          if (!runs) return;
+          const reply = await call(
+            { type: "prepare", id: ++nextId, pageId: created.id, runs, priority: request.priority },
+            controller.signal,
+            runs.map((run) => run.advances.buffer as ArrayBuffer),
+          );
+          if (reply.type === "prepared") {
+            created.available = reply.available;
+            created.bytes = reply.bytes;
+          }
+        },
+        controller.signal,
+        request.priority ?? 0,
+      ).finally(() => {
         created.ready = true;
       });
       // The request awaits this below; attach an immediate rejection observer for
@@ -200,33 +259,52 @@ export const createPdfGeometryClient = (options: PdfGeometryClientOptions = {}) 
       await wait(entry.promise, signal);
       checkPdfGeometrySignal(signal);
       if (pages.get(request.page) !== entry) throw pdfGeometryAbortError();
-      const missing = indexes.filter((index) => !entry.maps.has(index));
-      if (entry.available && missing.length) {
-        const reply = await call(
-          {
-            type: "maps",
-            id: ++nextId,
-            pageId: entry.id,
-            items: missing.map((index) => compactPdfGeometryItem(request.items[index], index)),
-          },
-          signal,
-        );
-        checkPdfGeometrySignal(signal);
-        if (pages.get(request.page) !== entry) throw pdfGeometryAbortError();
-        if (reply.type === "maps")
-          for (const { index, map } of reply.maps) {
-            if (entry.maps.has(index)) continue;
-            entry.maps.set(index, map);
-            entry.bytes += 48 + (map ? map.starts.byteLength + map.ends.byteLength : 0);
+      const pageEntry = entry;
+      // Serialize overlapping requests per page. Later requests reuse the maps
+      // that just completed, while canceled generations never publish results.
+      const mapping = pageEntry.mapping
+        .catch(() => undefined)
+        .then(async () => {
+          checkPdfGeometrySignal(signal);
+          const missing = indexes.filter((index) => !pageEntry.maps.has(index));
+          if (!pageEntry.available) return;
+          for (let offset = 0; offset < missing.length; offset += 128) {
+            const reply = await call(
+              {
+                type: "maps",
+                id: ++nextId,
+                pageId: pageEntry.id,
+                items: missing
+                  .slice(offset, offset + 128)
+                  .map((index) => compactPdfGeometryItem(request.items[index], index)),
+                priority: request.priority,
+              },
+              signal,
+            );
+            checkPdfGeometrySignal(signal);
+            if (pages.get(request.page) !== pageEntry) throw pdfGeometryAbortError();
+            if (reply.type === "maps")
+              for (const { index, map } of reply.maps) {
+                if (pageEntry.maps.has(index)) continue;
+                pageEntry.maps.set(index, map);
+                pageEntry.bytes += 48 + (map ? map.starts.byteLength + map.ends.byteLength : 0);
+              }
           }
-      }
+        });
+      pageEntry.mapping = mapping.catch(() => undefined);
+      await wait(mapping, signal);
       const result = maps();
       trim();
       return result;
     } catch (error) {
-      if (error instanceof Error && error.name === "AbortError") throw error;
+      if (
+        error instanceof Error &&
+        error.name === "AbortError" &&
+        (!entry.failed || request.signal?.aborted || disposed)
+      )
+        throw error;
       // Preserve exact DOM Range rendering when mapping/worker extraction fails.
-      remove(request.page);
+      if (pages.get(request.page) === entry) remove(request.page);
       return Array.from({ length: request.items.length }, () => null);
     } finally {
       entry.users -= 1;
@@ -255,6 +333,8 @@ export const createPdfGeometryClient = (options: PdfGeometryClientOptions = {}) 
         pages: pages.size,
         bytes: [...pages.values()].reduce((total, entry) => total + entry.bytes, 0),
         pendingJobs: pending.size,
+        queuedPreparations: preparationQueue.length,
+        activePreparations,
         workerCreated: Boolean(worker),
         evictions,
       };

@@ -1,0 +1,102 @@
+{
+  "kind": "Preserved synthetic geometry workload; algorithm timing is not browser input latency",
+  "baselineRef": "a5b73ff544ecde26be21797811775592e906ffe8",
+  "nodeVersion": "v26.7.0",
+  "platform": "darwin/arm64",
+  "machine": {
+    "cpu": "Apple M5 Pro",
+    "logicalCpus": 18,
+    "memoryBytes": 25769803776
+  },
+  "executedAt": "2026-10-20T08:38:38.031Z",
+  "cases": [
+    {
+      "count": 500,
+      "charactersPerItem": 30,
+      "totalCharacters": 15000,
+      "baseline": {
+        "durationsMs": [
+          59.32,
+          58.08,
+          59.38,
+          61.86,
+          59.85
+        ],
+        "medianMs": 59.38
+      },
+      "indexed": {
+        "durationsMs": [
+          4.93,
+          3.52,
+          3.77,
+          3.44,
+          3.39
+        ],
+        "medianMs": 3.52
+      }
+    },
+    {
+      "count": 1000,
+      "charactersPerItem": 30,
+      "totalCharacters": 30000,
+      "baseline": {
+        "durationsMs": [
+          219.3,
+          220.82,
+          224.86,
+          223.46,
+          223.01
+        ],
+        "medianMs": 223.01
+      },
+      "indexed": {
+        "durationsMs": [
+          6.59,
+          6.61,
+          6.71,
+          6.29,
+          6.1
+        ],
+        "medianMs": 6.59
+      }
+    },
+    {
+      "count": 2000,
+      "charactersPerItem": 30,
+      "totalCharacters": 60000,
+      "baseline": {
+        "durationsMs": [
+          850.61,
+          850.12,
+          842.44,
+          850.71,
+          837.42
+        ],
+        "medianMs": 850.12
+      },
+      "indexed": {
+        "durationsMs": [
+          13.22,
+          13.41,
+          12.93,
+          13,
+          12.65
+        ],
+        "medianMs": 13
+      }
+    }
+  ],
+  "sliced": {
+    "durationMs": 24.92,
+    "heartbeats": 3,
+    "mappedItems": 2000,
+    "retainedPreparedBytes": 1883660,
+    "longestSliceMs": 4.01
+  },
+  "checks": {
+    "denseWithin1500ms": true,
+    "fourfoldInputGrowthBelow8x": true,
+    "heartbeatProgress": true,
+    "noGeometrySliceAbove50ms": true
+  }
+}
