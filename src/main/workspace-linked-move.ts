@@ -100,6 +100,7 @@ export const runLinkedWorkspaceMove = async (
       afterPaths,
       sourceBefore: beforePaths[index],
       sourceAfter: afterPaths[index],
+      workspaceRoot: root.split(path.sep).join("/"),
     });
     updatedLinkCount += count;
     if (content !== previousContent)
@@ -133,7 +134,12 @@ export const runLinkedWorkspaceMove = async (
         };
       }),
     );
-    return { output: roots[0].destination, linkUpdates, updatedLinkCount, linkMove: { beforePaths, afterPaths } };
+    return {
+      output: roots[0].destination,
+      linkUpdates,
+      updatedLinkCount,
+      linkMove: { beforePaths, afterPaths, workspaceRoot: root.split(path.sep).join("/") },
+    };
   } catch (error) {
     const failures: unknown[] = [];
     for (const change of written.reverse()) {

@@ -1,12 +1,13 @@
 import { useAtomValue } from "jotai";
-import { workspaceTransitionAtom } from "@renderer/store/workspaceTransitionStore";
+import { pdfLinkEditGateAtom, workspaceTransitionAtom } from "@renderer/store/workspaceTransitionStore";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@renderer/shared/ui/dialog";
 import { Button } from "@renderer/shared/ui/button";
 
 export const WorkspaceTransitionStatus = () => {
   const transition = useAtomValue(workspaceTransitionAtom);
+  const pdfEditGate = useAtomValue(pdfLinkEditGateAtom);
   return (
-    <Dialog open={Boolean(transition && !transition.background)}>
+    <Dialog open={Boolean(transition && (!transition.background || pdfEditGate))}>
       <DialogContent
         className="max-w-sm [&>button]:hidden"
         onEscapeKeyDown={(event) => {

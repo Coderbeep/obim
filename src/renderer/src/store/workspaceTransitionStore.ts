@@ -8,6 +8,36 @@ export type WorkspaceTransition = {
   phase: "preparing" | "committing";
   cancel: () => void;
 };
+export const pdfLinkEditGateAtom = atom(false);
+let pdfLinkEditGate = false;
+const editorCompositions = new Set<string>();
+const compositionWaiters = new Set<() => void>();
+export const setEditorComposing = (owner: string, composing: boolean) => {
+  if (composing) editorCompositions.add(owner);
+  else editorCompositions.delete(owner);
+  if (!editorCompositions.size) {
+    for (const resolve of compositionWaiters) resolve();
+    compositionWaiters.clear();
+  }
+};
+export const waitForEditorCompositions = async (cancellation?: Promise<void>) => {
+  while (editorCompositions.size) {
+    let wake!: () => void;
+    const waiting = new Promise<"finished">((resolve) => {
+      wake = () => resolve("finished");
+      compositionWaiters.add(wake);
+    });
+    try {
+      const result = await (cancellation
+        ? Promise.race([waiting, cancellation.then(() => "cancelled" as const)])
+        : waiting);
+      if (result === "cancelled") return;
+    } finally {
+      compositionWaiters.delete(wake);
+    }
+  }
+};
+
 export const workspaceTransitionAtom = atom<WorkspaceTransition | null>(null);
 export const WORKSPACE_TRANSITION_MESSAGE = "Wait for the workspace operation to finish, then try again.";
 
@@ -20,11 +50,13 @@ const pendingActivity = new Set<Promise<unknown>>();
 export interface WorkspaceTransitionLease {
   readonly cancelled: boolean;
   readonly cancellation: Promise<void>;
+  gateEdits(): boolean;
   commit(): boolean;
   release(): void;
 }
 
-export const isWorkspaceTransitionActive = () => activeTransition !== null && backgroundCompletion === null;
+export const isWorkspaceTransitionActive = () =>
+  pdfLinkEditGate || (activeTransition !== null && backgroundCompletion === null);
 
 /** Saves and disk-change reconciliation resume after link repair has updated buffer paths and versions. */
 export const waitForBackgroundWorkspaceOperation = async () => {
@@ -68,6 +100,12 @@ export const beginWorkspaceTransition = (
     get cancelled() {
       return cancelled;
     },
+    gateEdits() {
+      if (cancelled || activeTransition !== lease || editorCompositions.size) return false;
+      pdfLinkEditGate = true;
+      store.set(pdfLinkEditGateAtom, true);
+      return true;
+    },
     commit() {
       if (cancelled || activeTransition !== lease) return false;
       committed = true;
@@ -77,6 +115,8 @@ export const beginWorkspaceTransition = (
     release() {
       if (activeTransition !== lease) return;
       activeTransition = null;
+      pdfLinkEditGate = false;
+      store.set(pdfLinkEditGateAtom, false);
       backgroundCompletion = null;
       transitionCompletion = null;
       completeTransition();

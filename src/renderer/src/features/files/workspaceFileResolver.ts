@@ -1,3 +1,4 @@
+import { isPdfWorkspaceDestination, resolvePdfWorkspaceDestination } from "@shared/pdf-workspace-destination";
 import { findItemNode } from "./fileTreeUtils";
 import {
   createFileHistoryWorkspaceItem,
@@ -92,7 +93,7 @@ function buildLinkIndex(fileTree: FileItem[]) {
     matches.push(file);
     markdownByStem.set(stem, matches);
   });
-  return { byPath, markdownByRelativePath, markdownByStem };
+  return { byPath, markdownByRelativePath, markdownByStem, files, paths: files.map((file) => file.relativePath) };
 }
 
 function linkIndex(fileTree: FileItem[]) {
@@ -209,6 +210,19 @@ export const resolveWikiNoteWorkspacePath = (target: string, fileTree: FileItem[
   return result.status === "resolved" ? result.path : null;
 };
 
+/** Adapter preserves one complete destination (including scope) for shared PDF resolution. */
+export const resolvePdfWorkspaceLink = (destination: string, fileTree: FileItem[], sourceFilePath?: string) => {
+  const index = linkIndex(fileTree);
+  const source = sourceFilePath ? index.byPath.get(sourceFilePath)?.file : undefined;
+  const sample = source ?? index.files[0];
+  const workspaceRoot = sample?.path.slice(0, -(sample.relativePath.length + 1));
+  return resolvePdfWorkspaceDestination(destination, {
+    paths: index.paths,
+    sourcePath: source?.relativePath,
+    workspaceRoot,
+  });
+};
+
 export const resolveWorkspaceLinkStatus = (
   target: string,
   syntax: "markdown" | "wiki",
@@ -217,6 +231,12 @@ export const resolveWorkspaceLinkStatus = (
 ): WorkspaceLinkStatus => {
   if (syntax === "wiki") return resolveWikiNoteWorkspaceTarget(target, fileTree);
   if (target.startsWith("#")) return { status: "resolved" };
+  if (isPdfWorkspaceDestination(target)) {
+    const result = resolvePdfWorkspaceLink(target, fileTree, sourceFilePath);
+    return result.status === "ambiguous"
+      ? { status: "ambiguous", matches: result.candidates.length, target }
+      : { status: result.status === "resolved" ? "resolved" : "missing" };
+  }
   return { status: resolveLinkedWorkspaceItem(target, fileTree, sourceFilePath) ? "resolved" : "missing" };
 };
 
@@ -253,6 +273,12 @@ export const resolveLinkedWorkspaceItem = (
   sourceFilePath?: string,
   allowFragment = true,
 ) => {
+  if (isPdfWorkspaceDestination(path) && (allowFragment || !path.includes("#"))) {
+    const resolved = resolvePdfWorkspaceLink(path, fileTree, sourceFilePath);
+    if (resolved.status !== "resolved") return null;
+    const match = linkIndex(fileTree).byPath.get(resolved.path);
+    return match ? createFileWorkspaceItem(match.file) : null;
+  }
   const index = linkIndex(fileTree);
   const source = sourceFilePath ? index.byPath.get(sourceFilePath)?.file : null;
   // Match literal filenames first; retain support for previously encoded links.

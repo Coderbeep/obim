@@ -24,7 +24,11 @@ import {
 import { workspaceTabsByIdAtom } from "../src/renderer/src/store/editorTabStore";
 import { WorkspaceTransitionStatus } from "../src/renderer/src/app/WorkspaceTransitionStatus";
 import { useObimEditor } from "../src/renderer/src/features/editor/useObimEditor";
-import { workspaceTransitionAtom } from "../src/renderer/src/store/workspaceTransitionStore";
+import {
+  pdfLinkEditGateAtom,
+  setEditorComposing,
+  workspaceTransitionAtom,
+} from "../src/renderer/src/store/workspaceTransitionStore";
 import { fileBuffersByPathAtom } from "../src/renderer/src/store/fileBufferStore";
 import {
   fileAccessesAtom,
@@ -1202,5 +1206,90 @@ describe("file action state boundaries", () => {
     expect(store.get(openWorkspaceItemsByKeyAtom)).toBe(itemsBefore);
     expect(store.get(fileBuffersByPathAtom)).toBe(buffersBefore);
     expect(store.get(recentFilesAtom)).toEqual([]);
+  });
+});
+
+describe("PDF move source snapshot gate", () => {
+  it("waits for composition, gates the final snapshot, and releases after path reconciliation", async () => {
+    const pdf = { ...note("/notes/Old.pdf"), mimeType: "application/pdf" };
+    const source = note("/notes/source.md");
+    const initial = "[PDF](/Old.pdf#page=1&selection=0,0,0,4&obim-scope=workspace)";
+    const store = createStore();
+    store.set(fileTreeAtom, [pdf, source]);
+    store.set(fileBuffersByPathAtom, {
+      [source.path]: { savedText: initial, editorText: `${initial} composing`, version: fileVersion },
+    });
+    let finish!: (value: unknown) => void;
+    commandMocks.renameFile.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const { result } = renderActions(() => useFileRename(), store);
+    setEditorComposing("test-composition", true);
+    let operation!: ReturnType<typeof result.current.saveRename>;
+    act(() => {
+      operation = result.current.saveRename(pdf.path, "New");
+    });
+    expect(commandMocks.renameFile).not.toHaveBeenCalled();
+    expect(store.get(pdfLinkEditGateAtom)).toBe(false);
+    store.set(fileBuffersByPathAtom, (buffers) => ({
+      ...buffers,
+      [source.path]: { ...buffers[source.path], editorText: `${initial} composed` },
+    }));
+    setEditorComposing("test-composition", false);
+    await act(async () => {
+      await vi.waitFor(() => expect(commandMocks.renameFile).toHaveBeenCalledOnce());
+    });
+    expect(store.get(pdfLinkEditGateAtom)).toBe(true);
+    expect(commandMocks.saveFile.mock.calls[0][1]).toBe(`${initial} composed`);
+    store.set(fileBuffersByPathAtom, (buffers) => ({
+      ...buffers,
+      [source.path]: { ...buffers[source.path], editorText: "unsafe late replacement" },
+    }));
+    expect(store.get(fileBuffersByPathAtom)[source.path].editorText).toBe(`${initial} composed`);
+    finish({
+      success: true,
+      output: "/notes/New.pdf",
+      linkMove: {
+        beforePaths: ["Old.pdf", "source.md"],
+        afterPaths: ["New.pdf", "source.md"],
+        workspaceRoot: "/notes",
+      },
+    });
+    expect((await act(() => operation)).success).toBe(true);
+    expect(store.get(pdfLinkEditGateAtom)).toBe(false);
+    expect(store.get(fileBuffersByPathAtom)[source.path].editorText).toBe(
+      initial.replace("Old.pdf", "New.pdf") + " composed",
+    );
+    store.set(fileBuffersByPathAtom, (buffers) => ({
+      ...buffers,
+      [source.path]: { ...buffers[source.path], editorText: "typing resumed" },
+    }));
+    expect(store.get(fileBuffersByPathAtom)[source.path].editorText).toBe("typing resumed");
+  });
+  it("cancels a composition wait without moving files or leaving an edit gate", async () => {
+    const pdf = { ...note("/notes/Old.pdf"), mimeType: "application/pdf" };
+    const store = createStore();
+    store.set(fileTreeAtom, [pdf]);
+    const { result } = renderActions(() => useFileRename(), store);
+    setEditorComposing("cancel-composition", true);
+    let operation!: ReturnType<typeof result.current.saveRename>;
+    act(() => {
+      operation = result.current.saveRename(pdf.path, "New");
+    });
+    act(() => store.get(workspaceTransitionAtom)?.cancel());
+    expect((await act(() => operation)).success).toBe(false);
+    expect(commandMocks.renameFile).not.toHaveBeenCalled();
+    expect(store.get(pdfLinkEditGateAtom)).toBe(false);
+    setEditorComposing("cancel-composition", false);
+  });
+  it("keeps unrelated asset renames in a PDF workspace editable", async () => {
+    const pdf = { ...note("/notes/Old.pdf"), mimeType: "application/pdf" };
+    const image = { ...note("/notes/image.png"), mimeType: "image/png" };
+    const store = createStore();
+    store.set(fileTreeAtom, [pdf, image]);
+    commandMocks.renameFile.mockImplementation(async () => {
+      expect(store.get(pdfLinkEditGateAtom)).toBe(false);
+      return { success: true, output: "/notes/Renamed.png" };
+    });
+    const { result } = renderActions(() => useFileRename(), store);
+    expect((await act(() => result.current.saveRename(image.path, "Renamed"))).success).toBe(true);
   });
 });

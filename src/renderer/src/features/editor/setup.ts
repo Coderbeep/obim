@@ -10,9 +10,9 @@ import {
   Prec,
   type Extension,
 } from "@renderer/features/editor/codemirror-state";
-import { EditorView, keymap } from "@renderer/features/editor/codemirror-view";
+import { EditorView, ViewPlugin, keymap } from "@renderer/features/editor/codemirror-view";
 import { isShortcut } from "@renderer/shared/keyboardShortcuts";
-import { isWorkspaceTransitionActive } from "@renderer/store/workspaceTransitionStore";
+import { setEditorComposing, isWorkspaceTransitionActive } from "@renderer/store/workspaceTransitionStore";
 import { createEditorFindPanel, toggleEditorFindPanel } from "./editorFindPanel";
 
 import type { Notification } from "@renderer/features/notifications/notifications";
@@ -157,8 +157,24 @@ export function createEditorExtensions({
   onFilesCreated?(): void;
   imageActions?: ImageActions;
 }) {
+  const compositionTracking = ViewPlugin.fromClass(
+    class {
+      constructor(readonly view: EditorView) {
+        view.dom.addEventListener("compositionstart", this.start);
+        view.dom.addEventListener("compositionend", this.end);
+      }
+      private readonly start = () => setEditorComposing(owner, true);
+      private readonly end = () => setEditorComposing(owner, false);
+      destroy() {
+        this.view.dom.removeEventListener("compositionstart", this.start);
+        this.view.dom.removeEventListener("compositionend", this.end);
+        this.end();
+      }
+    },
+  );
   if (!isMarkdown) {
     return [
+      compositionTracking,
       ...coreEditorExtensions,
       tabNormalization,
       basicLight,
@@ -182,6 +198,7 @@ export function createEditorExtensions({
   const lists = createListsExtension(() => image.controller.isOpen() || link.controller.isOpen());
 
   return [
+    compositionTracking,
     ...coreEditorExtensions,
     ...composeEditorExtensions({
       isMarkdown,

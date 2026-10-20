@@ -11,7 +11,7 @@ export interface NoteLinkUpdate {
   content: string;
   version: WorkspaceFileVersion;
 }
-export type NoteLinkMovePaths = { beforePaths: string[]; afterPaths: string[] };
+export type NoteLinkMovePaths = { beforePaths: string[]; afterPaths: string[]; workspaceRoot?: string };
 export type MovedFileResult = FileOperationResult<{ output: string }> & {
   linkUpdates?: NoteLinkUpdate[];
   linkMove?: NoteLinkMovePaths;

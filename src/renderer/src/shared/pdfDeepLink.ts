@@ -1,9 +1,5 @@
-import {
-  parsePdfReferenceColor,
-  parsePdfTextSelection,
-  type PdfReferenceColor,
-  type PdfTextSelection,
-} from "./pdfReference";
+import { parsePdfDestination } from "@shared/pdf-reference";
+import type { PdfReferenceColor, PdfTextSelection } from "@shared/pdf-reference";
 
 export const PDF_DEEP_LINK_EVENT = "obim:pdf-deep-link";
 
@@ -16,26 +12,10 @@ export interface PdfDeepLink {
   selection?: PdfTextSelection;
   color?: PdfReferenceColor;
   invalidSelection?: boolean;
+  workspaceScoped?: boolean;
 }
 
-export const parsePdfDeepLink = (value: string): PdfDeepLink | null => {
-  const hashIndex = value.lastIndexOf("#");
-  if (hashIndex < 0) return null;
-  const path = value.slice(0, hashIndex);
-  const params = new URLSearchParams(value.slice(hashIndex + 1));
-  const pageValue = params.get("page");
-  const page = pageValue && /^\d+$/.test(pageValue) ? Number(pageValue) : NaN;
-  if (!path || !Number.isSafeInteger(page) || page < 1) return null;
-  const selectionValue = params.get("selection");
-  const selection = parsePdfTextSelection(selectionValue);
-  return {
-    path,
-    page,
-    ...(selection ? { selection } : {}),
-    color: parsePdfReferenceColor(params.get("color")),
-    ...(selectionValue !== null && !selection ? { invalidSelection: true } : {}),
-  };
-};
+export const parsePdfDeepLink = (value: string): PdfDeepLink | null => parsePdfDestination(value);
 
 export interface PdfNavigationRequest extends PdfDeepLink {
   requestId: number;

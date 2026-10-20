@@ -94,10 +94,10 @@ describe("PDF selection references", () => {
       { itemIndex: 1, start: 0, end: 7 },
     ]);
     expect(pdfReferenceMarkdown("Papers/My W12.pdf", 4, reference!)).toBe(
-      "[My W12, p. 4](Papers/My%20W12.pdf#page=4&selection=0,4,1,7)",
+      "[My W12, p. 4](/Papers/My%20W12.pdf#page=4&selection=0,4,1,7&obim-scope=workspace)",
     );
     expect(getMarkdownSidebarInfo(pdfReferenceMarkdown("Papers/My W12.pdf", 4, reference!)).links[0]?.destination).toBe(
-      "Papers/My%20W12.pdf#page=4&selection=0,4,1,7",
+      "/Papers/My%20W12.pdf#page=4&selection=0,4,1,7&obim-scope=workspace",
     );
     expect(pdfReferenceMarkdown("Papers/Trial (revised).pdf", 4, reference!)).toContain(
       "Papers/Trial%20%28revised%29.pdf#page=4&selection=0,4,1,7",
