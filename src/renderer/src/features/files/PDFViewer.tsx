@@ -2203,8 +2203,21 @@ export const PDFViewer = ({
 
   const moveSearchResult = (direction: 1 | -1) => {
     if (!searchResults.length) return;
+    cancelManualNavigation();
     const nextIndex = (activeResultIndex + direction + searchResults.length) % searchResults.length;
-    setActiveResultKey(searchResults[nextIndex].key);
+    const result = searchResults[nextIndex];
+    if (result.key === activeResultKey) {
+      // A sole occurrence still needs to be revealed after the reader scrolls
+      // away; setting the same state key would never run the reveal effect.
+      scrollToPage(result.pageNumber);
+      pendingFragmentRef.current = {
+        owner: sourceRevision,
+        page: result.pageNumber,
+        resultKey: result.key,
+        ranges: result.itemRanges,
+      };
+      revealPendingFragment();
+    } else setActiveResultKey(result.key);
   };
 
   const openSearch = useCallback(() => {
