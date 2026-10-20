@@ -65,9 +65,12 @@ export const renderPdfHighlightRects = async (
       if (!textDiv) continue;
       const item = textItems[highlight.itemIndex];
       const transform = item?.transform;
+      const pageRotation = Number(textDiv.closest<HTMLElement>(".textLayer")?.dataset.mainRotation ?? 0);
       const horizontal =
-        item?.dir !== "rtl" &&
-        (!transform || (Math.abs(transform[1] ?? 0) < 0.001 && Math.abs(transform[2] ?? 0) < 0.001));
+        pageRotation % 360 === 0 &&
+        (item?.dir === undefined || item.dir === "ltr") &&
+        (!transform ||
+          ((transform[0] ?? 0) > 0 && Math.abs(transform[1] ?? 0) < 0.001 && Math.abs(transform[2] ?? 0) < 0.001));
       const map = maps[highlight.itemIndex];
       if (map && horizontal) {
         const geometry = pdfTextItemMatchGeometry(map, highlight.start, highlight.end);

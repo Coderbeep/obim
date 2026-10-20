@@ -164,4 +164,79 @@ describe("bounded PDF highlight publication", () => {
     expect(rectangles).toHaveLength(200);
     expect(rectangles.every((rect) => rect.style.top === "10px" && rect.style.left === "20px")).toBe(true);
   });
+
+  it.each([90, 180, 270])("uses exact Range rectangles for a page rotated %i degrees", async (rotation) => {
+    const { host, span } = fixture();
+    const layer = document.createElement("div");
+    layer.className = "textLayer";
+    layer.dataset.mainRotation = String(rotation);
+    span.replaceWith(layer);
+    layer.append(span);
+    const expected =
+      rotation === 180
+        ? { left: 50, top: 20, right: 80, bottom: 30, width: 30, height: 10 }
+        : {
+            left: 10,
+            top: rotation === 90 ? 20 : 60,
+            right: 20,
+            bottom: rotation === 90 ? 50 : 90,
+            width: 10,
+            height: 30,
+          };
+    Object.defineProperty(span, "getBoundingClientRect", {
+      value: () =>
+        rotation === 180
+          ? { left: 10, top: 20, right: 80, bottom: 30, width: 70, height: 10 }
+          : { left: 10, top: 20, right: 20, bottom: 90, width: 10, height: 70 },
+    });
+    const rectangles = vi
+      .spyOn(Range.prototype, "getClientRects")
+      .mockReturnValue([expected] as unknown as DOMRectList);
+    const map = {
+      starts: Float64Array.from([0, 1, 2, 3, 4, 5, 6]),
+      ends: Float64Array.from([1, 2, 3, 4, 5, 6, 7]),
+      itemStart: 0,
+      itemEnd: 7,
+    };
+    await renderPdfHighlightRects(
+      [span],
+      [{ str: "Example", dir: "ltr", transform: [10, 0, 0, 10, 0, 0] }],
+      [map],
+      [{ itemIndex: 0, start: 0, end: 3, active: true, resultKey: "rotated" }],
+      host,
+    );
+    expect(rectangles).toHaveBeenCalled();
+    const rect = host.querySelector<HTMLElement>(".pdf-search-highlight")!;
+    expect([rect.style.left, rect.style.top, rect.style.width, rect.style.height]).toEqual([
+      `${expected.left}px`,
+      `${expected.top}px`,
+      `${expected.width}px`,
+      `${expected.height}px`,
+    ]);
+  });
+
+  it("uses exact Range rectangles for reversed horizontal text advances", async () => {
+    const { host, span } = fixture();
+    Object.defineProperty(span, "getBoundingClientRect", {
+      value: () => ({ left: 10, top: 20, right: 80, bottom: 30, width: 70, height: 10 }),
+    });
+    const rectangles = vi
+      .spyOn(Range.prototype, "getClientRects")
+      .mockReturnValue([{ left: 50, top: 20, right: 80, bottom: 30, width: 30, height: 10 }] as unknown as DOMRectList);
+    const map = {
+      starts: Float64Array.from([0, 1, 2, 3, 4, 5, 6]),
+      ends: Float64Array.from([1, 2, 3, 4, 5, 6, 7]),
+      itemStart: 0,
+      itemEnd: 7,
+    };
+    await renderPdfHighlightRects(
+      [span],
+      [{ str: "Example", dir: "ltr", transform: [-10, 0, 0, -10, 0, 0] }],
+      [map],
+      [{ itemIndex: 0, start: 0, end: 3, active: true, resultKey: "reversed" }],
+      host,
+    );
+    expect(rectangles).toHaveBeenCalled();
+    expect(host.querySelector<HTMLElement>(".pdf-search-highlight")!.style.left).toBe("50px");
+  });
 });
