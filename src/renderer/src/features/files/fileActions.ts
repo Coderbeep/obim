@@ -1,3 +1,7 @@
+import { pdfLinkTargetRequestAtom, type PdfLinkTargetRequest } from "@renderer/store/pdfLinkTargetStore";
+import { waitForEditorCompositions } from "@renderer/store/workspaceTransitionStore";
+import { hasPdfWorkspaceScope, isPdfWorkspaceDestination } from "@shared/pdf-workspace-destination";
+import { resolvePdfWorkspaceLink } from "./workspaceFileResolver";
 import { getWorkspaceTabBufferPaths } from "@renderer/store/workspaceBufferOwnership";
 import {
   beginWorkspaceTransition,
@@ -115,6 +119,7 @@ interface OpenLinkedFileRequest {
   openResource: (item: WorkspaceItem) => Promise<boolean>;
   notify: (notification: Notification) => void;
   requestHeading?: (filePath: string, fragment: string) => void;
+  choosePdfTarget?: (request: Pick<PdfLinkTargetRequest, "destination" | "sourcePath" | "candidates">) => void;
 }
 
 interface UseFileRenameResult {
@@ -206,10 +211,22 @@ const withSavedLinkBuffers = async <T>(
   failed: (error: string) => T,
   background = false,
   optimistic?: { prepare: () => void; diskPath: (path: string) => string },
+  pdfSensitive = true,
 ): Promise<T> => {
-  const lease = beginWorkspaceTransition(store, "Updating note links…", background);
+  const hasPdf = (items: readonly FileItem[]): boolean =>
+    items.some((item) => (item.isDirectory ? hasPdf(item.children ?? []) : isPdfFile(item.mimeType, item.path)));
+  const protectPdfLinks = pdfSensitive && hasPdf(store.get(fileTreeAtom));
+  const lease = beginWorkspaceTransition(store, "Updating note links…", background || protectPdfLinks);
   if (!lease) return failed(WORKSPACE_TRANSITION_MESSAGE);
   try {
+    if (protectPdfLinks) {
+      // Let IME composition finish while editing remains enabled; gate before the final save snapshot.
+      do {
+        await waitForEditorCompositions(lease.cancellation);
+        if (lease.cancelled) return failed("Operation cancelled.");
+        await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+      } while (!lease.gateEdits());
+    }
     optimistic?.prepare();
     await Promise.race([waitForWorkspaceActivity(), lease.cancellation]);
     if (lease.cancelled) return failed("Operation cancelled.");
@@ -217,7 +234,7 @@ const withSavedLinkBuffers = async <T>(
       store,
       () => true,
       (path, content, version) => saveFile(optimistic?.diskPath(path) ?? path, content, version, lease),
-      background,
+      background && !protectPdfLinks,
     );
     if (!saved.success) return failed(saved.error);
     if (!lease.commit()) return failed("Operation cancelled.");
@@ -373,15 +390,40 @@ export const openLinkedFile = async ({
   openResource,
   notify,
   requestHeading,
+  choosePdfTarget,
 }: OpenLinkedFileRequest): Promise<boolean> => {
-  const exactItem = resolveLinkedWorkspaceItem(path, fileTree, sourceFilePath, false);
+  const exactItem = hasPdfWorkspaceScope(path)
+    ? null
+    : resolveLinkedWorkspaceItem(path, fileTree, sourceFilePath, false);
   const deepLink = exactItem ? null : parsePdfDeepLink(path);
   const hash = deepLink || exactItem ? -1 : path.indexOf("#");
   const fragment = hash >= 0 ? path.slice(hash) : null;
   const targetPath = fragment
     ? path.slice(0, hash) || (sourceFilePath ? encodeURI(sourceFilePath).replace(/#/g, "%23") : "")
     : path;
-  const item = exactItem ?? resolveLinkedWorkspaceItem(deepLink?.path ?? targetPath, fileTree, sourceFilePath);
+  if (isPdfWorkspaceDestination(path)) {
+    const resolution = resolvePdfWorkspaceLink(path, fileTree, sourceFilePath);
+    if (resolution.status === "ambiguous") {
+      if (choosePdfTarget)
+        choosePdfTarget({ destination: path, sourcePath: sourceFilePath, candidates: resolution.candidates });
+      else
+        notify({
+          id: crypto.randomUUID(),
+          level: NotificationLevel.WARNING,
+          title: "Ambiguous PDF link",
+          message: `Choose the intended PDF by editing this link to an explicit workspace path: ${resolution.candidates.map((candidate) => `/${candidate}`).join(" or ")}.`,
+          timestamp: Date.now(),
+        });
+      return false;
+    }
+  }
+  const item =
+    exactItem ??
+    resolveLinkedWorkspaceItem(
+      isPdfWorkspaceDestination(path) ? path : deepLink ? path : targetPath,
+      fileTree,
+      sourceFilePath,
+    );
   if (item) {
     if (
       fragment &&
@@ -578,11 +620,12 @@ export const useFileOpen = (): UseFileOpenResult => {
   const openLinkedResource = useCallback(
     (path: string, sourceFilePath?: string) => {
       if (isWorkspaceTransitionActive()) return Promise.resolve(false);
-      const deepLink = resolveLinkedWorkspaceItem(path, store.get(fileTreeAtom), sourceFilePath, false)
-        ? null
-        : parsePdfDeepLink(path);
+      const deepLink =
+        !hasPdfWorkspaceScope(path) && resolveLinkedWorkspaceItem(path, store.get(fileTreeAtom), sourceFilePath, false)
+          ? null
+          : parsePdfDeepLink(path);
       if (deepLink) {
-        const item = resolveLinkedWorkspaceItem(deepLink.path, store.get(fileTreeAtom), sourceFilePath);
+        const item = resolveLinkedWorkspaceItem(path, store.get(fileTreeAtom), sourceFilePath);
         if (item && isFileWorkspaceItem(item) && isPdfFile(item.file.mimeType, item.file.path)) {
           const panes = store.get(workspacePanesAtom);
           const activePaneId = store.get(activePaneIdAtom) || panes[0]?.id;
@@ -622,6 +665,11 @@ export const useFileOpen = (): UseFileOpenResult => {
         fileTree: store.get(fileTreeAtom),
         openResource: openWorkspaceItem,
         notify: (notification) => store.set(addNotificationAtom, notification),
+        choosePdfTarget: (request) =>
+          store.set(pdfLinkTargetRequestAtom, {
+            ...request,
+            open: (destination) => openLinkedResource(destination, sourceFilePath),
+          }),
         requestHeading: (filePath, fragment) =>
           store.set(editorHeadingRequestAtom, {
             filePath,
@@ -813,6 +861,17 @@ export const useFileRename = (options: { withPdfNotes?: boolean } = {}): UseFile
         },
         diskPath,
       },
+      oldItem.isDirectory
+        ? (() => {
+            const visit = (items: readonly FileItem[]): boolean =>
+              items.some((item) =>
+                item.isDirectory
+                  ? visit(item.children ?? [])
+                  : isPdfFile(item.mimeType, item.path) || isMarkdownFile(item.mimeType, item.path),
+              );
+            return visit(oldItem.children ?? []);
+          })()
+        : isPdfFile(oldItem.mimeType, oldItem.path),
     );
     if (optimisticApplied || committed) store.set(pendingFileRenameAtom, false);
     dismissIndicator();
@@ -875,6 +934,9 @@ export const useFileMove = (options: { withPdfNotes?: boolean } = {}): UseFileMo
           return { moved: true, movedPath };
         },
         (error) => ({ moved: false, error }),
+        false,
+        undefined,
+        file.isDirectory || isPdfFile(file.mimeType, file.path) || isMarkdownFile(file.mimeType, file.path),
       );
     },
     [options.withPdfNotes, store],

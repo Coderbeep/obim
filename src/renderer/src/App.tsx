@@ -1,3 +1,4 @@
+import { PdfLinkTargetDialog } from "./features/files/PdfLinkTargetDialog";
 import "./app/MainWorkspaceExperiment.css";
 import "./app/FocusMode.css";
 import { FocusModeChrome } from "./app/FocusModeChrome";
@@ -58,6 +59,7 @@ function App() {
         <WorkspaceSessionCoordinator />
         <NoteFileTypeSync />
         <FileConflictDialog />
+        <PdfLinkTargetDialog />
         <NotePdfExportDialog />
         <SearchWindow />
         <ActionRunner />

@@ -561,3 +561,23 @@ test("scalar property queries do not classify YAML lists as task metadata", asyn
     },
   );
 });
+
+test("PDF discovery aliases preserve separate same-line occurrences and exclude inert source", async () => {
+  const destination = "My%20Paper.pdf#selection=0,0,0,4&page=1";
+  await withWorkspaceIndex(
+    "obim-pdf-aliases-",
+    {
+      "n.md": `---\nexample: "[Template](${destination})"\n---\n\n<!-- [Removed](${destination}) -->\n\n[One](${destination}) [One](${destination})`,
+    },
+    (index) => {
+      for (const alias of ["My Paper.pdf", "My%20Paper.pdf"]) {
+        const references = index.queryPdfReferences(alias);
+        assert.equal(references.length, 2);
+        assert.deepEqual(
+          references.map((reference) => reference.line),
+          [7, 7],
+        );
+      }
+    },
+  );
+});

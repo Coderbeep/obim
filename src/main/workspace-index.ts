@@ -10,7 +10,7 @@ import path from "node:path";
 import type { DatabaseSync as NativeDatabase } from "node:sqlite";
 
 import { parseFrontmatter, type FrontmatterValue } from "@shared/frontmatter";
-import { markdownPdfReferenceLinks } from "@shared/pdf-reference-links";
+import { pdfReferenceTargetBasenames, markdownPdfReferenceLinks } from "@shared/pdf-reference-links";
 import { frontmatterFieldType, type FrontmatterFieldType } from "@shared/frontmatter-fields";
 import { MAX_FULL_TEXT_EDITOR_BYTES } from "@shared/large-files";
 import { isMarkdownFile } from "@shared/mime-types";
@@ -33,7 +33,7 @@ import { mapWithConcurrency } from "./async-pool";
 import { readLargeTextPreview } from "./large-file";
 
 const { DatabaseSync } = createRequire(import.meta.url)("node:sqlite") as typeof import("node:sqlite");
-const SCHEMA_VERSION = 9;
+const SCHEMA_VERSION = 10;
 export const WORKSPACE_INDEX_FILE_CONCURRENCY = 16;
 
 // Database records ------------------------------------------------------------
@@ -329,6 +329,7 @@ export class WorkspaceIndex {
         database.exec(`
           DROP TABLE IF EXISTS frontmatter_keys;
           DROP TABLE IF EXISTS frontmatter_values;
+          DROP TABLE IF EXISTS pdf_reference_aliases;
           DROP TABLE IF EXISTS pdf_reference_links;
           DROP TABLE IF EXISTS documents_fts;
           DROP TABLE IF EXISTS workspace_notes;
@@ -389,6 +390,14 @@ export class WorkspaceIndex {
           PRIMARY KEY (document_id, ordinal)
         );
         CREATE INDEX IF NOT EXISTS pdf_reference_target ON pdf_reference_links(target_basename);
+        CREATE TABLE IF NOT EXISTS pdf_reference_aliases (
+          document_id INTEGER NOT NULL,
+          ordinal INTEGER NOT NULL,
+          basename TEXT NOT NULL,
+          PRIMARY KEY (document_id, ordinal, basename),
+          FOREIGN KEY (document_id, ordinal) REFERENCES pdf_reference_links(document_id, ordinal) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS pdf_reference_alias_basename ON pdf_reference_aliases(basename);
         PRAGMA user_version = ${SCHEMA_VERSION};
       `);
       database.exec("COMMIT");
@@ -603,7 +612,7 @@ export class WorkspaceIndex {
       SELECT d.path AS note_path, d.relative_path AS note_relative_path,
              r.destination, r.label, r.line
         FROM pdf_reference_links r JOIN documents d ON d.id = r.document_id
-       WHERE r.target_basename = ?
+       WHERE EXISTS (SELECT 1 FROM pdf_reference_aliases a WHERE a.document_id = r.document_id AND a.ordinal = r.ordinal AND a.basename = ?)
        ORDER BY d.relative_path COLLATE NOCASE, r.line, r.ordinal
     `,
       )
@@ -699,7 +708,10 @@ export class WorkspaceIndex {
     const insertReference = this.database.prepare(
       "INSERT INTO pdf_reference_links(document_id,ordinal,target_basename,destination,label,line) VALUES(?,?,?,?,?,?)",
     );
-    markdownPdfReferenceLinks(source).forEach((reference, ordinal) =>
+    const insertAlias = this.database.prepare(
+      "INSERT INTO pdf_reference_aliases(document_id,ordinal,basename) VALUES(?,?,?)",
+    );
+    markdownPdfReferenceLinks(source).forEach((reference, ordinal) => {
       insertReference.run(
         id,
         ordinal,
@@ -707,8 +719,9 @@ export class WorkspaceIndex {
         reference.destination,
         reference.label,
         reference.line,
-      ),
-    );
+      );
+      for (const alias of pdfReferenceTargetBasenames(reference.destination)) insertAlias.run(id, ordinal, alias);
+    });
   }
 
   // Filesystem synchronization ------------------------------------------------

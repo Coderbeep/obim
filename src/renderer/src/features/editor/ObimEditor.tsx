@@ -1,3 +1,4 @@
+import { pdfLinkEditGateAtom } from "@renderer/store/workspaceTransitionStore";
 import { history } from "@codemirror/commands";
 import { toggleEditorFindPanel } from "./editorFindPanel";
 import { isShortcut } from "@renderer/shared/keyboardShortcuts";
@@ -101,6 +102,7 @@ const ObimEditor = memo(({ fileId, filePath, paneId, tabId, isMarkdown, openReso
   const { queueAutoSave } = useObimEditor();
   const editorTextAtom = useMemo(() => createEditorTextAtom(filePath), [filePath]);
   const text = useAtomValue(editorTextAtom);
+  const pdfLinkEditGate = useAtomValue(pdfLinkEditGateAtom);
   const focusRequest = useAtomValue(editorFocusRequestAtom);
   const setFocusRequest = useSetAtom(editorFocusRequestAtom);
   const subtaskRequest = useAtomValue(editorSubtaskRequestAtom);
@@ -398,6 +400,8 @@ const ObimEditor = memo(({ fileId, filePath, paneId, tabId, isMarkdown, openReso
       <div className="cm-window" style={{ width: "100%", height: "100%" }}>
         <CodeMirror
           value={text}
+          editable={!pdfLinkEditGate}
+          readOnly={pdfLinkEditGate}
           onChange={handleChange}
           onCreateEditor={handleCreateEditor}
           basicSetup={editorBasicSetup}

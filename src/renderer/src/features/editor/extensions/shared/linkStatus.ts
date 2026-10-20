@@ -10,7 +10,7 @@ export function linkStatusPresentation(status?: WorkspaceLinkStatus) {
   if (status?.status === "ambiguous")
     return {
       className: "cm-link-ambiguous",
-      title: `${status.matches} notes match “${status.target}”`,
+      title: `${status.matches} ${/\.pdf(?:#|$)/i.test(status.target) ? "PDFs" : "notes"} match “${status.target}”`,
     };
   return { className: "", title: "" };
 }

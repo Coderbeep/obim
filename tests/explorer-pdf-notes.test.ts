@@ -316,3 +316,17 @@ it("keeps companion Markdown searchable after index recreation and whole-directo
     index.close();
   }
 });
+
+it("rejects a PDF move before relocation when a legacy link has two affected identities", async () => {
+  const source = "[PDF](Paper.pdf#page=1&selection=0,0,0,4)";
+  const root = await workspace({ "Paper.pdf": "root PDF", "Notes/Paper.pdf": "local PDF", "Notes/n.md": source });
+  const result = await movePdfWithNotes(root, {
+    pdfPath: path.join(root, "Paper.pdf"),
+    destinationDirectoryPath: root,
+    newFilename: "New.pdf",
+  });
+  expect(result).toMatchObject({ success: false, error: expect.stringContaining("Ambiguous PDF link") });
+  expect(await readFile(path.join(root, "Paper.pdf"), "utf8")).toBe("root PDF");
+  expect(await readFile(path.join(root, "Notes/n.md"), "utf8")).toBe(source);
+  expect(await readdir(root)).not.toContain("New.pdf");
+});

@@ -1,3 +1,4 @@
+import { decodeMarkdownDestination } from "@shared/markdown-link-source";
 import { rangeContains, rangesIntersect, type DocumentRange } from "./documentRange";
 import { parser } from "@lezer/markdown";
 import { syntaxTree } from "@codemirror/language";
@@ -160,9 +161,10 @@ function targetStart(text: string, from: number, to: number) {
 export function normalizeMarkdownTarget(rawTarget: string) {
   const trimmed = rawTarget.trim();
   const angled = trimmed.startsWith("<") && trimmed.endsWith(">");
-  return (angled ? trimmed.slice(1, -1) : trimmed)
-    .replace(/[ \t]*\r?\n[ \t]*(?:>[ \t]*)*/g, " ")
-    .replace(/\\([!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~])/g, "$1");
+  const folded = (angled ? trimmed.slice(1, -1) : trimmed).replace(/[ \t]*\r?\n[ \t]*(?:>[ \t]*)*/g, " ");
+  return /\.pdf(?:#|$)/i.test(folded)
+    ? decodeMarkdownDestination(folded)
+    : folded.replace(/\\([!"#$%&'()*+,\-./:;<=>?@[\\\]^_`{|}~])/g, "$1");
 }
 
 function firstUnescapedPipe(text: string) {

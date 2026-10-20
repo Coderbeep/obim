@@ -1,31 +1,17 @@
-export interface PdfTextSelection {
-  startItem: number;
-  startOffset: number;
-  endItem: number;
-  endOffset: number;
-}
-export type PdfReferenceColor = "yellow" | "green" | "blue" | "purple" | "red";
-export const parsePdfReferenceColor = (value: string | null): PdfReferenceColor =>
-  value === "green" || value === "blue" || value === "purple" || value === "red" ? value : "yellow";
-
-const MAX_SELECTION_NUMBER = 1_000_000;
-
-export const parsePdfTextSelection = (value: string | null): PdfTextSelection | null => {
-  if (!value || !/^\d+,\d+,\d+,\d+$/.test(value)) return null;
-  const [startItem, startOffset, endItem, endOffset] = value.split(",").map(Number);
-  if (
-    [startItem, startOffset, endItem, endOffset].some(
-      (part) => !Number.isSafeInteger(part) || part > MAX_SELECTION_NUMBER,
-    ) ||
-    startItem > endItem ||
-    (startItem === endItem && startOffset >= endOffset)
-  )
-    return null;
-  return { startItem, startOffset, endItem, endOffset };
-};
-
-export const serializePdfTextSelection = (range: PdfTextSelection) =>
-  `${range.startItem},${range.startOffset},${range.endItem},${range.endOffset}`;
+import {
+  serializePdfTextSelection,
+  parsePdfTextSelection,
+  encodeWorkspaceUriPath,
+  type PdfTextSelection,
+  type PdfReferenceColor,
+} from "@shared/pdf-reference";
+export {
+  serializePdfTextSelection,
+  parsePdfTextSelection,
+  parsePdfReferenceColor,
+  type PdfTextSelection,
+  type PdfReferenceColor,
+} from "@shared/pdf-reference";
 
 export const pdfTextSelectionRanges = (range: PdfTextSelection, items: readonly { str: string }[]) => {
   if (
@@ -91,15 +77,7 @@ export const pdfReferenceMarkdown = (
   range: PdfTextSelection,
   color: PdfReferenceColor = "yellow",
 ) => {
-  const path = relativePath
-    .split("/")
-    .map((segment) =>
-      encodeURIComponent(segment).replace(
-        /[!'()*]/g,
-        (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
-      ),
-    )
-    .join("/");
+  const path = `/${encodeWorkspaceUriPath(relativePath.replace(/^\/+/, ""))}`;
   const label = `${
     relativePath
       .split("/")
@@ -108,5 +86,5 @@ export const pdfReferenceMarkdown = (
   }, p. ${page}`
     .replaceAll("[", "\\[")
     .replaceAll("]", "\\]");
-  return `[${label}](${path}#page=${page}&selection=${serializePdfTextSelection(range)}${color === "yellow" ? "" : `&color=${color}`})`;
+  return `[${label}](${path}#page=${page}&selection=${serializePdfTextSelection(range)}${color === "yellow" ? "" : `&color=${color}`}&obim-scope=workspace)`;
 };

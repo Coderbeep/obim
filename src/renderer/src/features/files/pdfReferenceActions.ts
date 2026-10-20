@@ -1,3 +1,11 @@
+import {
+  markdownSourceLinks,
+  recolorMarkdownSourceLinks,
+  rewriteMarkdownSourceLinkDestinations,
+} from "@shared/markdown-link-source";
+import { parsePdfDestination, serializePdfTextSelection, scopedPdfWorkspaceDestination } from "@shared/pdf-reference";
+import { fileTreeAtom } from "@renderer/store/fileExplorerStore";
+import { resolvePdfWorkspaceLink } from "./workspaceFileResolver";
 import { stageExternalFileEditAtom, settleExternalFileEditAtom } from "@renderer/store/fileLifecycleStore";
 import { fileBuffersByPathAtom } from "@renderer/store/fileBufferStore";
 import type { PdfReferenceColor } from "@renderer/shared/pdfReference";
@@ -6,36 +14,18 @@ import { createStore } from "jotai";
 
 import { readTextFile, saveFile } from "./workspaceFileService";
 
-const withColor = (destination: string, color: PdfReferenceColor) => {
-  const withoutColor = destination.replace(/&color=(?:yellow|green|blue|purple|red)(?=&|$)/, "");
-  return color === "yellow" ? withoutColor : `${withoutColor}&color=${color}`;
-};
-
-/** Changes exactly one ordinary inline Markdown link; ambiguous matches fail closed. */
+/** A compatibility helper for one parsed occurrence; ambiguity fails without guessing. */
 export const recolorPdfReferenceSource = (
   source: string,
   reference: IndexedPdfReference,
   color: PdfReferenceColor,
 ): string | null => {
-  const matches = [...source.matchAll(/\]\(([^)\n]+)\)/g)].filter((match) => {
-    const raw = match[1];
-    return raw.replaceAll("\\&", "&").replaceAll("&amp;", "&") === reference.destination;
-  });
-  if (!matches.length) return null;
-  const onLine = matches.filter((match) => source.slice(0, match.index).split("\n").length === reference.line);
+  const projection = markdownSourceLinks(source);
+  const matches = projection.links.filter((link) => !link.image && link.destination === reference.destination);
+  const onLine = matches.filter((link) => link.line === reference.line);
   const candidates = onLine.length ? onLine : matches;
   if (candidates.length !== 1) return null;
-  const match = candidates[0];
-  const raw = match[1];
-  const nextDestination = withColor(reference.destination, color);
-  if (nextDestination === reference.destination) return source;
-  const nextRaw = raw.includes("\\&")
-    ? nextDestination.replaceAll("&", "\\&")
-    : raw.includes("&amp;")
-      ? nextDestination.replaceAll("&", "&amp;")
-      : nextDestination;
-  const start = match.index + 2;
-  return source.slice(0, start) + nextRaw + source.slice(start + raw.length);
+  return recolorMarkdownSourceLinks(source, projection, candidates, color);
 };
 
 /** Persists all matching links in one note with one version-aware write. */
@@ -47,19 +37,44 @@ const recolorNoteReferences = async (
   const notePath = references[0]?.notePath;
   if (!notePath || references.some((reference) => reference.notePath !== notePath))
     return { success: false, error: "References must belong to one note." };
-  const existing = store.get(fileBuffersByPathAtom)[notePath];
+  let existing = store.get(fileBuffersByPathAtom)[notePath];
   const loaded = existing ? null : await readTextFile(notePath);
   if (loaded && !loaded.success) return { success: false, error: loaded.error };
+  // A note may have opened, or gained a newer draft, while the disk read was pending.
+  existing = store.get(fileBuffersByPathAtom)[notePath];
   const source = existing?.editorText ?? loaded?.content;
   const version = existing?.version ?? loaded?.version;
   if (source === undefined || !version) return { success: false, error: "The source note has no save version." };
-  let next = source;
-  for (const reference of references) {
-    const recolored = recolorPdfReferenceSource(next, reference, color);
-    if (recolored === null)
-      return { success: false, error: "A source link changed or occurs more than once. Open the note to edit it." };
-    next = recolored;
-  }
+  const tree = store.get(fileTreeAtom);
+  const targets = references.flatMap((reference) => {
+    const parsed = parsePdfDestination(reference.destination);
+    const resolved = resolvePdfWorkspaceLink(reference.destination, tree, notePath);
+    return parsed?.selection && resolved.status === "resolved"
+      ? [{ path: resolved.path, page: parsed.page, range: serializePdfTextSelection(parsed.selection) }]
+      : [];
+  });
+  const projection = markdownSourceLinks(source);
+  const selected = projection.links.filter((link) => {
+    if (link.image) return false;
+    const parsed = parsePdfDestination(link.destination);
+    if (!parsed?.selection) return false;
+    const resolved = resolvePdfWorkspaceLink(link.destination, tree, notePath);
+    return (
+      resolved.status === "resolved" &&
+      targets.some(
+        (target) =>
+          target.path === resolved.path &&
+          target.page === parsed.page &&
+          target.range === serializePdfTextSelection(parsed.selection!),
+      )
+    );
+  });
+  if (!selected.length)
+    return {
+      success: false,
+      error: "The PDF references changed or their target is ambiguous. Open the note to repair the link.",
+    };
+  const next = recolorMarkdownSourceLinks(source, projection, selected, color);
   if (next === source) return { success: true, changed: false };
   const staged = existing
     ? store.set(stageExternalFileEditAtom, {
@@ -102,4 +117,53 @@ export const recolorPdfReferences = async (
     }
   }
   return { updatedNotes, failures };
+};
+
+/** Repairs one explicitly chosen source occurrence; repeated destinations need an in-note edit. */
+export const repairPdfReferenceTarget = async (
+  store: ReturnType<typeof createStore>,
+  notePath: string,
+  destination: string,
+  targetPath: string,
+): Promise<{ success: true } | { success: false; error: string }> => {
+  let existing = store.get(fileBuffersByPathAtom)[notePath];
+  const loaded = existing ? null : await readTextFile(notePath);
+  if (loaded && !loaded.success) return loaded;
+  existing = store.get(fileBuffersByPathAtom)[notePath];
+  const source = existing?.editorText ?? loaded?.content;
+  const version = existing?.version ?? loaded?.version;
+  if (source === undefined || !version) return { success: false, error: "The source note has no save version." };
+  const tree = store.get(fileTreeAtom);
+  const resolved = resolvePdfWorkspaceLink(destination, tree, notePath);
+  if (resolved.status !== "ambiguous" || !resolved.candidates.includes(targetPath))
+    return { success: false, error: "The PDF choices changed. Open the link again before repairing it." };
+  const projection = markdownSourceLinks(source);
+  const selected = projection.links.filter((link) => !link.image && link.destination === destination);
+  if (selected.length !== 1)
+    return {
+      success: false,
+      error: "This destination occurs more than once or changed. Edit the intended link in the note.",
+    };
+  const canonical = scopedPdfWorkspaceDestination(targetPath, destination);
+  const next = rewriteMarkdownSourceLinkDestinations(source, projection, selected, (raw) =>
+    raw.includes("\\&")
+      ? canonical.replaceAll("&", "\\&")
+      : raw.includes("&amp;")
+        ? canonical.replaceAll("&", "&amp;")
+        : canonical,
+  );
+  const staged = existing
+    ? store.set(stageExternalFileEditAtom, { path: notePath, expectedText: source, nextText: next })
+    : false;
+  if (existing && !staged) return { success: false, error: "The source note changed while repairing its link." };
+  const result = await saveFile(notePath, next, version);
+  if (staged)
+    store.set(settleExternalFileEditAtom, {
+      path: notePath,
+      expectedText: source,
+      nextText: next,
+      success: result.success,
+      ...(result.success ? { version: result.version } : {}),
+    });
+  return result.success ? { success: true } : result;
 };

@@ -1,3 +1,7 @@
+import { isPdfWorkspaceDestination, resolvePdfWorkspaceDestination } from "./pdf-workspace-destination";
+import { encodeWorkspaceUriPath } from "./pdf-reference";
+import MarkdownIt from "markdown-it";
+const markdown = new MarkdownIt();
 import { parser } from "@lezer/markdown";
 
 const stem = (value: string) =>
@@ -39,6 +43,7 @@ export interface NoteLinkMove {
   afterPaths: string[];
   sourceBefore: string;
   sourceAfter: string;
+  workspaceRoot?: string;
 }
 
 /** Updates known note and PDF destinations; code and ambiguous wiki targets stay literal. */
@@ -108,16 +113,50 @@ export const rewriteNoteLinksWithCount = (content: string, move: NoteLinkMove) =
     if (isBlocked(url.from, url.to)) continue;
     const raw = content.slice(url.from, url.to);
     const angled = raw.startsWith("<") && raw.endsWith(">");
-    const [target, fragment] = splitFragment(angled ? raw.slice(1, -1) : raw);
-    if (!target || /^[a-z][a-z\d+.-]*:/i.test(target) || target.startsWith("//")) continue;
+    const literalUrl = angled ? raw.slice(1, -1) : raw;
+    const normalizedUrl = markdown.utils.unescapeAll(literalUrl);
+    const exactPdf = /\.pdf$/i.test(normalizedUrl) && (remap.has(normalizedUrl) || remap.has(decode(normalizedUrl)));
+    const pdf = exactPdf || isPdfWorkspaceDestination(normalizedUrl);
+    const pdfHash = pdf && !exactPdf ? literalUrl.lastIndexOf("#") : -1;
+    const [target, originalFragment] = exactPdf
+      ? [literalUrl, ""]
+      : pdfHash >= 0
+        ? [literalUrl.slice(0, pdfHash), literalUrl.slice(pdfHash)]
+        : splitFragment(literalUrl);
+    let fragment = originalFragment;
+    if (!target || (/^[a-z][a-z\d+.-]*:/i.test(target) && !/^[a-z]:[\\/]/i.test(target)) || target.startsWith("//"))
+      continue;
     const rooted = target.startsWith("/");
     const noteRelative = target.startsWith("./") || target.startsWith("../");
+    const pdfResolution = exactPdf
+      ? { status: "resolved" as const, path: remap.has(normalizedUrl) ? normalizedUrl : decode(normalizedUrl) }
+      : pdf
+        ? resolvePdfWorkspaceDestination(normalizedUrl, {
+            paths: move.beforePaths,
+            sourcePath: move.sourceBefore,
+            workspaceRoot: move.workspaceRoot,
+          })
+        : null;
+    if (pdfResolution?.status === "ambiguous") {
+      if (
+        move.sourceBefore !== move.sourceAfter ||
+        pdfResolution.candidates.some((candidate) => remap.get(candidate) !== candidate)
+      )
+        throw new Error(
+          `Ambiguous PDF link in ${move.sourceBefore}: ${pdfResolution.candidates.join(" or ")}. Use an explicit PDF path before moving files.`,
+        );
+      continue;
+    }
     const candidates = [target, decode(target)].flatMap((value) => {
       const root = normalize(value);
       const local = normalize(`${directory(move.sourceBefore)}/${value}`);
       return rooted ? [root] : noteRelative ? [local] : [root, local];
     });
-    const resolved = candidates.find((p): p is string => p !== null && remap.has(p));
+    const resolved = pdf
+      ? pdfResolution?.status === "resolved"
+        ? pdfResolution.path
+        : undefined
+      : candidates.find((p): p is string => p !== null && remap.has(p));
     if (!resolved) continue;
     const next = remap.get(resolved)!;
     if (next === resolved && move.sourceBefore === move.sourceAfter) continue;
@@ -134,6 +173,19 @@ export const rewriteNoteLinksWithCount = (content: string, move: NoteLinkMove) =
           encodeURIComponent(part).replace(/[!'()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`),
         )
         .join("/");
+    if (pdf) {
+      const after = resolvePdfWorkspaceDestination(markdown.utils.unescapeAll(`${destination}${fragment}`), {
+        paths: move.afterPaths,
+        sourcePath: move.sourceAfter,
+        workspaceRoot: move.workspaceRoot,
+      });
+      if (after.status !== "resolved" || after.path !== next) {
+        destination = `/${encodeWorkspaceUriPath(next)}`;
+        const separator = fragment.includes("&amp;") ? "&amp;" : fragment.includes("\\&") ? "\\&" : "&";
+        if (!new URLSearchParams(markdown.utils.unescapeAll(fragment.slice(1))).has("obim-scope"))
+          fragment = fragment ? `${fragment}${separator}obim-scope=workspace` : "#obim-scope=workspace";
+      }
+    }
     edits.push({ ...url, text: angled ? `<${destination}${fragment}>` : `${destination}${fragment}` });
   }
   const changes = edits.filter((edit) => content.slice(edit.from, edit.to) !== edit.text);

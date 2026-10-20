@@ -97,3 +97,21 @@ describe("automatic note link updates", () => {
     ).toBe("[[Final.pdf]] [[Papers/Report.pdf]] [PDF](Archive/Report.pdf#page=1)");
   });
 });
+
+it("uses explicit PDF note-relative identity and rejects only affected legacy ambiguity", () => {
+  const beforePaths = ["Paper.pdf", "Notes/Paper.pdf", "Notes/n.md"];
+  const base = {
+    beforePaths,
+    afterPaths: ["New.pdf", "Notes/Paper.pdf", "Notes/n.md"],
+    sourceBefore: "Notes/n.md",
+    sourceAfter: "Notes/n.md",
+    workspaceRoot: "/w",
+  };
+  expect(rewriteNoteLinks("[PDF](./Paper.pdf#page=1&selection=0,0,0,4)", base)).toBe(
+    "[PDF](./Paper.pdf#page=1&selection=0,0,0,4)",
+  );
+  expect(() => rewriteNoteLinks("[PDF](Paper.pdf#page=1)", base)).toThrow("Ambiguous PDF link");
+  expect(rewriteNoteLinks("[PDF](Paper.pdf#page=1)", { ...base, afterPaths: beforePaths })).toBe(
+    "[PDF](Paper.pdf#page=1)",
+  );
+});
