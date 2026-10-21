@@ -612,7 +612,7 @@ const ActionRunner = () => {
       return;
     }
 
-    setIsRunning(true);
+    close();
     try {
       const result = await moveManyToDirectory(targets, destination.path);
       const movedPaths = new Map(result.moved.map(({ file, movedPath }) => [file.path, movedPath]));
@@ -630,14 +630,12 @@ const ActionRunner = () => {
           timestamp: Date.now(),
         });
       }
-      close();
     } catch (error) {
       notify({
         id: crypto.randomUUID(),
         ...Notifications.FILE_MOVE_FAILED(0, targets.length, error instanceof Error ? error.message : String(error)),
         timestamp: Date.now(),
       });
-      setIsRunning(false);
     }
   };
 

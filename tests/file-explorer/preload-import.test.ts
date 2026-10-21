@@ -30,7 +30,7 @@ vi.mock("electron", () => ({
 let previousContextIsolated: PropertyDescriptor | undefined;
 type PreloadApi = Pick<
   Window["api"],
-  "getExplorerSnapshot" | "createPdfNote" | "attachPdfNote" | "movePdfWithNotes"
+  "getExplorerSnapshot" | "createPdfNote" | "attachPdfNote" | "movePdfWithNotes" | "importPdfNotes"
 > & {
   abortGitRemoteReconciliation: () => Promise<unknown>;
   beginGitRemoteReconciliation: () => Promise<unknown>;
@@ -246,4 +246,19 @@ test("preload exposes the explorer backend independently of generic file command
   const move = { pdfPath: create.pdfPath, destinationDirectoryPath: "/notes/Archive", newFilename: "New.pdf" };
   await api.movePdfWithNotes(move);
   assert.deepEqual(state.invoke.mock.lastCall, ["move-pdf-with-notes", move]);
+});
+
+test("preload serializes PDF note imports through the dedicated PDF destination command", async () => {
+  const file = { name: "Summary.md", arrayBuffer: vi.fn() } as unknown as File;
+  state.getPathForFile.mockReturnValueOnce("/outside/Summary.md");
+  const api = state.exposed.get("api") as PreloadApi;
+  await api.importPdfNotes([file], "/notes-root/Paper.pdf");
+  assert.deepEqual(state.invoke.mock.lastCall, [
+    "import-pdf-notes",
+    {
+      pdfPath: "/notes-root/Paper.pdf",
+      sources: [{ kind: "path", path: "/outside/Summary.md" }],
+    },
+  ]);
+  assert.equal((file.arrayBuffer as ReturnType<typeof vi.fn>).mock.calls.length, 0);
 });

@@ -2,7 +2,13 @@ import { afterEach, expect, it } from "vitest";
 import { cp, mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { attachPdfNote, createPdfNote, getExplorerSnapshot, movePdfWithNotes } from "../src/main/explorer-pdf-notes";
+import {
+  attachPdfNote,
+  createPdfNote,
+  getExplorerSnapshot,
+  importPdfNotes,
+  movePdfWithNotes,
+} from "../src/main/explorer-pdf-notes";
 import { getPdfNotesGroups } from "../src/shared/explorer-pdf-notes";
 
 const roots: string[] = [];
@@ -329,4 +335,57 @@ it("rejects a PDF move before relocation when a legacy link has two affected ide
   expect(await readFile(path.join(root, "Paper.pdf"), "utf8")).toBe("root PDF");
   expect(await readFile(path.join(root, "Notes/n.md"), "utf8")).toBe(source);
   expect(await readdir(root)).not.toContain("New.pdf");
+});
+
+it("imports OS notes into a previously unannotated PDF, preserves sources and numbers collisions", async () => {
+  const root = await workspace({ "Paper.PDF": "pdf" });
+  const outside = await workspace({ "Summary.md": "ordinary markdown" });
+  const request = {
+    pdfPath: path.join(root, "Paper.PDF"),
+    sources: [{ kind: "path", path: path.join(outside, "Summary.md") }],
+  };
+  const first = await importPdfNotes(root, request);
+  expect(first).toEqual({ importedPaths: [path.join(root, "Paper.PDF.notes/Summary.md")], errors: [] });
+  const second = await importPdfNotes(root, request);
+  expect(second.errors).toEqual([]);
+  expect(second.importedPaths).toHaveLength(1);
+  expect(second.importedPaths[0]).not.toBe(first.importedPaths[0]);
+  expect(await readFile(first.importedPaths[0], "utf8")).toBe("ordinary markdown");
+  expect(await readFile(second.importedPaths[0], "utf8")).toBe("ordinary markdown");
+  expect(await readFile(path.join(outside, "Summary.md"), "utf8")).toBe("ordinary markdown");
+  expect((await getExplorerSnapshot(root)).pdfNotesGroups[0].childPaths).toHaveLength(2);
+});
+
+it("rejects invalid PDF imports without creating a companion or falling back to the workspace root", async () => {
+  const root = await workspace({ "Paper.pdf": "pdf" });
+  const outside = await workspace({ "image.png": "image", "Note.md": "note" });
+  await mkdir(path.join(outside, "Folder.md"));
+  await symlink(path.join(outside, "Note.md"), path.join(outside, "Link.md"));
+  const pdfPath = path.join(root, "Paper.pdf");
+  const sources: unknown[] = [
+    null,
+    [],
+    [{ kind: "path", path: path.join(outside, "image.png") }],
+    [{ kind: "path", path: path.join(outside, "Folder.md") }],
+    [{ kind: "path", path: path.join(outside, "Link.md") }],
+    [{ kind: "buffer", name: "Note.md", content: "wrong type" }],
+    [{ kind: "buffer", name: "../Note.md", content: new Uint8Array([1]) }],
+    [
+      { kind: "path", path: path.join(outside, "Note.md") },
+      { kind: "path", path: path.join(outside, "image.png") },
+    ],
+  ];
+  for (const value of sources) {
+    const result = await importPdfNotes(root, { pdfPath, sources: value });
+    expect(result.importedPaths).toEqual([]);
+    expect(result.errors.length).toBeGreaterThan(0);
+    expect(await readdir(root)).toEqual(["Paper.pdf"]);
+  }
+  await writeFile(`${pdfPath}.notes`, "occupied");
+  const failed = await importPdfNotes(root, {
+    pdfPath,
+    sources: [{ kind: "path", path: path.join(outside, "Note.md") }],
+  });
+  expect(failed.importedPaths).toEqual([]);
+  expect(await readFile(`${pdfPath}.notes`, "utf8")).toBe("occupied");
 });

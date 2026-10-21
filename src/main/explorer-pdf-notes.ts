@@ -11,6 +11,8 @@ import {
 } from "@shared/explorer-pdf-notes";
 import { isMarkdownFile, isPdfFile } from "@shared/mime-types";
 import { isValidFilename } from "@shared/pathUtils";
+import { isIgnoredWorkspaceEntry } from "@shared/workspace-entry";
+import { runExternalFileImport, type FileImportSource, type ExternalFileImportResult } from "./file-import";
 import { getWorkspaceFileTree, toFileItem, toRendererPath } from "./workspace-files";
 import {
   getWorkspaceRevision,
@@ -205,6 +207,34 @@ export const attachPdfNote = (root: string, value: unknown): Promise<MovePdfNote
     const desired = path.join(directory, path.basename(source));
     const destination = source === desired ? source : await getUniqueWorkspacePath(desired);
     return moveResult(root, [{ source, destination }]);
+  });
+
+/** OS drops copy ordinary Markdown files; validate before lazily creating a companion. */
+export const importPdfNotes = (root: string, value: unknown): Promise<ExternalFileImportResult> =>
+  queueWorkspaceMutation(async () => {
+    try {
+      const request = objectRequest(value);
+      const pdf = await requirePdf(root, request.pdfPath);
+      if (!Array.isArray(request.sources) || !request.sources.length)
+        throw new Error("Drop Markdown notes onto the PDF.");
+      for (const value of request.sources) {
+        const source = objectRequest(value);
+        const name = source.kind === "path" ? path.basename(stringValue(source.path)) : stringValue(source.name);
+        if (!isMarkdownFile(null, name) || !isValidFilename(name) || isIgnoredWorkspaceEntry(name))
+          throw new Error("Only Markdown notes can be attached to a PDF.");
+        if (source.kind === "path") {
+          const sourcePath = stringValue(source.path);
+          if (!path.isAbsolute(sourcePath) || !(await lstat(sourcePath)).isFile())
+            throw new Error("Select regular Markdown files.");
+        } else if (source.kind !== "buffer" || !(source.content instanceof Uint8Array)) {
+          throw new Error("Import sources are invalid.");
+        }
+      }
+      const directory = await ensureCompanion(root, pdf);
+      return await runExternalFileImport(request.sources as FileImportSource[], directory);
+    } catch (error) {
+      return { importedPaths: [], errors: [error instanceof Error ? error.message : String(error)] };
+    }
   });
 
 export const movePdfWithNotes = (root: string, value: unknown): Promise<MovePdfNotesResult> =>

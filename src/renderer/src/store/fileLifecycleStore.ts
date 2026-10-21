@@ -1,6 +1,6 @@
 import { atom } from "jotai";
 import { fileLoadStatesByPathAtom } from "./fileLoadStore";
-import { isWorkspaceTransitionActive } from "./workspaceTransitionStore";
+import { isWorkspaceTransitionActive, workspaceTransitionAtom } from "./workspaceTransitionStore";
 
 import type { FileItem, WorkspaceFileVersion } from "@shared/file-item";
 import {
@@ -11,10 +11,11 @@ import {
 } from "@shared/pathUtils";
 
 import { bookmarksAtom } from "./bookmarkStore";
-import { fileBufferIdentitiesAtom, fileBuffersByPathAtom } from "./fileBufferStore";
+import { fileBufferIdentitiesAtom, fileBuffersByPathAtom, hasPdfLinkConflicts } from "./fileBufferStore";
 import {
   expandedDirectoriesAtom,
   explorerSelectionPathsAtom,
+  pendingFileMoveIntentsAtom,
   fileAccessesAtom,
   fileTreeAtom,
   fileExplorerRevealRequestAtom,
@@ -70,6 +71,9 @@ export const remapFileReferencesAtom = atom(
       Object.fromEntries(Object.entries(accesses).map(([path, accessedAt]) => [remapPath(path), accessedAt])),
     );
     set(explorerSelectionPathsAtom, (paths) => paths.map(remapPath));
+    set(pendingFileMoveIntentsAtom, (intents) =>
+      Object.fromEntries(Object.entries(intents).map(([id, paths]) => [id, paths.map(remapPath)])),
+    );
     set(expandedDirectoriesAtom, (paths) => {
       const next = new Set<string>();
       paths.forEach((path) => next.add(remapRelativePath(path, remapPath, notesDirectoryPath)));
@@ -178,14 +182,16 @@ export type ExternalFileEditPayload = {
   path: string;
   expectedText: string;
   nextText: string;
+  allowPdfLinkConflictRepair?: boolean;
 };
 
 export const stageExternalFileEditAtom = atom(
   null,
-  (get, set, { path, expectedText, nextText }: ExternalFileEditPayload) => {
-    if (isWorkspaceTransitionActive()) return false;
+  (get, set, { path, expectedText, nextText, allowPdfLinkConflictRepair }: ExternalFileEditPayload) => {
+    if (isWorkspaceTransitionActive() || get(workspaceTransitionAtom)) return false;
     const buffer = get(fileBuffersByPathAtom)[path];
     if (!buffer || buffer.editorText !== expectedText) return false;
+    if (hasPdfLinkConflicts(buffer) && !allowPdfLinkConflictRepair) return false;
 
     set(fileBuffersByPathAtom, (buffers) => ({
       ...buffers,

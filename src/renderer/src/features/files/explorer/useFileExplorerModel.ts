@@ -104,6 +104,53 @@ const FILE_EXPLORER_TREE_UNSAFE_CSS = `${TREE_UNSAFE_CSS}
 
   [data-obim-pdf-group='true'][data-item-git-status] > [data-item-section='git'] { visibility: visible; }
 
+  [data-obim-pdf-group='true'] > [data-item-section='icon'] > :not([data-obim-pdf-glyph]) {
+    display: none;
+  }
+
+  [data-obim-pdf-group='true'] > [data-item-section='decoration'] {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  [data-obim-pdf-group='true'] > [data-item-section='decoration'] > span {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  [data-obim-pdf-notes-toggle] {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    min-width: 41px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 4px;
+    font: 500 10px/1 var(--font-sans);
+    color: var(--text-secondary);
+    background: var(--surface-2);
+    box-shadow: inset 0 0 0 1px var(--border-subtle);
+  }
+
+  [data-obim-pdf-notes-toggle]:hover {
+    color: var(--text-primary);
+    background: var(--surface-hover);
+  }
+
+  [aria-expanded='true'] > [data-obim-pdf-notes-toggle] {
+    color: var(--text-primary);
+    background: var(--surface-selected);
+    box-shadow: inset 0 0 0 1px var(--border-default);
+  }
+
+  [data-obim-pdf-group='true']:has([data-item-rename-input]) > [data-obim-pdf-notes-toggle] {
+    display: none;
+  }
+
   [data-item-section='content']:has([data-item-rename-input]) {
     flex: 1 1 0;
   }
@@ -148,6 +195,18 @@ const FILE_EXPLORER_TREE_UNSAFE_CSS = `${TREE_UNSAFE_CSS}
     background-color: var(--surface-selected) !important;
     box-shadow: none !important;
     --truncate-marker-background-overlay-color: var(--surface-selected) !important;
+  }
+
+  [data-type='item'][data-pdf-note-drop='valid'] {
+    background-color: var(--surface-selected) !important;
+    outline: 1px dashed var(--border-selected);
+    outline-offset: -2px;
+    --truncate-marker-background-overlay-color: var(--surface-selected) !important;
+  }
+
+  [data-type='item'][data-pdf-note-drop='invalid'] {
+    outline: 1px dashed var(--border-default);
+    outline-offset: -2px;
   }
 
   :host(.obim-external-drop-root) [data-file-tree-virtualized-wrapper='true'],
@@ -208,6 +267,7 @@ export const useFileExplorerModel = ({
   syncSelection,
 }: UseFileExplorerModelOptions) => {
   const setSelectedPaths = useSetAtom(explorerSelectionPathsAtom);
+  const selectedPaths = useAtomValue(explorerSelectionPathsAtom);
   const setExpandedDirectories = useSetAtom(expandedDirectoriesAtom);
   const currentFilePath = useAtomValue(currentFilePathAtom);
   const revealRequest = useAtomValue(fileExplorerRevealRequestAtom);
@@ -227,13 +287,7 @@ export const useFileExplorerModel = ({
           const type = noteTypes[file.path];
           return type ? [[treePath, type] as const] : [];
         }),
-      ) +
-      [...(lookup.pdfGroups?.keys() ?? [])]
-        .map(
-          (key) =>
-            `[data-item-section='spacing-item'][data-ancestor-path=${JSON.stringify(key)}] { margin-inline-end: ${FILE_GLYPH_SIZE + 4}px; }`,
-        )
-        .join("\n"),
+      ),
     [lookup, noteTypes],
   );
   const lookupRef = useRef<TreeLookup>(lookup);
@@ -262,6 +316,7 @@ export const useFileExplorerModel = ({
   const staleExpansionRef = useRef<Set<string> | undefined>(undefined);
   const resetWorkspaceRef = useRef(false);
   const syncingExpansionRef = useRef(false);
+  const syncingSelectionRef = useRef(false);
   const currentExpandedDirectories =
     expansionWorkspaceRef.current === rootDirectoryPath && expandedDirectories !== staleExpansionRef.current
       ? expandedDirectories
@@ -416,7 +471,7 @@ export const useFileExplorerModel = ({
 
   const handleSelectionChange = useCallback(
     (paths: readonly string[]) => {
-      if (!syncSelection) return;
+      if (!syncSelection || syncingSelectionRef.current) return;
 
       const nextSelectedPaths = paths
         .map((path) => lookupRef.current.byTreePath.get(path)?.path)
@@ -432,6 +487,20 @@ export const useFileExplorerModel = ({
     shakeRenameTargetRef.current = shakeRenameTarget;
     handleSelectionChangeRef.current = handleSelectionChange;
   }, [handleRename, handleSelectionChange, shakeRenameTarget]);
+
+  const syncSelectedTreePaths = useCallback(
+    (paths: string[]) => {
+      if (sameStringArray(model.getSelectedPaths(), paths)) return;
+      syncingSelectionRef.current = true;
+      try {
+        model.getSelectedPaths().forEach((path) => model.getItem(path)?.deselect());
+        paths.forEach((path) => model.getItem(path)?.select());
+      } finally {
+        syncingSelectionRef.current = false;
+      }
+    },
+    [model],
+  );
 
   useEffect(() => {
     const sortingChanged = lastSyncedSortKeyRef.current !== sortKey || lastSyncedMetadataKeyRef.current !== metadataKey;
@@ -461,6 +530,7 @@ export const useFileExplorerModel = ({
     const initialExpandedPaths = Array.from(new Set([...liveExpandedTreePaths, ...expandedTreePathsRef.current]));
 
     syncingExpansionRef.current = true;
+    syncingSelectionRef.current = true;
     try {
       // Read existing state with its old ordering before changing the comparator context.
       sortContextRef.current = { preference: sortPreference, files: lookup.byTreePath };
@@ -473,16 +543,14 @@ export const useFileExplorerModel = ({
       }
     } finally {
       syncingExpansionRef.current = false;
+      syncingSelectionRef.current = false;
     }
     resetWorkspaceRef.current = false;
     lastSyncedTreePathsRef.current = lookup.paths;
     lastSyncedSortKeyRef.current = sortKey;
     lastSyncedMetadataKeyRef.current = metadataKey;
 
-    if (syncSelection && !sameStringArray(model.getSelectedPaths(), selectedTreePaths)) {
-      model.getSelectedPaths().forEach((path) => model.getItem(path)?.deselect());
-      selectedTreePaths.forEach((path) => model.getItem(path)?.select());
-    }
+    if (syncSelection) syncSelectedTreePaths(selectedTreePaths);
 
     const focusedPath = model.getFocusedPath();
     if (focusedPathBeforeSort && lookup.byTreePath.has(focusedPathBeforeSort)) {
@@ -509,7 +577,16 @@ export const useFileExplorerModel = ({
     sortPreference,
     store,
     syncSelection,
+    syncSelectedTreePaths,
   ]);
+
+  // A move can finish after the path reset. Apply the final controlled selection then, too.
+  useEffect(() => {
+    if (!syncSelection) return;
+    const paths = selectedPaths.map((path) => lookup.byAbsolutePath.get(path));
+    if (paths.some((path) => path === undefined)) return;
+    syncSelectedTreePaths(paths as string[]);
+  }, [lookup.byAbsolutePath, selectedPaths, syncSelection, syncSelectedTreePaths]);
 
   // Restoration can arrive after an unchanged tree has already been constructed.
   // Apply the current controlled state directly; subsequent user changes replace that state.
@@ -587,8 +664,8 @@ export const useFileExplorerModel = ({
       toDirectoryTreePath(revealRequest.relativePath);
     if (!lookup.byTreePath.has(targetPath)) return;
 
-    const expandedPaths = getDirectoryTreePathChain(targetPath).filter((key) =>
-      lookup.directoryTreePaths.includes(key),
+    const expandedPaths = getDirectoryTreePathChain(targetPath).filter(
+      (key) => lookup.directoryTreePaths.includes(key) && (revealRequest.expandTarget !== false || key !== targetPath),
     );
     const nextExpandedDirectories = new Set(expandedDirectoriesRef.current);
     expandedPaths.forEach((path) => nextExpandedDirectories.add(toRelativeDirectoryPath(path)));
@@ -603,19 +680,42 @@ export const useFileExplorerModel = ({
     }
 
     model.scrollToPath(targetPath, { focus: false, offset: "nearest" });
-    model.getSelectedPaths().forEach((path) => model.getItem(path)?.deselect());
-    model.getItem(targetPath)?.select();
+    if (!revealRequest.preserveSelection) {
+      model.getSelectedPaths().forEach((path) => model.getItem(path)?.deselect());
+      model.getItem(targetPath)?.select();
 
-    const selectedFilePath = lookup.byTreePath.get(targetPath)?.path;
-    if (selectedFilePath) setSelectedPaths([selectedFilePath]);
+      const selectedFilePath = lookup.byTreePath.get(targetPath)?.path;
+      if (selectedFilePath) setSelectedPaths([selectedFilePath]);
+    }
+    if (revealRequest.restoreFocus) {
+      const frame = window.requestAnimationFrame(() => {
+        if (store.get(fileExplorerRevealRequestAtom) !== revealRequest) return;
+        const host = model.getFileTreeContainer();
+        const active = host?.ownerDocument.activeElement;
+        // A completed move must not steal focus from another control chosen while it ran.
+        if (host && (!active || active === host.ownerDocument.body || active === host || host.contains(active))) {
+          model.focusPath(targetPath);
+          const target =
+            getExplorerTreeRowElement(model, targetPath) ??
+            host.shadowRoot?.querySelector<HTMLElement>("[role='tree']");
+          target?.focus({ preventScroll: true });
+        }
+        store.set(fileExplorerRevealRequestAtom, null);
+      });
+      return () => window.cancelAnimationFrame(frame);
+    }
     store.set(fileExplorerRevealRequestAtom, null);
+    return undefined;
   }, [lookup.byTreePath, model, revealRequest, rootDirectoryPath, setExpandedDirectories, setSelectedPaths, store]);
 
   useEffect(() => {
     if (!syncSelection) return;
 
     const validPaths = new Set(lookup.byAbsolutePath.keys());
-    setSelectedPaths((prev) => prev.filter((path) => validPaths.has(path)));
+    setSelectedPaths((prev) => {
+      const next = prev.filter((path) => validPaths.has(path));
+      return sameStringArray(prev, next) ? prev : next;
+    });
   }, [lookup.byAbsolutePath, setSelectedPaths, syncSelection]);
 
   useEffect(() => {

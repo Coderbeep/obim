@@ -6,9 +6,9 @@ import type {
 } from "@pierre/trees";
 
 import type { FileItem } from "@shared/file-item";
-import { getPdfNotesGroups } from "@shared/explorer-pdf-notes";
-import { isMarkdownFile } from "@shared/mime-types";
-import { basename, getExt, stripLastExt } from "@shared/pathUtils";
+import { getPdfNotesGroups, PDF_NOTES_SUFFIX } from "@shared/explorer-pdf-notes";
+import { isMarkdownFile, isPdfFile } from "@shared/mime-types";
+import { basename, getExt, getPathWithoutFilename, stripLastExt } from "@shared/pathUtils";
 
 export type TreeLookup = {
   byAbsolutePath: Map<string, string>;
@@ -27,6 +27,19 @@ export type FileTreeDropDestination = {
 export type FileTreeMoveIntent = FileTreeDropDestination & {
   sourceItems: FileItem[];
   sourceTreePaths: string[];
+};
+
+export const getPdfAttachmentTarget = (treePath: string | null, lookup: TreeLookup): FileItem | null => {
+  const file = treePath ? lookup.byTreePath.get(treePath) : null;
+  return file && !file.isDirectory && isPdfFile(file.mimeType, file.path) ? file : null;
+};
+
+/** A PDF row accepts notes explicitly; invalid attachments must never fall back to its parent. */
+export const getPdfNoteDropItems = (draggedPaths: readonly string[], pdf: FileItem, lookup: TreeLookup) => {
+  const items = normalizeDraggedTreePaths(draggedPaths).map((key) => lookup.byTreePath.get(key));
+  if (!items.length || items.some((file) => !file || file.isDirectory || !isMarkdownFile(file.mimeType, file.path)))
+    return [];
+  return (items as FileItem[]).filter((file) => getPathWithoutFilename(file.path) !== `${pdf.path}${PDF_NOTES_SUFFIX}`);
 };
 
 export const EMPTY_LOOKUP: TreeLookup = {
@@ -134,10 +147,11 @@ export const getTreeDropTargetFromHoveredPath = (
 
 export const getFileTreeMoveIntent = (
   draggedPaths: readonly string[],
-  target: Pick<FileTreeDropTarget, "directoryPath" | "kind">,
+  target: Pick<FileTreeDropTarget, "directoryPath" | "kind"> & Partial<Pick<FileTreeDropTarget, "hoveredPath">>,
   lookup: TreeLookup,
   rootDirectoryPath: string,
 ): FileTreeMoveIntent | null => {
+  if (getPdfAttachmentTarget(target.hoveredPath ?? null, lookup)) return null;
   const destination = getTreeDropDestination(target, lookup, rootDirectoryPath);
   if (!destination) return null;
 
@@ -188,19 +202,32 @@ export const buildExplorerTreeLookup = (items: FileItem[]): TreeLookup => {
   const lookup = buildTreeLookup(items);
   const pdfGroups = new Map<string, { pdf: FileItem; directory: FileItem }>();
   const hiddenPdfPaths = new Set<string>();
+  const hiddenEmptyDirectories = new Set<string>();
+  const directoriesWithChildren = new Set(lookup.paths.map(getParentTreePath));
   for (const group of getPdfNotesGroups(items)) {
     const pdfKey = lookup.byAbsolutePath.get(group.pdfPath);
     const directoryKey = lookup.byAbsolutePath.get(group.notesDirectoryPath);
     const pdf = pdfKey ? lookup.byTreePath.get(pdfKey) : undefined;
     const directory = directoryKey ? lookup.byTreePath.get(directoryKey) : undefined;
     if (!pdfKey || !directoryKey || !pdf || !directory?.isDirectory) continue;
+    if (!directoriesWithChildren.has(directoryKey)) {
+      hiddenEmptyDirectories.add(directoryKey);
+      lookup.byTreePath.delete(directoryKey);
+      lookup.byAbsolutePath.delete(directory.path);
+      continue;
+    }
     hiddenPdfPaths.add(pdfKey);
     lookup.byTreePath.delete(pdfKey);
     lookup.byTreePath.set(directoryKey, pdf);
     lookup.byAbsolutePath.set(pdf.path, directoryKey);
     pdfGroups.set(directoryKey, { pdf, directory });
   }
-  return { ...lookup, paths: lookup.paths.filter((key) => !hiddenPdfPaths.has(key)), pdfGroups };
+  return {
+    ...lookup,
+    paths: lookup.paths.filter((key) => !hiddenPdfPaths.has(key) && !hiddenEmptyDirectories.has(key)),
+    directoryTreePaths: lookup.directoryTreePaths.filter((key) => !hiddenEmptyDirectories.has(key)),
+    pdfGroups,
+  };
 };
 
 export const getExplorerRowName = (file: FileItem, treePath: string, lookup: TreeLookup) =>

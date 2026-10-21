@@ -85,6 +85,7 @@ declare global {
       getExplorerSnapshot: () => Promise<ExplorerSnapshot>;
       createPdfNote: (request: CreatePdfNoteRequest) => Promise<CreatePdfNoteResult>;
       attachPdfNote: (request: AttachPdfNoteRequest) => Promise<MovePdfNotesResult>;
+      importPdfNotes: (files: readonly File[], pdfPath: string) => Promise<ExternalFileImportResult>;
       movePdfWithNotes: (request: MovePdfWithNotesRequest) => Promise<MovePdfNotesResult>;
       getFiles: (directoryPath: string) => Promise<FileItem[]>;
       openFile: (filePath: string) => Promise<string>;

@@ -25,7 +25,7 @@ import {
   type EditorOverlayPort,
 } from "@renderer/store/editorOverlayStore";
 import { editorFocusRequestAtom, editorHeadingRequestAtom } from "@renderer/store/editorPaneStore";
-import { createEditorTextAtom, fileBuffersByPathAtom } from "@renderer/store/fileBufferStore";
+import { createEditorTextAtom, fileBuffersByPathAtom, pdfLinkConflict } from "@renderer/store/fileBufferStore";
 import {
   fileTreeAtom,
   reloadRevisionAtom,
@@ -185,9 +185,28 @@ const ObimEditor = memo(({ fileId, filePath, paneId, tabId, isMarkdown, openReso
 
   const linkStatus = useMemo<LinkStatusPort>(
     () => ({
-      resolve: (destination, syntax) =>
-        resolveWorkspaceLinkStatus(destination, syntax, store.get(fileTreeAtom), filePath),
-      subscribe: (listener) => store.sub(fileTreeAtom, listener),
+      resolve: (destination, syntax) => {
+        const conflict =
+          syntax === "markdown" && pdfLinkConflict(store.get(fileBuffersByPathAtom)[filePath], destination);
+        return conflict
+          ? { status: "ambiguous", matches: conflict.candidates.length, target: destination }
+          : resolveWorkspaceLinkStatus(destination, syntax, store.get(fileTreeAtom), filePath);
+      },
+      subscribe: (listener) => {
+        const tree = store.sub(fileTreeAtom, listener);
+        let conflicts = store.get(fileBuffersByPathAtom)[filePath]?.pdfLinkConflicts;
+        const buffers = store.sub(fileBuffersByPathAtom, () => {
+          const next = store.get(fileBuffersByPathAtom)[filePath]?.pdfLinkConflicts;
+          if (next !== conflicts) {
+            conflicts = next;
+            listener();
+          }
+        });
+        return () => {
+          tree();
+          buffers();
+        };
+      },
     }),
     [filePath, store],
   );

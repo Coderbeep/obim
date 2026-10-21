@@ -20,6 +20,7 @@ export const setEditorComposing = (owner: string, composing: boolean) => {
     compositionWaiters.clear();
   }
 };
+export const hasEditorCompositions = () => editorCompositions.size > 0;
 export const waitForEditorCompositions = async (cancellation?: Promise<void>) => {
   while (editorCompositions.size) {
     let wake!: () => void;

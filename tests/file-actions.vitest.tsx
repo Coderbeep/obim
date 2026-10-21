@@ -806,8 +806,9 @@ describe("file action state boundaries", () => {
     expect(store.get(fileBuffersByPathAtom)["/notes/source.md"].editorText).toBe("typing after rename");
   });
 
-  it("shows background progress without a dialog and resumes autosave on the renamed path", async () => {
+  it("renames immediately without progress UI and resumes autosave on the renamed path", async () => {
     vi.useFakeTimers();
+    window.api.doesFileExist = vi.fn(async () => false);
     const file = note("/notes/Old.md");
     const store = createStore();
     store.set(fileTreeAtom, [file]);
@@ -838,7 +839,7 @@ describe("file action state boundaries", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(250);
     });
-    expect(store.get(notificationsAtom).find((n) => n.busy)?.title).toBe("Updating links…");
+    expect(store.get(notificationsAtom)).toEqual([]);
     act(() => {
       store.set(fileBuffersByPathAtom, (buffers) => ({
         ...buffers,
@@ -864,7 +865,7 @@ describe("file action state boundaries", () => {
     expect(commandMocks.saveFile).toHaveBeenCalledWith("/notes/New.md", "[[New]] newer typing", nextVersion);
     expect(store.get(fileBuffersByPathAtom)["/notes/New.md"].editorText).toBe("[[New]] newer typing");
     expect(store.get(notificationsAtom).filter((n) => n.busy)).toHaveLength(0);
-    expect(store.get(notificationsAtom).map((n) => n.title)).toContain("Updated 1 link");
+    expect(store.get(notificationsAtom)).toEqual([]);
   });
 
   it("keeps typing during the prerequisite save and reports rename failures without a lingering spinner", async () => {
@@ -1209,8 +1210,8 @@ describe("file action state boundaries", () => {
   });
 });
 
-describe("PDF move source snapshot gate", () => {
-  it("waits for composition, gates the final snapshot, and releases after path reconciliation", async () => {
+describe("PDF move source draft reconciliation", () => {
+  it("waits for initial and late composition while preserving ordinary typing during the move", async () => {
     const pdf = { ...note("/notes/Old.pdf"), mimeType: "application/pdf" };
     const source = note("/notes/source.md");
     const initial = "[PDF](/Old.pdf#page=1&selection=0,0,0,4&obim-scope=workspace)";
@@ -1237,13 +1238,19 @@ describe("PDF move source snapshot gate", () => {
     await act(async () => {
       await vi.waitFor(() => expect(commandMocks.renameFile).toHaveBeenCalledOnce());
     });
-    expect(store.get(pdfLinkEditGateAtom)).toBe(true);
+    expect(store.get(pdfLinkEditGateAtom)).toBe(false);
     expect(commandMocks.saveFile.mock.calls[0][1]).toBe(`${initial} composed`);
+    const lateText = `${initial} composed\nDuring move`;
     store.set(fileBuffersByPathAtom, (buffers) => ({
       ...buffers,
-      [source.path]: { ...buffers[source.path], editorText: "unsafe late replacement" },
+      [source.path]: { ...buffers[source.path], editorText: lateText },
     }));
-    expect(store.get(fileBuffersByPathAtom)[source.path].editorText).toBe(`${initial} composed`);
+    expect(store.get(fileBuffersByPathAtom)[source.path].editorText).toBe(lateText);
+    setEditorComposing("late-composition", true);
+    let settled = false;
+    void operation.then(() => {
+      settled = true;
+    });
     finish({
       success: true,
       output: "/notes/New.pdf",
@@ -1253,16 +1260,49 @@ describe("PDF move source snapshot gate", () => {
         workspaceRoot: "/notes",
       },
     });
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(settled).toBe(false);
+    expect(store.get(fileBuffersByPathAtom)[source.path].editorText).toBe(lateText);
+    setEditorComposing("late-composition", false);
     expect((await act(() => operation)).success).toBe(true);
     expect(store.get(pdfLinkEditGateAtom)).toBe(false);
-    expect(store.get(fileBuffersByPathAtom)[source.path].editorText).toBe(
-      initial.replace("Old.pdf", "New.pdf") + " composed",
-    );
+    expect(store.get(fileBuffersByPathAtom)[source.path].editorText).toBe(lateText.replace("Old.pdf", "New.pdf"));
     store.set(fileBuffersByPathAtom, (buffers) => ({
       ...buffers,
       [source.path]: { ...buffers[source.path], editorText: "typing resumed" },
     }));
     expect(store.get(fileBuffersByPathAtom)[source.path].editorText).toBe("typing resumed");
+  });
+  it("waits again when another composition starts during the first composition flush", async () => {
+    vi.useFakeTimers();
+    const pdf = { ...note("/notes/Old.pdf"), mimeType: "application/pdf" };
+    const store = createStore();
+    store.set(fileTreeAtom, [pdf]);
+    commandMocks.renameFile.mockResolvedValue({ success: true, output: "/notes/New.pdf" });
+    const { result } = renderActions(() => useFileRename(), store);
+    setEditorComposing("first-composition", true);
+    let operation!: ReturnType<typeof result.current.saveRename>;
+    act(() => {
+      operation = result.current.saveRename(pdf.path, "New");
+    });
+    setEditorComposing("first-composition", false);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    setEditorComposing("second-composition", true);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(commandMocks.renameFile).not.toHaveBeenCalled();
+    expect(store.get(fileTreeAtom)[0].path).toBe(pdf.path);
+    setEditorComposing("second-composition", false);
+    await act(async () => {
+      await vi.runAllTimersAsync();
+    });
+    expect((await act(() => operation)).success).toBe(true);
+    expect(commandMocks.renameFile).toHaveBeenCalledOnce();
   });
   it("cancels a composition wait without moving files or leaving an edit gate", async () => {
     const pdf = { ...note("/notes/Old.pdf"), mimeType: "application/pdf" };

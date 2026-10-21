@@ -38,12 +38,24 @@ const relative = (source: string, target: string) => {
   return [...from.map(() => ".."), ...to].join("/");
 };
 
+export interface AmbiguousMovedPdfLink {
+  destination: string;
+  candidates: string[];
+}
+
 export interface NoteLinkMove {
   beforePaths: string[];
   afterPaths: string[];
   sourceBefore: string;
   sourceAfter: string;
   workspaceRoot?: string;
+  /** Postcommit drafts retain ambiguous text for an explicit user choice. Main preflight remains strict. */
+  onAmbiguousPdf?: (link: AmbiguousMovedPdfLink) => void;
+  skipPdfDestinations?: ReadonlySet<string>;
+  /** A new URL may have been authored against provisional explorer paths. */
+  pdfContext?: (
+    destination: string,
+  ) => Pick<NoteLinkMove, "beforePaths" | "afterPaths" | "sourceBefore" | "sourceAfter"> | undefined;
 }
 
 /** Updates known note and PDF destinations; code and ambiguous wiki targets stay literal. */
@@ -115,10 +127,14 @@ export const rewriteNoteLinksWithCount = (content: string, move: NoteLinkMove) =
     const angled = raw.startsWith("<") && raw.endsWith(">");
     const literalUrl = angled ? raw.slice(1, -1) : raw;
     const normalizedUrl = markdown.utils.unescapeAll(literalUrl);
+    if (move.skipPdfDestinations?.has(normalizedUrl)) continue;
+    const urlMove = move.pdfContext?.(normalizedUrl) ?? move;
+    const urlRemap =
+      urlMove === move ? remap : new Map(urlMove.beforePaths.map((value, index) => [value, urlMove.afterPaths[index]]));
     const exactPdf =
       normalizedUrl.includes("#") &&
       /\.pdf$/i.test(normalizedUrl) &&
-      (remap.has(normalizedUrl) || remap.has(decode(normalizedUrl)));
+      (urlRemap.has(normalizedUrl) || urlRemap.has(decode(normalizedUrl)));
     const pdf = exactPdf || isPdfWorkspaceDestination(normalizedUrl);
     const pdfHash = pdf && !exactPdf ? literalUrl.lastIndexOf("#") : -1;
     const [target, originalFragment] = exactPdf
@@ -132,22 +148,27 @@ export const rewriteNoteLinksWithCount = (content: string, move: NoteLinkMove) =
     const rooted = target.startsWith("/");
     const noteRelative = target.startsWith("./") || target.startsWith("../");
     const pdfResolution = exactPdf
-      ? { status: "resolved" as const, path: remap.has(normalizedUrl) ? normalizedUrl : decode(normalizedUrl) }
+      ? { status: "resolved" as const, path: urlRemap.has(normalizedUrl) ? normalizedUrl : decode(normalizedUrl) }
       : pdf
         ? resolvePdfWorkspaceDestination(normalizedUrl, {
-            paths: move.beforePaths,
-            sourcePath: move.sourceBefore,
+            paths: urlMove.beforePaths,
+            sourcePath: urlMove.sourceBefore,
             workspaceRoot: move.workspaceRoot,
           })
         : null;
     if (pdfResolution?.status === "ambiguous") {
       if (
-        move.sourceBefore !== move.sourceAfter ||
-        pdfResolution.candidates.some((candidate) => remap.get(candidate) !== candidate)
-      )
+        urlMove.sourceBefore !== urlMove.sourceAfter ||
+        pdfResolution.candidates.some((candidate) => urlRemap.get(candidate) !== candidate)
+      ) {
+        if (move.onAmbiguousPdf) {
+          move.onAmbiguousPdf({ destination: normalizedUrl, candidates: pdfResolution.candidates });
+          continue;
+        }
         throw new Error(
           `Ambiguous PDF link in ${move.sourceBefore}: ${pdfResolution.candidates.join(" or ")}. Use an explicit PDF path before moving files.`,
         );
+      }
       continue;
     }
     const candidates = [target, decode(target)].flatMap((value) => {
@@ -161,12 +182,14 @@ export const rewriteNoteLinksWithCount = (content: string, move: NoteLinkMove) =
         : undefined
       : candidates.find((p): p is string => p !== null && remap.has(p));
     if (!resolved) continue;
-    const next = remap.get(resolved)!;
-    if (next === resolved && move.sourceBefore === move.sourceAfter) continue;
+    const next = (pdf ? urlRemap : remap).get(resolved)!;
+    const sourceBefore = pdf ? urlMove.sourceBefore : move.sourceBefore;
+    const sourceAfter = pdf ? urlMove.sourceAfter : move.sourceAfter;
+    if (next === resolved && sourceBefore === sourceAfter) continue;
     let destination = rooted
       ? `/${next}`
       : noteRelative || resolved !== normalize(target)
-        ? relative(move.sourceAfter, next)
+        ? relative(sourceAfter, next)
         : next;
     if (target.startsWith("./") && !destination.startsWith(".")) destination = `./${destination}`;
     if (!angled)
@@ -178,8 +201,8 @@ export const rewriteNoteLinksWithCount = (content: string, move: NoteLinkMove) =
         .join("/");
     if (pdf) {
       const after = resolvePdfWorkspaceDestination(markdown.utils.unescapeAll(`${destination}${fragment}`), {
-        paths: move.afterPaths,
-        sourcePath: move.sourceAfter,
+        paths: urlMove.afterPaths,
+        sourcePath: urlMove.sourceAfter,
         workspaceRoot: move.workspaceRoot,
       });
       if (after.status !== "resolved" || after.path !== next) {

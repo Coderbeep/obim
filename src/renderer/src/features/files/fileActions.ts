@@ -1,5 +1,5 @@
 import { pdfLinkTargetRequestAtom, type PdfLinkTargetRequest } from "@renderer/store/pdfLinkTargetStore";
-import { waitForEditorCompositions } from "@renderer/store/workspaceTransitionStore";
+import { hasEditorCompositions, waitForEditorCompositions } from "@renderer/store/workspaceTransitionStore";
 import { hasPdfWorkspaceScope, isPdfWorkspaceDestination } from "@shared/pdf-workspace-destination";
 import { resolvePdfWorkspaceLink } from "./workspaceFileResolver";
 import { getWorkspaceTabBufferPaths } from "@renderer/store/workspaceBufferOwnership";
@@ -9,6 +9,8 @@ import {
   isWorkspaceTransitionActive,
   waitForWorkspaceActivity,
   WORKSPACE_TRANSITION_MESSAGE,
+  waitForBackgroundWorkspaceOperation,
+  workspaceTransitionAtom,
   type WorkspaceTransitionLease,
 } from "@renderer/store/workspaceTransitionStore";
 import { canLinkToSections, SECTION_LINK_FILENAME_MESSAGE } from "@shared/section-links";
@@ -37,6 +39,7 @@ import {
   applyBackgroundNoteLinkMoveAtom,
   applyNoteLinkUpdatesAtom,
   fileBuffersByPathAtom,
+  pdfLinkConflict,
 } from "@renderer/store/fileBufferStore";
 import {
   hydrateFileBufferAtom,
@@ -49,7 +52,9 @@ import {
   fileTreeAtom,
   expandedDirectoriesAtom,
   fileExplorerRevealRequestAtom,
+  explorerSelectionPathsAtom,
   pendingFileRenameAtom,
+  pendingFileMoveIntentsAtom,
   recentFilesAtom,
   reloadRevisionAtom,
   renamingRequestAtom,
@@ -60,9 +65,18 @@ import { activateWorkspaceTabAtom, openWorkspaceResourceAtom } from "@renderer/s
 import { bookmarksAtom } from "@renderer/store/bookmarkStore";
 import { useAtomValue, useSetAtom, useStore } from "jotai";
 import { FileItem } from "@shared/file-item";
-import type { MovePdfWithNotesRequest } from "@shared/explorer-pdf-notes";
+import type { AttachPdfNoteRequest, MovePdfWithNotesRequest } from "@shared/explorer-pdf-notes";
 import { PDF_NOTES_SUFFIX } from "@shared/explorer-pdf-notes";
+import { getRelativePathFromPath } from "@shared/pathUtils";
 import { workspaceMutationApi } from "./workspaceMutationApi";
+import {
+  fileMoveRemapper,
+  flattenFileTree,
+  predictFileMove,
+  predictPdfNotesMove,
+  projectFileMoves,
+  type FileMoveRoot,
+} from "./optimisticFileMove";
 import type { WorkspaceTextFile } from "@shared/file-operations";
 import { isLargeTextFile } from "@shared/large-files";
 import { isEditableFile, isPdfFile, isMarkdownFile } from "@shared/mime-types";
@@ -119,6 +133,7 @@ interface OpenLinkedFileRequest {
   openResource: (item: WorkspaceItem) => Promise<boolean>;
   notify: (notification: Notification) => void;
   requestHeading?: (filePath: string, fragment: string) => void;
+  pdfConflictCandidates?: string[];
   choosePdfTarget?: (request: Pick<PdfLinkTargetRequest, "destination" | "sourcePath" | "candidates">) => void;
 }
 
@@ -129,6 +144,7 @@ interface UseFileRenameResult {
 }
 
 interface UseFileMoveResult {
+  attachManyToPdf: (files: FileItem[], pdf: FileItem) => ReturnType<UseFileMoveResult["moveManyToDirectory"]>;
   moveToDirectory: (
     file: FileItem,
     targetDirectoryPath: string,
@@ -160,6 +176,7 @@ interface UseDirectoryCreateResult {
 
 interface UseExternalFileImportResult {
   importExternalFiles: (files: readonly File[], destinationDirectoryPath: string) => Promise<void>;
+  importPdfNotes: (files: readonly File[], pdf: FileItem) => Promise<void>;
 }
 
 interface UseFileCopyResult {
@@ -205,9 +222,23 @@ const FILE_TRANSFER_INDICATOR_DELAY_MS = 250;
 const isBufferAffectedByItem = (path: string, item: FileItem) =>
   path === item.path || (item.isDirectory && isPathWithinBase(path, item.path));
 
+/** Path projection and draft replacement wait for IME, while ordinary typing remains enabled. */
+const finishEditorComposition = async (lease?: WorkspaceTransitionLease) => {
+  while (hasEditorCompositions()) {
+    await waitForEditorCompositions(lease?.cancellation);
+    if (lease?.cancelled) return;
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+    // A new composition can start during the flush task; it owns its editor too.
+  }
+};
+
 const withSavedLinkBuffers = async <T>(
   store: ReturnType<typeof useStore>,
-  operation: (lease: WorkspaceTransitionLease) => Promise<T>,
+  operation: (
+    lease: WorkspaceTransitionLease,
+    beforeSources: ReadonlyMap<string, string>,
+    authoredPaths: ReadonlyMap<string, string>,
+  ) => Promise<T>,
   failed: (error: string) => T,
   background = false,
   optimistic?: { prepare: () => void; diskPath: (path: string) => string },
@@ -218,32 +249,78 @@ const withSavedLinkBuffers = async <T>(
   const protectPdfLinks = pdfSensitive && hasPdf(store.get(fileTreeAtom));
   const lease = beginWorkspaceTransition(store, "Updating note links…", background || protectPdfLinks);
   if (!lease) return failed(WORKSPACE_TRANSITION_MESSAGE);
+  let projected = false;
+  const failAfterProjection = async (message: string) => {
+    if (projected) await finishEditorComposition();
+    return failed(message);
+  };
   try {
-    if (protectPdfLinks) {
-      // Let IME composition finish while editing remains enabled; gate before the final save snapshot.
-      do {
-        await waitForEditorCompositions(lease.cancellation);
-        if (lease.cancelled) return failed("Operation cancelled.");
-        await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
-      } while (!lease.gateEdits());
+    if (protectPdfLinks && hasEditorCompositions()) {
+      await finishEditorComposition(lease);
+      if (lease.cancelled) return failed("Operation cancelled.");
     }
+    const beforeSources = new Map(
+      Object.entries(store.get(fileBuffersByPathAtom)).map(([path, buffer]) => [path, buffer.editorText]),
+    );
     optimistic?.prepare();
+    projected = Boolean(optimistic);
+    const authoredPaths = new Map(
+      flattenFileTree(store.get(fileTreeAtom))
+        .filter((file) => !file.isDirectory)
+        .map((file) => [
+          getRelativePathFromPath(optimistic?.diskPath(file.path) ?? file.path, getWorkspacePath()),
+          file.relativePath,
+        ]),
+    );
     await Promise.race([waitForWorkspaceActivity(), lease.cancellation]);
-    if (lease.cancelled) return failed("Operation cancelled.");
+    if (lease.cancelled) return await failAfterProjection("Operation cancelled.");
     const saved = await saveDirtyFileBuffers(
       store,
-      () => true,
+      (path) => beforeSources.has(optimistic?.diskPath(path) ?? path),
       (path, content, version) => saveFile(optimistic?.diskPath(path) ?? path, content, version, lease),
-      background && !protectPdfLinks,
+      background || protectPdfLinks,
+      (path) => beforeSources.get(optimistic?.diskPath(path) ?? path),
     );
-    if (!saved.success) return failed(saved.error);
-    if (!lease.commit()) return failed("Operation cancelled.");
-    return await operation(lease);
+    if (!saved.success) return await failAfterProjection(saved.error);
+    if (!lease.commit()) return await failAfterProjection("Operation cancelled.");
+    return await operation(lease, beforeSources, authoredPaths);
   } catch (error) {
-    return failed(error instanceof Error ? error.message : String(error));
+    return await failAfterProjection(error instanceof Error ? error.message : String(error));
   } finally {
     lease.release();
   }
+};
+
+// UI gestures may overlap; disk moves still run one at a time through their normal lease.
+const queuedFileMoves = new WeakMap<ReturnType<typeof useStore>, Promise<unknown>>();
+const queueFileMove = <T>(
+  store: ReturnType<typeof useStore>,
+  operation: (paths: string[]) => Promise<T>,
+  cancelled: () => T,
+  paths: string[],
+): Promise<T> => {
+  const root = getWorkspacePath();
+  const previous = queuedFileMoves.get(store);
+  const id = crypto.randomUUID();
+  store.set(pendingFileMoveIntentsAtom, (intents) => ({ ...intents, [id]: paths }));
+  const dispatch = () =>
+    root === getWorkspacePath()
+      ? operation(store.get(pendingFileMoveIntentsAtom)[id] ?? paths)
+      : Promise.resolve(cancelled());
+  const execute = () =>
+    store.get(workspaceTransitionAtom)?.background ? waitForBackgroundWorkspaceOperation().then(dispatch) : dispatch();
+  const pending = previous ? previous.then(execute, execute) : execute();
+  queuedFileMoves.set(store, pending);
+  const complete = () => {
+    if (queuedFileMoves.get(store) === pending) queuedFileMoves.delete(store);
+    store.set(pendingFileMoveIntentsAtom, (intents) => {
+      const next = { ...intents };
+      delete next[id];
+      return next;
+    });
+  };
+  void pending.then(complete, complete);
+  return pending;
 };
 
 const saveDirtyBuffersForItems = (store: ReturnType<typeof useStore>, items: readonly FileItem[]) =>
@@ -283,23 +360,79 @@ const persistCurrentBookmarks = async (store: ReturnType<typeof useStore>) => {
 
 type PdfNotesMoveOutcome = { success: boolean; newPath?: string; error?: string };
 
-/** Foreground lease saves every linked draft before moving both physical roots. */
+const optimisticFileMove = (
+  store: ReturnType<typeof useStore>,
+  previous: FileItem[],
+  roots: FileMoveRoot[],
+  workspace: string,
+) => {
+  const forward = fileMoveRemapper(roots);
+  const reverse = fileMoveRemapper(
+    roots.map((root) => ({ ...root, source: root.destination, destination: root.source })),
+  );
+  let applied = false;
+  return {
+    prepare: () => {
+      const tree = projectFileMoves(previous, roots, workspace);
+      applied = true;
+      store.set(pendingFileRenameAtom, true);
+      store.set(remapFileReferencesAtom, { notesDirectoryPath: workspace, remapPath: forward });
+      store.set(fileTreeAtom, tree);
+      store.set(renamingRequestAtom, null);
+    },
+    diskPath: reverse,
+    rollback: () => {
+      if (!applied) return;
+      store.set(remapFileReferencesAtom, { notesDirectoryPath: workspace, remapPath: reverse });
+      store.set(fileTreeAtom, previous);
+      store.set(notificationsAtom, (current) =>
+        current.map((notification) =>
+          notification.path ? { ...notification, path: reverse(notification.path) } : notification,
+        ),
+      );
+      store.set(pendingFileRenameAtom, false);
+      applied = false;
+    },
+    reconcilePath: (actual: FileMoveRoot[]) => {
+      const remap = fileMoveRemapper(actual);
+      return (value: string) => remap(reverse(value));
+    },
+    settle: (actual: FileMoveRoot[], snapshot?: FileItem[]) => {
+      const remap = fileMoveRemapper(actual);
+      store.set(remapFileReferencesAtom, {
+        notesDirectoryPath: workspace,
+        remapPath: (value) => remap(reverse(value)),
+      });
+      store.set(fileTreeAtom, snapshot ?? projectFileMoves(previous, actual, workspace));
+      applied = false;
+    },
+  };
+};
+
+/** Provisional paths are immediate; queued writes and link repair stay in the background. */
 const performPdfNotesMove = async (
   store: ReturnType<typeof useStore>,
-  request: MovePdfWithNotesRequest,
+  request: MovePdfWithNotesRequest | AttachPdfNoteRequest,
 ): Promise<PdfNotesMoveOutcome> => {
   const root = getWorkspacePath();
+  const previous = store.get(fileTreeAtom);
+  const hasRevealIntent = Boolean(store.get(fileExplorerRevealRequestAtom));
+  const optimistic = optimisticFileMove(store, previous, predictPdfNotesMove(previous, request), root);
   store.set(closeContextMenuAtom);
   const failed = (error: string): PdfNotesMoveOutcome => {
-    notifyFileOperationError(store, "Could not move PDF and notes", error, request.pdfPath);
+    optimistic.rollback();
+    notifyFileOperationError(
+      store,
+      "notePath" in request ? "Could not attach note" : "Could not move PDF and notes",
+      error,
+      request.pdfPath,
+    );
     return { success: false, error };
   };
   return withSavedLinkBuffers(
     store,
-    async (lease) => {
-      store.set(pendingFileRenameAtom, true);
+    async (lease, beforeSources, authoredPaths) => {
       try {
-        const previous = store.get(fileTreeAtom);
         const result = await movePdfNotes(request, lease);
         let snapshot: Awaited<ReturnType<Window["api"]["getExplorerSnapshot"]>> | undefined;
         try {
@@ -320,29 +453,22 @@ const performPdfNotesMove = async (
                 snapshot &&
                 findItemNode(snapshot.items, entry.destination),
             );
-        const moves = roots
-          .map(({ source, destination }) => ({
-            source,
-            destination,
-            directory:
-              findItemNode(previous, source)?.isDirectory ??
-              findItemNode(snapshot?.items ?? [], destination)?.isDirectory ??
-              false,
-          }))
-          .sort((a, b) => b.source.length - a.source.length);
-        const remap = (value: string) => {
-          const move = moves.find(
-            (entry) => value === entry.source || (entry.directory && isPathWithinBase(value, entry.source)),
-          );
-          return move ? move.destination + value.slice(move.source.length) : value;
-        };
+        const moves = roots.map(({ source, destination }) => ({
+          source,
+          destination,
+          directory:
+            findItemNode(previous, source)?.isDirectory ??
+            findItemNode(snapshot?.items ?? [], destination)?.isDirectory ??
+            false,
+        }));
+        const reconcile = optimistic.reconcilePath(moves);
         const recoveryUpdates =
           !result.success && result.errorCode === "partial" && snapshot
             ? (
                 await Promise.all(
                   Object.entries(store.get(fileBuffersByPathAtom)).map(async ([oldPath, buffer]) => {
-                    const path = remap(oldPath);
-                    const file = findItemNode(snapshot.items, path);
+                    const path = reconcile(oldPath);
+                    const file = findItemNode(snapshot!.items, path);
                     if (!file || !isMarkdownFile(file.mimeType, path)) return null;
                     try {
                       const disk = await window.api.openTextFile(path);
@@ -354,25 +480,45 @@ const performPdfNotesMove = async (
                 )
               ).filter((entry): entry is NonNullable<typeof entry> => entry !== null)
             : [];
-        if (snapshot) store.set(fileTreeAtom, snapshot.items);
-        if (moves.length)
-          store.set(remapFileReferencesAtom, { notesDirectoryPath: root, remapPath: remap, includeTree: !snapshot });
-        store.set(applyNoteLinkUpdatesAtom, [...(result.linkUpdates ?? []), ...recoveryUpdates]);
-        store.set(renamingRequestAtom, null);
+        await finishEditorComposition();
+        optimistic.settle(moves, snapshot?.items);
+        const before = flattenFileTree(previous).filter((file) => !file.isDirectory);
+        const actualRemap = fileMoveRemapper(moves);
+        store.set(applyBackgroundNoteLinkMoveAtom, {
+          updates: [...(result.linkUpdates ?? []), ...recoveryUpdates],
+          move: result.success
+            ? result.linkMove
+            : {
+                beforePaths: before.map((file) => file.relativePath),
+                afterPaths: before.map((file) => getRelativePathFromPath(actualRemap(file.path), root)),
+                workspaceRoot: root,
+              },
+          root,
+          beforeSources,
+          authoredPaths,
+        });
         lease.release();
         if (
           moves.length &&
           !(await remapTaskBoardOrderAfterFileMoves(
-            moves.map((entry) => ({
-              fromPath: entry.source,
-              toPath: entry.destination,
-              directory: entry.directory,
-            })),
+            moves.map((entry) => ({ fromPath: entry.source, toPath: entry.destination, directory: entry.directory })),
           ))
         )
           notifyTaskOrderRepairFailed(store);
         await persistCurrentBookmarks(store);
         if (!result.success) return failed(result.error);
+        if ("notePath" in request) {
+          store.set(
+            expandedDirectoriesAtom,
+            (current) => new Set([...current, getRelativePathFromPath(`${request.pdfPath}${PDF_NOTES_SUFFIX}`, root)]),
+          );
+          // A drag owns its reveal/focus intent; a late completion must not replace a newer gesture.
+          if (!hasRevealIntent && store.get(explorerSelectionPathsAtom).includes(result.output))
+            store.set(fileExplorerRevealRequestAtom, {
+              relativePath: getRelativePathFromPath(result.output, root),
+              preserveSelection: true,
+            });
+        }
         return { success: true, newPath: result.output };
       } finally {
         store.set(pendingFileRenameAtom, false);
@@ -380,6 +526,8 @@ const performPdfNotesMove = async (
       }
     },
     failed,
+    true,
+    optimistic,
   );
 };
 
@@ -391,6 +539,7 @@ export const openLinkedFile = async ({
   notify,
   requestHeading,
   choosePdfTarget,
+  pdfConflictCandidates,
 }: OpenLinkedFileRequest): Promise<boolean> => {
   const exactItem = hasPdfWorkspaceScope(path)
     ? null
@@ -402,7 +551,9 @@ export const openLinkedFile = async ({
     ? path.slice(0, hash) || (sourceFilePath ? encodeURI(sourceFilePath).replace(/#/g, "%23") : "")
     : path;
   if (isPdfWorkspaceDestination(path)) {
-    const resolution = resolvePdfWorkspaceLink(path, fileTree, sourceFilePath);
+    const resolution = pdfConflictCandidates
+      ? { status: "ambiguous" as const, candidates: pdfConflictCandidates }
+      : resolvePdfWorkspaceLink(path, fileTree, sourceFilePath);
     if (resolution.status === "ambiguous") {
       if (choosePdfTarget)
         choosePdfTarget({ destination: path, sourcePath: sourceFilePath, candidates: resolution.candidates });
@@ -620,8 +771,13 @@ export const useFileOpen = (): UseFileOpenResult => {
   const openLinkedResource = useCallback(
     (path: string, sourceFilePath?: string) => {
       if (isWorkspaceTransitionActive()) return Promise.resolve(false);
-      const deepLink =
-        !hasPdfWorkspaceScope(path) && resolveLinkedWorkspaceItem(path, store.get(fileTreeAtom), sourceFilePath, false)
+      const captured = sourceFilePath
+        ? pdfLinkConflict(store.get(fileBuffersByPathAtom)[sourceFilePath], path)
+        : undefined;
+      const deepLink = captured
+        ? null
+        : !hasPdfWorkspaceScope(path) &&
+            resolveLinkedWorkspaceItem(path, store.get(fileTreeAtom), sourceFilePath, false)
           ? null
           : parsePdfDeepLink(path);
       if (deepLink) {
@@ -663,6 +819,7 @@ export const useFileOpen = (): UseFileOpenResult => {
         path,
         sourceFilePath,
         fileTree: store.get(fileTreeAtom),
+        pdfConflictCandidates: captured?.candidates,
         openResource: openWorkspaceItem,
         notify: (notification) => store.set(addNotificationAtom, notification),
         choosePdfTarget: (request) =>
@@ -749,8 +906,6 @@ export const useFileRemove = (): UseFileRemoveResult => {
  */
 export const useFileRename = (options: { withPdfNotes?: boolean } = {}): UseFileRenameResult => {
   const store = useStore();
-  const showIndicator = useFileTransferIndicator();
-
   const startRenaming = (filePath: string, target: RenameTarget = "explorer") => {
     if (!filePath) return;
     store.set(renamingRequestAtom, { filePath, target });
@@ -796,16 +951,11 @@ export const useFileRename = (options: { withPdfNotes?: boolean } = {}): UseFile
     };
 
     store.set(closeContextMenuAtom);
-    const dismissIndicator = showIndicator({
-      level: NotificationLevel.INFO,
-      title: "Updating links…",
-      busy: true,
-      timeout: 0,
-    });
     const outcome = await withSavedLinkBuffers(
       store,
-      async (lease) => {
+      async (lease, beforeSources, authoredPaths) => {
         const result = await renameFile(oldFilePath, finalName, lease);
+        await finishEditorComposition();
         if (!result.success) {
           rollback();
           store.set(applyNoteLinkUpdatesAtom, result.linkUpdates ?? []);
@@ -826,16 +976,10 @@ export const useFileRename = (options: { withPdfNotes?: boolean } = {}): UseFile
             updates: result.linkUpdates ?? [],
             move: result.linkMove,
             root: notesDirectoryPath,
+            beforeSources,
+            authoredPaths,
           });
         } else store.set(applyNoteLinkUpdatesAtom, result.linkUpdates ?? []);
-        const count = result.updatedLinkCount ?? 0;
-        store.set(addNotificationAtom, {
-          id: crypto.randomUUID(),
-          level: NotificationLevel.INFO,
-          title: count > 0 ? `Updated ${count} ${count === 1 ? "link" : "links"}` : "Renamed successfully",
-          path: newPath,
-          timestamp: Date.now(),
-        });
         lease.release();
         if (!(await remapTaskBoardOrderAfterFileMove(oldFilePath, newPath, oldItem.isDirectory)))
           notifyTaskOrderRepairFailed(store);
@@ -874,7 +1018,6 @@ export const useFileRename = (options: { withPdfNotes?: boolean } = {}): UseFile
         : isPdfFile(oldItem.mimeType, oldItem.path),
     );
     if (optimisticApplied || committed) store.set(pendingFileRenameAtom, false);
-    dismissIndicator();
     if (
       !outcome.success &&
       outcome.error !== "Destination file already exists" &&
@@ -913,86 +1056,164 @@ export const useFileMove = (options: { withPdfNotes?: boolean } = {}): UseFileMo
         });
         return { moved: result.success, movedPath: result.newPath, error: result.error };
       }
+      const root = getWorkspacePath();
+      const previous = store.get(fileTreeAtom);
+      const optimistic = optimisticFileMove(
+        store,
+        previous,
+        predictFileMove(previous, file, targetDirectoryPath),
+        root,
+      );
       return withSavedLinkBuffers(
         store,
-        async (lease) => {
-          const result = await moveFile(file.path, targetDirectoryPath, lease);
-          if (!result.success) {
-            store.set(applyNoteLinkUpdatesAtom, result.linkUpdates ?? []);
-            return { moved: false, error: result.error };
+        async (lease, beforeSources, authoredPaths) => {
+          try {
+            const result = await moveFile(file.path, targetDirectoryPath, lease);
+            await finishEditorComposition();
+            if (!result.success) {
+              optimistic.rollback();
+              store.set(applyNoteLinkUpdatesAtom, result.linkUpdates ?? []);
+              return { moved: false, error: result.error };
+            }
+            const movedPath = result.output;
+            optimistic.settle([{ source: file.path, destination: movedPath, directory: file.isDirectory }]);
+            if (result.linkMove)
+              store.set(applyBackgroundNoteLinkMoveAtom, {
+                updates: result.linkUpdates ?? [],
+                move: result.linkMove,
+                root,
+                beforeSources,
+                authoredPaths,
+              });
+            else store.set(applyNoteLinkUpdatesAtom, result.linkUpdates ?? []);
+            lease.release();
+            if (
+              repairTaskBoardOrder &&
+              !(await remapTaskBoardOrderAfterFileMove(file.path, movedPath, file.isDirectory))
+            )
+              notifyTaskOrderRepairFailed(store);
+            return { moved: true, movedPath };
+          } finally {
+            store.set(pendingFileRenameAtom, false);
           }
-
-          const movedPath = result.output;
-          const notesDirectoryPath = getWorkspacePath();
-          const remapPath = (path: string) => remapPathAfterMove(path, file.path, movedPath, file.isDirectory);
-          store.set(remapFileReferencesAtom, { remapPath, notesDirectoryPath });
-          store.set(applyNoteLinkUpdatesAtom, result.linkUpdates ?? []);
-          lease.release();
-          if (repairTaskBoardOrder && !(await remapTaskBoardOrderAfterFileMove(file.path, movedPath, file.isDirectory)))
-            notifyTaskOrderRepairFailed(store);
-
-          return { moved: true, movedPath };
         },
-        (error) => ({ moved: false, error }),
-        false,
-        undefined,
-        file.isDirectory || isPdfFile(file.mimeType, file.path) || isMarkdownFile(file.mimeType, file.path),
+        (error) => {
+          optimistic.rollback();
+          return { moved: false, error };
+        },
+        true,
+        optimistic,
       );
     },
     [options.withPdfNotes, store],
   );
 
   const moveToDirectory = useCallback(
-    async (file: FileItem, targetDirectoryPath: string) => {
-      const result = await moveItemToDirectory(file, targetDirectoryPath);
-      if (result.moved) {
-        await persistCurrentBookmarks(store);
-        store.set(reloadRevisionAtom, (revision) => revision + 1);
-      }
-      return result;
-    },
+    (file: FileItem, targetDirectoryPath: string) =>
+      queueFileMove<Awaited<ReturnType<UseFileMoveResult["moveToDirectory"]>>>(
+        store,
+        async ([sourcePath, directoryPath]) => {
+          const current =
+            findItemNode(store.get(fileTreeAtom), sourcePath) ??
+            normalizeFileItemPath(file, sourcePath, getWorkspacePath());
+          const result = await moveItemToDirectory(current, directoryPath);
+          if (result.moved) {
+            await persistCurrentBookmarks(store);
+            store.set(reloadRevisionAtom, (revision) => revision + 1);
+          }
+          return result;
+        },
+        () => ({ moved: false, error: "Workspace changed before the move could start." }),
+        [file.path, targetDirectoryPath],
+      ),
     [moveItemToDirectory, options.withPdfNotes, store],
   );
 
   const moveManyToDirectory = useCallback(
-    async (files: FileItem[], targetDirectoryPath: string) => {
-      const moved: { file: FileItem; movedPath: string }[] = [];
-      const failures: { file: FileItem; error: string }[] = [];
+    (files: FileItem[], targetDirectoryPath: string) =>
+      queueFileMove(
+        store,
+        async (paths) => {
+          const sourceFiles = files.map(
+            (file, index) =>
+              findItemNode(store.get(fileTreeAtom), paths[index]) ??
+              normalizeFileItemPath(file, paths[index], getWorkspacePath()),
+          );
+          const originals = new Map(sourceFiles.map((file, index) => [file.path, files[index]]));
+          const directoryPath = paths[files.length];
+          const moved: { file: FileItem; movedPath: string }[] = [];
+          const failures: { file: FileItem; error: string }[] = [];
 
-      const results: { file: FileItem; result: Awaited<ReturnType<typeof moveItemToDirectory>> }[] = [];
-      const selectedPdfs = options.withPdfNotes
-        ? files.filter((file) => !file.isDirectory && isPdfFile(file.mimeType, file.path))
-        : [];
-      for (const file of filterTopLevelItems(files).filter(
-        (file) => !selectedPdfs.some((pdf) => isPathWithinBase(file.path, `${pdf.path}${PDF_NOTES_SUFFIX}`)),
-      )) {
-        results.push({ file, result: await moveItemToDirectory(file, targetDirectoryPath, false) });
-      }
-      for (const { file, result } of results) {
-        if (result.moved && result.movedPath) moved.push({ file, movedPath: result.movedPath });
-        else failures.push({ file, error: result.error ?? `Could not move ${file.filename}` });
-      }
+          const results: { file: FileItem; result: Awaited<ReturnType<typeof moveItemToDirectory>> }[] = [];
+          const selectedPdfs = options.withPdfNotes
+            ? sourceFiles.filter((file) => !file.isDirectory && isPdfFile(file.mimeType, file.path))
+            : [];
+          for (const file of filterTopLevelItems(sourceFiles).filter(
+            (file) => !selectedPdfs.some((pdf) => isPathWithinBase(file.path, `${pdf.path}${PDF_NOTES_SUFFIX}`)),
+          )) {
+            results.push({ file, result: await moveItemToDirectory(file, directoryPath, false) });
+          }
+          for (const { file, result } of results) {
+            if (result.moved && result.movedPath) moved.push({ file, movedPath: result.movedPath });
+            else failures.push({ file, error: result.error ?? `Could not move ${file.filename}` });
+          }
 
-      if (moved.length) {
-        if (
-          !(await remapTaskBoardOrderAfterFileMoves(
-            moved.map(({ file, movedPath }) => ({
-              fromPath: file.path,
-              toPath: movedPath,
-              directory: file.isDirectory,
-            })),
-          ))
-        )
-          notifyTaskOrderRepairFailed(store);
-        await persistCurrentBookmarks(store);
-        store.set(reloadRevisionAtom, (revision) => revision + 1);
-      }
-      return { moved, failures };
-    },
+          if (moved.length) {
+            if (
+              !(await remapTaskBoardOrderAfterFileMoves(
+                moved.map(({ file, movedPath }) => ({
+                  fromPath: file.path,
+                  toPath: movedPath,
+                  directory: file.isDirectory,
+                })),
+              ))
+            )
+              notifyTaskOrderRepairFailed(store);
+            await persistCurrentBookmarks(store);
+            store.set(reloadRevisionAtom, (revision) => revision + 1);
+          }
+          return {
+            moved: moved.map((entry) => ({ ...entry, file: originals.get(entry.file.path) ?? entry.file })),
+            failures: failures.map((entry) => ({ ...entry, file: originals.get(entry.file.path) ?? entry.file })),
+          };
+        },
+        () => ({
+          moved: [],
+          failures: files.map((file) => ({ file, error: "Workspace changed before the move could start." })),
+        }),
+        [...files.map((file) => file.path), targetDirectoryPath],
+      ),
     [moveItemToDirectory, options.withPdfNotes, store],
   );
 
-  return { moveManyToDirectory, moveToDirectory };
+  const attachManyToPdf = useCallback(
+    (files: FileItem[], pdf: FileItem) =>
+      queueFileMove(
+        store,
+        async (paths) => {
+          const moved: { file: FileItem; movedPath: string }[] = [];
+          const failures: { file: FileItem; error: string }[] = [];
+          const actualPaths = new Map(files.map((file, index) => [file.path, paths[index]]));
+          for (const file of filterTopLevelItems(files)) {
+            const result = await performPdfNotesMove(store, {
+              pdfPath: paths[files.length],
+              notePath: actualPaths.get(file.path)!,
+            });
+            if (result.success && result.newPath) moved.push({ file, movedPath: result.newPath });
+            else failures.push({ file, error: result.error ?? `Could not attach ${file.filename}` });
+          }
+          return { moved, failures };
+        },
+        () => ({
+          moved: [],
+          failures: files.map((file) => ({ file, error: "Workspace changed before the move could start." })),
+        }),
+        [...files.map((file) => file.path), pdf.path],
+      ),
+    [store],
+  );
+
+  return { attachManyToPdf, moveManyToDirectory, moveToDirectory };
 };
 
 /**
@@ -1150,19 +1371,46 @@ export const useDirectoryCreate = (): UseDirectoryCreateResult => {
  * Imports external files, refreshes the files view, and reports the command result.
  */
 export const useExternalFileImport = (): UseExternalFileImportResult => {
+  const store = useStore();
   const setReloadRevision = useSetAtom(reloadRevisionAtom);
   const addNotification = useSetAtom(addNotificationAtom);
   const showTransferIndicator = useFileTransferIndicator();
 
-  const importExternalFiles = useCallback(
-    async (files: readonly File[], destinationDirectoryPath: string) => {
+  const importFiles = useCallback(
+    async (files: readonly File[], destinationDirectoryPath: string, pdf?: FileItem) => {
+      const root = getWorkspacePath();
+      const generation = getWorkspaceTransitionGeneration();
       const hideTransferIndicator = showTransferIndicator(
         Notifications.FILES_IMPORTING(files.length, basename(destinationDirectoryPath) || "workspace"),
       );
       try {
-        const result = await importExternalFilesCommand(files, destinationDirectoryPath);
+        if (pdf && typeof window.api.importPdfNotes !== "function")
+          throw new Error("Restart obim to enable PDF notes operations.");
+        const result = pdf
+          ? await workspaceMutationApi.importPdfNotes(files, pdf.path)
+          : await importExternalFilesCommand(files, destinationDirectoryPath);
+
+        if (pdf && (root !== getWorkspacePath() || generation !== getWorkspaceTransitionGeneration())) return;
 
         if (result.importedPaths.length) {
+          if (pdf) {
+            try {
+              const snapshot = await window.api.getExplorerSnapshot();
+              if (root !== getWorkspacePath() || generation !== getWorkspaceTransitionGeneration()) return;
+              store.set(fileTreeAtom, snapshot.items);
+            } catch {
+              // The regular reload below can retry without misreporting a successful import.
+            }
+            store.set(
+              expandedDirectoriesAtom,
+              (current) => new Set([...current, getRelativePathFromPath(`${pdf.path}${PDF_NOTES_SUFFIX}`, root)]),
+            );
+            store.set(explorerSelectionPathsAtom, result.importedPaths);
+            store.set(fileExplorerRevealRequestAtom, {
+              relativePath: getRelativePathFromPath(result.importedPaths[0], root),
+              preserveSelection: true,
+            });
+          }
           setReloadRevision((revision) => revision + 1);
           addNotification({
             id: crypto.randomUUID(),
@@ -1188,10 +1436,18 @@ export const useExternalFileImport = (): UseExternalFileImportResult => {
         hideTransferIndicator();
       }
     },
-    [addNotification, setReloadRevision, showTransferIndicator],
+    [addNotification, setReloadRevision, showTransferIndicator, store],
   );
 
-  return { importExternalFiles };
+  const importExternalFiles = useCallback(
+    (files: readonly File[], directory: string) => importFiles(files, directory),
+    [importFiles],
+  );
+  const importPdfNotes = useCallback(
+    (files: readonly File[], pdf: FileItem) => importFiles(files, pdf.path, pdf),
+    [importFiles],
+  );
+  return { importExternalFiles, importPdfNotes };
 };
 
 /** Copies workspace items, refreshes the files view, and reports partial failures. */

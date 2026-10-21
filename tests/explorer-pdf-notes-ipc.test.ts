@@ -32,6 +32,7 @@ it("registers separate commands against the active workspace and returns version
     "get-explorer-snapshot",
     "create-pdf-note",
     "attach-pdf-note",
+    "import-pdf-notes",
     "move-pdf-with-notes",
   ]);
   const invoke = (name: string, request?: unknown) => state.handlers.get(name)!({}, request);
@@ -46,6 +47,12 @@ it("registers separate commands against the active workspace and returns version
     notePath: path.join(root, "Note.md"),
   })) as MovePdfNotesResult;
   expect(attached).toMatchObject({ success: true, output: path.join(root, "Paper.pdf.notes/Note.md") });
+  expect(
+    await invoke("import-pdf-notes", {
+      pdfPath: path.join(root, "Paper.pdf"),
+      sources: [{ kind: "buffer", name: "Imported.md", content: new Uint8Array([110, 111, 116, 101]) }],
+    }),
+  ).toMatchObject({ importedPaths: [path.join(root, "Paper.pdf.notes/Imported.md")], errors: [] });
   const moved = (await invoke("move-pdf-with-notes", {
     pdfPath: path.join(root, "Paper.pdf"),
     destinationDirectoryPath: path.join(root, "Archive"),
@@ -56,5 +63,5 @@ it("registers separate commands against the active workspace and returns version
   expect(snapshot.pdfNotesGroups[0].pdfPath).toBe(path.join(root, "Archive/Paper.pdf"));
   expect(await readFile(path.join(root, "Archive/Paper.pdf.notes/Note.md"), "utf8")).toBe("[PDF](Archive/Paper.pdf)");
   expect(await invoke("create-pdf-note", null)).toMatchObject({ success: false });
-  expect(getWorkspace).toHaveBeenCalledTimes(5);
+  expect(getWorkspace).toHaveBeenCalledTimes(6);
 });

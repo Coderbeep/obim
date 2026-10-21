@@ -40,7 +40,12 @@ import { RESET_LAYOUT_EVENT } from "@renderer/app/layoutPreferences";
 
 import { FileExplorerTree, type FileExplorerTreeHandle } from "./FileExplorerTree";
 import { FileExplorerActions, FileExplorerHeader } from "./FileExplorerTreeHeader";
-import { buildTreeLookup, normalizeTreePath, toRelativeDirectoryPath } from "./fileExplorerTreeUtils";
+import {
+  buildExplorerTreeLookup,
+  buildTreeLookup,
+  normalizeTreePath,
+  toRelativeDirectoryPath,
+} from "./fileExplorerTreeUtils";
 
 type ExplorerSectionKey = "files" | "bookmarks" | "recent";
 const EMPTY_GIT_CHANGES = [] as const;
@@ -182,7 +187,7 @@ export const FileExplorer = memo(({ onSearch }: { onSearch: () => void }) => {
   const pendingRename = useAtomValue(pendingFileRenameAtom);
   const [expandedDirectories, setExpandedDirectories] = useAtom(expandedDirectoriesAtom);
   const [reloadRevision, setReloadRevision] = useAtom(reloadRevisionAtom);
-  const { importExternalFiles } = useExternalFileImport();
+  const { importExternalFiles, importPdfNotes } = useExternalFileImport();
   const { openBookmarkMenu } = useBookmarkMenu();
   const { openFileMenu } = useFileMenu();
   const [bookmarks, setBookmarks] = useAtom(bookmarksAtom);
@@ -201,7 +206,8 @@ export const FileExplorer = memo(({ onSearch }: { onSearch: () => void }) => {
   const treeLookup = useMemo(() => buildTreeLookup(fileTree), [fileTree]);
   const treePathsRef = useRef<Set<string>>(new Set());
   treePathsRef.current = new Set(treeLookup.paths.map((treePath) => normalizeTreePath(treePath).replace(/\/+$/u, "")));
-  const directoryPaths = treeLookup.directoryTreePaths.map(toRelativeDirectoryPath);
+  const visibleLookup = useMemo(() => buildExplorerTreeLookup(fileTree), [fileTree]);
+  const directoryPaths = visibleLookup.directoryTreePaths.map(toRelativeDirectoryPath);
   const fileCount = treeLookup.paths.length - treeLookup.directoryTreePaths.length;
   const allDirectoriesExpanded =
     directoryPaths.length > 0 && directoryPaths.every((path) => expandedDirectories.has(path));
@@ -458,6 +464,7 @@ export const FileExplorer = memo(({ onSearch }: { onSearch: () => void }) => {
                 gitStatus={pierreGitStatus}
                 items={fileTree}
                 onExternalFileDrop={handleExternalFileDrop}
+                onExternalPdfNoteDrop={importPdfNotes}
                 onExpandedDirectoriesChange={setExpandedDirectories}
                 syncSelection
               />

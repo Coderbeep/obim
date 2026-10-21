@@ -3,7 +3,7 @@ import { pendingFileSavePaths } from "./fileSaveStore";
 import { getWorkspaceItemBufferPaths, getWorkspaceTabBufferPaths } from "./workspaceBufferOwnership";
 
 import type { FileItem } from "@shared/file-item";
-import { createRemovedPathMatcher } from "@shared/pathUtils";
+import { createRemovedPathMatcher, joinFsPath, getRelativePathFromPath } from "@shared/pathUtils";
 import {
   createWorkspaceItemKeyRemapper,
   getWorkspaceReferenceFilePathFromKey,
@@ -254,7 +254,22 @@ export const remapWorkspaceFileReferencesAtom = atom(
     );
     set(
       fileBuffersByPathAtom,
-      Object.fromEntries(Object.entries(get(fileBuffersByPathAtom)).map(([path, value]) => [remapPath(path), value])),
+      Object.fromEntries(
+        Object.entries(get(fileBuffersByPathAtom)).map(([path, value]) => [
+          remapPath(path),
+          value.pdfLinkConflicts?.length
+            ? {
+                ...value,
+                pdfLinkConflicts: value.pdfLinkConflicts.map((conflict) => ({
+                  ...conflict,
+                  candidates: conflict.candidates.map((candidate) =>
+                    getRelativePathFromPath(remapPath(joinFsPath(notesDirectoryPath, candidate)), notesDirectoryPath),
+                  ),
+                })),
+              }
+            : value,
+        ]),
+      ),
     );
   },
 );

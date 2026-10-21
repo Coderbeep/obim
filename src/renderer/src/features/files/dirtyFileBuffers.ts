@@ -3,7 +3,12 @@ import type { useStore } from "jotai";
 
 import { saveFile } from "@renderer/features/files/workspaceFileService";
 import { markFileBufferSavedAtom } from "@renderer/store/fileLifecycleStore";
-import { fileBufferIdentitiesAtom, fileBuffersByPathAtom } from "@renderer/store/fileBufferStore";
+import {
+  fileBufferIdentitiesAtom,
+  fileBuffersByPathAtom,
+  hasPdfLinkConflicts,
+  PDF_LINK_CONFLICT_MESSAGE,
+} from "@renderer/store/fileBufferStore";
 import {
   fileConflictReviewRequestAtom,
   fileSaveStatesByPathAtom,
@@ -121,7 +126,7 @@ export const saveDirtyFileBuffer = async (
   allowNewerEdits = false,
 ): Promise<FileOperationResult> => {
   const initial = store.get(fileBuffersByPathAtom)[path];
-  if (!initial || initial.savedText === initial.editorText) return { success: true };
+  if (!initial || initial.savedText === editorText) return { success: true };
 
   const identity = store.get(fileBufferIdentitiesAtom)[path] ?? {};
   store.set(fileBufferIdentitiesAtom, (identities) => ({ ...identities, [path]: identity }));
@@ -141,6 +146,10 @@ export const saveDirtyFileBuffer = async (
     const error = "File changed while the save was pending";
     notifySaveError(store, path, error);
     return { success: false, error };
+  }
+  if (hasPdfLinkConflicts(current)) {
+    notifySaveError(store, path, PDF_LINK_CONFLICT_MESSAGE);
+    return { success: false, error: PDF_LINK_CONFLICT_MESSAGE };
   }
   if (current.savedText === editorText) return { success: true };
 
@@ -170,14 +179,15 @@ export const saveDirtyFileBuffers = async (
   matches: (path: string) => boolean = () => true,
   save: FileSave = saveFile,
   allowNewerEdits = false,
+  snapshot?: (path: string) => string | undefined,
 ): Promise<FileOperationResult> => {
   await Promise.all([...pendingSaves].filter(([path]) => matches(path)).map(([, operation]) => operation));
   const dirtyBuffers = Object.entries(store.get(fileBuffersByPathAtom)).filter(
-    ([path, buffer]) => matches(path) && buffer.savedText !== buffer.editorText,
+    ([path, buffer]) => matches(path) && buffer.savedText !== (snapshot?.(path) ?? buffer.editorText),
   );
 
   for (const [path, buffer] of dirtyBuffers) {
-    const result = await saveDirtyFileBuffer(store, path, buffer.editorText, save, allowNewerEdits);
+    const result = await saveDirtyFileBuffer(store, path, snapshot?.(path) ?? buffer.editorText, save, allowNewerEdits);
     if (!result.success) return result;
   }
   if (allowNewerEdits) return { success: true };

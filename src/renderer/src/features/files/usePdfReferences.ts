@@ -2,7 +2,7 @@ import { useAtomValue } from "jotai";
 import { useEffect, useMemo, useState } from "react";
 
 import { parsePdfDeepLink } from "@renderer/shared/pdfDeepLink";
-import { fileBuffersByPathAtom, type FileBufferState } from "@renderer/store/fileBufferStore";
+import { fileBuffersByPathAtom, pdfLinkConflict, type FileBufferState } from "@renderer/store/fileBufferStore";
 import { fileTreeAtom, reloadRevisionAtom, workspaceFilesAtom } from "@renderer/store/fileExplorerStore";
 import { pdfReferenceTargetBasenames, markdownPdfReferenceLinks } from "@shared/pdf-reference-links";
 import { WORKSPACE_INDEX_PAGE_SIZE, type IndexedPdfReference } from "@shared/workspace-index";
@@ -109,6 +109,7 @@ export const usePdfReferences = (pdfPath: string) => {
       const note = files.find((candidate) => candidate.path === notePath);
       if (!note || !isMarkdownFile(note.mimeType, note.path)) continue;
       for (const link of linksForBuffer(buffer)) {
+        if (pdfLinkConflict(buffer, link.destination)) continue;
         if (!pdfReferenceTargetBasenames(link.destination).includes(basename.toLocaleLowerCase())) continue;
         combined.push({
           notePath,

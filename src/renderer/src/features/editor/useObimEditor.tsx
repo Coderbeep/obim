@@ -1,6 +1,11 @@
 import { notifyFileSaveFailure, saveFileTracked } from "@renderer/features/files/dirtyFileBuffers";
 import { waitForBackgroundWorkspaceOperation } from "@renderer/store/workspaceTransitionStore";
-import { fileBufferIdentitiesAtom, fileBuffersByPathAtom } from "@renderer/store/fileBufferStore";
+import {
+  fileBufferIdentitiesAtom,
+  fileBuffersByPathAtom,
+  hasPdfLinkConflicts,
+  PDF_LINK_CONFLICT_MESSAGE,
+} from "@renderer/store/fileBufferStore";
 import { fileSaveStatesByPathAtom } from "@renderer/store/fileSaveStore";
 import { useSetAtom, useStore } from "jotai";
 import debounce from "lodash/debounce";
@@ -30,6 +35,11 @@ export const useObimEditor = () => {
           }
           const currentBuffer = store.get(fileBuffersByPathAtom)[path];
           if (!currentBuffer || currentBuffer.editorText !== content || currentBuffer.savedText === content) return;
+
+          if (hasPdfLinkConflicts(currentBuffer)) {
+            notifyFileSaveFailure(store, path, { success: false, error: PDF_LINK_CONFLICT_MESSAGE });
+            return;
+          }
 
           store.set(fileSaveStatesByPathAtom, (states) => ({ ...states, [path]: { phase: "saving" } }));
 

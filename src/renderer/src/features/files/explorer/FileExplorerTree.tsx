@@ -10,6 +10,7 @@ import { FILE_DRAG_DATA_MIME } from "@shared/drag-data";
 import type { FileItem } from "@shared/file-item";
 import { PDF_FILE_GLYPH_ID } from "@renderer/shared/icons/FileGlyphs";
 import { basename, getExt, withExt } from "@shared/pathUtils";
+import { isMarkdownFile } from "@shared/mime-types";
 
 import { useAppDropZone } from "@renderer/shared/dnd/useAppDropZone";
 import {
@@ -17,6 +18,8 @@ import {
   getTreeDropDestination,
   getTreeDropTargetFromHoveredPath,
   getExplorerRowName,
+  getPdfAttachmentTarget,
+  getPdfNoteDropItems,
   isTreeDirectoryHandle,
   toTreePath,
 } from "./fileExplorerTreeUtils";
@@ -37,6 +40,7 @@ interface FileExplorerTreeProps {
   gitStatus?: readonly GitStatusEntry[];
   enableFileMove?: boolean;
   onExternalFileDrop?: (files: File[], destinationDirectory: FileItem | null) => void;
+  onExternalPdfNoteDrop?: (files: File[], pdf: FileItem) => void;
   syncSelection?: boolean;
 }
 
@@ -46,6 +50,7 @@ export type FileExplorerTreeHandle = {
 
 const ExternalDropRootClass = "obim-external-drop-root";
 const ExternalDropTargetClass = "obim-external-drop-target";
+const PdfNotesDescription = "Contains PDF notes. Right Arrow shows notes; Left Arrow hides them. Enter opens the PDF.";
 const RootDropTarget = {
   directoryPath: null,
   flattenedSegmentPath: null,
@@ -65,6 +70,7 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
     gitStatus,
     items,
     onExternalFileDrop,
+    onExternalPdfNoteDrop,
     onExpandedDirectoriesChange,
     syncSelection = false,
   },
@@ -78,18 +84,20 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
   const pasteTargetPathRef = useRef<string | null>(null);
   const rootDirectoryPath = getWorkspacePath();
 
-  const { expandedTreePaths, lookupRef, model, onDropCompleteRef, toggleAllDirectories } = useFileExplorerModel({
-    enableFileMove,
-    expandedDirectories,
-    gitStatus,
-    items,
-    onExpandedDirectoriesChange,
-    syncSelection,
-  });
+  const { expandedTreePaths, lookup, lookupRef, model, onDropCompleteRef, toggleAllDirectories } = useFileExplorerModel(
+    {
+      enableFileMove,
+      expandedDirectories,
+      gitStatus,
+      items,
+      onExpandedDirectoriesChange,
+      syncSelection,
+    },
+  );
 
   useImperativeHandle(ref, () => ({ toggleAllDirectories }), [toggleAllDirectories]);
 
-  const { dragSourceTreePathRef } = useFileExplorerDnd({
+  const { dragSourceTreePathRef, attachNotesToPdf } = useFileExplorerDnd({
     enabled: enableFileMove,
     expandedTreePaths,
     lookupRef,
@@ -170,37 +178,59 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
           const file = row.dataset.itemPath ? lookupRef.current.byTreePath.get(row.dataset.itemPath) : null;
           const displayName =
             file && row?.dataset.itemPath ? getExplorerRowName(file, row.dataset.itemPath, lookupRef.current) : null;
+          const grouped = Boolean(row.dataset.itemPath && lookupRef.current.pdfGroups?.has(row.dataset.itemPath));
+
+          if (!grouped) {
+            delete row.dataset.obimPdfGroup;
+            row
+              .querySelectorAll("[data-obim-pdf-glyph], [data-obim-pdf-notes-toggle]")
+              .forEach((node) => node.remove());
+            if (row.getAttribute("aria-description") === PdfNotesDescription) row.removeAttribute("aria-description");
+          }
 
           if (displayName === null) {
             if (file && row.getAttribute("aria-label") !== basename(file.path))
               row.setAttribute("aria-label", basename(file.path));
             delete row.dataset.obimMarkdownFile;
-            delete row.dataset.obimPdfGroup;
-            row.querySelector("[data-obim-pdf-glyph]")?.remove();
             return;
           }
 
-          const grouped = Boolean(row.dataset.itemPath && lookupRef.current.pdfGroups?.has(row.dataset.itemPath));
           if (grouped) {
             row.dataset.obimPdfGroup = "true";
             delete row.dataset.obimMarkdownFile;
-            const label = row.querySelector("[data-item-section='decoration'] > span");
-            if (label && !label.querySelector("[data-obim-pdf-glyph]")) {
+            const iconSection = row.querySelector("[data-item-section='icon']");
+            if (iconSection && !iconSection.querySelector("[data-obim-pdf-glyph]")) {
               const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
               icon.dataset.obimPdfGlyph = "true";
               icon.setAttribute("viewBox", "0 0 16 16");
               icon.setAttribute("width", "16");
               icon.setAttribute("height", "16");
               icon.setAttribute("aria-hidden", "true");
-              icon.style.cssText = "flex-shrink:0;margin-right:5px;vertical-align:middle";
+              icon.style.cssText = "flex-shrink:0";
               const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
               use.setAttribute("href", `#${PDF_FILE_GLYPH_ID}`);
               icon.append(use);
-              label.prepend(icon);
+              iconSection.append(icon);
             }
+            let notesToggle = row.querySelector<HTMLElement>("[data-obim-pdf-notes-toggle]");
+            if (!notesToggle) {
+              // The row is already a treeitem button. Keep one keyboard focus point;
+              // its aria-expanded state and the tree's arrow keys expose disclosure.
+              notesToggle = document.createElement("span");
+              notesToggle.dataset.obimPdfNotesToggle = "true";
+              notesToggle.textContent = "Notes";
+              notesToggle.setAttribute("aria-hidden", "true");
+              row.insertBefore(
+                notesToggle,
+                row.querySelector(":scope > [data-item-section='git'], :scope > [data-item-section='action']"),
+              );
+            }
+            const toggleTitle = `${row.getAttribute("aria-expanded") === "true" ? "Hide" : "Show"} notes for ${displayName}`;
+            if (notesToggle.title !== toggleTitle) notesToggle.title = toggleTitle;
+            if (row.getAttribute("aria-description") !== PdfNotesDescription)
+              row.setAttribute("aria-description", PdfNotesDescription);
           } else {
             row.dataset.obimMarkdownFile = "true";
-            delete row.dataset.obimPdfGroup;
           }
           if (file && row.title !== file.relativePath) row.title = file.relativePath;
           if (row.getAttribute("aria-label") !== displayName) row.setAttribute("aria-label", displayName);
@@ -238,7 +268,7 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
       const handleRenameBlur = (event: Event) => restoreMarkdownExtension(event.target);
       observer = new MutationObserver(syncMarkdownRows);
       observer.observe(eventTarget, {
-        attributeFilter: ["data-item-path"],
+        attributeFilter: ["data-item-path", "aria-expanded"],
         attributes: true,
         childList: true,
         subtree: true,
@@ -345,10 +375,13 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
       className={className}
       dragSourceTreePathRef={dragSourceTreePathRef}
       enableFileMove={enableFileMove}
+      itemsByPath={lookup.byTreePath}
       lookupRef={lookupRef}
       model={model}
       onDropCompleteRef={onDropCompleteRef}
       onExternalFileDrop={onExternalFileDrop}
+      onExternalPdfNoteDrop={onExternalPdfNoteDrop}
+      onAttachNotes={attachNotesToPdf}
       onOpenItem={handleActivateItem}
       onOpenItemInNewTab={handleOpenFileInNewTab}
       rootDirectoryPath={rootDirectoryPath}
@@ -363,10 +396,13 @@ const FileExplorerTreeSurface = ({
   className,
   dragSourceTreePathRef,
   enableFileMove,
+  itemsByPath,
   lookupRef,
   model,
   onDropCompleteRef,
   onExternalFileDrop,
+  onExternalPdfNoteDrop,
+  onAttachNotes,
   onOpenItem,
   onOpenItemInNewTab,
   rootDirectoryPath,
@@ -374,15 +410,19 @@ const FileExplorerTreeSurface = ({
   className?: string;
   dragSourceTreePathRef: FileExplorerDndState["dragSourceTreePathRef"];
   enableFileMove: boolean;
+  itemsByPath: Map<string, FileItem>;
   lookupRef: FileExplorerModelState["lookupRef"];
   model: FileExplorerModelState["model"];
   onDropCompleteRef: FileExplorerModelState["onDropCompleteRef"];
   onExternalFileDrop?: FileExplorerTreeProps["onExternalFileDrop"];
+  onExternalPdfNoteDrop?: FileExplorerTreeProps["onExternalPdfNoteDrop"];
+  onAttachNotes: FileExplorerDndState["attachNotesToPdf"];
   onOpenItem: (file: FileItem) => void;
   onOpenItemInNewTab: (file: FileItem) => void;
   rootDirectoryPath: string;
 }) => {
   const externalDropTargetRef = useRef<HTMLElement | null>(null);
+  const pdfDropTargetRef = useRef<HTMLElement | null>(null);
 
   const getInternalDraggedPaths = useCallback(
     (event: React.DragEvent<HTMLElement>) => {
@@ -404,6 +444,62 @@ const FileExplorerTreeSurface = ({
     externalDropTargetRef.current = null;
     model.getFileTreeContainer()?.classList.remove(ExternalDropRootClass);
   }, [model]);
+
+  const clearPdfDropHighlight = useCallback(() => {
+    pdfDropTargetRef.current?.removeAttribute("data-pdf-note-drop");
+    pdfDropTargetRef.current = null;
+  }, []);
+
+  useEffect(() => clearPdfDropHighlight, [clearPdfDropHighlight]);
+
+  const pdfZone = useAppDropZone<HTMLElement, { pdf: FileItem; notes: FileItem[]; external: boolean; valid: boolean }>({
+    accepts: (entity) => entity.kind === "explorer-item" || entity.kind === "external-files",
+    resolve: (event, entity) => {
+      const key = getExplorerTreeEventTarget(event.nativeEvent)?.rowPath ?? null;
+      const pdf = getPdfAttachmentTarget(key, lookupRef.current);
+      if (!pdf) return null;
+      const external = entity.kind === "external-files";
+      const notes = external ? [] : getPdfNoteDropItems(getInternalDraggedPaths(event), pdf, lookupRef.current);
+      const files = Array.from(event.dataTransfer.files);
+      // OS drags protect filenames until drop. Known non-text types can still be rejected on hover.
+      const externalNotes = files.length
+        ? files.every((file) => isMarkdownFile(null, file.name))
+        : Array.from(event.dataTransfer.items ?? []).every(
+            (item) =>
+              item.kind === "file" &&
+              (!item.type || ["text/plain", "text/markdown", "text/x-markdown"].includes(item.type)),
+          );
+      const valid = external ? Boolean(onExternalPdfNoteDrop) && externalNotes : enableFileMove && notes.length > 0;
+      return {
+        key: `pdf-notes:${pdf.path}`,
+        valid,
+        label: external
+          ? `Import notes into ${basename(pdf.path)}`
+          : notes.length > 1
+            ? `Attach ${notes.length} notes to ${basename(pdf.path)}`
+            : `Attach note to ${basename(pdf.path)}`,
+        operation: { pdf, notes, external, valid },
+      };
+    },
+    onHover: (event, { pdf, external, valid }) => {
+      clearPdfDropHighlight();
+      const key = lookupRef.current.byAbsolutePath.get(pdf.path);
+      const row = key ? getExplorerTreeRowElement(model, key) : null;
+      if (row) {
+        row.dataset.pdfNoteDrop = valid ? "valid" : "invalid";
+        pdfDropTargetRef.current = row;
+      }
+      if (external && valid) event.dataTransfer.dropEffect = "copy";
+    },
+    onClear: clearPdfDropHighlight,
+    onDrop: (event, { pdf, notes, external }) => {
+      if (external) {
+        const files = Array.from(event.dataTransfer.files);
+        if (files.length) onExternalPdfNoteDrop?.(files, pdf);
+        return;
+      } else return onAttachNotes(notes, pdf);
+    },
+  });
 
   const getExternalDropTargetTreePath = (event: React.DragEvent<HTMLElement>) => {
     const hoveredTreePath = getExplorerTreeEventTarget(event.nativeEvent)?.rowPath ?? null;
@@ -475,6 +571,12 @@ const FileExplorerTreeSurface = ({
 
   const handleCombinedTreeDragOver = useCallback(
     (event: React.DragEvent<HTMLElement>) => {
+      if (getPdfAttachmentTarget(getExplorerTreeEventTarget(event.nativeEvent)?.rowPath ?? null, lookupRef.current)) {
+        externalZone.clearHover();
+        pdfZone.handlers.onDragOver(event);
+        return;
+      }
+      pdfZone.clearHover();
       if (onExternalFileDrop && isExternalFileDrop(event)) {
         externalZone.handlers.onDragOver(event);
         return;
@@ -500,6 +602,7 @@ const FileExplorerTreeSurface = ({
       onExternalFileDrop,
       rootDirectoryPath,
       externalZone,
+      pdfZone,
     ],
   );
 
@@ -512,17 +615,25 @@ const FileExplorerTreeSurface = ({
         event.clientX <= rect.right &&
         event.clientY >= rect.top &&
         event.clientY <= rect.bottom;
-      if (!isStillInsideTree) externalZone.clearHover();
+      if (!isStillInsideTree) {
+        externalZone.clearHover();
+        pdfZone.clearHover();
+      }
     },
-    [externalZone, model],
+    [externalZone, model, pdfZone],
   );
 
   const handleCombinedTreeDragEnd = useCallback(() => {
     externalZone.clearHover();
-  }, [externalZone]);
+    pdfZone.clearHover();
+  }, [externalZone, pdfZone]);
 
   const handleRootDropCapture = useCallback(
     (event: React.DragEvent<HTMLElement>) => {
+      if (getPdfAttachmentTarget(getExplorerTreeEventTarget(event.nativeEvent)?.rowPath ?? null, lookupRef.current)) {
+        pdfZone.handlers.onDrop(event);
+        return;
+      }
       if (
         !enableFileMove ||
         Array.from(event.dataTransfer.types ?? []).includes("Files") ||
@@ -549,13 +660,14 @@ const FileExplorerTreeSurface = ({
       lookupRef,
       onDropCompleteRef,
       rootDirectoryPath,
+      pdfZone,
     ],
   );
 
   return (
     <ExplorerTree
       model={model}
-      itemsByPath={lookupRef.current.byTreePath}
+      itemsByPath={itemsByPath}
       isExpandableFile={(key) => Boolean(lookupRef.current.pdfGroups?.has(key))}
       className={className}
       onOpenItem={onOpenItem}

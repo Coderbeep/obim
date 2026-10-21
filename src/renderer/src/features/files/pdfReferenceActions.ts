@@ -7,11 +7,17 @@ import { parsePdfDestination, serializePdfTextSelection, scopedPdfWorkspaceDesti
 import { fileTreeAtom } from "@renderer/store/fileExplorerStore";
 import { resolvePdfWorkspaceLink } from "./workspaceFileResolver";
 import { stageExternalFileEditAtom, settleExternalFileEditAtom } from "@renderer/store/fileLifecycleStore";
-import { fileBuffersByPathAtom } from "@renderer/store/fileBufferStore";
+import {
+  fileBuffersByPathAtom,
+  hasPdfLinkConflicts,
+  pdfLinkConflict,
+  PDF_LINK_CONFLICT_MESSAGE,
+} from "@renderer/store/fileBufferStore";
 import type { PdfReferenceColor } from "@renderer/shared/pdfReference";
 import type { IndexedPdfReference } from "@shared/workspace-index";
 import { createStore } from "jotai";
 
+import { saveDirtyFileBuffer } from "./dirtyFileBuffers";
 import { readTextFile, saveFile } from "./workspaceFileService";
 
 /** A compatibility helper for one parsed occurrence; ambiguity fails without guessing. */
@@ -45,6 +51,7 @@ const recolorNoteReferences = async (
   const source = existing?.editorText ?? loaded?.content;
   const version = existing?.version ?? loaded?.version;
   if (source === undefined || !version) return { success: false, error: "The source note has no save version." };
+  if (hasPdfLinkConflicts(existing)) return { success: false, error: PDF_LINK_CONFLICT_MESSAGE };
   const tree = store.get(fileTreeAtom);
   const targets = references.flatMap((reference) => {
     const parsed = parsePdfDestination(reference.destination);
@@ -134,8 +141,15 @@ export const repairPdfReferenceTarget = async (
   const version = existing?.version ?? loaded?.version;
   if (source === undefined || !version) return { success: false, error: "The source note has no save version." };
   const tree = store.get(fileTreeAtom);
+  const captured = pdfLinkConflict(existing, destination);
   const resolved = resolvePdfWorkspaceLink(destination, tree, notePath);
-  if (resolved.status !== "ambiguous" || !resolved.candidates.includes(targetPath))
+  const chosen = resolvePdfWorkspaceLink(scopedPdfWorkspaceDestination(targetPath, destination), tree, notePath);
+  if (
+    (captured
+      ? !captured.candidates.includes(targetPath)
+      : resolved.status !== "ambiguous" || !resolved.candidates.includes(targetPath)) ||
+    chosen.status !== "resolved"
+  )
     return { success: false, error: "The PDF choices changed. Open the link again before repairing it." };
   const projection = markdownSourceLinks(source);
   const selected = projection.links.filter((link) => !link.image && link.destination === destination);
@@ -153,9 +167,19 @@ export const repairPdfReferenceTarget = async (
         : canonical,
   );
   const staged = existing
-    ? store.set(stageExternalFileEditAtom, { path: notePath, expectedText: source, nextText: next })
+    ? store.set(stageExternalFileEditAtom, {
+        path: notePath,
+        expectedText: source,
+        nextText: next,
+        allowPdfLinkConflictRepair: Boolean(captured),
+      })
     : false;
   if (existing && !staged) return { success: false, error: "The source note changed while repairing its link." };
+  if (captured) {
+    // Keep each explicit choice as a dirty draft until all pending identities have been repaired.
+    if (hasPdfLinkConflicts(store.get(fileBuffersByPathAtom)[notePath])) return { success: true };
+    return saveDirtyFileBuffer(store, notePath, next);
+  }
   const result = await saveFile(notePath, next, version);
   if (staged)
     store.set(settleExternalFileEditAtom, {

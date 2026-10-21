@@ -39,8 +39,8 @@ const TargetChoice = ({ request, close }: { request: PdfLinkTargetRequest; close
     <>
       <DialogTitle>Choose the intended PDF</DialogTitle>
       <DialogDescription>
-        More than one PDF matches this link. Opening a choice leaves your note unchanged. Repairing saves an explicit
-        path in this note.
+        Choose the PDF this link should refer to. Opening a choice leaves your note unchanged. Repairing writes an
+        explicit path; the note saves when all pending PDF choices are repaired.
       </DialogDescription>
       <fieldset disabled={busy} className="grid gap-2">
         <legend className="sr-only">PDF destination</legend>
