@@ -32,6 +32,7 @@ import { createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createTableCellLinkExtension, renderTableCellMarkdown } from "./tableCellMarkdown";
 import type { LinkActions } from "./shared/linkActions";
+import { resolveTableCellSelection } from "./tableCellSelection";
 
 export const TableParser = Table;
 
@@ -406,6 +407,7 @@ export function tableExtensions(
     },
     extensions: cellExtensions,
     renderCell: renderCell ?? undefined,
+    resolveCellSelection: renderCell ? resolveTableCellSelection : undefined,
     globalKeyBindings: [...historyKeymap, ...searchKeymap],
   });
   const renderedTablesCompartment = new Compartment();
