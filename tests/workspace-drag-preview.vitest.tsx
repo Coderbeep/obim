@@ -204,7 +204,7 @@ describe("workspace tab drag preview", () => {
         />
       </AppDndProvider>,
     );
-    const handle = screen.getAllByRole("tab", { name: "Untitled 1" })[0];
+    const handle = screen.getByRole("tab", { name: "Untitled 1 — Untitled 1.md" });
     const dataTransfer = transfer();
 
     fireEvent.dragStart(handle, { clientX: 10, clientY: 20, dataTransfer });
@@ -282,7 +282,7 @@ describe("workspace tab drag preview", () => {
         width: 100,
       } as DOMRect);
     });
-    const source = screen.getAllByRole("tab", { name: "Untitled 1" })[0];
+    const source = screen.getByRole("tab", { name: "Untitled 1 — Untitled 1.md" });
     const dataTransfer = transfer();
     fireEvent.dragStart(source, { clientX: 20, clientY: 16, dataTransfer });
     fireEvent.dragOver(row, { clientX: 250, clientY: 16, dataTransfer });
@@ -305,7 +305,7 @@ describe("workspace tab drag preview", () => {
       </AppDndProvider>,
     );
     const rows = document.body.querySelectorAll<HTMLElement>(".pane-tabs-row");
-    const source = screen.getAllByRole("tab", { name: "Untitled 1" })[0];
+    const source = screen.getByRole("tab", { name: "Untitled 1 — Untitled 1.md" });
     const dataTransfer = transfer();
 
     fireEvent.dragStart(source, { clientX: 20, clientY: 16, dataTransfer });
@@ -371,7 +371,7 @@ describe("workspace tab drag preview", () => {
         />
       </AppDndProvider>,
     );
-    const handle = screen.getAllByRole("tab", { name: "Untitled 1" })[0];
+    const handle = screen.getByRole("tab", { name: "Untitled 1 — Untitled 1.md" });
     const target = document.body.querySelector<HTMLElement>(selector);
     if (!target) throw new Error("Expected a permanent outer split target");
 
@@ -393,7 +393,7 @@ describe("workspace tab drag preview", () => {
         />
       </AppDndProvider>,
     );
-    const handle = screen.getAllByRole("tab", { name: "Untitled 1" })[0];
+    const handle = screen.getByRole("tab", { name: "Untitled 1 — Untitled 1.md" });
     const divider = document.body.querySelector<HTMLElement>(".pane-resize-divider");
     const target = divider?.querySelector<HTMLElement>(".pane-workspace-split-target-internal");
     if (!target) throw new Error("Expected a permanent internal split target");
@@ -421,7 +421,7 @@ describe("workspace tab drag preview", () => {
         </Profiler>
       </AppDndProvider>,
     );
-    const handle = screen.getAllByRole("tab", { name: "Untitled 1" })[0];
+    const handle = screen.getByRole("tab", { name: "Untitled 1 — Untitled 1.md" });
     const start = document.body.querySelector<HTMLElement>(".pane-workspace-split-target-start");
     const end = document.body.querySelector<HTMLElement>(".pane-workspace-split-target-end");
     if (!start || !end) throw new Error("Expected permanent outer split targets");
@@ -520,7 +520,7 @@ describe("workspace tab drag preview", () => {
         />
       </AppDndProvider>,
     );
-    const handle = screen.getAllByRole("tab", { name: "Untitled 1" })[0];
+    const handle = screen.getByRole("tab", { name: "Untitled 1 — Untitled 1.md" });
     const target = document.body.querySelector<HTMLElement>(".pane-workspace-split-target-end");
     if (!target) throw new Error("Expected a permanent outer split target");
     const dataTransfer = transfer();

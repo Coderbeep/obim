@@ -6,9 +6,11 @@ import type { FileItem } from "../src/shared/file-item";
 import { createFileWorkspaceItemKey, createTaskBoardWorkspaceItem } from "../src/shared/workspace";
 import {
   MAX_WORKSPACE_SESSION_RECENT_FILES,
+  MAX_WORKSPACE_SESSION_VIEW_POSITIONS,
   WORKSPACE_SESSION_VERSION,
   parseWorkspaceSession,
   type WorkspaceSession,
+  type WorkspaceSessionPdfPosition,
 } from "../src/shared/workspace-session";
 
 const note: Extract<FileItem, { isDirectory: false }> = {
@@ -380,4 +382,60 @@ test("ignores stale PDF reading state saved by older versions", () => {
   });
   assert.deepEqual(parsed, session());
   assert.equal("pdfResearchAccesses" in (parsed ?? {}), false);
+});
+
+test("round-trips independent per-tab anchors and hydrates only restored file histories", () => {
+  const input = session();
+  const key = createFileWorkspaceItemKey(note.path);
+  const missing = createFileWorkspaceItemKey("/notes/Missing.md");
+  const position: WorkspaceSessionPdfPosition = {
+    kind: "pdf",
+    page: 7,
+    scale: 1.5,
+    zoomMode: "custom",
+    spreadMode: "odd",
+    anchor: { pageNumber: 7, pageX: 0.5, pageY: 0.7, localX: 400, localY: 300 },
+  };
+  input.tabs[0].viewPositions = { [key]: position, [missing]: position };
+  input.tabs.push({ ...input.tabs[0], id: "duplicate", viewPositions: { [key]: { ...position, page: 2 } } });
+  input.panes[0].tabs.push("duplicate");
+  const parsed = parseWorkspaceSession(JSON.parse(JSON.stringify(input)))!;
+  assert.deepEqual(parsed.tabs[0].viewPositions?.[key], position);
+  const restored = restoreWorkspaceSession(parsed, tree, "/notes");
+  assert.deepEqual(restored.viewPositions["tab-note"], { [key]: position });
+  assert.equal((restored.viewPositions.duplicate[key] as WorkspaceSessionPdfPosition).page, 2);
+  assert.equal("viewPositions" in restored.tabsById["tab-note"], false);
+});
+
+test("bounds optional restart data and drops malformed anchors without losing legacy sessions", () => {
+  const input = session();
+  const keys = Array.from({ length: 30 }, (_, i) => createFileWorkspaceItemKey(`/notes/paper-${i}.pdf`));
+  input.tabs[0].backStack.push(...keys);
+  const position = {
+    kind: "pdf",
+    page: 1,
+    scale: 1,
+    zoomMode: "custom",
+    spreadMode: "none",
+    anchor: { pageNumber: 1, pageX: 0.5, pageY: 0.5, localX: 1, localY: 1 },
+  };
+  const raw = {
+    ...input,
+    tabs: [
+      { ...input.tabs[0], viewPositions: Object.fromEntries(keys.map((key) => [key, position])) },
+      ...input.tabs.slice(1),
+    ],
+  };
+  const parsed = parseWorkspaceSession(raw)!;
+  assert.equal(Object.keys(parsed.tabs[0].viewPositions ?? {}).length, MAX_WORKSPACE_SESSION_VIEW_POSITIONS);
+  const invalid = {
+    ...input,
+    tabs: [
+      { ...input.tabs[0], viewPositions: { [keys[0]]: { ...position, scale: Number.NaN } } },
+      ...input.tabs.slice(1),
+    ],
+  };
+  assert.ok(parseWorkspaceSession(invalid));
+  assert.equal(parseWorkspaceSession(invalid)?.tabs[0].viewPositions, undefined);
+  assert.ok(parseWorkspaceSession(session()));
 });

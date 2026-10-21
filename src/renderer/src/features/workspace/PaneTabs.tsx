@@ -67,6 +67,7 @@ interface PaneTabProps {
   item: WorkspaceItem | null;
   onTabDragStart: (event: DragEvent<HTMLElement>, paneId: string, tabId: string) => void;
   paneId: string;
+  pathContext?: string;
   pinnedApp?: boolean;
   showEndMarker: boolean;
   tabCount: number;
@@ -86,6 +87,7 @@ const PaneTab = ({
   item,
   onTabDragStart,
   paneId,
+  pathContext,
   pinnedApp = false,
   showEndMarker,
   tabCount,
@@ -96,6 +98,7 @@ const PaneTab = ({
   const openContextMenu = useSetAtom(openContextMenuAtom);
   const savePresentation = useFileSavePresentation(isFileWorkspaceItem(item) ? item.file.path : null);
   const TabIcon = item ? view?.getTabIcon?.(item) : null;
+  const descriptiveTitle = pathContext ? `${title} — ${pathContext}` : title;
   const showBeforeSeparator = index > 0;
   const dragProps = useAppDraggable<HTMLButtonElement>({
     entity: { kind: "workspace-tab", id: tabId, sourcePaneId: paneId },
@@ -137,9 +140,9 @@ const PaneTab = ({
         title={
           pinnedApp
             ? title
-            : `${title}${savePresentation ? ` — ${savePresentation.label}` : ""} — drag to reorder or move`
+            : `${descriptiveTitle}${savePresentation ? ` — ${savePresentation.label}` : ""} — drag to reorder or move`
         }
-        aria-label={`${title}${savePresentation ? `, ${savePresentation.label}` : ""}`}
+        aria-label={`${descriptiveTitle}${savePresentation ? `, ${savePresentation.label}` : ""}`}
         aria-selected={isActive}
         role="tab"
         tabIndex={isActive ? 0 : -1}
@@ -174,7 +177,7 @@ const PaneTab = ({
             freezeTabWidths(event.currentTarget, { x: event.clientX, y: event.clientY });
             closeTab(paneId, tabId);
           }}
-          aria-label={`Close ${title}`}
+          aria-label={`Close ${descriptiveTitle}`}
         >
           <IconX size={14} />
         </button>
@@ -236,10 +239,18 @@ export const PaneTabs = ({
   );
 
   useEffect(() => {
-    rowRef.current?.querySelector<HTMLElement>(".pane-tab-active")?.scrollIntoView?.({
-      block: "nearest",
-      inline: "nearest",
-    });
+    const row = rowRef.current;
+    if (!row) return;
+    const revealActiveTab = () =>
+      row.querySelector<HTMLElement>(".pane-tab-active")?.scrollIntoView?.({
+        block: "nearest",
+        inline: "nearest",
+      });
+    revealActiveTab();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(revealActiveTab);
+    observer.observe(row);
+    return () => observer.disconnect();
   }, [pane.activeTabId, pane.tabs.length]);
 
   const paneIndex = panes.findIndex((candidate) => candidate.id === pane.id);
@@ -262,6 +273,12 @@ export const PaneTabs = ({
     const view = getWorkspaceItemView(views, item);
     return [{ index, item, tabId, title: getWorkspaceItemTitle(views, item, workspaceItemKey), view }];
   });
+  const titleCounts = new Map<string, number>();
+  for (const { title } of resolvedTabs) titleCounts.set(title, (titleCounts.get(title) ?? 0) + 1);
+  const getPathContext = (item: WorkspaceItem | null, title: string) =>
+    (titleCounts.get(title) ?? 0) > 1 && isFileWorkspaceItem(item)
+      ? item.file.relativePath || item.file.path
+      : undefined;
   const pinnedAppTabs = resolvedTabs.filter(({ item }) => isTaskBoardWorkspaceItem(item));
   const documentTabs = resolvedTabs.filter(({ item }) => !isTaskBoardWorkspaceItem(item));
   const tabZone = useAppDropZone<HTMLDivElement, number>({
@@ -293,6 +310,7 @@ export const PaneTabs = ({
       item={item}
       onTabDragStart={onTabDragStart}
       paneId={pane.id}
+      pathContext={getPathContext(item, title)}
       pinnedApp={pinnedApp}
       showEndMarker={!pinnedApp && documentTabs[documentTabs.length - 1]?.tabId === tabId}
       tabCount={pane.tabs.length}
@@ -363,6 +381,7 @@ export const PaneTabs = ({
             const key = tabsById[tabId]?.currentResourceKey;
             const item = key ? resolveWorkspaceItem(key, openWorkspaceItemsByKey) : null;
             const title = getWorkspaceItemTitle(views, item, key);
+            const pathContext = getPathContext(item, title);
             const view = getWorkspaceItemView(views, item);
             const TabIcon = item ? view?.getTabIcon?.(item) : null;
             return (
@@ -384,8 +403,11 @@ export const PaneTabs = ({
                     <IconFileText size={16} />
                   )}
                 </span>
-                <span className="min-w-0 flex-1 truncate" title={title}>
-                  {title}
+                <span className="min-w-0 flex-1" title={pathContext ?? title}>
+                  <span className="block truncate">{title}</span>
+                  {pathContext ? (
+                    <span className="block truncate text-ui-meta text-muted-foreground">{pathContext}</span>
+                  ) : null}
                 </span>
                 {pane.activeTabId === tabId ? (
                   <IconCheck size={14} className="text-muted-foreground" aria-hidden="true" />

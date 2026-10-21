@@ -1,6 +1,7 @@
 import { createTaskActions } from "../task-board-actions-test-support";
 import {
   apiMocks,
+  boundaryMocks,
   note,
   taskSource,
   renderBoard,
@@ -827,4 +828,34 @@ it("shows completed search matches in Done without a lifecycle filter", async ()
   const task = await screen.findByRole("button", { name: "Open task Finished" });
   expect(task.closest('[data-task-board-column="done"]')).toBeTruthy();
   expect(screen.queryByText(/completed task also matches this search/i)).toBeNull();
+});
+
+it("opens an existing projectless task in Inbox without rewriting its note", async () => {
+  const path = "/notes/Legacy.md";
+  const source = "---\ntype: task\ntask-title: Legacy\n---\nPreserve this text.\n";
+  fixtures.sources[path] = source;
+  render(
+    <Provider store={createStore()}>
+      <TaskBoard />
+    </Provider>,
+  );
+  await screen.findByRole("button", { name: "Open task Legacy" });
+  expect(screen.getByRole("button", { name: "Inbox" })).toBeTruthy();
+  expect(fixtures.sources[path]).toBe(source);
+  expect(boundaryMocks.saveFile).not.toHaveBeenCalled();
+  expect(apiMocks.upsertFile).not.toHaveBeenCalled();
+});
+
+it("explains why the implicit Inbox cannot be removed", async () => {
+  const user = userEvent.setup();
+  render(
+    <Provider store={createStore()}>
+      <TaskBoard />
+    </Provider>,
+  );
+  await screen.findByRole("button", { name: "Inbox" });
+  await user.click(screen.getByRole("button", { name: "Manage projects" }));
+  const reset = screen.getByRole("button", { name: "Reset Inbox settings" }) as HTMLButtonElement;
+  expect(reset.disabled).toBe(true);
+  expect(reset.title).toContain("default project");
 });

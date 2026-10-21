@@ -360,6 +360,8 @@ describe("Task Board task actions", () => {
       ).toBe(true);
     });
 
+    expect(frontmatterString(boundaryMocks.createMarkdownFile.mock.calls[0][2], "task-project")).toBe("Inbox");
+    expect(result.current.projects.some(({ name }) => name === "Inbox")).toBe(true);
     expect(boundaryMocks.createMarkdownFile).toHaveBeenCalledWith(
       "/notes/Planning",
       "Read Paper.md",
@@ -428,7 +430,7 @@ describe("Task Board task actions", () => {
     expect(frontmatterString(fixtures.sources[first.path], "task-project")).toBe("Personal");
   });
 
-  it("rejects an unassigned move without changing the buffered project", async () => {
+  it("moves to Inbox when no destination project is supplied", async () => {
     const file = note("/notes/Open.md");
     const source = taskSource("Open task", "Research");
     fixtures.sources[file.path] = source;
@@ -447,12 +449,12 @@ describe("Task Board task actions", () => {
           project: undefined,
           index: 0,
         }),
-      ).toBe(false),
+      ).toBe(true),
     );
 
-    expect(frontmatterString(fixtures.sources[file.path], "task-project")).toBe("Research");
-    expect(frontmatterString(store.get(fileBuffersByPathAtom)[file.path].editorText, "task-project")).toBe("Research");
-    expect(result.current.allTasks[0]?.project).toBe("Research");
+    expect(frontmatterString(fixtures.sources[file.path], "task-project")).toBe("Inbox");
+    expect(frontmatterString(store.get(fileBuffersByPathAtom)[file.path].editorText, "task-project")).toBe("Inbox");
+    expect(result.current.allTasks[0]?.project).toBe("Inbox");
   });
 
   it("keeps a cross-project move at its intended position while both writes settle", async () => {
@@ -1182,3 +1184,26 @@ it.each([false, true])(
     expect(JSON.parse(fixtures.configSource).pinnedTasks).toEqual([]);
   },
 );
+
+it("defaults capture to an explicitly hidden Inbox without overriding its visibility or spelling", async () => {
+  fixtures.configExists = true;
+  fixtures.configSource = JSON.stringify({
+    projects: [
+      { name: "Research", colorId: "blue", hidden: true },
+      { name: "iNbOx", colorId: "amber", hidden: true },
+    ],
+    taskOrder: [],
+  });
+  boundaryMocks.createMarkdownFile.mockResolvedValue(note("/notes/Tasks/Capture.md"));
+  const { result, store } = renderBoard();
+  await waitFor(() => expect(result.current.hasLoaded).toBe(true));
+  await act(async () => expect(await result.current.taskActions.createTask({ taskName: "Capture" })).toBe(true));
+  const content = boundaryMocks.createMarkdownFile.mock.calls[0][2];
+  expect(frontmatterString(content, "task-project")).toBe("iNbOx");
+  expect(JSON.parse(fixtures.configSource).projects).toEqual([
+    { name: "Research", colorId: "blue", hidden: true },
+    { name: "iNbOx", colorId: "amber", hidden: true },
+  ]);
+  expect(result.current.projects.filter(({ hidden }) => !hidden)).toEqual([]);
+  expect(store.get(notificationsAtom).some(({ message }) => message?.includes("hidden project"))).toBe(true);
+});

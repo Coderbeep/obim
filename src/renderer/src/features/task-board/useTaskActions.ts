@@ -29,7 +29,13 @@ import {
   readIndexedDocuments,
 } from "@renderer/features/workspace/workspaceIndexOverlay";
 import { getTaskCreationDirectory, getWorkspacePath } from "@renderer/config";
-import { taskBoardProjectNameKey, type TaskBoardProject, type TaskBoardConfig } from "@renderer/shared/taskBoard";
+import {
+  DEFAULT_TASK_BOARD_PROJECT_COLOR,
+  getTaskProject,
+  taskBoardProjectNameKey,
+  type TaskBoardProject,
+  type TaskBoardConfig,
+} from "@renderer/shared/taskBoard";
 import { joinFsPath } from "@shared/pathUtils";
 import { TASK_NOTE_FIELD_KEYS } from "@shared/note-type-templates";
 import {
@@ -236,10 +242,12 @@ export const useTaskActions = ({
         notifyError("Task creation failed", titleError);
         return false;
       }
-      const requestedProjectKey = taskBoardProjectNameKey(input.project ?? "");
-      const matchingProject = requestedProjectKey
-        ? projects.find((project) => taskBoardProjectNameKey(project.name) === requestedProjectKey)
-        : projects[0];
+      const requestedProjectKey = taskBoardProjectNameKey(getTaskProject(input.project));
+      const matchingProject =
+        projects.find((project) => taskBoardProjectNameKey(project.name) === requestedProjectKey) ??
+        (requestedProjectKey === taskBoardProjectNameKey(getTaskProject())
+          ? { name: getTaskProject(), colorId: DEFAULT_TASK_BOARD_PROJECT_COLOR }
+          : undefined);
       if (!matchingProject) {
         notifyError("Task creation failed", "Choose a project before adding a task.");
         return false;
@@ -419,11 +427,15 @@ export const useTaskActions = ({
   );
   const moveTask = useCallback(
     async (task: TaskBoardTask, intent: TaskMoveIntent) => {
-      if (configStatus === "invalid" || moving.current || task.status === "cancelled" || !intent.project) return false;
-      const destinationProject = intent.project;
-      const target = projects.find(
-        (project) => taskBoardProjectNameKey(project.name) === taskBoardProjectNameKey(destinationProject),
-      );
+      if (configStatus === "invalid" || moving.current || task.status === "cancelled") return false;
+      const destinationProject = getTaskProject(intent.project);
+      const target =
+        projects.find(
+          (project) => taskBoardProjectNameKey(project.name) === taskBoardProjectNameKey(destinationProject),
+        ) ??
+        (taskBoardProjectNameKey(destinationProject) === taskBoardProjectNameKey(getTaskProject())
+          ? { name: getTaskProject(), colorId: DEFAULT_TASK_BOARD_PROJECT_COLOR }
+          : undefined);
       if (!target) return false;
       const targetStage = intent.stage ?? (task.status === "done" ? "done" : (task.stage ?? "backlog"));
       const normalizedIntent: TaskMoveIntent = {
@@ -434,11 +446,12 @@ export const useTaskActions = ({
         index: intent.index,
       };
       const projectChanged =
-        taskBoardProjectNameKey(task.project ?? "") !== taskBoardProjectNameKey(normalizedIntent.project ?? "");
+        taskBoardProjectNameKey(getTaskProject(task.project)) !==
+        taskBoardProjectNameKey(getTaskProject(normalizedIntent.project));
       const stageChanged = (task.status === "done" ? "done" : (task.stage ?? "backlog")) !== normalizedIntent.stage;
       const columnTasks = activeTasks.filter(
         (entry) =>
-          taskBoardProjectNameKey(entry.project ?? "") === taskBoardProjectNameKey(target.name) &&
+          taskBoardProjectNameKey(getTaskProject(entry.project)) === taskBoardProjectNameKey(target.name) &&
           (targetStage === "done"
             ? entry.status === "done"
             : entry.status === "open" && (entry.stage ?? "backlog") === targetStage),

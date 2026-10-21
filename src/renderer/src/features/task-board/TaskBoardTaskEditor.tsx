@@ -33,7 +33,12 @@ import {
 } from "@renderer/shared/ui/dropdown-menu";
 import { Input } from "@renderer/shared/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@renderer/shared/ui/popover";
-import { TASK_PRIORITIES, taskBoardProjectNameKey, type TaskBoardProject } from "@renderer/shared/taskBoard";
+import {
+  TASK_PRIORITIES,
+  getTaskProject,
+  taskBoardProjectNameKey,
+  type TaskBoardProject,
+} from "@renderer/shared/taskBoard";
 import {
   getTaskBoardProjectColorTheme,
   getTaskNameValidationMessage,
@@ -117,7 +122,7 @@ export const TaskBoardTaskEditor = ({
   useEffect(() => {
     if (editing || !draft.project) return;
     const selected = projects.find(
-      (project) => taskBoardProjectNameKey(project.name) === taskBoardProjectNameKey(draft.project ?? ""),
+      (project) => taskBoardProjectNameKey(project.name) === taskBoardProjectNameKey(getTaskProject(draft.project)),
     );
     if (selected?.name === draft.project) return;
     setDraft((current) => {
@@ -206,7 +211,7 @@ export const TaskBoardTaskEditor = ({
                   size="xsm"
                   variant="ghost"
                   aria-label="Choose project"
-                  title={draft.project ?? "Choose project"}
+                  title={getTaskProject(draft.project)}
                   className={cn(
                     "text-ui-meta h-6 cursor-pointer gap-0 overflow-hidden rounded-[var(--radius-control)] border! border-solid! border-[var(--border-default)]! bg-[var(--surface-2)] p-0 font-medium text-foreground tabular-nums hover:bg-[var(--surface-hover)] hover:text-foreground data-[state=open]:bg-[var(--surface-selected)]",
                     creating && "col-span-full row-start-3 w-full",
@@ -217,11 +222,12 @@ export const TaskBoardTaskEditor = ({
                       colorId={
                         projects.find(
                           (project) =>
-                            taskBoardProjectNameKey(project.name) === taskBoardProjectNameKey(draft.project ?? ""),
+                            taskBoardProjectNameKey(project.name) ===
+                            taskBoardProjectNameKey(getTaskProject(draft.project)),
                         )?.colorId
                       }
                     />
-                    <span className="truncate">{draft.project ?? "Choose project"}</span>
+                    <span className="truncate">{getTaskProject(draft.project)}</span>
                   </span>
                   <span aria-hidden="true" className="h-3.5 w-px shrink-0 bg-secondary-foreground/20" />
                   <span aria-hidden="true" className="grid h-full w-6 shrink-0 place-items-center">
@@ -231,7 +237,13 @@ export const TaskBoardTaskEditor = ({
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-52">
                 <DropdownMenuRadioGroup
-                  value={draft.project ? projectMenuValue(draft.project) : ""}
+                  value={projectMenuValue(
+                    projects.find(
+                      (project) =>
+                        taskBoardProjectNameKey(project.name) ===
+                        taskBoardProjectNameKey(getTaskProject(draft.project)),
+                    )?.name ?? getTaskProject(draft.project),
+                  )}
                   onValueChange={(value) => updateDraft({ project: value.slice("project:".length) })}
                 >
                   {projects.map((project) => (

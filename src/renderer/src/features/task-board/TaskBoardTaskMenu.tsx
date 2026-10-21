@@ -20,6 +20,7 @@ import { IconSubtasks } from "@renderer/shared/icons/IconSubtasks";
 import {
   TASK_BOARD_WORKFLOW_COLUMNS,
   TASK_PRIORITIES,
+  getTaskProject,
   taskBoardProjectNameKey,
   type TaskBoardProject,
 } from "@renderer/shared/taskBoard";
@@ -85,7 +86,7 @@ export const taskActionsMenu = ({
               kind: "action" as const,
               id: `move:${taskBoardProjectNameKey(project.name)}`,
               label: project.name,
-              checked: taskBoardProjectNameKey(project.name) === taskBoardProjectNameKey(item.project ?? ""),
+              checked: taskBoardProjectNameKey(project.name) === taskBoardProjectNameKey(getTaskProject(item.project)),
               indicatorColor: getTaskBoardProjectColorTheme(project.colorId).accent,
               disabled: isMoving || isCompleting,
               onSelect: () => move({ kind: "board", project: project.name, stage: currentStage, index: 0 }),
@@ -93,26 +94,22 @@ export const taskActionsMenu = ({
           },
         ]
       : []),
-    ...(item.project
-      ? [
-          {
-            kind: "action" as const,
-            id: "move-stage",
-            label: "Move to stage",
-            icon: IconListUnordered,
-            onSelect: () => undefined,
-            children: TASK_BOARD_WORKFLOW_COLUMNS.map((stage) => ({
-              kind: "action" as const,
-              id: `move-stage:${stage.id}`,
-              label: stage.label,
-              checked: currentStage === stage.id,
-              indicatorColor: stage.color,
-              disabled: isMoving || lifecycleDisabled,
-              onSelect: () => move({ kind: "board", project: item.project, stage: stage.id, index: 0 }),
-            })),
-          },
-        ]
-      : []),
+    {
+      kind: "action" as const,
+      id: "move-stage",
+      label: "Move to stage",
+      icon: IconListUnordered,
+      onSelect: () => undefined,
+      children: TASK_BOARD_WORKFLOW_COLUMNS.map((stage) => ({
+        kind: "action" as const,
+        id: `move-stage:${stage.id}`,
+        label: stage.label,
+        checked: currentStage === stage.id,
+        indicatorColor: stage.color,
+        disabled: isMoving || lifecycleDisabled,
+        onSelect: () => move({ kind: "board", project: getTaskProject(item.project), stage: stage.id, index: 0 }),
+      })),
+    },
   ];
   return [
     {

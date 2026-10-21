@@ -7,8 +7,8 @@ import {
   getWorkspaceTransitionGeneration,
   runWorkspaceMutation,
 } from "@renderer/store/workspaceTransitionStore";
-import { useAtomValue, useStore } from "jotai";
-import { useEffect, useMemo, useState } from "react";
+import { useAtomValue, useStore, type Getter } from "jotai";
+import { useEffect, useState } from "react";
 
 import { readTextFile } from "@renderer/features/files/workspaceFileService";
 import {
@@ -18,6 +18,9 @@ import {
   workspaceNavigationRevisionAtom,
 } from "@renderer/store/editorPaneStore";
 import { workspaceTabsByIdAtom, type WorkspaceTabState } from "@renderer/store/editorTabStore";
+import { parseWorkspaceSessionViewPositions } from "@shared/workspace-session";
+import { workspaceSessionViewPositionsAtom, flushWorkspaceSessionAtom } from "@renderer/store/workspaceViewStateStore";
+import { captureWorkspaceViewPositions } from "@renderer/features/workspace/useWorkspaceViewPosition";
 import { hydrateFileBufferAtom } from "@renderer/store/fileLifecycleStore";
 import {
   expandedDirectoriesAtom,
@@ -49,6 +52,32 @@ import {
 } from "@shared/workspace-session";
 
 const SAVE_DELAY_MS = 350;
+
+/** Capture one coherent store revision, including changes made before React's next effect. */
+export const createWorkspaceSessionSnapshot = (get: Getter): WorkspaceSession => {
+  const positions = get(workspaceSessionViewPositionsAtom);
+  return {
+    activePaneId: get(activePaneIdAtom),
+    expandedDirectories: [...get(expandedDirectoriesAtom)],
+    explorerSectionSizes: get(explorerSectionSizesAtom),
+    explorerSections: get(explorerSectionsAtom),
+    fileAccesses: Object.fromEntries(
+      Object.entries(get(fileAccessesAtom))
+        .sort(([, left], [, right]) => right - left)
+        .slice(0, MAX_WORKSPACE_SESSION_FILE_ACCESSES),
+    ),
+    panes: get(workspacePanesAtom),
+    recentFilePaths: get(recentFilesAtom)
+      .slice(0, MAX_WORKSPACE_SESSION_RECENT_FILES)
+      .map((file) => file.path),
+    tabs: Object.values(get(workspaceTabsByIdAtom)).map((tab) => ({
+      ...tab,
+      ...(positions[tab.id] ? { viewPositions: positions[tab.id] } : {}),
+    })),
+    taskBoard: get(taskBoardPreferencesAtom),
+    version: WORKSPACE_SESSION_VERSION,
+  };
+};
 
 const flattenTree = (items: readonly FileItem[]): FileItem[] =>
   items.flatMap((item) => [item, ...(item.isDirectory ? flattenTree(item.children ?? []) : [])]);
@@ -155,6 +184,19 @@ export const restoreWorkspaceSession = (
       return file ? [file] : [];
     }),
     tabsById: assignedTabsById,
+    viewPositions: Object.fromEntries(
+      session.tabs.flatMap((tab) => {
+        const restoredTab = assignedTabsById[tab.id];
+        const positions = restoredTab
+          ? parseWorkspaceSessionViewPositions(tab.viewPositions, [
+              restoredTab.currentResourceKey,
+              ...restoredTab.backStack,
+              ...restoredTab.forwardStack,
+            ])
+          : undefined;
+        return positions ? [[tab.id, positions]] : [];
+      }),
+    ),
     taskBoard: session.taskBoard,
   };
 };
@@ -262,6 +304,7 @@ export const useWorkspaceSession = () => {
               );
               store.set(openWorkspaceItemsByKeyAtom, restoredState.itemsByKey);
               store.set(workspaceTabsByIdAtom, restoredState.tabsById);
+              store.set(workspaceSessionViewPositionsAtom, restoredState.viewPositions);
               store.set(workspacePanesAtom, restoredState.panes);
               store.set(activePaneIdAtom, restoredState.activePaneId);
               store.set(expandedDirectoriesAtom, restoredState.expandedDirectories);
@@ -287,51 +330,55 @@ export const useWorkspaceSession = () => {
     };
   }, [store, workspacePath]);
 
-  const snapshot = useMemo<WorkspaceSession>(
-    () => ({
-      activePaneId,
-      expandedDirectories: [...expandedDirectories],
-      explorerSectionSizes,
-      explorerSections,
-      fileAccesses: Object.fromEntries(
-        Object.entries(fileAccesses)
-          .sort(([, left], [, right]) => right - left)
-          .slice(0, MAX_WORKSPACE_SESSION_FILE_ACCESSES),
-      ),
-      panes,
-      recentFilePaths: recentFiles.slice(0, MAX_WORKSPACE_SESSION_RECENT_FILES).map((file) => file.path),
-      tabs: Object.values(tabsById),
-      taskBoard,
-      version: WORKSPACE_SESSION_VERSION,
-    }),
-    [
-      activePaneId,
-      expandedDirectories,
-      explorerSectionSizes,
-      explorerSections,
-      fileAccesses,
-      panes,
-      recentFiles,
-      tabsById,
-      taskBoard,
-    ],
-  );
-
   useEffect(() => {
     if (restoreState.path !== workspacePath || !["finished", "error"].includes(restoreState.phase) || transition)
       return;
     const generation = getWorkspaceTransitionGeneration();
-    const timer = window.setTimeout(() => {
+    const persist = async () => {
       if (
         getWorkspacePath() !== workspacePath ||
         isWorkspaceTransitionActive() ||
         getWorkspaceTransitionGeneration() !== generation
       )
         return;
-      void runWorkspaceMutation(() => window.config.saveWorkspaceSession(snapshot)).catch((error) =>
-        console.error("Could not save workspace session:", error),
+      const current = createWorkspaceSessionSnapshot(store.get);
+      await runWorkspaceMutation(() => window.config.saveWorkspaceSession(current));
+    };
+    let timer = 0;
+    const schedule = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(
+        () => void persist().catch((error) => console.error("Could not save workspace session:", error)),
+        SAVE_DELAY_MS,
       );
-    }, SAVE_DELAY_MS);
-    return () => window.clearTimeout(timer);
-  }, [restoreState, snapshot, transition, workspacePath]);
+    };
+    const flush = async () => {
+      window.clearTimeout(timer);
+      captureWorkspaceViewPositions();
+      window.clearTimeout(timer);
+      await persist();
+    };
+    store.set(flushWorkspaceSessionAtom, () => flush);
+    const unsubscribe = store.sub(workspaceSessionViewPositionsAtom, schedule);
+    schedule();
+    return () => {
+      unsubscribe();
+      window.clearTimeout(timer);
+      if (store.get(flushWorkspaceSessionAtom) === flush) store.set(flushWorkspaceSessionAtom, null);
+    };
+  }, [
+    restoreState,
+    transition,
+    workspacePath,
+    store,
+    activePaneId,
+    expandedDirectories,
+    explorerSectionSizes,
+    explorerSections,
+    fileAccesses,
+    panes,
+    recentFiles,
+    tabsById,
+    taskBoard,
+  ]);
 };

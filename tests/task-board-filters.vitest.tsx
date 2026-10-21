@@ -367,3 +367,52 @@ it("remembers the project across board mounts and waits for project loading befo
   reopened.rerender({ loaded: true, projects: [] });
   expect(store.get(taskBoardPreferencesAtom).selectedProject).toBe("");
 });
+
+it("reveals a projectless Agenda task through a configured hidden Inbox without unhiding the project", async () => {
+  vi.stubGlobal(
+    "requestAnimationFrame",
+    vi.fn(() => 1),
+  );
+  vi.stubGlobal("cancelAnimationFrame", vi.fn());
+  const store = createStore();
+  const requested = task("Legacy", { project: undefined });
+  const projects = [
+    { name: "Research", colorId: "blue" },
+    { name: "iNbOx", colorId: "amber", hidden: true },
+  ];
+  const wrapper = ({ children }: { children: ReactNode }) => <Provider store={store}>{children}</Provider>;
+  const { result } = renderHook(
+    () => {
+      const [current, setPreferences] = useState(preferences());
+      const view = useTaskBoardView({
+        preferences: current,
+        setPreferences,
+        hasLoaded: true,
+        tasks: [requested],
+        projects,
+        filters: emptyTaskFilters(),
+        sortRules: [],
+        today: new Date(2026, 8, 27),
+      });
+      const root = useRef<HTMLDivElement>(null);
+      useTaskBoardReveal({
+        root,
+        columns: view.columns,
+        filters: emptyTaskFilters(),
+        today: new Date(2026, 8, 27),
+        clearFilters: vi.fn(),
+        revealProject: view.revealProject,
+        agendaActions: { openTask: vi.fn(async () => {}), refresh: vi.fn(async () => {}), projects },
+      });
+      return view;
+    },
+    { wrapper },
+  );
+  expect(result.current.visibleProjects.map(({ name }) => name)).toEqual(["Research"]);
+  act(() => store.set(taskBoardRevealRequestAtom, { id: "legacy", task: requested }));
+  await waitFor(() => expect(result.current.selectedProject).toBe("iNbOx"));
+  expect(result.current.columns[0].tasks.map(({ title }) => title)).toEqual(["Legacy"]);
+  expect(projects[1].hidden).toBe(true);
+  act(() => result.current.clearRevealedProject());
+  await waitFor(() => expect(result.current.selectedProject).toBe("Research"));
+});

@@ -9,6 +9,7 @@ import type { WorkspaceItemViewMap } from "../src/renderer/src/features/workspac
 import { workspacePanesAtom } from "../src/renderer/src/store/editorPaneStore";
 import { createEditorTab, workspaceTabsByIdAtom } from "../src/renderer/src/store/editorTabStore";
 import { fileBuffersByPathAtom } from "../src/renderer/src/store/fileBufferStore";
+import { flushWorkspaceSessionAtom } from "../src/renderer/src/store/workspaceViewStateStore";
 import { notificationsAtom } from "../src/renderer/src/store/NotificationsStore";
 import { closeWorkspaceTabAtom } from "../src/renderer/src/store/workspaceActionStore";
 import { openWorkspaceItemsByKeyAtom } from "../src/renderer/src/store/workspaceResourceStore";
@@ -223,6 +224,21 @@ describe("save queue versions", () => {
 });
 
 describe("app close guard", () => {
+  it("flushes reading locations before approval and treats anchor-write failure as nonfatal", async () => {
+    const { store } = createWorkspace();
+    const flush = vi.fn().mockRejectedValue(new Error("session disk unavailable"));
+    store.set(flushWorkspaceSessionAtom, () => flush);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    renderAppCloseGuard(store);
+    try {
+      await act(() => requestAppClose(16));
+      expect(flush).toHaveBeenCalledOnce();
+      expect(flush.mock.invocationCallOrder[0]).toBeLessThan(respondToAppClose.mock.invocationCallOrder[0]);
+      expect(respondToAppClose).toHaveBeenCalledWith(16, true);
+    } finally {
+      log.mockRestore();
+    }
+  });
   it("saves dirty buffers before allowing the window to close", async () => {
     const { file, store } = createWorkspace();
     renderAppCloseGuard(store);

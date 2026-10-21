@@ -1,4 +1,5 @@
 import {
+  TASK_NOTE_DEFAULT_PROJECT,
   TASK_NOTE_PRIORITIES,
   TASK_NOTE_STAGES,
   type TaskNotePriority,
@@ -24,6 +25,8 @@ export interface TaskBoardProject {
   name: string;
   colorId: string;
   hidden?: boolean;
+  /** Derived default only; never persisted in the board configuration. */
+  implicitInbox?: true;
 }
 
 export const TASK_BOARD_STAGES = TASK_NOTE_STAGES;
@@ -67,6 +70,9 @@ export const TASK_BOARD_PROJECT_COLOR_OPTIONS = [
 export type TaskBoardProjectColorId = (typeof TASK_BOARD_PROJECT_COLOR_OPTIONS)[number]["id"];
 
 export const normalizeTaskBoardProjectName = (value: string) => value.trim().replace(/\s+/g, " ");
+/** Missing file metadata belongs to Inbox without rewriting the source note. */
+export const getTaskProject = (project?: string) =>
+  normalizeTaskBoardProjectName(project ?? "") || TASK_NOTE_DEFAULT_PROJECT;
 export const taskBoardProjectNameKey = (value: string) => normalizeTaskBoardProjectName(value).toLocaleLowerCase();
 const isProjectColorId = (value: string): value is TaskBoardProjectColorId =>
   TASK_BOARD_PROJECT_COLOR_OPTIONS.some((option) => option.id === value);

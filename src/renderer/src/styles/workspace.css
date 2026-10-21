@@ -180,7 +180,7 @@
   border-bottom: 2px solid transparent;
   border-radius: 0;
   background: transparent;
-  min-width: 52px;
+  min-width: 8rem;
   max-width: 180px;
   flex: 1 1 9.5rem;
   transition: none;

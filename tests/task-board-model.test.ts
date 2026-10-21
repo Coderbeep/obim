@@ -11,8 +11,18 @@ import {
   removeTaskOrderPaths,
   type TaskBoardProject,
 } from "../src/renderer/src/shared/taskBoard";
-import { applyTaskOrder, boardColumnIndexToGlobalIndex, moveTaskInSequence, replaceTaskOrderSlots } from "../src/renderer/src/features/task-board/taskBoardModel";
-import { deriveTaskBoardProjects, deriveTaskBoardWorkflowColumns, filterTaskBoardTasks, sortTaskBoardTasks } from "../src/renderer/src/features/task-board/taskBoardModel";
+import {
+  applyTaskOrder,
+  boardColumnIndexToGlobalIndex,
+  moveTaskInSequence,
+  replaceTaskOrderSlots,
+} from "../src/renderer/src/features/task-board/taskBoardModel";
+import {
+  deriveTaskBoardProjects,
+  deriveTaskBoardWorkflowColumns,
+  filterTaskBoardTasks,
+  sortTaskBoardTasks,
+} from "../src/renderer/src/features/task-board/taskBoardModel";
 import type { TaskBoardTask } from "../src/renderer/src/features/task-board/taskBoardModel";
 
 const task = (id: string, project?: string): TaskBoardTask => ({
@@ -49,7 +59,7 @@ describe("Task Board presentation config", () => {
           { name: "  Research   Notes ", colorId: " blue " },
           { name: "Writing", colorId: "rose" },
           { name: "research notes", colorId: "amber" },
-          { name: "Inbox", colorId: "teal" },
+          { name: "Inbox", colorId: "teal", implicitInbox: true },
           { name: "Unknown color", colorId: "green" },
           { name: "", colorId: "teal" },
           { name: 3, colorId: "teal" },
@@ -147,6 +157,7 @@ describe("Task Board manual order", () => {
     );
     assert.deepEqual(deriveTaskBoardProjects(ordered, [{ name: "Research", colorId: "blue" }]), [
       { name: "Research", colorId: "blue" },
+      { name: "Inbox", colorId: "teal", implicitInbox: true },
     ]);
   });
 
@@ -432,7 +443,6 @@ describe("mixed lifecycle display ordering", () => {
       }
     },
   );
-
 });
 
 test("pinned tasks lead every sort and preserve custom order within each group", () => {
@@ -491,21 +501,52 @@ test("board settings sanitize and preserve pinned task paths", () => {
   if (parsed.status === "valid") assert.deepEqual(parsed.config.pinnedTasks, ["tasks/A.md"]);
 });
 
-
 describe("Task move anchors", () => {
   test("uses canonical anchors when pinned display positions differ", () => {
     const tasks = [task("A", "Research"), { ...task("Pinned", "Research"), pinned: true }, task("Moved", "Research")];
-    assert.deepEqual(moveTaskInSequence(tasks, tasks[2], { kind: "board", project: "Research", stage: "backlog", index: 1, beforePath: tasks[0].path }).map(({ id }) => id), ["Moved", "A", "Pinned"]);
+    assert.deepEqual(
+      moveTaskInSequence(tasks, tasks[2], {
+        kind: "board",
+        project: "Research",
+        stage: "backlog",
+        index: 1,
+        beforePath: tasks[0].path,
+      }).map(({ id }) => id),
+      ["Moved", "A", "Pinned"],
+    );
   });
 
   test("rebases against new canonical neighbors, and skips anchors that changed columns", () => {
-    const tasks = [task("Concurrent", "Research"), task("Anchor", "Writing"), task("Next", "Research"), task("Moved", "Research")];
-    assert.deepEqual(moveTaskInSequence(tasks, tasks[3], { kind: "board", project: "Research", stage: "backlog", index: 0, beforePath: tasks[1].path }).map(({ id }) => id), ["Concurrent", "Anchor", "Moved", "Next"]);
+    const tasks = [
+      task("Concurrent", "Research"),
+      task("Anchor", "Writing"),
+      task("Next", "Research"),
+      task("Moved", "Research"),
+    ];
+    assert.deepEqual(
+      moveTaskInSequence(tasks, tasks[3], {
+        kind: "board",
+        project: "Research",
+        stage: "backlog",
+        index: 0,
+        beforePath: tasks[1].path,
+      }).map(({ id }) => id),
+      ["Concurrent", "Anchor", "Moved", "Next"],
+    );
   });
 
   test.each([null, "/notes/missing.md"])("appends when the anchor is absent: %s", (beforePath) => {
     const tasks = [task("Moved", "Research"), task("Other", "Research")];
-    assert.deepEqual(moveTaskInSequence(tasks, tasks[0], { kind: "board", project: "Research", stage: "backlog", index: 0, beforePath }).map(({ id }) => id), ["Other", "Moved"]);
+    assert.deepEqual(
+      moveTaskInSequence(tasks, tasks[0], {
+        kind: "board",
+        project: "Research",
+        stage: "backlog",
+        index: 0,
+        beforePath,
+      }).map(({ id }) => id),
+      ["Other", "Moved"],
+    );
   });
 });
 
@@ -516,6 +557,54 @@ test("resolves a cancelled anchor against the full sequence while retaining its 
   const last = task("Last", "Research");
   const canonical = [moved, cancelled, next, last];
   const active = canonical.filter(({ status }) => status !== "cancelled");
-  const reordered = moveTaskInSequence(active, last, { kind: "board", project: "Research", stage: "backlog", index: 1, beforePath: cancelled.path }, canonical);
-  assert.deepEqual(replaceTaskOrderSlots(canonical.map(({ relativePath }) => relativePath), new Set(active.map(({ relativePath }) => relativePath)), reordered.map(({ relativePath }) => relativePath)), ["Moved.md", "Cancelled.md", "Last.md", "Next.md"]);
+  const reordered = moveTaskInSequence(
+    active,
+    last,
+    { kind: "board", project: "Research", stage: "backlog", index: 1, beforePath: cancelled.path },
+    canonical,
+  );
+  assert.deepEqual(
+    replaceTaskOrderSlots(
+      canonical.map(({ relativePath }) => relativePath),
+      new Set(active.map(({ relativePath }) => relativePath)),
+      reordered.map(({ relativePath }) => relativePath),
+    ),
+    ["Moved.md", "Cancelled.md", "Last.md", "Next.md"],
+  );
+});
+
+describe("Inbox task reachability", () => {
+  test("offers Inbox before the first task without requiring a project manifest", () => {
+    assert.deepEqual(deriveTaskBoardProjects([], []), [{ name: "Inbox", colorId: "teal", implicitInbox: true }]);
+  });
+
+  test("combines missing and explicit Inbox assignments while retaining configured visibility", () => {
+    const tasks = [task("legacy"), task("blank", "   "), task("authored", "iNbOx"), task("other", "Research")];
+    const configured = [{ name: "INBOX", colorId: "amber", hidden: true }];
+    const before = JSON.stringify(tasks);
+    const projects = deriveTaskBoardProjects(tasks, configured);
+    assert.deepEqual(projects, [...configured, { name: "Research", colorId: "teal" }]);
+    assert.deepEqual(
+      deriveTaskBoardWorkflowColumns(tasks, "INBOX")[0].tasks.map(({ id }) => id),
+      ["legacy", "blank", "authored"],
+    );
+    assert.equal(JSON.stringify(tasks), before);
+  });
+
+  test("keeps fallback tasks reachable when all configured projects are hidden", () => {
+    const projects = deriveTaskBoardProjects([task("legacy")], [{ name: "Research", colorId: "blue", hidden: true }]);
+    assert.deepEqual(
+      projects.filter(({ hidden }) => !hidden),
+      [{ name: "Inbox", colorId: "teal", implicitInbox: true }],
+    );
+  });
+
+  test("reorders an implicit Inbox task alongside explicitly assigned Inbox tasks", () => {
+    const tasks = [task("legacy"), task("research", "Research"), task("explicit", "Inbox")];
+    const reordered = moveTaskInSequence(tasks, tasks[0], { kind: "board", project: "Inbox", index: 1 });
+    assert.deepEqual(
+      reordered.map(({ id }) => id),
+      ["research", "explicit", "legacy"],
+    );
+  });
 });

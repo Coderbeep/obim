@@ -22,6 +22,7 @@ import {
   workspacePanesAtom,
 } from "../src/renderer/src/store/editorPaneStore";
 import { workspaceTabsByIdAtom } from "../src/renderer/src/store/editorTabStore";
+import { saveWorkspaceSessionViewPositionAtom } from "../src/renderer/src/store/editorTabStore";
 import { WorkspaceTransitionStatus } from "../src/renderer/src/app/WorkspaceTransitionStatus";
 import { useObimEditor } from "../src/renderer/src/features/editor/useObimEditor";
 import {
@@ -950,6 +951,45 @@ describe("file action state boundaries", () => {
     unsubscribe();
 
     expect(targetBufferWhenPublished).toBe("# Target");
+    expect(store.get(currentFileAtom)?.path).toBe(target.path);
+  });
+
+  it("does not cancel pending navigation when a mounted editor captures its restart position", async () => {
+    const current = note("/notes/current.md");
+    const target = note("/notes/target.md");
+    const store = createStore();
+    selectCurrentFile(store, current);
+    store.set(fileBuffersByPathAtom, { [current.path]: { savedText: "current", editorText: "current" } });
+    let finish!: (value: { success: true; content: string; version: typeof fileVersion }) => void;
+    commandMocks.readTextFile.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const { result } = renderActions(() => useFileOpen(), store);
+    const opening = result.current.open(target);
+    await act(() => Promise.resolve());
+    const tab = store.get(workspaceTabsByIdAtom)["tab-current"];
+    const point = { offset: 0, context: "current", contextOffset: 0 };
+    act(() =>
+      store.set(saveWorkspaceSessionViewPositionAtom, {
+        tabId: tab.id,
+        resourceKey: tab.currentResourceKey,
+        position: {
+          kind: "editor",
+          ranges: [{ anchor: point, head: point }],
+          mainIndex: 0,
+          top: point,
+          topOffset: 0,
+          scrollLeft: 0,
+        },
+      }),
+    );
+    expect(store.get(workspaceTabsByIdAtom)[tab.id]).toBe(tab);
+    await act(async () => {
+      finish({ success: true, content: "target", version: fileVersion });
+      expect(await opening).toBe(true);
+    });
     expect(store.get(currentFileAtom)?.path).toBe(target.path);
   });
 

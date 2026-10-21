@@ -2,6 +2,7 @@ import type { TaskNoteSubtask, TaskNoteSubtaskTarget } from "@renderer/shared/ta
 import {
   DEFAULT_TASK_BOARD_PROJECT_COLOR,
   TASK_BOARD_PROJECT_COLOR_OPTIONS,
+  getTaskProject,
   taskBoardProjectNameKey,
   TASK_BOARD_WORKFLOW_COLUMNS,
   normalizeTaskBoardProjectName,
@@ -174,7 +175,7 @@ export const createDraftTaskState = (
   initialBody: "",
   dueDate: "",
   tags: [],
-  ...(defaultProject ? { project: defaultProject } : {}),
+  project: getTaskProject(defaultProject),
   stage,
 });
 
@@ -402,7 +403,7 @@ export const replaceTaskOrderSlots = (
 };
 
 const taskBelongsToColumn = (task: TaskBoardTask, project?: string, stage?: TaskBoardStage | "done") =>
-  taskBoardProjectNameKey(task.project ?? "") === taskBoardProjectNameKey(project ?? "") &&
+  taskBoardProjectNameKey(getTaskProject(task.project)) === taskBoardProjectNameKey(getTaskProject(project)) &&
   (stage === undefined ||
     (stage === "done" ? task.status === "done" : task.status === "open" && (task.stage ?? "backlog") === stage));
 
@@ -471,11 +472,14 @@ export const deriveTaskBoardProjects = (
     projects.push(normalized);
   });
   const fileOnlyProjects = new Map<string, string>();
+
   tasks.forEach((task) => {
-    const name = normalizeTaskBoardProjectName(task.project ?? "");
+    const name = getTaskProject(task.project);
     const key = taskBoardProjectNameKey(name);
     if (name && !projectByName.has(key) && !fileOnlyProjects.has(key)) fileOnlyProjects.set(key, name);
   });
+  if (!projectByName.size && !fileOnlyProjects.size)
+    fileOnlyProjects.set(taskBoardProjectNameKey(getTaskProject()), getTaskProject());
   [...fileOnlyProjects.values()]
     .sort(
       (left, right) =>
@@ -483,7 +487,13 @@ export const deriveTaskBoardProjects = (
         left.localeCompare(right, "en", { sensitivity: "variant" }),
     )
     .forEach((name) => {
-      const project = { name, colorId: DEFAULT_TASK_BOARD_PROJECT_COLOR };
+      const project: TaskBoardProject = {
+        name,
+        colorId: DEFAULT_TASK_BOARD_PROJECT_COLOR,
+        ...(taskBoardProjectNameKey(name) === taskBoardProjectNameKey(getTaskProject())
+          ? { implicitInbox: true as const }
+          : {}),
+      };
       projectByName.set(taskBoardProjectNameKey(name), project);
       projects.push(project);
     });
@@ -500,7 +510,7 @@ export const deriveTaskBoardWorkflowColumns = (tasks: readonly TaskBoardTask[], 
   }));
   const byStage = new Map(columns.map((column) => [column.stage, column]));
   tasks.forEach((task) => {
-    if (task.status === "cancelled" || taskBoardProjectNameKey(task.project ?? "") !== projectKey) return;
+    if (task.status === "cancelled" || taskBoardProjectNameKey(getTaskProject(task.project)) !== projectKey) return;
     byStage.get(task.status === "done" ? "done" : (task.stage ?? "backlog"))?.tasks.push(task);
   });
   return columns;

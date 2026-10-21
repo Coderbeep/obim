@@ -3,7 +3,11 @@ import { lstat } from "node:fs/promises";
 import { isIP } from "node:net";
 import path from "node:path";
 
-import { normalizeArxivId, normalizePdfArticleReference, type PdfArticleImportResult } from "@shared/pdf-article-import";
+import {
+  normalizeArxivId,
+  normalizePdfArticleReference,
+  type PdfArticleImportResult,
+} from "@shared/pdf-article-import";
 import { isValidFilename } from "@shared/pathUtils";
 
 import ConfigManager from "./app-config";
@@ -206,6 +210,8 @@ export const importPdfArticle = async (input: unknown): Promise<PdfArticleImport
     return { success: false, error: "Enter a valid DOI or arXiv link, such as https://arxiv.org/abs/1706.03762." };
   const { doi } = reference;
   try {
+    // A slow download still belongs to the workspace where the user started it.
+    const workspacePath = await ConfigManager.getConfigValue("mainDirectory");
     const record = await lookupRecord(doi);
     const arxiv =
       reference.arxiv ??
@@ -229,11 +235,10 @@ export const importPdfArticle = async (input: unknown): Promise<PdfArticleImport
       return {
         success: false,
         error:
-          "No direct PDF was available for this article. Open the article page to download it manually, then add the PDF through Files.",
+          "No direct PDF was available for this article. Open the article page to download it manually, then choose the PDF in the import dialog.",
         ...(landingPage ? { landingPage } : {}),
       };
     }
-    const workspacePath = await ConfigManager.getConfigValue("mainDirectory");
     const desiredPath = path.join(workspacePath, portablePdfFilename(arxiv, doi));
     const filePath = await createWorkspaceFileUniquely(desiredPath, pdfBytes);
     const file = toFileItem(filePath, await lstat(filePath), workspacePath);

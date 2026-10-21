@@ -1,9 +1,7 @@
 import type { FrontmatterInput } from "./frontmatter";
 import type { SupportedFrontmatterFieldType } from "./frontmatter-fields";
 
-export type NoteTypeFieldCreation =
-  | { kind: "value"; value: FrontmatterInput }
-  | { kind: "today" };
+export type NoteTypeFieldCreation = { kind: "value"; value: FrontmatterInput } | { kind: "today" };
 
 export interface NoteTypeFieldTemplate {
   key: string;
@@ -20,6 +18,7 @@ export interface NoteTypeTemplate {
 export const NOTE_TYPE_FIELD_KEY = "type";
 export const TAGS_FIELD_KEY = "tags";
 export const TASK_NOTE_TYPE = "task";
+export const TASK_NOTE_DEFAULT_PROJECT = "Inbox";
 
 export const TASK_NOTE_FIELD_KEYS = {
   type: NOTE_TYPE_FIELD_KEY,
@@ -60,6 +59,7 @@ export const TASK_NOTE_TEMPLATE = {
     {
       key: TASK_NOTE_FIELD_KEYS.project,
       valueType: "text",
+      creation: { kind: "value", value: TASK_NOTE_DEFAULT_PROJECT },
     },
     {
       key: TASK_NOTE_FIELD_KEYS.stage,

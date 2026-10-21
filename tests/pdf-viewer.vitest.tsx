@@ -133,7 +133,11 @@ import type { FileItem } from "../src/shared/file-item";
 import { fileTreeAtom } from "../src/renderer/src/store/fileExplorerStore";
 import { fileBuffersByPathAtom } from "../src/renderer/src/store/fileBufferStore";
 import { createEditorTab, workspaceTabsByIdAtom } from "../src/renderer/src/store/editorTabStore";
-import { workspaceViewPositionsAtom } from "../src/renderer/src/store/workspaceViewStateStore";
+import {
+  workspaceViewPositionsAtom,
+  workspaceSessionViewPositionsAtom,
+} from "../src/renderer/src/store/workspaceViewStateStore";
+import { parseWorkspaceSessionViewPositions } from "../src/shared/workspace-session";
 import { createFileWorkspaceItemKey } from "../src/shared/workspace";
 import { NotificationLevel, notificationsAtom } from "../src/renderer/src/store/NotificationsStore";
 
@@ -385,6 +389,45 @@ const savedReferenceFixture = () => {
 };
 
 describe("PDFViewer", () => {
+  it("restores serialized restart zoom and within-page anchor, clamping a shortened PDF", async () => {
+    const resetLayout = mockPdfPageLayout();
+    const store = createStore();
+    const key = createFileWorkspaceItemKey(file.path);
+    store.set(workspaceTabsByIdAtom, { a: createEditorTab("a", key) });
+    const stored = {
+      [key]: {
+        kind: "pdf",
+        page: 37,
+        scale: 2,
+        zoomMode: "custom",
+        spreadMode: "none",
+        anchor: { pageNumber: 37, pageX: 0.5, pageY: 0.6, localX: 450, localY: 350 },
+      },
+    };
+    store.set(workspaceSessionViewPositionsAtom, {
+      a: parseWorkspaceSessionViewPositions(JSON.parse(JSON.stringify(stored)), [key])!,
+    });
+    try {
+      render(
+        <Provider store={store}>
+          <PDFViewer tabId="a" file={file} />
+        </Provider>,
+      );
+      await waitFor(() => expect(document.querySelector<HTMLElement>(".pdf-page")?.style.height).toBe("1600px"));
+      await waitFor(() =>
+        expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Page number" }).value).toBe("2"),
+      );
+      const lastPage = document.querySelector<HTMLElement>('[data-page-number="2"]')!;
+      await waitFor(() =>
+        expect((screen.getByLabelText(/PDF pages/) as HTMLElement).scrollTop).toBeCloseTo(
+          lastPage.offsetTop + 1600 * 0.6 - 350,
+        ),
+      );
+    } finally {
+      cleanup();
+      resetLayout();
+    }
+  });
   it("restores each PDF tab's page, within-page position and zoom independently", async () => {
     const resetLayout = mockPdfPageLayout();
     const store = createStore();

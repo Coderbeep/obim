@@ -35,11 +35,17 @@ describe("Task note template", () => {
 
     assert.deepEqual(
       fields.map(({ key }) => key),
-      [TASK_NOTE_FIELD_KEYS.type, TASK_NOTE_FIELD_KEYS.status, TASK_NOTE_FIELD_KEYS.created],
+      [
+        TASK_NOTE_FIELD_KEYS.type,
+        TASK_NOTE_FIELD_KEYS.project,
+        TASK_NOTE_FIELD_KEYS.status,
+        TASK_NOTE_FIELD_KEYS.created,
+      ],
     );
     assert.equal(fields[0]?.value, "task");
-    assert.equal(fields[1]?.value, "open");
-    assert.equal((fields[2]?.value as Date).toISOString(), "2026-09-25T00:00:00.000Z");
+    assert.equal(fields[1]?.value, "Inbox");
+    assert.equal(fields[2]?.value, "open");
+    assert.equal((fields[3]?.value as Date).toISOString(), "2026-09-25T00:00:00.000Z");
     assert.throws(() => instantiateTaskNoteFrontmatter({ today: "25-09-2026" }), /YYYY-MM-DD/);
   });
 });

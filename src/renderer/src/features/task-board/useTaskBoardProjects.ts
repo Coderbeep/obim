@@ -5,6 +5,7 @@ import {
   DEFAULT_TASK_BOARD_PROJECT_COLOR,
   TASK_BOARD_PROJECT_COLOR_OPTIONS,
   normalizeTaskBoardProjectName,
+  getTaskProject,
   taskBoardProjectNameKey,
   type TaskBoardConfig,
 } from "@renderer/shared/taskBoard";
@@ -81,7 +82,7 @@ export const useTaskBoardProjects = ({
     const title = `Project ${kind} incomplete`;
     const initial = workspace
       .discoverTaskFiles()
-      .filter((task) => taskBoardProjectNameKey(task.project ?? "") === taskBoardProjectNameKey(from));
+      .filter((task) => taskBoardProjectNameKey(getTaskProject(task.project)) === taskBoardProjectNameKey(from));
     const perform = async (pending: TaskBoardTask[]): Promise<boolean> => {
       const recovery = workspace.getSnapshot().projectRecovery;
       if (recovery?.busy) return false;
@@ -96,7 +97,8 @@ export const useTaskBoardProjects = ({
                   task,
                   (source) => {
                     const current = parseTaskMarkdown(source, task);
-                    return current && taskBoardProjectNameKey(current.project ?? "") === taskBoardProjectNameKey(from)
+                    return current &&
+                      taskBoardProjectNameKey(getTaskProject(current.project)) === taskBoardProjectNameKey(from)
                       ? setTaskBoardProject(source, to)
                       : source;
                   },
@@ -181,6 +183,24 @@ export const useTaskBoardProjects = ({
     if (!editable()) return false;
     const current = find(name);
     if (!current) return false;
+    if (taskBoardProjectNameKey(current.name) === taskBoardProjectNameKey(getTaskProject())) {
+      if (current.implicitInbox) return false;
+      if (workspace.getSnapshot().projectRecovery || store.get(taskBoardProjectMutationCountAtom)) {
+        notifyError(
+          "Project operation pending",
+          "Finish or dismiss the current project operation before resetting Inbox.",
+        );
+        return false;
+      }
+      const success = await persistConfig((config) => ({
+        ...config,
+        projects: config.projects.filter(
+          (entry) => taskBoardProjectNameKey(entry.name) !== taskBoardProjectNameKey(current.name),
+        ),
+      }));
+      if (!success) notifyError("Inbox reset failed", "The board settings could not be reset.");
+      return success;
+    }
     return changeAssignments(current.name, undefined, (config) => ({
       ...config,
       projects: config.projects.filter(

@@ -40,12 +40,17 @@ describe("Task Board project mutations", () => {
     const { result } = renderBoard();
     await waitFor(() => expect(result.current.hasLoaded).toBe(true));
 
-    expect(result.current.projects.filter(({ hidden }) => !hidden).map(({ name }) => name)).toEqual(["Writing"]);
+    expect(result.current.projects.filter(({ hidden }) => !hidden).map(({ name }) => name)).toEqual([
+      "Writing",
+      "Inbox",
+    ]);
     expect(result.current.allTasks.map(({ path }) => path)).toEqual([inbox.path, active.path, closed.path]);
     expect(result.current.projects).toEqual([
       { name: "Research", colorId: "blue", hidden: true },
       { name: "Writing", colorId: "rose" },
+      { name: "Inbox", colorId: "teal", implicitInbox: true },
     ]);
+    expect(result.current.usageCountByProjectName.Inbox).toBe(1);
     expect(result.current.usageCountByProjectName.Research).toBe(2);
     expect(apiMocks.upsertFile).not.toHaveBeenCalled();
     expect(boundaryMocks.saveFile).not.toHaveBeenCalled();
@@ -288,4 +293,25 @@ describe("Task Board project mutations", () => {
     expect(result.current.projectRecovery).toBeNull();
     expect(JSON.parse(fixtures.configSource).projects).toEqual([{ name: "Writing", colorId: "blue" }]);
   });
+});
+
+it("resets configured Inbox settings without rewriting explicit or missing assignments", async () => {
+  const legacy = note("/notes/Legacy.md");
+  const explicit = note("/notes/Explicit.md");
+  fixtures.sources[legacy.path] = "---\ntype: task\n---\nLegacy body.";
+  fixtures.sources[explicit.path] = taskSource("Explicit", "iNbOx");
+  const sources = { ...fixtures.sources };
+  fixtures.configExists = true;
+  fixtures.configSource = JSON.stringify({
+    projects: [{ name: "INBOX", colorId: "amber", hidden: true }],
+    taskOrder: [],
+  });
+  const { result } = renderBoard();
+  await waitFor(() => expect(result.current.hasLoaded).toBe(true));
+  await act(async () => expect(await result.current.deleteProject("inbox")).toBe(true));
+  expect(JSON.parse(fixtures.configSource).projects).toEqual([]);
+  expect(fixtures.sources).toEqual(sources);
+  expect(boundaryMocks.saveFile).not.toHaveBeenCalled();
+  expect(result.current.projects).toEqual([{ name: "Inbox", colorId: "teal", implicitInbox: true }]);
+  await act(async () => expect(await result.current.deleteProject("Inbox")).toBe(false));
 });

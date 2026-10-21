@@ -10,7 +10,12 @@ import CodeMirror from "@uiw/react-codemirror";
 import { useAtomValue, useSetAtom, useStore } from "jotai";
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef } from "react";
 import { EditorSelection } from "@codemirror/state";
-import { useWorkspaceViewPosition } from "@renderer/features/workspace/useWorkspaceViewPosition";
+import {
+  useWorkspaceViewPosition,
+  useWorkspaceViewPositionCapture,
+} from "@renderer/features/workspace/useWorkspaceViewPosition";
+import { readEditorSessionPosition, restoreEditorSessionPosition } from "./editorViewPosition";
+import type { ViewUpdate } from "@codemirror/view";
 import { createFileWorkspaceItemKey } from "@shared/workspace";
 import { focusEditorLine } from "./editorNavigation";
 import { navigateToHeading } from "./headingNavigation";
@@ -68,20 +73,37 @@ const ObimEditor = memo(({ fileId, filePath, paneId, tabId, isMarkdown, openReso
   const store = useStore();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const editorViewRef = useRef<EditorView | null>(null);
-  const { initialPosition, savePosition } = useWorkspaceViewPosition(tabId, createFileWorkspaceItemKey(filePath));
+  const { initialPosition, initialSessionPosition, savePosition, saveSessionPosition } = useWorkspaceViewPosition(
+    tabId,
+    createFileWorkspaceItemKey(filePath),
+  );
+  const rememberSessionPosition = useCallback(() => {
+    const view = editorViewRef.current;
+    const position = view ? readEditorSessionPosition(view) : null;
+    if (position) saveSessionPosition(position);
+  }, [saveSessionPosition]);
+  const schedulePositionCapture = useWorkspaceViewPositionCapture(rememberSessionPosition);
+  const handleViewUpdate = useCallback(
+    (update: ViewUpdate) => {
+      if (update.docChanged || update.selectionSet || update.viewportChanged) schedulePositionCapture();
+    },
+    [schedulePositionCapture],
+  );
   useLayoutEffect(
     () => () => {
       if (!tabId) return;
       const view = editorViewRef.current;
-      if (view)
+      if (view) {
         savePosition({
           kind: "editor",
           doc: view.state.doc,
           selection: view.state.selection,
           scroll: view.scrollSnapshot(),
         });
+        rememberSessionPosition();
+      }
     },
-    [savePosition, tabId],
+    [savePosition, tabId, rememberSessionPosition],
   );
   const historyCompartment = useMemo(() => new Compartment(), []);
   const historyExtension = useMemo(() => historyCompartment.of(history()), [historyCompartment]);
@@ -338,12 +360,20 @@ const ObimEditor = memo(({ fileId, filePath, paneId, tabId, isMarkdown, openReso
             ? initialPosition.scroll
             : EditorView.scrollIntoView(selection.main.head, { y: "start" }),
         });
+      } else if (initialSessionPosition?.kind === "editor") {
+        restoreEditorSessionPosition(view, initialSessionPosition);
       }
       dispatchPendingTitleEditRequest(view);
       dispatchPendingHeadingRequest(view);
       dispatchPendingSubtaskRequest(view);
     },
-    [initialPosition, dispatchPendingHeadingRequest, dispatchPendingTitleEditRequest, dispatchPendingSubtaskRequest],
+    [
+      initialPosition,
+      initialSessionPosition,
+      dispatchPendingHeadingRequest,
+      dispatchPendingTitleEditRequest,
+      dispatchPendingSubtaskRequest,
+    ],
   );
 
   useEffect(() => {
@@ -414,7 +444,12 @@ const ObimEditor = memo(({ fileId, filePath, paneId, tabId, isMarkdown, openReso
   }, []);
 
   return (
-    <div ref={containerRef} className="flex h-full" onMouseDownCapture={activatePane}>
+    <div
+      ref={containerRef}
+      className="flex h-full"
+      onMouseDownCapture={activatePane}
+      onScrollCapture={schedulePositionCapture}
+    >
       {imageViewer}
       <div className="cm-window" style={{ width: "100%", height: "100%" }}>
         <CodeMirror
@@ -423,6 +458,7 @@ const ObimEditor = memo(({ fileId, filePath, paneId, tabId, isMarkdown, openReso
           readOnly={pdfLinkEditGate}
           onChange={handleChange}
           onCreateEditor={handleCreateEditor}
+          onUpdate={handleViewUpdate}
           basicSetup={editorBasicSetup}
           extensions={configuredExtensions}
           theme="none"

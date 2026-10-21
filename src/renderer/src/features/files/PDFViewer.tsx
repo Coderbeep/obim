@@ -26,7 +26,10 @@ import {
   type RenderTask,
 } from "pdfjs-dist";
 import pdfWorkerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-import { useWorkspaceViewPosition } from "@renderer/features/workspace/useWorkspaceViewPosition";
+import {
+  useWorkspaceViewPosition,
+  useWorkspaceViewPositionCapture,
+} from "@renderer/features/workspace/useWorkspaceViewPosition";
 import type { PdfViewportAnchor, PdfViewPosition } from "@renderer/store/workspaceViewStateStore";
 import { createFileWorkspaceItemKey } from "@shared/workspace";
 import {
@@ -827,8 +830,16 @@ export const PDFViewer = ({
   onViewStateChange,
 }: PdfViewerProps) => {
   const store = useStore();
-  const { initialPosition, savePosition } = useWorkspaceViewPosition(tabId, createFileWorkspaceItemKey(file.path));
-  const savedPosition = initialPosition?.kind === "pdf" ? initialPosition : undefined;
+  const { initialPosition, initialSessionPosition, savePosition, saveSessionPosition } = useWorkspaceViewPosition(
+    tabId,
+    createFileWorkspaceItemKey(file.path),
+  );
+  const savedPosition =
+    initialPosition?.kind === "pdf"
+      ? initialPosition
+      : initialSessionPosition?.kind === "pdf"
+        ? initialSessionPosition
+        : undefined;
   const restoredPage = initialPage ?? savedPosition?.anchor.pageNumber ?? savedPosition?.page;
   const restoredView = initialViewState ?? savedPosition;
   const fileTree = useAtomValue(fileTreeAtom);
@@ -1494,17 +1505,27 @@ export const PDFViewer = ({
   rememberPositionRef.current = () => {
     if (!initialPageAppliedRef.current) return;
     const anchor = readViewportAnchor();
-    if (anchor)
-      savePosition({
+    if (anchor) {
+      const position: PdfViewPosition = {
         kind: "pdf",
         page: currentPageRef.current,
         anchor,
         scale: scaleRef.current,
         zoomMode,
         spreadMode,
+      };
+      savePosition(position);
+      saveSessionPosition({
+        ...position,
+        anchor: { ...anchor, pageX: clampUnit(anchor.pageX), pageY: clampUnit(anchor.pageY) },
       });
+    }
   };
   useLayoutEffect(() => () => rememberPositionRef.current(), [savePosition]);
+  const schedulePositionCapture = useWorkspaceViewPositionCapture(() => rememberPositionRef.current());
+  useEffect(() => {
+    schedulePositionCapture();
+  }, [currentPage, scale, spreadMode, zoomMode, schedulePositionCapture]);
 
   useEffect(() => {
     if (!pdfDocument) return;
@@ -2279,6 +2300,7 @@ export const PDFViewer = ({
 
   const handleViewportScroll = () => {
     invalidateReferencePopover();
+    schedulePositionCapture();
     if (pageTrackingTimerRef.current) return;
     pageTrackingTimerRef.current = window.setTimeout(() => {
       pageTrackingTimerRef.current = 0;
