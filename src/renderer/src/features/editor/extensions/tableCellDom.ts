@@ -114,9 +114,15 @@ export function tableCellPasteTarget(nested: EditorView): TableCellPasteTarget |
       const from = original ? selection.from : at(range.from);
       const to = original ? selection.to : at(range.to);
       const insert = links.join("\n");
+      const changes = nested.state.changes({ from, to, insert });
+      const currentSelection = nested.state.selection;
       nested.dispatch({
-        changes: { from, to, insert },
-        selection: { anchor: from + insert.length },
+        changes,
+        // A completed import must not undo a selection the user made while it
+        // was saving. Only an untouched paste gesture advances to its new end.
+        selection: currentSelection.main.eq(selection)
+          ? { anchor: from + insert.length }
+          : currentSelection.map(changes),
         userEvent: "input.paste",
       });
       return true;

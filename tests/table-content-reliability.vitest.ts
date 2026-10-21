@@ -152,6 +152,29 @@ test("successful image paste retains the active cell and a collapsed typing care
   assert.equal(view.dom.querySelectorAll(".tbl-table-row").length, 3);
 });
 
+for (const moved of [{ anchor: 0 }, { anchor: 2, head: 0 }])
+  test(`pending image completion preserves the user's newer selection ${JSON.stringify(moved)}`, async () => {
+    const { save, finish } = pendingSave();
+    const { view } = await fixture();
+    const nested = await activate(view, "Beta");
+    nested.dispatch({ selection: { anchor: 4 } });
+    paste(nested, png());
+    await waitFor(() => assert.equal(save.mock.calls.length, 1));
+    nested.dispatch({ selection: moved });
+    nested.focus();
+    await tick();
+    finish({ success: true });
+    await waitFor(() => assert.match(view.state.doc.toString(), /Beta!\[\]\(attachments\/pasted-image-/));
+    await tick();
+    assert.ok(nested.dom.isConnected);
+    assert.ok(nested.hasFocus);
+    assert.equal(nested.state.selection.main.anchor, moved.anchor);
+    assert.equal(nested.state.selection.main.head, moved.head ?? moved.anchor);
+    nested.dispatch(nested.state.replaceSelection("X"));
+    await waitFor(() => assert.match(view.state.doc.toString(), moved.head === 0 ? /Xta!\[\]/ : /XBeta!\[\]/));
+    assert.match(view.state.doc.toString(), /Other\s*\| Gamma/);
+  });
+
 test("an image completing in a blurred cell preserves the focused neighbor's typing selection", async () => {
   const { save, finish } = pendingSave();
   const { view } = await fixture();
