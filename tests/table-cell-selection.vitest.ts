@@ -362,6 +362,8 @@ test("a native drag from a link into another cell keeps its cross-cell range", a
   fireEvent.pointerDown(link, { button: 0, buttons: 1 });
   nativeRange(label, 0);
   document.dispatchEvent(new Event("selectionchange"));
+  fireEvent.pointerLeave(link, { buttons: 1, relatedTarget: other });
+  document.dispatchEvent(new Event("selectionchange"));
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal(activeLocation(view), null);
   nativeRange(label, 2, otherText, 2);
@@ -376,29 +378,31 @@ test("a native drag from a link into another cell keeps its cross-cell range", a
   assert.equal(selection.focusOffset, 2);
 });
 
-test("a prevented capture pointer release skips preview activation and clears the pointer latch", async () => {
-  const { view } = await setup("[Example](example.md)");
-  const root = await inactivePreview(view);
-  const link = root.querySelector<HTMLAnchorElement>("a")!;
-  const node = text(link);
+test("a prior capture listener can prevent pointer release without latching table navigation", async () => {
   const cancelLinkRelease = (event: Event) => {
     event.preventDefault();
     event.stopPropagation();
   };
   document.addEventListener("pointerup", cancelLinkRelease, true);
   try {
+    const { view } = await setup("[Example](example.md)");
+    const root = await inactivePreview(view);
+    const link = root.querySelector<HTMLAnchorElement>("a")!;
+    const node = text(link);
     fireEvent.pointerDown(link, { button: 0, buttons: 1 });
     nativeRange(node, 3);
     document.dispatchEvent(new Event("selectionchange"));
     fireEvent.pointerUp(link, { button: 0, buttons: 0 });
     await new Promise((resolve) => setTimeout(resolve, 0));
     assert.equal(activeLocation(view), null);
+    document.removeEventListener("pointerup", cancelLinkRelease, true);
+    assert.ok(node.isConnected);
+    nativeRange(node, 4);
+    document.dispatchEvent(new Event("selectionchange"));
+    await waitFor(() => assert.deepEqual(activeLocation(view), ["1", "0"]));
   } finally {
     document.removeEventListener("pointerup", cancelLinkRelease, true);
   }
-  nativeRange(node, 4);
-  document.dispatchEvent(new Event("selectionchange"));
-  await waitFor(() => assert.deepEqual(activeLocation(view), ["1", "0"]));
 });
 
 test("destroying a table cancels queued pointer-release selection work", async () => {

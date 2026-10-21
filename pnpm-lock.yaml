@@ -10,7 +10,7 @@ overrides:
   undici@6.28.0: ^6.29.0
 
 patchedDependencies:
-  codemirror-markdown-tables@1.0.1: 390362b920c568802807bd93625929f33335316294c479402d4de92127576ed5
+  codemirror-markdown-tables@1.0.1: 7a122c18607fc3ed59bf02729e92c9910ca620cf359e421b4026bd928d5f772d
 
 importers:
 
@@ -136,7 +136,7 @@ importers:
         version: 2.1.1
       codemirror-markdown-tables:
         specifier: 1.0.1
-        version: 1.0.1(patch_hash=390362b920c568802807bd93625929f33335316294c479402d4de92127576ed5)(@codemirror/autocomplete@6.20.3)(@codemirror/commands@6.11.0)(@codemirror/lang-markdown@6.5.2)(@codemirror/language@6.12.4)(@codemirror/state@6.7.1)(@codemirror/view@6.43.9)(@lezer/common@1.5.2)(@lezer/highlight@1.2.3)(@lezer/markdown@1.7.2)
+        version: 1.0.1(patch_hash=7a122c18607fc3ed59bf02729e92c9910ca620cf359e421b4026bd928d5f772d)(@codemirror/autocomplete@6.20.3)(@codemirror/commands@6.11.0)(@codemirror/lang-markdown@6.5.2)(@codemirror/language@6.12.4)(@codemirror/state@6.7.1)(@codemirror/view@6.43.9)(@lezer/common@1.5.2)(@lezer/highlight@1.2.3)(@lezer/markdown@1.7.2)
       date-fns:
         specifier: ^4.1.0
         version: 4.4.0
@@ -5934,7 +5934,7 @@ snapshots:
 
   clsx@2.1.1: {}
 
-  codemirror-markdown-tables@1.0.1(patch_hash=390362b920c568802807bd93625929f33335316294c479402d4de92127576ed5)(@codemirror/autocomplete@6.20.3)(@codemirror/commands@6.11.0)(@codemirror/lang-markdown@6.5.2)(@codemirror/language@6.12.4)(@codemirror/state@6.7.1)(@codemirror/view@6.43.9)(@lezer/common@1.5.2)(@lezer/highlight@1.2.3)(@lezer/markdown@1.7.2):
+  codemirror-markdown-tables@1.0.1(patch_hash=7a122c18607fc3ed59bf02729e92c9910ca620cf359e421b4026bd928d5f772d)(@codemirror/autocomplete@6.20.3)(@codemirror/commands@6.11.0)(@codemirror/lang-markdown@6.5.2)(@codemirror/language@6.12.4)(@codemirror/state@6.7.1)(@codemirror/view@6.43.9)(@lezer/common@1.5.2)(@lezer/highlight@1.2.3)(@lezer/markdown@1.7.2):
     dependencies:
       '@codemirror/autocomplete': 6.20.3
       '@codemirror/commands': 6.11.0
