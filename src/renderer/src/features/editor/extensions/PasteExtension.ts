@@ -17,7 +17,7 @@ import {
 } from "@renderer/store/workspaceTransitionStore";
 import { editableBodyStart } from "./FrontmatterExtension";
 import { serializeMarkdownDestination } from "./shared/markdownDestination";
-import { tableCellPasteTarget, type TableCellPasteTarget } from "./tableCellDom";
+import { tableCellFocusBookmark, tableCellPasteTarget, type TableCellPasteTarget } from "./tableCellDom";
 
 const PastedImageDirectory = "attachments";
 
@@ -222,6 +222,7 @@ class PendingImageImports {
   pasteAsPlainText = false;
   private alive = true;
   private pending: PendingImageTarget[] = [];
+  private synchronizingCell = false;
 
   constructor(
     private readonly view: EditorView,
@@ -289,6 +290,11 @@ class PendingImageImports {
       else showPasteImageError(this.notify);
     }
     target.result = links;
+    this.publishReady();
+  }
+
+  private publishReady() {
+    if (this.synchronizingCell || !this.alive) return;
     // Imports run concurrently, but completion publishes in invocation order.
     // This also makes two insertions at the same mapped cursor deterministic.
     while (this.pending[0]?.result !== undefined) {
@@ -301,12 +307,29 @@ class PendingImageImports {
         ready.workspaceGeneration !== getWorkspaceTransitionGeneration()
       )
         continue;
+      const change = {
+        from: ready.from,
+        to: ready.to,
+        insert: ready.cell?.encode(ready.result!) ?? ready.result!.join("\n"),
+      };
+      if (ready.cell) {
+        this.view.dispatch({ annotations: isolateHistory.of("before") });
+        if (ready.cell.applyToActive(ready.result!, ready)) {
+          // The package publishes the nested edit reactively. Let that finish
+          // before mapping/publishing another completed import at this caret.
+          this.synchronizingCell = true;
+          queueMicrotask(() => {
+            this.synchronizingCell = false;
+            if (!this.alive) return;
+            this.view.dispatch({ annotations: isolateHistory.of("after") });
+            this.publishReady();
+          });
+          return;
+        }
+      }
+      const restore = ready.cell ? tableCellFocusBookmark(this.view, change) : null;
       this.view.dispatch({
-        changes: {
-          from: ready.from,
-          to: ready.to,
-          insert: ready.cell?.encode(ready.result!) ?? ready.result!.join("\n"),
-        },
+        changes: change,
         userEvent: ready.userEvent,
         // The package normalizes a source edit in its next reactive update.
         // Keep that normalization in the same undo event as the cell paste.
@@ -314,7 +337,9 @@ class PendingImageImports {
       });
       if (ready.cell)
         queueMicrotask(() => {
-          if (this.alive) this.view.dispatch({ annotations: isolateHistory.of("after") });
+          if (!this.alive) return;
+          restore?.();
+          this.view.dispatch({ annotations: isolateHistory.of("after") });
         });
     }
   }
