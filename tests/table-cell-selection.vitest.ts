@@ -310,3 +310,146 @@ for (const source of [
     });
   });
 }
+
+async function inactivePreview(view: EditorView) {
+  view.dispatch({ selection: { anchor: 0 } });
+  return waitFor(() => {
+    assert.equal(activeLocation(view), null);
+    const root = view.dom.querySelector<HTMLElement>('.tbl-cell[data-row="1"][data-col="0"] .tbl-cell-view');
+    assert.ok(root);
+    return root;
+  });
+}
+
+for (const backward of [false, true]) {
+  test(`a native ${backward ? "backward" : "forward"} preview drag waits for release before activating its final range`, async () => {
+    const { view } = await setup("**Bold** tail");
+    const root = await inactivePreview(view);
+    const bold = text(root.querySelector("strong")!);
+    const tail = text(root.querySelector<HTMLElement>(":scope > [data-tbl-source-offsets]")!);
+    fireEvent.pointerDown(root, { button: 0, buttons: 1 });
+    nativeRange(bold, 0);
+    document.dispatchEvent(new Event("selectionchange"));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(root.isConnected, true);
+    assert.equal(activeLocation(view), null, "the initial native caret must not replace the preview mid-drag");
+    nativeRange(backward ? tail : bold, backward ? 3 : 2, backward ? bold : tail, backward ? 2 : 3);
+    document.dispatchEvent(new Event("selectionchange"));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(activeLocation(view), null);
+    fireEvent.pointerUp(root, { button: 0, buttons: 0 });
+    const nested = await waitFor(() => {
+      const dom = view.dom.querySelector<HTMLElement>('.tbl-cell[data-row="1"][data-col="0"] .cm-editor');
+      assert.ok(dom);
+      const editor = EditorView.findFromDOM(dom);
+      assert.ok(editor);
+      return editor;
+    });
+    assert.deepEqual(
+      nested.state.selection.main.toJSON(),
+      backward ? { anchor: 11, head: 4 } : { anchor: 4, head: 11 },
+    );
+  });
+}
+
+test("a native drag from a link into another cell keeps its cross-cell range", async () => {
+  const { view } = await setup("[Example](example.md)");
+  const root = await inactivePreview(view);
+  const link = root.querySelector<HTMLAnchorElement>("a")!;
+  const label = text(link);
+  const other = view.dom.querySelector<HTMLElement>('.tbl-cell[data-row="1"][data-col="1"] .tbl-cell-view')!;
+  const otherText = text(other);
+  fireEvent.pointerDown(link, { button: 0, buttons: 1 });
+  nativeRange(label, 0);
+  document.dispatchEvent(new Event("selectionchange"));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(activeLocation(view), null);
+  nativeRange(label, 2, otherText, 2);
+  document.dispatchEvent(new Event("selectionchange"));
+  fireEvent.pointerUp(other, { button: 0, buttons: 0 });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(activeLocation(view), null);
+  const selection = document.getSelection()!;
+  assert.equal(selection.anchorNode, label);
+  assert.equal(selection.anchorOffset, 2);
+  assert.equal(selection.focusNode, otherText);
+  assert.equal(selection.focusOffset, 2);
+});
+
+test("a prevented capture pointer release skips preview activation and clears the pointer latch", async () => {
+  const { view } = await setup("[Example](example.md)");
+  const root = await inactivePreview(view);
+  const link = root.querySelector<HTMLAnchorElement>("a")!;
+  const node = text(link);
+  const cancelLinkRelease = (event: Event) => {
+    event.preventDefault();
+    event.stopPropagation();
+  };
+  document.addEventListener("pointerup", cancelLinkRelease, true);
+  try {
+    fireEvent.pointerDown(link, { button: 0, buttons: 1 });
+    nativeRange(node, 3);
+    document.dispatchEvent(new Event("selectionchange"));
+    fireEvent.pointerUp(link, { button: 0, buttons: 0 });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(activeLocation(view), null);
+  } finally {
+    document.removeEventListener("pointerup", cancelLinkRelease, true);
+  }
+  nativeRange(node, 4);
+  document.dispatchEvent(new Event("selectionchange"));
+  await waitFor(() => assert.deepEqual(activeLocation(view), ["1", "0"]));
+});
+
+test("destroying a table cancels queued pointer-release selection work", async () => {
+  const { view } = await setup();
+  const root = await inactivePreview(view);
+  const error = vi.fn();
+  window.addEventListener("error", error);
+  try {
+    fireEvent.pointerDown(root, { button: 0, buttons: 1 });
+    nativeRange(text(root), 2);
+    document.dispatchEvent(new Event("selectionchange"));
+    fireEvent.pointerUp(root, { button: 0, buttons: 0 });
+    view.destroy();
+    view.dom.remove();
+    views.splice(views.indexOf(view), 1);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(error.mock.calls.length, 0);
+    assert.equal(view.dom.querySelector(".tbl-cell-editor"), null);
+  } finally {
+    window.removeEventListener("error", error);
+  }
+});
+
+test("a canceled pointer gesture keeps its preview until a fresh native selection", async () => {
+  const { view } = await setup();
+  const root = await inactivePreview(view);
+  const node = text(root);
+  fireEvent.pointerDown(root, { button: 0, buttons: 1 });
+  nativeRange(node, 2);
+  document.dispatchEvent(new Event("selectionchange"));
+  fireEvent.pointerCancel(root, { button: 0, buttons: 0 });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(activeLocation(view), null);
+  nativeRange(node, 4);
+  document.dispatchEvent(new Event("selectionchange"));
+  await waitFor(() => assert.deepEqual(activeLocation(view), ["1", "0"]));
+});
+
+test("an older queued pointer release cannot activate a newer drag", async () => {
+  const { view } = await setup("[Example](example.md)");
+  const root = await inactivePreview(view);
+  const link = root.querySelector<HTMLAnchorElement>("a")!;
+  const node = text(link);
+  fireEvent.pointerDown(link, { button: 0, buttons: 1 });
+  nativeRange(node, 1);
+  fireEvent.pointerUp(link, { button: 0, buttons: 0 });
+  fireEvent.pointerDown(link, { button: 0, buttons: 1 });
+  nativeRange(node, 2, node, 5);
+  document.dispatchEvent(new Event("selectionchange"));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(activeLocation(view), null);
+  fireEvent.pointerUp(link, { button: 0, buttons: 0 });
+  await waitFor(() => assert.deepEqual(activeLocation(view), ["1", "0"]));
+});
