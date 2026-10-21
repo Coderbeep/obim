@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, test, vi } from "vitest";
 import { EditorSelection, EditorState } from "@codemirror/state";
-import { history } from "@codemirror/commands";
+import { history, undo, redo } from "@codemirror/commands";
 import { EditorView } from "@codemirror/view";
 import { fireEvent, waitFor } from "@testing-library/dom";
 import { createEditorExtensions } from "../src/renderer/src/features/editor/setup";
@@ -119,15 +119,16 @@ test("unsupported renderer output falls back to an exact source preview instead 
   });
 });
 
-async function setup(cell = "Alpha") {
+async function setup(cell = "Alpha", other = "Beta") {
   const width = Math.max(8, cell.length);
-  const row = (a: string, b: string) => `| ${a.padEnd(width)} | ${b.padEnd(8)} |`;
+  const otherWidth = Math.max(8, other.length);
+  const row = (a: string, b: string) => `| ${a.padEnd(width)} | ${b.padEnd(otherWidth)} |`;
   const doc = [
     "before",
     "",
     row("Header A", "Header B"),
-    row("-".repeat(width), "--------"),
-    row(cell, "Beta"),
+    row("-".repeat(width), "-".repeat(otherWidth)),
+    row(cell, other),
     row("Gamma", "Delta"),
     "",
     "after",
@@ -146,7 +147,7 @@ async function setup(cell = "Alpha") {
           overlay: { open() {}, close() {}, hotkey() {} },
           owner: "table-selection-test",
         }),
-        history(),
+        history({ newGroupDelay: 60_000 }),
       ],
     }),
   });
@@ -456,4 +457,93 @@ test("an older queued pointer release cannot activate a newer drag", async () =>
   assert.equal(activeLocation(view), null);
   fireEvent.pointerUp(link, { button: 0, buttons: 0 });
   await waitFor(() => assert.deepEqual(activeLocation(view), ["1", "0"]));
+});
+
+for (const [col, initial] of [
+  [0, "Alpha"],
+  [0, "Original cell value makes this first column much wider"],
+  [1, "Beta"],
+  [1, "Original cell value makes this second column much wider"],
+] as const) {
+  test(`undo and redo restore column ${col} and its range after width changes: ${initial}`, async () => {
+    const { view } = await setup(col === 0 ? initial : "Alpha", col === 1 ? initial : "Beta");
+    view.dispatch({
+      selection: {
+        anchor: view.state.doc.toString().indexOf(initial),
+        head: view.state.doc.toString().indexOf(initial) + initial.length,
+      },
+    });
+    const editor = () => {
+      const dom = view.dom.querySelector<HTMLElement>(`.tbl-cell[data-row="1"][data-col="${col}"] .cm-editor`);
+      assert.ok(dom);
+      const editor = EditorView.findFromDOM(dom);
+      assert.ok(editor);
+      return editor;
+    };
+    const nested = await waitFor(editor);
+    nested.dispatch({ selection: { anchor: 0, head: initial.length } });
+    await waitFor(() => assert.equal(view.state.selection.main.to - view.state.selection.main.from, initial.length));
+    const before = view.state.doc.toString();
+    const replacement = initial.startsWith("Original") ? "tiny" : "![clipboard](assets/a-very-long-image-name.png)";
+    nested.dispatch({
+      changes: { from: 0, to: initial.length, insert: replacement },
+      selection: { anchor: replacement.length },
+    });
+    await waitFor(() => assert.ok(view.state.doc.toString().includes(replacement)));
+    const changed = view.state.doc.toString();
+    assert.equal(undo(view), true);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await waitFor(() => {
+      assert.equal(view.state.doc.toString(), before);
+      assert.deepEqual(activeLocation(view), ["1", String(col)]);
+      assert.equal(editor().state.doc.toString(), initial);
+      assert.deepEqual(editor().state.selection.main.toJSON(), { anchor: 0, head: initial.length });
+    });
+    assert.equal(redo(view), true);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await waitFor(() => {
+      assert.equal(view.state.doc.toString(), changed);
+      assert.deepEqual(activeLocation(view), ["1", String(col)]);
+      assert.equal(editor().state.doc.toString(), replacement);
+      assert.deepEqual(editor().state.selection.main.toJSON(), {
+        anchor: 0,
+        head: replacement.length,
+      });
+    });
+    assert.equal(undo(view), true);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await waitFor(() => assert.equal(editor().state.doc.toString(), initial));
+    const restored = editor();
+    restored.dispatch(restored.state.replaceSelection("changed"));
+    await waitFor(() => assert.ok(view.state.doc.toString().includes("changed")));
+    assert.ok(view.state.doc.toString().includes(col === 0 ? "Beta" : "Alpha"));
+    assert.equal(view.state.doc.toString().includes(initial), false);
+  });
+}
+
+test("typing across column width changes keeps one undo group and restores its cell", async () => {
+  const { view, nested } = await setup();
+  nested.dispatch({ selection: { anchor: 5 } });
+  await waitFor(() => assert.equal(view.state.selection.main.from, view.state.doc.toString().indexOf("Alpha") + 5));
+  const before = view.state.doc.toString();
+  nested.dispatch({ changes: { from: 5, insert: " first" }, selection: { anchor: 11 } });
+  await waitFor(() => assert.ok(view.state.doc.toString().includes("Alpha first")));
+  nested.dispatch({ changes: { from: 11, insert: " second" }, selection: { anchor: 18 } });
+  await waitFor(() => assert.ok(view.state.doc.toString().includes("Alpha first second")));
+  assert.equal(undo(view), true);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await waitFor(() => {
+    assert.equal(view.state.doc.toString(), before);
+    assert.deepEqual(activeLocation(view), ["1", "0"]);
+    assert.equal(nested.state.doc.toString(), "Alpha");
+    assert.deepEqual(nested.state.selection.main.toJSON(), { anchor: 5, head: 5 });
+  });
+  assert.equal(redo(view), true);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  await waitFor(() => {
+    assert.ok(view.state.doc.toString().includes("Alpha first second"));
+    assert.deepEqual(activeLocation(view), ["1", "0"]);
+    assert.equal(nested.state.doc.toString(), "Alpha first second");
+    assert.deepEqual(nested.state.selection.main.toJSON(), { anchor: 18, head: 18 });
+  });
 });
