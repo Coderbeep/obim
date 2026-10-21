@@ -59,6 +59,13 @@ function tableMenuIcon(label: string): TableMenuIcon {
   return { icon: IconTrash };
 }
 
+const tableHeaderHandleSelector = '.tbl-handle[data-type="header"]';
+const tableCellContentSelector = ".tbl-cell-editor, .tbl-cell-view, .tbl-menu-item-icon";
+
+function setTableAttribute(element: HTMLElement, name: string, value: string) {
+  if (element.getAttribute(name) !== value) element.setAttribute(name, value);
+}
+
 const tableMenuIcons = ViewPlugin.fromClass(
   class {
     private readonly roots = new Map<HTMLElement, Root>();
@@ -67,21 +74,35 @@ const tableMenuIcons = ViewPlugin.fromClass(
     private menu: HTMLElement | null = null;
     private menuTrigger: HTMLElement | null = null;
     private menuTable: HTMLElement | null = null;
+    private readonly pendingHandles = new Set<HTMLElement>();
+    private readonly pendingItems = new Set<HTMLElement>();
+    private menuChanged = false;
+    private destroyed = false;
 
     constructor(private readonly view: EditorView) {
       view.dom.addEventListener("keydown", this.handleMenuKeyDown, true);
       this.renderBatch = createTableMenuRenderBatch(() => this.render());
-      this.observer = new MutationObserver(() => this.renderBatch.schedule());
-      this.observer.observe(view.dom, { childList: true, subtree: true });
+      this.observer = new MutationObserver((records) => this.observeMutations(records));
+      this.observer.observe(view.dom, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["data-row", "data-col", "data-active"],
+      });
+      this.collectAdded(view.dom);
+      this.menuChanged = true;
       this.render();
     }
 
     destroy() {
+      this.destroyed = true;
       this.renderBatch.destroy();
       this.view.dom.removeEventListener("keydown", this.handleMenuKeyDown, true);
       this.observer.disconnect();
       for (const root of this.roots.values()) root.unmount();
       this.roots.clear();
+      this.pendingHandles.clear();
+      this.pendingItems.clear();
     }
 
     private readonly handleMenuKeyDown = (event: KeyboardEvent) => {
@@ -121,30 +142,77 @@ const tableMenuIcons = ViewPlugin.fromClass(
       items[next].focus({ preventScroll: true });
     };
 
+    private observeMutations(records: MutationRecord[]) {
+      for (const record of records) {
+        if (!(record.target instanceof Element)) continue;
+        const target = record.target;
+        // Text editing and preview rendering cannot add table controls.
+        if (target.closest(tableCellContentSelector)) continue;
+        if (record.type === "attributes") {
+          if (target.matches(".tbl-cell")) {
+            for (const handle of target.querySelectorAll<HTMLElement>(tableHeaderHandleSelector)) {
+              this.pendingHandles.add(handle);
+            }
+          } else if (target.matches(tableHeaderHandleSelector)) {
+            this.menuChanged = true;
+          }
+          continue;
+        }
+
+        const item = target.closest<HTMLElement>(".tbl-menu-item");
+        if (item) this.pendingItems.add(item);
+        for (const node of record.addedNodes) {
+          if (node instanceof HTMLElement) this.collectAdded(node);
+        }
+        for (const node of record.removedNodes) {
+          if (!(node instanceof HTMLElement) || node.matches(tableCellContentSelector)) continue;
+          if (this.menu && node.contains(this.menu)) this.menuChanged = true;
+          for (const [container, root] of this.roots) {
+            if (!node.contains(container)) continue;
+            root.unmount();
+            this.roots.delete(container);
+          }
+        }
+      }
+      if (this.pendingHandles.size || this.pendingItems.size || this.menuChanged) this.renderBatch.schedule();
+    }
+
+    private collectAdded(element: HTMLElement) {
+      if (element.matches(tableCellContentSelector)) return;
+      if (element.matches(tableHeaderHandleSelector)) this.pendingHandles.add(element);
+      if (element.matches(".tbl-menu-item")) this.pendingItems.add(element);
+      if (element.matches(".tbl-menu")) this.menuChanged = true;
+      for (const descendant of element.querySelectorAll<HTMLElement>(
+        `${tableHeaderHandleSelector}, .tbl-menu-item, .tbl-menu`,
+      )) {
+        if (descendant.matches(tableHeaderHandleSelector)) this.pendingHandles.add(descendant);
+        else if (descendant.matches(".tbl-menu-item")) this.pendingItems.add(descendant);
+        else this.menuChanged = true;
+      }
+    }
+
     private render() {
-      for (const handle of this.view.dom.querySelectorAll<HTMLElement>('.tbl-handle[data-type="header"]')) {
+      for (const handle of this.pendingHandles) {
+        if (!this.view.dom.contains(handle)) continue;
         const cell = handle.closest<HTMLElement>(".tbl-cell");
         const isRow = handle.dataset.location === "row";
         const label = `${isRow ? "Row" : "Column"} ${Number(isRow ? cell?.dataset.row : cell?.dataset.col) + 1} options`;
-        handle.removeAttribute("aria-hidden");
-        handle.tabIndex = 0;
-        handle.setAttribute("aria-label", label);
-        handle.setAttribute("aria-haspopup", "menu");
-        handle.title = label;
+        if (handle.hasAttribute("aria-hidden")) handle.removeAttribute("aria-hidden");
+        if (handle.tabIndex !== 0) handle.tabIndex = 0;
+        setTableAttribute(handle, "aria-label", label);
+        setTableAttribute(handle, "aria-haspopup", "menu");
+        setTableAttribute(handle, "title", label);
+        setTableAttribute(handle, "aria-expanded", String(!!this.menu && handle === this.menuTrigger));
       }
-      for (const [element, root] of this.roots) {
-        if (element.isConnected) continue;
-        root.unmount();
-        this.roots.delete(element);
-      }
+      this.pendingHandles.clear();
 
-      for (const item of this.view.dom.querySelectorAll<HTMLElement>(".tbl-menu-item")) {
+      for (const item of this.pendingItems) {
+        if (!this.view.dom.contains(item)) continue;
         const label = item.querySelector<HTMLElement>(".tbl-menu-item-text")?.textContent?.trim();
         if (label?.toLowerCase() === "align none") {
           item.remove();
           continue;
         }
-
         const container = item.querySelector<HTMLElement>(".tbl-menu-item-icon");
         if (!label || !container || this.roots.has(container)) continue;
 
@@ -161,27 +229,38 @@ const tableMenuIcons = ViewPlugin.fromClass(
         this.roots.set(container, root);
         if (label.toLowerCase().startsWith("delete")) item.dataset.danger = "true";
       }
+      this.pendingItems.clear();
+      if (this.menuChanged) {
+        this.menuChanged = false;
+        this.syncMenu();
+      }
+    }
 
+    private syncMenu() {
       const menu = this.view.dom.querySelector<HTMLElement>(".tbl-menu");
       if (menu && menu !== this.menu) {
-        this.menuTrigger = this.view.dom.querySelector<HTMLElement>('.tbl-handle[data-type="header"][data-active]');
+        if (this.menuTrigger) setTableAttribute(this.menuTrigger, "aria-expanded", "false");
+        this.menuTrigger = this.view.dom.querySelector<HTMLElement>(`${tableHeaderHandleSelector}[data-active]`);
         this.menuTable = this.menuTrigger?.closest<HTMLElement>(".tbl-table") ?? null;
-        menu.setAttribute("role", "menu");
-        menu.setAttribute("aria-label", this.menuTrigger?.getAttribute("aria-label") ?? "Table options");
+        if (this.menuTrigger) setTableAttribute(this.menuTrigger, "aria-expanded", "true");
+        setTableAttribute(menu, "role", "menu");
+        setTableAttribute(menu, "aria-label", this.menuTrigger?.getAttribute("aria-label") ?? "Table options");
         // The package positions and reveals its menu asynchronously.
         requestAnimationFrame(() => {
-          if (menu.isConnected && this.menu === menu)
+          if (!this.destroyed && menu.isConnected && this.menu === menu)
             menu.querySelector<HTMLElement>(".tbl-menu-item")?.focus({ preventScroll: true });
         });
       }
-      if (!menu && this.menu && this.view.dom.ownerDocument.activeElement === this.view.dom.ownerDocument.body) {
-        if (this.menuTable?.isConnected) this.menuTable.focus({ preventScroll: true });
-        else this.view.focus();
+      if (!menu && this.menu) {
+        if (this.menuTrigger) setTableAttribute(this.menuTrigger, "aria-expanded", "false");
+        if (this.view.dom.ownerDocument.activeElement === this.view.dom.ownerDocument.body) {
+          if (this.menuTable?.isConnected) this.menuTable.focus({ preventScroll: true });
+          else this.view.focus();
+        }
+        this.menuTrigger = null;
+        this.menuTable = null;
       }
       this.menu = menu;
-      for (const handle of this.view.dom.querySelectorAll<HTMLElement>('.tbl-handle[data-type="header"]')) {
-        handle.setAttribute("aria-expanded", String(!!menu && handle === this.menuTrigger));
-      }
     }
   },
 );
