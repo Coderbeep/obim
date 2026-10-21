@@ -17,6 +17,7 @@ import {
 } from "@renderer/store/workspaceTransitionStore";
 import { editableBodyStart } from "./FrontmatterExtension";
 import { serializeMarkdownDestination } from "./shared/markdownDestination";
+import { tableCellPasteTarget, type TableCellPasteTarget } from "./tableCellDom";
 
 const PastedImageDirectory = "attachments";
 
@@ -160,7 +161,7 @@ export function clipboardTableToMarkdown(data: DataTransfer) {
 }
 
 function clipboardImageFiles(data: DataTransfer) {
-  const itemFiles = Array.from(data.items).reduce<File[]>((files, item) => {
+  const itemFiles = Array.from(data.items ?? []).reduce<File[]>((files, item) => {
     if (item.kind === "file") {
       const file = item.getAsFile();
       if (file && (imageExtensionFromMimeType(file.type) || imageExtensionFromPath(file.name))) files.push(file);
@@ -170,7 +171,7 @@ function clipboardImageFiles(data: DataTransfer) {
 
   if (itemFiles.length) return itemFiles;
 
-  return Array.from(data.files).filter(
+  return Array.from(data.files ?? []).filter(
     (file) => imageExtensionFromMimeType(file.type) || imageExtensionFromPath(file.name),
   );
 }
@@ -214,6 +215,7 @@ interface PendingImageTarget {
   valid: boolean;
   result?: string[];
   userEvent: "input.paste" | "input.drop";
+  cell?: TableCellPasteTarget;
 }
 
 class PendingImageImports {
@@ -231,6 +233,12 @@ class PendingImageImports {
     for (const transaction of update.transactions) {
       for (const target of this.pending) {
         if (!target.valid) continue;
+        if (target.cell && transaction.docChanged) {
+          const range = target.cell.rebase(transaction, target);
+          if (range) Object.assign(target, range);
+          else target.valid = false;
+          continue;
+        }
         transaction.changes.iterChangedRanges((from, to) => {
           const overlaps =
             target.from === target.to
@@ -251,15 +259,16 @@ class PendingImageImports {
     this.pending = [];
   }
 
-  enqueue(importLinks: () => Promise<string[]>, position?: number) {
+  enqueue(importLinks: () => Promise<string[]>, position?: number, cell?: TableCellPasteTarget) {
     if (isWorkspaceTransitionActive()) return;
     const range = this.view.state.selection.main;
     const target: PendingImageTarget = {
       workspaceGeneration: getWorkspaceTransitionGeneration(),
-      from: Math.max(editableBodyStart(this.view.state), position ?? range.from),
-      to: Math.max(editableBodyStart(this.view.state), position ?? range.to),
+      from: cell?.from ?? Math.max(editableBodyStart(this.view.state), position ?? range.from),
+      to: cell?.to ?? Math.max(editableBodyStart(this.view.state), position ?? range.to),
       valid: true,
       userEvent: position === undefined ? "input.paste" : "input.drop",
+      cell,
     };
     this.pending.push(target);
     void trackWorkspaceActivity(async () => {
@@ -293,10 +302,20 @@ class PendingImageImports {
       )
         continue;
       this.view.dispatch({
-        changes: { from: ready.from, to: ready.to, insert: ready.result!.join("\n") },
+        changes: {
+          from: ready.from,
+          to: ready.to,
+          insert: ready.cell?.encode(ready.result!) ?? ready.result!.join("\n"),
+        },
         userEvent: ready.userEvent,
-        annotations: isolateHistory.of("full"),
+        // The package normalizes a source edit in its next reactive update.
+        // Keep that normalization in the same undo event as the cell paste.
+        annotations: isolateHistory.of(ready.cell ? "before" : "full"),
       });
+      if (ready.cell)
+        queueMicrotask(() => {
+          if (this.alive) this.view.dispatch({ annotations: isolateHistory.of("after") });
+        });
     }
   }
 }
@@ -308,6 +327,13 @@ export function createPasteExtension(
   // A new extension instance belongs to the current note. Reconfiguration or
   // setState destroys its tracker, so stale promises cannot edit another note.
   const pendingImports = ViewPlugin.define((view) => new PendingImageImports(view, notify, onFilesCreated));
+  const enqueue = (view: EditorView, importLinks: () => Promise<string[]>) => {
+    const cell = tableCellPasteTarget(view);
+    // The root and nested editors share this extension instance. The note's
+    // tracker survives cell blur and cancels when the note is replaced/destroyed.
+    if (cell) cell.view.plugin(pendingImports)?.enqueue(importLinks, undefined, cell);
+    else if (!view.dom.closest(".tbl-cell-editor")) view.plugin(pendingImports)?.enqueue(importLinks);
+  };
   return [
     pendingImports,
     EditorView.domEventHandlers({
@@ -339,7 +365,7 @@ export function createPasteExtension(
         if (images.length) {
           event.preventDefault();
           event.stopPropagation();
-          view.plugin(pendingImports)?.enqueue(() => saveImageLinks(images));
+          enqueue(view, () => saveImageLinks(images));
           return true;
         }
 
@@ -375,7 +401,7 @@ export function createPasteExtension(
         if (!hasTextPayload && hasClipboardImageFiles()) {
           event.preventDefault();
           event.stopPropagation();
-          view.plugin(pendingImports)?.enqueue(async () => {
+          enqueue(view, async () => {
             const result = await importClipboardImages();
             return result.relativePaths.map((path) => `![](${serializeMarkdownDestination(path)})`);
           });

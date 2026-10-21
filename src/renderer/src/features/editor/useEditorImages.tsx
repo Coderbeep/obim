@@ -83,9 +83,10 @@ export function useEditorImages(filePath: string) {
         return resolvedWikiSources.get(src) ?? null;
       },
       open,
-      contextMenu(event, src, edit, remove) {
+      contextMenu(event, src, edit, remove, target) {
         const file = resolve(src);
-        const preview = (event.currentTarget as HTMLElement | null)?.querySelector<HTMLImageElement>("img");
+        const anchor = target ?? (event.currentTarget as HTMLElement | null);
+        const preview = anchor?.querySelector<HTMLImageElement>("img");
         const entries: ContextMenuEntry[] = [
           { kind: "action", id: "image-view", label: "Open image viewer", icon: IconImage, onSelect: () => open(src) },
           { kind: "action", id: "image-source", label: "Edit image source", icon: IconCode, onSelect: edit },
@@ -142,7 +143,7 @@ export function useEditorImages(filePath: string) {
         ];
         openMenu({
           key: `image:${filePath}:${src}`,
-          anchor: event.currentTarget as HTMLElement,
+          anchor,
           position: { x: event.clientX, y: event.clientY },
           entries,
         });

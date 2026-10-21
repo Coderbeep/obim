@@ -32,6 +32,9 @@ import { createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { createTableCellLinkExtension, renderTableCellMarkdown } from "./tableCellMarkdown";
 import type { LinkActions } from "./shared/linkActions";
+import type { ImageActions } from "./ImageExtension";
+import { tableCellCodec } from "./tableCellCodec";
+import { createTableCellImageExtension } from "./tableCellImages";
 
 export const TableParser = Table;
 
@@ -368,10 +371,14 @@ export function tableExtensions(
     cellMarkdownExtensions,
     openExternal = () => {},
     openResource = () => {},
+    openWikiResource = openResource,
+    imageActions,
     renderCell = renderTableCellMarkdown,
     linkStatus,
   }: Partial<LinkActions> & {
     linkStatus?: LinkStatusPort;
+    openWikiResource?(path: string): void | Promise<void>;
+    imageActions?: ImageActions;
     cellExtensions?: readonly Extension[];
     cellMarkdownExtensions?: MarkdownExtension;
     renderCell?: ((source: string) => string) | null;
@@ -405,7 +412,11 @@ export function tableExtensions(
       extensions: cellMarkdownExtensions,
     },
     extensions: cellExtensions,
-    renderCell: renderCell ?? undefined,
+    renderCell:
+      renderCell === renderTableCellMarkdown
+        ? (source) => renderTableCellMarkdown(source, { imageActions })
+        : (renderCell ?? undefined),
+    cellCodec: tableCellCodec,
     globalKeyBindings: [...historyKeymap, ...searchKeymap],
   });
   const renderedTablesCompartment = new Compartment();
@@ -417,7 +428,8 @@ export function tableExtensions(
     renderedTablesCompartment.of(renderedTables),
     tableHandleTheme,
     tableMenuIcons,
-    createTableCellLinkExtension({ openExternal, openResource }, linkStatus),
+    createTableCellLinkExtension({ openExternal, openResource, openWikiResource }, linkStatus),
+    createTableCellImageExtension(imageActions),
     tableSearchSyntaxToggle(renderedTablesCompartment, renderedTables),
   ];
 }

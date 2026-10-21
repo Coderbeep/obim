@@ -18,7 +18,7 @@ import { ancestorNodeAt, blockquoteDepthClass, selectSyntaxRange } from "./share
 export interface ImageActions {
   resolveSource(src: string, syntax: "markdown" | "wiki"): string | null;
   open(src: string): void;
-  contextMenu(event: MouseEvent, src: string, edit: () => void, remove: () => void): void;
+  contextMenu(event: MouseEvent, src: string, edit: () => void, remove: () => void, anchor?: HTMLElement): void;
 }
 const imageActions = Facet.define<ImageActions, ImageActions | undefined>({ combine: (values) => values[0] });
 
