@@ -58,6 +58,7 @@ export interface TableCellPasteTarget {
   from: number;
   to: number;
   encode(links: readonly string[]): string;
+  applyToActive(links: readonly string[], range: { from: number; to: number }): boolean;
   rebase(transaction: Transaction, range: { from: number; to: number }): { from: number; to: number } | null;
 }
 
@@ -89,6 +90,37 @@ export function tableCellPasteTarget(nested: EditorView): TableCellPasteTarget |
     from: location.from + start,
     to: location.from + end,
     encode: (links) => encodeTableCellSource(`${prefix}${links.join("\n")}${suffix}`),
+    applyToActive(links, range) {
+      if (!nested.dom.isConnected || nested.state.readOnly) return false;
+      const current = tableCellSourceLocation(nested.dom);
+      if (
+        !current ||
+        current.view !== location.view ||
+        current.row !== location.row ||
+        current.col !== location.col ||
+        current.source !== source
+      )
+        return false;
+      const text = nested.state.doc.toString();
+      const currentDecoded = decodeTableCellSourceWithOffsets(current.source);
+      const trimmed = text.replace(/^(?:\s|<br>)+|(?:\s|<br>)+$/g, "");
+      if (currentDecoded.source !== text && currentDecoded.source !== trimmed) return false;
+      const leading = currentDecoded.source === text ? 0 : text.length - text.replace(/^(?:\s|<br>)+/g, "").length;
+      const at = (position: number) => {
+        const index = currentDecoded.offsets.findIndex((offset) => offset >= position - current.from);
+        return leading + (index < 0 ? currentDecoded.source.length : index);
+      };
+      const original = text === raw && current.source === location.source;
+      const from = original ? selection.from : at(range.from);
+      const to = original ? selection.to : at(range.to);
+      const insert = links.join("\n");
+      nested.dispatch({
+        changes: { from, to, insert },
+        selection: { anchor: from + insert.length },
+        userEvent: "input.paste",
+      });
+      return true;
+    },
     rebase(transaction, range) {
       tableFrom = transaction.changes.mapPos(tableFrom, -1);
       const current = sourceCell(transaction.state, tableFrom, location.row, location.col);
@@ -96,14 +128,19 @@ export function tableCellPasteTarget(nested: EditorView): TableCellPasteTarget |
       // edit is harmless, but replacing or changing this cell cancels the paste.
       if (!current) return null;
       if (current.source !== source) {
-        let removesText = false;
-        transaction.changes.iterChangedRanges((from, to) => {
-          if (from < to) removesText = true;
-        });
         // Concurrent imports at one empty caret publish in invocation order.
-        // A later import follows an earlier insertion, without replacing it.
-        if (range.from !== range.to || !transaction.isUserEvent("input.paste") || removesText) return null;
-        start = end = transaction.changes.mapPos(range.from, 1) - current.from;
+        // A nested edit is serialized as a whole-table replacement, so compare
+        // the actual cell strings to distinguish insertion from an overwrite.
+        let before = 0;
+        while (before < source.length && source[before] === current.source[before]) before += 1;
+        let after = 0;
+        while (
+          after < source.length - before &&
+          source[source.length - after - 1] === current.source[current.source.length - after - 1]
+        )
+          after += 1;
+        if (range.from !== range.to || before + after !== source.length) return null;
+        if (before <= start) start = end = start + current.source.length - source.length;
         source = current.source;
       }
       if (
@@ -123,5 +160,34 @@ export function tableCellPasteTarget(nested: EditorView): TableCellPasteTarget |
       matrix = current.matrix;
       return { from: current.from + start, to: current.from + end };
     },
+  };
+}
+
+/** Restore a focused neighboring cell after a source-level fallback recreates its widget. */
+export function tableCellFocusBookmark(view: EditorView, change: { from: number; to: number; insert: string }) {
+  const dom = view.dom.querySelector<HTMLElement>(".tbl-cell-editor .cm-editor");
+  const nested = dom && EditorView.findFromDOM(dom);
+  const location = dom && tableCellSourceLocation(dom);
+  if (!nested?.hasFocus || !location || location.view !== view) return null;
+  const decoded = decodeTableCellSourceWithOffsets(location.source);
+  const text = nested.state.doc.toString();
+  const leading = decoded.source === text ? 0 : text.length - text.replace(/^(?:\s|<br>)+/g, "").length;
+  const at = (position: number) => Math.max(0, Math.min(decoded.source.length, position - leading));
+  const selection = { anchor: at(nested.state.selection.main.anchor), head: at(nested.state.selection.main.head) };
+  const tableFrom = view.state.changes(change).mapPos(location.tableFrom, -1);
+  return () => {
+    if (!view.dom.isConnected) return;
+    const current = sourceCell(view.state, tableFrom, location.row, location.col);
+    if (!current || current.source !== location.source) return;
+    const offsets = decodeTableCellSourceWithOffsets(current.source).offsets;
+    view.dispatch({
+      selection: { anchor: current.from + offsets[selection.anchor], head: current.from + offsets[selection.head] },
+    });
+    queueMicrotask(() => {
+      const active = view.dom.querySelector<HTMLElement>(
+        `.tbl-cell[data-row="${location.row}"][data-col="${location.col}"] .tbl-cell-editor .cm-editor`,
+      );
+      if (active?.isConnected) EditorView.findFromDOM(active)?.focus();
+    });
   };
 }

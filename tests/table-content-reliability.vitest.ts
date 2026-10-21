@@ -132,6 +132,47 @@ test("image paste replaces selected cell text through the shared importer and su
   await waitFor(() => assert.equal(view.state.doc.toString(), before));
 });
 
+test("successful image paste retains the active cell and a collapsed typing caret", async () => {
+  const { save, finish } = pendingSave();
+  const { view } = await fixture();
+  const nested = await activate(view, "Beta");
+  nested.dispatch({ selection: { anchor: 0, head: 4 } });
+  nested.focus();
+  paste(nested, png());
+  await waitFor(() => assert.equal(save.mock.calls.length, 1));
+  finish({ success: true });
+  await waitFor(() => assert.match(view.state.doc.toString(), /pasted-image-/));
+  await tick();
+  assert.ok(nested.dom.isConnected, "completion must retain the editor receiving the paste");
+  assert.ok(nested.hasFocus);
+  assert.ok(nested.state.selection.main.empty);
+  nested.dispatch(nested.state.replaceSelection("X"));
+  await waitFor(() => assert.match(view.state.doc.toString(), /pasted-image-[^)]+\)X/));
+  assert.match(view.state.doc.toString(), /Other\s*\| Gamma/);
+  assert.equal(view.dom.querySelectorAll(".tbl-table-row").length, 3);
+});
+
+test("an image completing in a blurred cell preserves the focused neighbor's typing selection", async () => {
+  const { save, finish } = pendingSave();
+  const { view } = await fixture();
+  const nested = await activate(view, "Beta");
+  nested.dispatch({ selection: { anchor: 0, head: 4 } });
+  paste(nested, png());
+  await waitFor(() => assert.equal(save.mock.calls.length, 1));
+  const neighbor = await activate(view, "Gamma", 2, 1);
+  neighbor.dispatch({ selection: { anchor: 2 } });
+  neighbor.focus();
+  finish({ success: true });
+  await waitFor(() => assert.match(view.state.doc.toString(), /pasted-image-/));
+  await tick();
+  const active = await nestedAt(view, 2, 1);
+  assert.ok(active.hasFocus);
+  assert.equal(active.state.selection.main.head, 2);
+  active.dispatch(active.state.replaceSelection("X"));
+  await waitFor(() => assert.match(view.state.doc.toString(), /Other\s*\| GaXmma/));
+  assert.match(view.state.doc.toString(), /Alpha\s*\| !\[\]\(attachments\/pasted-image-/);
+});
+
 for (const editNeighbor of [false, true])
   test(`pending image paste remains in its original cell after blur (neighbor edit: ${editNeighbor})`, async () => {
     const { save, finish } = pendingSave();
