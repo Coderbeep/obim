@@ -434,12 +434,23 @@ test("a canceled pointer gesture keeps its preview until a fresh native selectio
   fireEvent.pointerDown(root, { button: 0, buttons: 1 });
   nativeRange(node, 2);
   document.dispatchEvent(new Event("selectionchange"));
+  // Native pointer events arrive in separate turns, after gesture listeners attach.
+  await new Promise((resolve) => setTimeout(resolve, 0));
   fireEvent.pointerCancel(root, { button: 0, buttons: 0 });
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal(activeLocation(view), null);
   nativeRange(node, 4);
   document.dispatchEvent(new Event("selectionchange"));
   await waitFor(() => assert.deepEqual(activeLocation(view), ["1", "0"]));
+  const handle = view.dom.querySelector<HTMLElement>(
+    '.tbl-cell[data-row="1"][data-col="0"] .tbl-handle[data-type="header"][data-location="row"]',
+  );
+  assert.ok(handle);
+  handle.focus();
+  fireEvent.keyDown(handle, { key: "Enter" });
+  await waitFor(() => assert.ok(view.dom.querySelector(".tbl-menu")));
+  fireEvent.keyDown(view.dom.querySelector(".tbl-menu")!, { key: "Escape" });
+  await waitFor(() => assert.equal(view.dom.querySelector(".tbl-menu"), null));
 });
 
 test("an older queued pointer release cannot activate a newer drag", async () => {
