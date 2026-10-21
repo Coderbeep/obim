@@ -196,6 +196,7 @@ export function createEditorExtensions({
     openExternal,
   });
   const lists = createListsExtension(() => image.controller.isOpen() || link.controller.isOpen());
+  const paste = createPasteExtension(notify, onFilesCreated);
 
   return [
     compositionTracking,
@@ -213,14 +214,18 @@ export function createEditorExtensions({
             image.extension,
             link.extension,
             FormattingKeymap,
+            paste,
+            tabNormalization,
             keymap.of(defaultKeymap.filter((binding) => binding.run !== toggleComment)),
           ],
           cellMarkdownExtensions: [MathBlockParser],
           openExternal,
           openResource,
+          openWikiResource,
+          imageActions,
           linkStatus,
         }),
-        paste: createPasteExtension(notify, onFilesCreated),
+        paste,
         tabNormalization,
         fileDrop: fileDropExtension,
         theme: basicLight,
