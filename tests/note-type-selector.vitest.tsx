@@ -151,7 +151,7 @@ test("edits note type and fields in flow-style frontmatter", async () => {
   await user.click(screen.getByRole("menuitemradio", { name: "Task" }));
   assert.match(
     view.state.doc.toString(),
-    /^---\n\{ author: Ada, type: task, task-status: open, task-created: \d{4}-\d{2}-\d{2} \}\n---\nBody$/,
+    /^---\n\{ author: Ada, type: task, task-project: Inbox, task-status: open, task-created: \d{4}-\d{2}-\d{2} \}\n---\nBody$/,
   );
   assert.ok(typeButton(view, "Task"));
 });
@@ -187,3 +187,17 @@ test("converts to a task in one body-preserving editor transaction and keeps tas
   assert.match(noteSource, /task-created: \d{4}-\d{2}-\d{2}/);
   assert.ok(noteSource.endsWith("# Supporting heading\n\nBody with [[links]] and `code`."));
 });
+
+test.each([undefined, "Research", "iNbOx"])(
+  "defaults a converted task to Inbox while preserving an existing project (%s)",
+  async (project) => {
+    const user = userEvent.setup();
+    const source = project === undefined ? "Body" : `---\ntask-project: ${project}\n---\nBody`;
+    const view = createView(source);
+    await settle();
+    await user.click(typeButton(view, "Note"));
+    await user.click(screen.getByRole("menuitemradio", { name: "Task" }));
+    assert.match(view.state.doc.toString(), new RegExp(`^task-project: ${project ?? "Inbox"}$`, "m"));
+    assert.ok(view.state.doc.toString().endsWith("Body"));
+  },
+);

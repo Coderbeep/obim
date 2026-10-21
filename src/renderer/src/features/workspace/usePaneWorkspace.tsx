@@ -13,6 +13,7 @@ import { parseJsonData } from "@renderer/shared/parseJsonData";
 import { useAppDndActions } from "@renderer/shared/dnd/AppDndProvider";
 import { activePaneIdAtom, workspacePanesAtom } from "@renderer/store/editorPaneStore";
 import { workspaceTabsByIdAtom } from "@renderer/store/editorTabStore";
+import { flushWorkspaceSessionAtom } from "@renderer/store/workspaceViewStateStore";
 import { fileBuffersByPathAtom } from "@renderer/store/fileBufferStore";
 import {
   activateWorkspaceResourceAtom,
@@ -99,6 +100,9 @@ export const useAppCloseGuard = () => {
         await waitForPendingFileSaves();
         const saved = await saveDirtyFileBuffers(store);
         await waitForPendingFileSaves();
+        await store
+          .get(flushWorkspaceSessionAtom)?.()
+          .catch((error) => console.error("Could not save reading positions before close:", error));
         allow =
           saved.success &&
           !hasPendingFileSaves() &&

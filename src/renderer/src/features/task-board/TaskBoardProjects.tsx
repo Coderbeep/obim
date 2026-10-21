@@ -8,6 +8,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@renderer/shared/ui/pop
 import {
   DEFAULT_TASK_BOARD_PROJECT_COLOR,
   TASK_BOARD_PROJECT_COLOR_OPTIONS,
+  getTaskProject,
   normalizeTaskBoardProjectName,
   taskBoardProjectNameKey,
   type TaskBoardProject,
@@ -40,6 +41,8 @@ const ProjectManagerRow = ({
   onDelete: () => Promise<boolean>;
   onRenamed: (nextName: string) => void;
 }) => {
+  const isInbox = taskBoardProjectNameKey(project.name) === taskBoardProjectNameKey(getTaskProject());
+  const removalLabel = isInbox ? "Reset Inbox settings" : `Delete ${project.name} project`;
   const [draftName, setDraftName] = useState(project.name);
   const [isRenaming, setIsRenaming] = useState(false);
   const [colorOpen, setColorOpen] = useState(false);
@@ -211,8 +214,11 @@ const ProjectManagerRow = ({
               type="button"
               variant="ghost-destructive"
               size="icon-sm"
-              disabled={isBusy}
-              aria-label={`Delete ${project.name} project`}
+              disabled={isBusy || project.implicitInbox}
+              aria-label={removalLabel}
+              title={
+                project.implicitInbox ? "Inbox is the default project for tasks without an assignment." : removalLabel
+              }
             >
               <IconTrash size={14} aria-hidden="true" />
             </Button>
@@ -222,13 +228,15 @@ const ProjectManagerRow = ({
             side="bottom"
             sideOffset={6}
             className="task-board-project-delete-popover"
-            aria-label={`Delete ${project.name} project`}
+            aria-label={removalLabel}
           >
-            <strong>Delete “{project.name}”?</strong>
+            <strong>{isInbox ? "Reset Inbox settings?" : `Delete “${project.name}”?`}</strong>
             <p className="task-board-project-delete-confirmation">
-              {usageCount
-                ? `${usageCount} ${usageCount === 1 ? "task" : "tasks"} will lose their project assignment.`
-                : "This project is empty."}
+              {isInbox
+                ? "Use the default Inbox color and visibility. Task files stay unchanged."
+                : usageCount
+                  ? `${usageCount} ${usageCount === 1 ? "task" : "tasks"} will move to Inbox.`
+                  : "This project is empty."}
             </p>
             <div className="task-board-project-delete-actions">
               <Button type="button" variant="ghost" size="xs" disabled={isBusy} onClick={() => setConfirmDelete(false)}>
@@ -241,10 +249,11 @@ const ProjectManagerRow = ({
                 disabled={isBusy}
                 onClick={async () => {
                   setMessage(null);
-                  if (!(await onDelete())) setMessage("Could not delete this project.");
+                  if (!(await onDelete()))
+                    setMessage(isInbox ? "Could not reset Inbox settings." : "Could not delete this project.");
                 }}
               >
-                Delete
+                {isInbox ? "Reset settings" : "Delete"}
               </Button>
             </div>
           </PopoverContent>

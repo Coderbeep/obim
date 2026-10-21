@@ -4,7 +4,10 @@ import { editorHeadingRequestAtom } from "../src/renderer/src/store/editorPaneSt
 import { EditorSelection, EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { createEditorTab, workspaceTabsByIdAtom } from "../src/renderer/src/store/editorTabStore";
-import { workspaceViewPositionsAtom } from "../src/renderer/src/store/workspaceViewStateStore";
+import {
+  workspaceViewPositionsAtom,
+  workspaceSessionViewPositionsAtom,
+} from "../src/renderer/src/store/workspaceViewStateStore";
 import { Provider, createStore } from "jotai";
 import { createElement, useEffect, useRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -15,6 +18,11 @@ const codeMirrorState = vi.hoisted(() => {
     focus: vi.fn(),
     state: undefined as unknown as import("@codemirror/state").EditorState,
     scrollSnapshot: vi.fn(),
+    scrollDOM: { scrollTop: 0, scrollLeft: 0 },
+    documentPadding: { top: 0 },
+    lineBlockAtHeight: vi.fn(() => ({ from: 0, top: 0 })),
+    lineBlockAt: vi.fn(() => ({ from: 0, top: 0 })),
+    requestMeasure: vi.fn(),
   };
   return {
     editorView,
@@ -126,6 +134,7 @@ vi.mock("../src/renderer/src/features/files/workspaceFileService", () => ({
 }));
 
 import { createWorkspaceItemViews } from "../src/renderer/src/app/workspaceItemViews";
+import { preloadEditor } from "../src/renderer/src/features/editor/editorLoader";
 import { editorFocusRequestAtom } from "../src/renderer/src/store/editorPaneStore";
 import { fileBuffersByPathAtom } from "../src/renderer/src/store/fileBufferStore";
 import { fileTreeAtom, renamingRequestAtom } from "../src/renderer/src/store/fileExplorerStore";
@@ -157,6 +166,7 @@ beforeEach(() => {
   codeMirrorState.editorView.state = EditorState.create({ doc: "body" });
   codeMirrorState.editorView.scrollSnapshot.mockReturnValue(EditorView.scrollIntoView(2, { y: "start" }));
   codeMirrorState.editorView.focus.mockClear();
+  codeMirrorState.editorView.requestMeasure.mockClear();
   codeMirrorState.createEditorExtensions.mockClear();
   fileActionState.stopRenaming.mockClear();
 });
@@ -168,6 +178,42 @@ afterEach(() => {
 });
 
 describe("ObimEditor lifecycle", () => {
+  it("restores a serialized cursor into an externally shortened note", async () => {
+    // Exercise a real mount/onCreate callback after the independent lazy-import promise settles.
+    await preloadEditor();
+    const resource = createFileWorkspaceItem(file("/notes/restarted.md"));
+    const store = createStore();
+    store.set(fileBuffersByPathAtom, { [resource.file.path]: { savedText: "body", editorText: "body" } });
+    store.set(workspaceTabsByIdAtom, { a: createEditorTab("a", resource.key) });
+    const point = { offset: 150, context: "the old ending", contextOffset: 3 };
+    store.set(workspaceSessionViewPositionsAtom, {
+      a: {
+        [resource.key]: JSON.parse(
+          JSON.stringify({
+            kind: "editor",
+            ranges: [{ anchor: point, head: point }],
+            mainIndex: 0,
+            top: point,
+            topOffset: -4,
+            scrollLeft: 0,
+          }),
+        ),
+      },
+    });
+    const views = createWorkspaceItemViews({
+      openWorkspaceItem: vi.fn(),
+      openLinkedFile: vi.fn(),
+      resolveWorkspaceItem: vi.fn(),
+    });
+    render(<Provider store={store}>{views.file.render(resource, "pane-1", "a")}</Provider>);
+    await waitFor(() =>
+      expect(codeMirrorState.editorView.dispatch).toHaveBeenCalledWith({
+        selection: EditorSelection.single(4),
+        effects: expect.anything(),
+      }),
+    );
+    await waitFor(() => expect(codeMirrorState.editorView.requestMeasure).toHaveBeenCalled());
+  });
   it.each(["text/markdown", "text/plain"])(
     "restores independent cursor and scroll positions for %s tabs",
     async (mimeType) => {

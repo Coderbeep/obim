@@ -52,7 +52,39 @@ export interface WorkspaceSessionTab {
   currentResourceKey: string;
   forwardStack: string[];
   id: string;
+  /** Small restart anchors; runtime editor documents and effects stay in memory. */
+  viewPositions?: Record<string, WorkspaceSessionViewPosition>;
 }
+
+export const MAX_WORKSPACE_SESSION_VIEW_POSITIONS = 12;
+export const MAX_WORKSPACE_SESSION_SELECTION_RANGES = 8;
+export const MAX_WORKSPACE_SESSION_TEXT_CONTEXT = 96;
+
+export interface WorkspaceSessionTextPoint {
+  offset: number;
+  context: string;
+  contextOffset: number;
+}
+
+export interface WorkspaceSessionEditorPosition {
+  kind: "editor";
+  ranges: Array<{ anchor: WorkspaceSessionTextPoint; head: WorkspaceSessionTextPoint }>;
+  mainIndex: number;
+  top: WorkspaceSessionTextPoint;
+  topOffset: number;
+  scrollLeft: number;
+}
+
+export interface WorkspaceSessionPdfPosition {
+  kind: "pdf";
+  page: number;
+  anchor: { pageNumber: number; pageX: number; pageY: number; localX: number; localY: number };
+  scale: number;
+  zoomMode: "width" | "page" | "custom";
+  spreadMode: "none" | "odd" | "even";
+}
+
+export type WorkspaceSessionViewPosition = WorkspaceSessionEditorPosition | WorkspaceSessionPdfPosition;
 
 export interface WorkspaceSessionTaskBoardPreferences {
   selectedProject: string;
@@ -92,6 +124,96 @@ const isStringArray = (value: unknown, max: number): value is string[] =>
 export const MAX_TASK_BOARD_COLLAPSED_SUBTASK_PATHS = 500;
 const isOneOf = <T extends string>(value: unknown, options: readonly T[]): value is T =>
   typeof value === "string" && options.includes(value as T);
+const boundedNumber = (value: unknown, min: number, max: number): value is number =>
+  typeof value === "number" && Number.isFinite(value) && value >= min && value <= max;
+const boundedInteger = (value: unknown, min = 0, max = 1_000_000_000): value is number =>
+  boundedNumber(value, min, max) && Number.isInteger(value);
+const parseTextPoint = (value: unknown): WorkspaceSessionTextPoint | null => {
+  if (
+    !isRecord(value) ||
+    !boundedInteger(value.offset) ||
+    typeof value.context !== "string" ||
+    value.context.length > MAX_WORKSPACE_SESSION_TEXT_CONTEXT ||
+    !boundedInteger(value.contextOffset, 0, value.context.length)
+  )
+    return null;
+  return { offset: value.offset, context: value.context, contextOffset: value.contextOffset };
+};
+
+/** Invalid optional anchors never prevent the rest of a workspace from reopening. */
+export const parseWorkspaceSessionViewPosition = (value: unknown): WorkspaceSessionViewPosition | null => {
+  if (!isRecord(value)) return null;
+  if (value.kind === "pdf") {
+    if (
+      !boundedInteger(value.page, 1, 1_000_000) ||
+      !boundedNumber(value.scale, 0.1, 10) ||
+      !isOneOf(value.zoomMode, ["width", "page", "custom"] as const) ||
+      !isOneOf(value.spreadMode, ["none", "odd", "even"] as const) ||
+      !isRecord(value.anchor) ||
+      !boundedInteger(value.anchor.pageNumber, 1, 1_000_000) ||
+      !boundedNumber(value.anchor.pageX, 0, 1) ||
+      !boundedNumber(value.anchor.pageY, 0, 1) ||
+      !boundedNumber(value.anchor.localX, 0, 100_000) ||
+      !boundedNumber(value.anchor.localY, 0, 100_000)
+    )
+      return null;
+    return {
+      kind: "pdf",
+      page: value.page,
+      scale: value.scale,
+      zoomMode: value.zoomMode,
+      spreadMode: value.spreadMode,
+      anchor: {
+        pageNumber: value.anchor.pageNumber,
+        pageX: value.anchor.pageX,
+        pageY: value.anchor.pageY,
+        localX: value.anchor.localX,
+        localY: value.anchor.localY,
+      },
+    };
+  }
+  if (
+    value.kind !== "editor" ||
+    !Array.isArray(value.ranges) ||
+    value.ranges.length === 0 ||
+    value.ranges.length > MAX_WORKSPACE_SESSION_SELECTION_RANGES ||
+    !boundedInteger(value.mainIndex, 0, value.ranges.length - 1) ||
+    !boundedNumber(value.topOffset, -100_000, 100_000) ||
+    !boundedNumber(value.scrollLeft, 0, 100_000)
+  )
+    return null;
+  const top = parseTextPoint(value.top);
+  const ranges = value.ranges.flatMap((range) => {
+    if (!isRecord(range)) return [];
+    const anchor = parseTextPoint(range.anchor);
+    const head = parseTextPoint(range.head);
+    return anchor && head ? [{ anchor, head }] : [];
+  });
+  if (!top || ranges.length !== value.ranges.length) return null;
+  return {
+    kind: "editor",
+    ranges,
+    mainIndex: value.mainIndex,
+    top,
+    topOffset: value.topOffset,
+    scrollLeft: value.scrollLeft,
+  };
+};
+
+export const parseWorkspaceSessionViewPositions = (value: unknown, keys: readonly string[]) => {
+  if (!isRecord(value)) return undefined;
+  const allowedKeys = new Set(keys);
+  const positions = Object.fromEntries(
+    Object.entries(value)
+      .filter(([key]) => allowedKeys.has(key))
+      .slice(-MAX_WORKSPACE_SESSION_VIEW_POSITIONS)
+      .flatMap(([key, entry]) => {
+        const position = parseWorkspaceSessionViewPosition(entry);
+        return position ? [[key, position]] : [];
+      }),
+  );
+  return Object.keys(positions).length ? positions : undefined;
+};
 const parseFileAccesses = (value: unknown) => {
   if (value === undefined) return {};
   if (!isRecord(value) || Object.keys(value).length > MAX_WORKSPACE_SESSION_FILE_ACCESSES) return null;
@@ -232,12 +354,18 @@ export const parseWorkspaceSession = (value: unknown): WorkspaceSession | null =
       !isStringArray(tab.forwardStack, 100)
     )
       return [];
+    const viewPositions = parseWorkspaceSessionViewPositions(tab.viewPositions, [
+      tab.currentResourceKey,
+      ...tab.backStack,
+      ...tab.forwardStack,
+    ]);
     return [
       {
         backStack: tab.backStack,
         currentResourceKey: tab.currentResourceKey,
         forwardStack: tab.forwardStack,
         id: tab.id,
+        ...(viewPositions ? { viewPositions } : {}),
       },
     ];
   });

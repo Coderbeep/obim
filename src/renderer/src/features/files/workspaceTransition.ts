@@ -1,6 +1,7 @@
 import type { useStore } from "jotai";
 import type { WorkspaceSelectionResult } from "@shared/config";
 import { fileBuffersByPathAtom } from "@renderer/store/fileBufferStore";
+import { flushWorkspaceSessionAtom } from "@renderer/store/workspaceViewStateStore";
 import {
   beginWorkspaceTransition,
   waitForWorkspaceActivity,
@@ -17,6 +18,12 @@ export const switchWorkspaceSafely = async (
   onSelected: () => void,
   retainUntilReload = true,
 ): Promise<WorkspaceSelectionResult> => {
+  // Save the departing root's locations before the transition freezes writes or selects another root.
+  const flushSession = store.get(flushWorkspaceSessionAtom);
+  if (flushSession)
+    await flushSession().catch((error) =>
+      console.error("Could not save reading positions before workspace switch:", error),
+    );
   const lease = beginWorkspaceTransition(store, "Switching workspace…");
   if (!lease) return { status: "error", error: WORKSPACE_TRANSITION_MESSAGE };
   let selected = false;

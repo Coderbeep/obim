@@ -4,6 +4,7 @@ import { useSetAtom } from "jotai";
 import { useRef, useState, type FormEvent } from "react";
 
 import { getWorkspacePath } from "@renderer/config";
+import { useFileOpen } from "@renderer/features/files/fileActions";
 import { importExternalFiles } from "@renderer/features/files/workspaceFileService";
 import { Button } from "@renderer/shared/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@renderer/shared/ui/dialog";
@@ -11,17 +12,39 @@ import { Input } from "@renderer/shared/ui/input";
 import { reloadRevisionAtom } from "@renderer/store/fileExplorerStore";
 import { addNotificationAtom, NotificationLevel } from "@renderer/store/NotificationsStore";
 import { normalizePdfArticleReference } from "@shared/pdf-article-import";
+import type { FileItem } from "@shared/file-item";
+import { getRelativePathFromPath } from "@shared/pathUtils";
 
 const errorMessage = (cause: unknown) => (cause instanceof Error ? cause.message : String(cause));
 
 export const ImportArticleAction = ({ onClose }: { onClose: () => void }) => {
   const requestReload = useSetAtom(reloadRevisionAtom);
   const notify = useSetAtom(addNotificationAtom);
+  const { open } = useFileOpen();
   const localPdfInputRef = useRef<HTMLInputElement>(null);
   const [referenceInput, setReferenceInput] = useState("");
-  const [importing, setImporting] = useState(false);
+  const [operation, setOperation] = useState<"download" | "local" | "article-page" | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const busy = importing;
+  const [landingPage, setLandingPage] = useState<string | null>(null);
+  const busy = operation !== null;
+
+  const openImportedFileAction = (file: FileItem, workspacePath: string) => ({
+    label: "Open PDF",
+    onClick: async () => {
+      if (getWorkspacePath() !== workspacePath) {
+        notify({
+          id: crypto.randomUUID(),
+          level: NotificationLevel.WARNING,
+          title: "PDF belongs to another workspace",
+          message: "Switch back to the workspace where you imported this PDF to open it.",
+          path: file.path,
+          timestamp: Date.now(),
+        });
+        return;
+      }
+      await open(file, { openInNewTab: true, focusEditor: true });
+    },
+  });
 
   const importLocalPdfs = async (files: File[]) => {
     if (!files.length || busy) return;
@@ -29,17 +52,30 @@ export const ImportArticleAction = ({ onClose }: { onClose: () => void }) => {
       setError("Choose PDF files to import.");
       return;
     }
-    setImporting(true);
+    const workspacePath = getWorkspacePath();
+    setOperation("local");
     setError(null);
     try {
-      const result = await importExternalFiles(files, getWorkspacePath());
+      const result = await importExternalFiles(files, workspacePath);
       if (result.importedPaths.length) {
-        requestReload((revision) => revision + 1);
+        if (getWorkspacePath() === workspacePath) requestReload((revision) => revision + 1);
+        const importedPath = result.importedPaths.length === 1 ? result.importedPaths[0] : null;
+        const importedFile: FileItem | null = importedPath
+          ? {
+              id: importedPath,
+              path: importedPath,
+              relativePath: getRelativePathFromPath(importedPath, workspacePath),
+              filename: importedPath.replaceAll("\\", "/").split("/").at(-1) ?? importedPath,
+              isDirectory: false,
+              mimeType: "application/pdf",
+            }
+          : null;
         notify({
           id: crypto.randomUUID(),
           level: NotificationLevel.INFO,
           title: "PDFs imported",
-          message: `${result.importedPaths.length} PDF${result.importedPaths.length === 1 ? "" : "s"} added to this workspace.`,
+          message: `${result.importedPaths.length} PDF${result.importedPaths.length === 1 ? "" : "s"} added to ${getWorkspacePath() === workspacePath ? "this" : "the original"} workspace.`,
+          ...(importedFile ? { action: openImportedFileAction(importedFile, workspacePath), timeout: 0 } : {}),
           timestamp: Date.now(),
         });
       }
@@ -48,7 +84,7 @@ export const ImportArticleAction = ({ onClose }: { onClose: () => void }) => {
     } catch (cause) {
       setError(errorMessage(cause));
     } finally {
-      setImporting(false);
+      setOperation(null);
     }
   };
 
@@ -63,56 +99,46 @@ export const ImportArticleAction = ({ onClose }: { onClose: () => void }) => {
       setError("Article download is unavailable until Obim is restarted.");
       return;
     }
-    setImporting(true);
+    const workspacePath = getWorkspacePath();
+    setOperation("download");
     setError(null);
     try {
       const result = await window.api.importPdfArticle(reference.doi);
       if (!result.success) {
-        if (result.landingPage) {
-          const landingPage = result.landingPage;
-          onClose();
-          notify({
-            id: crypto.randomUUID(),
-            level: NotificationLevel.WARNING,
-            title: "PDF unavailable",
-            message: "Open the article page, download the PDF manually, then add it through Files.",
-            timestamp: Date.now(),
-            timeout: 0,
-            action: {
-              label: "Open article page",
-              onClick: async () => {
-                const opened = await window.api.openExternalLink(landingPage);
-                if (!opened.success) {
-                  notify({
-                    id: crypto.randomUUID(),
-                    level: NotificationLevel.ERROR,
-                    title: "Could not open article page",
-                    message: opened.error ?? "The article link could not be opened.",
-                    timestamp: Date.now(),
-                  });
-                }
-              },
-            },
-          });
-          return;
-        }
+        if (result.landingPage) setLandingPage(result.landingPage);
         setError(result.error);
         return;
       }
-      requestReload((revision) => revision + 1);
+      if (getWorkspacePath() === workspacePath) requestReload((revision) => revision + 1);
       notify({
         id: crypto.randomUUID(),
         level: NotificationLevel.INFO,
         title: "PDF downloaded",
-        message: `${result.file.filename} was added to this workspace.`,
+        message: `${result.file.filename} was added to ${getWorkspacePath() === workspacePath ? "this" : "the original"} workspace.`,
         path: result.file.path,
+        action: openImportedFileAction(result.file, workspacePath),
+        timeout: 0,
         timestamp: Date.now(),
       });
       onClose();
     } catch (cause) {
       setError(errorMessage(cause));
     } finally {
-      setImporting(false);
+      setOperation(null);
+    }
+  };
+
+  const openArticlePage = async () => {
+    if (!landingPage || busy) return;
+    setOperation("article-page");
+    setError(null);
+    try {
+      const result = await window.api.openExternalLink(landingPage);
+      if (!result.success) setError(result.error ?? "Could not open the article page. Try again.");
+    } catch (cause) {
+      setError(errorMessage(cause));
+    } finally {
+      setOperation(null);
     }
   };
 
@@ -157,7 +183,7 @@ export const ImportArticleAction = ({ onClose }: { onClose: () => void }) => {
             disabled={busy}
             onClick={() => localPdfInputRef.current?.click()}
           >
-            <IconFolder size={15} aria-hidden="true" /> Choose
+            <IconFolder size={15} aria-hidden="true" /> {operation === "local" ? "Importing…" : "Choose"}
           </Button>
         </div>
 
@@ -174,6 +200,7 @@ export const ImportArticleAction = ({ onClose }: { onClose: () => void }) => {
                 onChange={(event) => {
                   setReferenceInput(event.target.value);
                   setError(null);
+                  setLandingPage(null);
                 }}
                 placeholder="10.1234/article-id or https://arxiv.org/abs/1706.03762"
                 aria-label="DOI or arXiv article to download"
@@ -183,10 +210,33 @@ export const ImportArticleAction = ({ onClose }: { onClose: () => void }) => {
               />
             </div>
             <Button type="submit" size="sm" disabled={busy || !referenceInput.trim()}>
-              {importing ? "Downloading…" : "Download PDF"}
+              {operation === "download" ? "Downloading…" : landingPage ? "Retry download" : "Download PDF"}
             </Button>
           </div>
         </form>
+
+        {landingPage ? (
+          <section
+            aria-label="Article download recovery"
+            className="space-y-3 rounded-md border border-[var(--border-default)] bg-[var(--surface-2)] p-3"
+          >
+            <div className="space-y-1 text-ui-body">
+              <strong>PDF unavailable</strong>
+              <p className="text-muted-foreground">
+                Open the article page to download the PDF, then choose the downloaded file here. Your reference will
+                stay in this dialog.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void openArticlePage()}>
+                {operation === "article-page" ? "Opening…" : "Open article page"}
+              </Button>
+              <Button type="button" size="sm" disabled={busy} onClick={() => localPdfInputRef.current?.click()}>
+                {operation === "local" ? "Importing…" : "Choose downloaded PDF"}
+              </Button>
+            </div>
+          </section>
+        ) : null}
 
         {error ? (
           <div role="alert" className="text-destructive text-sm">

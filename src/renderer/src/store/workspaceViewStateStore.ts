@@ -1,5 +1,6 @@
 import { atom } from "jotai";
 import type { EditorSelection, StateEffect, Text } from "@codemirror/state";
+import type { WorkspaceSessionViewPosition } from "@shared/workspace-session";
 
 export interface EditorViewPosition {
   kind: "editor";
@@ -29,3 +30,7 @@ export type WorkspaceViewPosition = EditorViewPosition | PdfViewPosition;
 
 /** Runtime positions belong to tabs, independently of shared file buffers and persisted sessions. */
 export const workspaceViewPositionsAtom = atom<Record<string, Record<string, WorkspaceViewPosition>>>({});
+
+/** Serializable restart anchors never change navigation-tab identity or retain editor documents. */
+export const workspaceSessionViewPositionsAtom = atom<Record<string, Record<string, WorkspaceSessionViewPosition>>>({});
+export const flushWorkspaceSessionAtom = atom<(() => Promise<void>) | null>(null);

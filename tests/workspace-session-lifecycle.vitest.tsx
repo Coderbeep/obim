@@ -12,6 +12,13 @@ import { workspacePanesAtom } from "../src/renderer/src/store/editorPaneStore";
 import { openWorkspaceResourceAtom } from "../src/renderer/src/store/workspaceActionStore";
 import { createFileWorkspaceItem, createTaskBoardWorkspaceItem } from "../src/shared/workspace";
 import type { WorkspaceSession } from "../src/shared/workspace-session";
+import { parseWorkspaceSession } from "../src/shared/workspace-session";
+import {
+  flushWorkspaceSessionAtom,
+  workspaceSessionViewPositionsAtom,
+} from "../src/renderer/src/store/workspaceViewStateStore";
+import { saveWorkspaceSessionViewPositionAtom } from "../src/renderer/src/store/editorTabStore";
+import { CAPTURE_WORKSPACE_VIEW_POSITIONS } from "../src/renderer/src/features/workspace/useWorkspaceViewPosition";
 const service = vi.hoisted(() => ({ readTextFile: vi.fn() }));
 vi.mock("@renderer/features/files/workspaceFileService", async (original) => ({
   ...(await original<typeof import("../src/renderer/src/features/files/workspaceFileService")>()),
@@ -77,6 +84,49 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("workspace restoration lifetime", () => {
+  it("flushes a coherent new-tab and pane snapshot before React effects have caught up", async () => {
+    const first = setup();
+    await waitFor(() => expect(first.store.get(flushWorkspaceSessionAtom)).toBeTypeOf("function"));
+    await act(async () => {
+      first.store.set(openWorkspaceResourceAtom, { item: createTaskBoardWorkspaceItem(), openInNewTab: true });
+      await first.store.get(flushWorkspaceSessionAtom)!();
+    });
+    const saved = vi.mocked(window.config.saveWorkspaceSession).mock.lastCall![0];
+    const board = saved.tabs.find((tab) => tab.currentResourceKey === createTaskBoardWorkspaceItem().key)!;
+    expect(board).toBeDefined();
+    expect(saved.panes.some((pane) => pane.tabs.includes(board.id) && pane.activeTabId === board.id)).toBe(true);
+  });
+  it("serializes mounted view positions during final flush and hydrates them into a fresh store", async () => {
+    const first = setup();
+    await waitFor(() => expect(first.store.get(flushWorkspaceSessionAtom)).toBeTypeOf("function"));
+    const position = {
+      kind: "pdf" as const,
+      page: 7,
+      scale: 1.5,
+      zoomMode: "custom" as const,
+      spreadMode: "odd" as const,
+      anchor: { pageNumber: 7, pageX: 0.5, pageY: 0.4, localX: 400, localY: 300 },
+    };
+    const capture = () =>
+      first.store.set(saveWorkspaceSessionViewPositionAtom, { tabId: "restored-tab", resourceKey: note.key, position });
+    window.addEventListener(CAPTURE_WORKSPACE_VIEW_POSITIONS, capture);
+    try {
+      await act(async () => first.store.get(flushWorkspaceSessionAtom)!());
+    } finally {
+      window.removeEventListener(CAPTURE_WORKSPACE_VIEW_POSITIONS, capture);
+    }
+    const saved = vi.mocked(window.config.saveWorkspaceSession).mock.lastCall![0];
+    expect(saved.tabs[0].viewPositions?.[note.key]).toEqual(position);
+    first.unmount();
+    expect(first.store.get(flushWorkspaceSessionAtom)).toBeNull();
+    window.config.readWorkspaceSession = vi
+      .fn()
+      .mockResolvedValue(parseWorkspaceSession(JSON.parse(JSON.stringify(saved))));
+    const second = setup();
+    await waitFor(() =>
+      expect(second.store.get(workspaceSessionViewPositionsAtom)["restored-tab"]?.[note.key]).toEqual(position),
+    );
+  });
   it("restores the selected project and saves later selections", async () => {
     const { store } = setup();
     await waitFor(() => expect(store.get(taskBoardPreferencesAtom).selectedProject).toBe("Research"));

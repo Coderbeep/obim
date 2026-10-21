@@ -4,6 +4,7 @@ import { switchWorkspaceSafely } from "../src/renderer/src/features/files/worksp
 import { workspaceMutationApi } from "../src/renderer/src/features/files/workspaceMutationApi";
 import { saveFile } from "../src/renderer/src/features/files/workspaceFileService";
 import { fileBuffersByPathAtom } from "../src/renderer/src/store/fileBufferStore";
+import { flushWorkspaceSessionAtom } from "../src/renderer/src/store/workspaceViewStateStore";
 import {
   beginWorkspaceTransition,
   isWorkspaceTransitionActive,
@@ -32,6 +33,15 @@ const seed = () => {
 };
 
 describe("workspace transition boundary", () => {
+  it("flushes the departing workspace's reading positions before selecting another root", async () => {
+    const store = seed();
+    const flush = vi.fn(async () => expect(isWorkspaceTransitionActive()).toBe(false));
+    store.set(flushWorkspaceSessionAtom, () => flush);
+    const select = vi.fn().mockResolvedValue({ status: "selected", path: "/new" });
+    expect((await switchWorkspaceSafely(store, select, vi.fn(), false)).status).toBe("selected");
+    expect(flush).toHaveBeenCalledOnce();
+    expect(flush.mock.invocationCallOrder[0]).toBeLessThan(select.mock.invocationCallOrder[0]);
+  });
   it("drains pending activities then saves every accepted draft before committing the root", async () => {
     const store = seed();
     const importing = deferred<void>();

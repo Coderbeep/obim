@@ -3,9 +3,14 @@ import { expect, it } from "vitest";
 import {
   createEditorTab,
   saveWorkspaceViewPositionAtom,
+  saveWorkspaceSessionViewPositionAtom,
   workspaceTabsByIdAtom,
 } from "../src/renderer/src/store/editorTabStore";
-import { workspaceViewPositionsAtom, type PdfViewPosition } from "../src/renderer/src/store/workspaceViewStateStore";
+import {
+  workspaceViewPositionsAtom,
+  workspaceSessionViewPositionsAtom,
+  type PdfViewPosition,
+} from "../src/renderer/src/store/workspaceViewStateStore";
 import { remapWorkspaceFileReferencesAtom } from "../src/renderer/src/store/workspaceActionStore";
 import { createFileWorkspaceItemKey } from "../src/shared/workspace";
 
@@ -54,4 +59,25 @@ it("carries a tab's position through a file rename", () => {
   expect(store.get(workspaceViewPositionsAtom).a).toEqual({
     [createFileWorkspaceItemKey("/notes/renamed.pdf")]: position,
   });
+});
+
+it("captures independent restart positions without changing navigation identity and prunes closed tabs", () => {
+  const store = createStore();
+  store.set(workspaceTabsByIdAtom, { a: createEditorTab("a", key), b: createEditorTab("b", key) });
+  const tabs = store.get(workspaceTabsByIdAtom);
+  store.set(saveWorkspaceSessionViewPositionAtom, { tabId: "a", resourceKey: key, position });
+  store.set(saveWorkspaceSessionViewPositionAtom, { tabId: "b", resourceKey: key, position: { ...position, page: 7 } });
+  expect(store.get(workspaceTabsByIdAtom)).toBe(tabs);
+  expect(store.get(workspaceSessionViewPositionsAtom).a[key].kind).toBe("pdf");
+  expect(store.get(workspaceSessionViewPositionsAtom).b[key]).toMatchObject({ page: 7 });
+  store.set(remapWorkspaceFileReferencesAtom, {
+    notesDirectoryPath: "/notes",
+    remapPath: (path) => path.replace("a.pdf", "renamed.pdf"),
+  });
+  expect(store.get(workspaceSessionViewPositionsAtom).a[createFileWorkspaceItemKey("/notes/renamed.pdf")]).toEqual(
+    position,
+  );
+  store.set(workspaceTabsByIdAtom, (current) => ({ b: current.b }));
+  store.set(saveWorkspaceSessionViewPositionAtom, { tabId: "a", resourceKey: key, position });
+  expect(Object.keys(store.get(workspaceSessionViewPositionsAtom))).toEqual(["b"]);
 });

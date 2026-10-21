@@ -5,6 +5,7 @@ import {
   normalizeTaskBoardProjectName,
   parseTaskBoardStage,
   parseTaskPriority,
+  getTaskProject,
   taskBoardProjectNameKey,
   type TaskBoardStage,
   type TaskPriority,
@@ -292,7 +293,7 @@ export const createTaskMarkdown = (
   }
   if (stage === "done") task = setTaskLifecycle(task, "done", today);
   if (taskName) task = setTaskTitle(task, taskName);
-  task = setTaskBoardProject(task, project);
+  task = setTaskBoardProject(task, getTaskProject(project));
   task = setTaskBoardStage(task, stage === "done" ? "backlog" : stage);
   task = setTaskDueDate(task, dueDate);
   task = setTaskPriority(task, priority);
@@ -521,7 +522,7 @@ export const changeTaskWorkflow = (source: string, task: TaskBoardTask, change: 
   if (current.status === "cancelled") throw new Error("Reopen the cancelled task before moving it.");
   const stage = change.stage ?? (current.status === "done" ? "done" : (current.stage ?? "backlog"));
   let next =
-    taskBoardProjectNameKey(current.project ?? "") === taskBoardProjectNameKey(change.project)
+    taskBoardProjectNameKey(getTaskProject(current.project)) === taskBoardProjectNameKey(change.project)
       ? source
       : setTaskBoardProject(source, change.project);
   if (stage === "done") {

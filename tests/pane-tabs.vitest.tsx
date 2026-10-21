@@ -29,8 +29,13 @@ const tabsById = Object.fromEntries(
 const pane: WorkspacePaneState = { id: "pane-1", tabs: Object.keys(tabsById), activeTabId: "tab-1", size: 1 };
 const secondPane: WorkspacePaneState = { id: "pane-2", tabs: [], activeTabId: null, size: 1 };
 
-const setup = () => {
+const setup = (paneFiles = files) => {
   const store = createStore();
+  const setupItems = paneFiles.map(createFileWorkspaceItem);
+  const setupTabs = Object.fromEntries(
+    setupItems.map((item, index) => [`tab-${index + 1}`, createEditorTab(`tab-${index + 1}`, item.key)]),
+  );
+  const setupPane = { ...pane, tabs: Object.keys(setupTabs) };
   const actions = {
     activateTab: vi.fn(),
     closeTab: vi.fn(),
@@ -49,11 +54,11 @@ const setup = () => {
         onPaneDragOver={vi.fn()}
         onPaneDrop={vi.fn()}
         onTabDragStart={vi.fn()}
-        openWorkspaceItemsByKey={Object.fromEntries(items.map((item) => [item.key, item]))}
-        pane={pane}
-        panes={[pane, secondPane]}
+        openWorkspaceItemsByKey={Object.fromEntries(setupItems.map((item) => [item.key, item]))}
+        pane={setupPane}
+        panes={[setupPane, secondPane]}
         resolveWorkspaceItem={(key, openItems) => openItems[key] ?? null}
-        tabsById={tabsById}
+        tabsById={setupTabs}
         views={{ file: { render: () => null, getTitle: (item) => ("file" in item ? item.file.filename : item.key) } }}
       />
     </Provider>,
@@ -65,7 +70,10 @@ beforeAll(() => {
   HTMLElement.prototype.scrollIntoView = vi.fn();
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe("PaneTabs accessibility and overflow", () => {
   it("leaves Arrow, Home, and End keys unhandled by workspace tabs", () => {
@@ -92,6 +100,54 @@ describe("PaneTabs accessibility and overflow", () => {
     expect(screen.getByRole("menuitem", { name: "Beta.md" })).toBeTruthy();
     await user.click(screen.getByRole("menuitem", { name: "Close other tabs" }));
     expect(actions.closeOtherTabs).toHaveBeenCalledWith("pane-1", "tab-1");
+  });
+
+  it("keeps the active document visible when its pane is resized", () => {
+    const observe = vi.fn();
+    const disconnect = vi.fn();
+    let notifyResize: ResizeObserverCallback = () => undefined;
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        constructor(callback: ResizeObserverCallback) {
+          notifyResize = callback;
+        }
+        observe = observe;
+        disconnect = disconnect;
+      },
+    );
+    const reveal = vi.spyOn(HTMLElement.prototype, "scrollIntoView");
+    setup();
+    const alpha = screen.getByRole("tab", { name: "Alpha.md" }).closest(".pane-tab");
+    const row = alpha!.parentElement;
+    expect(observe).toHaveBeenCalledWith(row);
+    reveal.mockClear();
+
+    notifyResize([], {} as ResizeObserver);
+    expect(reveal.mock.contexts).toEqual([alpha]);
+    expect(reveal).toHaveBeenCalledWith({ block: "nearest", inline: "nearest" });
+
+    cleanup();
+    expect(disconnect).toHaveBeenCalledOnce();
+  });
+
+  it("disambiguates matching filenames in tab tooltips and the all-tabs list", async () => {
+    const user = userEvent.setup();
+    const matchingFiles = ["Research", "Planning"].map((folder) => ({
+      ...note("Overview"),
+      id: `/notes/${folder}/Overview.md`,
+      path: `/notes/${folder}/Overview.md`,
+      relativePath: `${folder}/Overview.md`,
+    }));
+    const { actions } = setup(matchingFiles);
+    const research = screen.getByRole("tab", { name: "Overview.md — Research/Overview.md" });
+    expect(research.title).toContain("Research/Overview.md");
+    expect(research.querySelector(".pane-tab-title")?.textContent).toBe("Overview.md");
+
+    await user.click(screen.getByRole("button", { name: "Show all tabs and tab actions" }));
+    expect(screen.getByRole("menuitem", { name: "Overview.md Research/Overview.md" })).toBeTruthy();
+    await user.click(screen.getByRole("menuitem", { name: "Overview.md Planning/Overview.md" }));
+    expect(actions.activateTab).toHaveBeenCalledWith("pane-1", "tab-2");
   });
 
   it("keeps the tab context menu focused on an icon-bearing close action", () => {

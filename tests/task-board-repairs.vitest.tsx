@@ -250,7 +250,7 @@ describe("task board repair regressions", () => {
     await waitFor(() => expect(result.current.hasLoaded).toBe(true));
     expect(result.current.layoutError).toContain(".todo/taskboard.json");
     expect(result.current.canEditLayout).toBe(false);
-    expect(result.current.projects).toEqual([]);
+    expect(result.current.projects).toEqual([{ name: "Inbox", colorId: "teal", implicitInbox: true }]);
     expect(await result.current.createProject({ name: "Test" })).toBe(null);
   });
 });
@@ -506,8 +506,7 @@ it("retains a manifest-only section recovery across navigation and never rewrite
 });
 
 it("presents failed section files with open and retry actions", async () => {
-  const { TaskBoardProjectRecovery } =
-    await import("../src/renderer/src/features/task-board/TaskBoardProjects");
+  const { TaskBoardProjectRecovery } = await import("../src/renderer/src/features/task-board/TaskBoardProjects");
   const file = { ...note("/notes/Blocked.md"), title: "Blocked", status: "open" as const, metadataIssues: [] };
   const retry = vi.fn(async () => false);
   const open = vi.fn();

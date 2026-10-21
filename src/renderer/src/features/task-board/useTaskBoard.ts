@@ -14,6 +14,7 @@ import { NotificationLevel, addNotificationAtom } from "@renderer/store/Notifica
 import { taskBoardPreferencesAtom, type TaskBoardPreferences } from "@renderer/store/taskBoardPreferencesStore";
 import {
   TASK_BOARD_CONFIG_RELATIVE_PATH,
+  getTaskProject,
   taskBoardProjectNameKey,
   type TaskBoardProject,
 } from "@renderer/shared/taskBoard";
@@ -75,8 +76,8 @@ export const useTaskBoard = () => {
     refresh: workspace.refresh,
   });
   const projects = useMemo<TaskBoardProject[]>(
-    () => deriveTaskBoardProjects(workspace.orderedTasks, workspace.configuredProjects),
-    [workspace.configuredProjects, workspace.orderedTasks],
+    () => (workspace.hasLoaded ? deriveTaskBoardProjects(workspace.orderedTasks, workspace.configuredProjects) : []),
+    [workspace.hasLoaded, workspace.configuredProjects, workspace.orderedTasks],
   );
   const { actions, allTasks, isMoving } = useTaskActions({ workspace, projects, mutateTaskFile, notifyError });
   const taskActions = { ...actions, openTask: navigation.openTask } satisfies TaskActions;
@@ -87,7 +88,7 @@ export const useTaskBoard = () => {
         projects.map((project) => [
           project.name,
           workspace.orderedTasks.filter(
-            (task) => taskBoardProjectNameKey(task.project ?? "") === taskBoardProjectNameKey(project.name),
+            (task) => taskBoardProjectNameKey(getTaskProject(task.project)) === taskBoardProjectNameKey(project.name),
           ).length,
         ]),
       ),
@@ -366,7 +367,8 @@ export const useTaskBoardReveal = ({
   useEffect(() => {
     if (!revealRequest || projectRequestId.current === revealRequest.id) return;
     const project = projects.find(
-      ({ name }) => taskBoardProjectNameKey(name) === taskBoardProjectNameKey(revealRequest.task.project ?? ""),
+      ({ name }) =>
+        taskBoardProjectNameKey(name) === taskBoardProjectNameKey(getTaskProject(revealRequest.task.project)),
     );
     if (!project) return;
     projectRequestId.current = revealRequest.id;
@@ -421,7 +423,8 @@ export const useTaskBoardDnd = ({
       if (allowReorder) return intent;
       const destinationStage = intent.stage ?? (task.status === "done" ? "done" : (task.stage ?? "backlog"));
       if (
-        (task.project ?? "").toLocaleLowerCase() === (intent.project ?? "").toLocaleLowerCase() &&
+        taskBoardProjectNameKey(getTaskProject(task.project)) ===
+          taskBoardProjectNameKey(getTaskProject(intent.project)) &&
         (task.status === "done" ? "done" : (task.stage ?? "backlog")) === destinationStage
       )
         return null;

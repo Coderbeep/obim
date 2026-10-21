@@ -1,5 +1,10 @@
 import { atom } from "jotai";
-import { workspaceViewPositionsAtom, type WorkspaceViewPosition } from "./workspaceViewStateStore";
+import {
+  workspaceViewPositionsAtom,
+  workspaceSessionViewPositionsAtom,
+  type WorkspaceViewPosition,
+} from "./workspaceViewStateStore";
+import { parseWorkspaceSessionViewPositions, type WorkspaceSessionViewPosition } from "@shared/workspace-session";
 
 /**
  * State owned by a single workspace tab.
@@ -54,6 +59,48 @@ export const workspaceTabsByIdAtom = atom(
       }),
     );
     if (changed) set(workspaceViewPositionsAtom, next);
+    const sessionPositions = get(workspaceSessionViewPositionsAtom);
+    const retainedSessionPositions = Object.fromEntries(
+      Object.entries(sessionPositions).flatMap(([id, resources]) => {
+        const tab = tabs[id];
+        if (!tab) return [];
+        const keys = [tab.currentResourceKey, ...tab.backStack, ...tab.forwardStack];
+        return [[id, Object.fromEntries(Object.entries(resources).filter(([key]) => keys.includes(key)))]];
+      }),
+    );
+    if (JSON.stringify(sessionPositions) !== JSON.stringify(retainedSessionPositions))
+      set(workspaceSessionViewPositionsAtom, retainedSessionPositions);
+  },
+);
+
+export const saveWorkspaceSessionViewPositionAtom = atom(
+  null,
+  (
+    get,
+    set,
+    {
+      tabId,
+      resourceKey,
+      position,
+    }: {
+      tabId: string;
+      resourceKey: string;
+      position: WorkspaceSessionViewPosition;
+    },
+  ) => {
+    const tabs = get(tabsAtom);
+    const tab = tabs[tabId];
+    if (!tab || ![tab.currentResourceKey, ...tab.backStack, ...tab.forwardStack].includes(resourceKey)) return;
+    const current = get(workspaceSessionViewPositionsAtom);
+    const viewPositions = parseWorkspaceSessionViewPositions(
+      {
+        ...Object.fromEntries(Object.entries(current[tabId] ?? {}).filter(([key]) => key !== resourceKey)),
+        [resourceKey]: position,
+      },
+      [tab.currentResourceKey, ...tab.backStack, ...tab.forwardStack],
+    );
+    if (!viewPositions || JSON.stringify(current[tabId]) === JSON.stringify(viewPositions)) return;
+    set(workspaceSessionViewPositionsAtom, { ...current, [tabId]: viewPositions });
   },
 );
 

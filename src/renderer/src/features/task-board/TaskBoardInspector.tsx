@@ -6,6 +6,7 @@ import { RightSidebarWidget, RightSidebarWidgetStack } from "@renderer/features/
 import { formatDueDate, parseDueDate, toDateInputValue } from "@renderer/shared/date";
 import {
   TASK_BOARD_WORKFLOW_COLUMNS,
+  getTaskProject,
   taskBoardProjectNameKey,
   type TaskBoardTaskSummary,
 } from "@renderer/shared/taskBoard";
@@ -93,7 +94,7 @@ function TaskRow({ task }: { task: TaskBoardTaskSummary }) {
   const actions = useAtomValue(taskBoardAgendaActionsAtom);
   const revealTask = useSetAtom(taskBoardRevealRequestAtom);
   const project = actions?.projects.find(
-    (project) => taskBoardProjectNameKey(project.name) === taskBoardProjectNameKey(task.project ?? ""),
+    (project) => taskBoardProjectNameKey(project.name) === taskBoardProjectNameKey(getTaskProject(task.project)),
   );
   const projectColor = getTaskBoardProjectColorTheme(project?.colorId).accent;
   const stage = TASK_BOARD_WORKFLOW_COLUMNS.find(
@@ -117,7 +118,7 @@ function TaskRow({ task }: { task: TaskBoardTaskSummary }) {
               className="task-agenda-project"
               style={{ "--task-agenda-project-color": projectColor } as CSSProperties}
             >
-              {task.project || "No project"}
+              {getTaskProject(task.project)}
             </span>
             {stage ? (
               <span className="task-agenda-stage" style={{ "--task-agenda-stage-color": stage.color } as CSSProperties}>

@@ -347,7 +347,8 @@ describe("task Markdown edits", () => {
       status: "open",
       createdDate: "2026-08-03",
       metadataIssues: [],
-      frontmatterKeys: ["type", "task-status", "task-created", "task-due", "tags"],
+      frontmatterKeys: ["type", "task-project", "task-status", "task-created", "task-due", "tags"],
+      project: "Inbox",
       dueDate: "2026-08-03",
       tags: ["Research", "Deep Work"],
     });

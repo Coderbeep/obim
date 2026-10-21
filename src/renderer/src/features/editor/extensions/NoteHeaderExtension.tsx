@@ -32,12 +32,13 @@ import {
 } from "@renderer/shared/ui/dropdown-menu";
 import {
   editFrontmatterSource,
+  getFrontmatterProperty,
   parseFrontmatter,
   planFrontmatterEdit,
   type FrontmatterEdit,
   type FrontmatterProperty,
 } from "@shared/frontmatter";
-import { instantiateTaskNoteFrontmatter, NOTE_TYPE_FIELD_KEY } from "@shared/note-type-templates";
+import { instantiateTaskNoteFrontmatter, NOTE_TYPE_FIELD_KEY, TASK_NOTE_FIELD_KEYS } from "@shared/note-type-templates";
 import { NoteDetailsEditor } from "../note-details";
 import {
   frontmatterSourceEditingState,
@@ -183,6 +184,8 @@ const convertNoteToTask = (view: EditorView) => {
   let source = view.state.doc.toString();
   const today = toDateInputValue(new Date());
   for (const { key, value } of instantiateTaskNoteFrontmatter({ today })) {
+    // Converting back to Task retains an authored/dormant project assignment.
+    if (key === TASK_NOTE_FIELD_KEYS.project && getFrontmatterProperty(parseFrontmatter(source), key)) continue;
     const edit = { type: "upsert", key, value } satisfies FrontmatterEdit;
     const result = editFrontmatterSource(source, edit);
     if (!result.success) return result.error;
