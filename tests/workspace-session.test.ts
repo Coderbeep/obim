@@ -5,6 +5,7 @@ import { loadRestoredTextFileBuffers, restoreWorkspaceSession } from "../src/ren
 import type { FileItem } from "../src/shared/file-item";
 import {
   createCalendarWorkspaceItem,
+  createDailyNoteDayWorkspaceItem,
   createFileWorkspaceItemKey,
   createTaskBoardWorkspaceItem,
 } from "../src/shared/workspace";
@@ -333,6 +334,35 @@ describe("workspace session", () => {
     assert.equal(restored.tabsById["tab-calendar"].currentResourceKey, calendar.key);
     assert.equal(restored.panes[1].activeTabId, "tab-calendar");
     assert.deepEqual(restored.itemsByKey[calendar.key], calendar);
+  });
+
+  test("restores empty daily dates and their file/date navigation history without reading nonexistent files", async () => {
+    const saved = session();
+    const day = createDailyNoteDayWorkspaceItem("Journal/2026-10-23.md")!;
+    const nextDay = createDailyNoteDayWorkspaceItem("Journal/2026-10-24.md")!;
+    saved.activePaneId = "pane-1";
+    saved.tabs = [
+      {
+        id: "day-tab",
+        currentResourceKey: day.key,
+        backStack: [createFileWorkspaceItemKey(note.path), day.key],
+        forwardStack: [nextDay.key],
+      },
+    ];
+    saved.panes = [{ id: "pane-1", tabs: ["day-tab"], activeTabId: "day-tab", size: 1 }];
+    const parsed = parseWorkspaceSession(JSON.parse(JSON.stringify(saved)));
+    assert.ok(parsed);
+    const restored = restoreWorkspaceSession(parsed, tree, "/notes");
+    assert.deepEqual(restored.tabsById["day-tab"], saved.tabs[0]);
+    assert.deepEqual(restored.itemsByKey[day.key], day);
+    assert.deepEqual(restored.itemsByKey[nextDay.key], nextDay);
+    const reads: string[] = [];
+    const loaded = await loadRestoredTextFileBuffers(restored.tabsById, restored.itemsByKey, async (path) => {
+      reads.push(path);
+      return { success: false, error: "Empty days must not read a file" };
+    });
+    assert.deepEqual(reads, []);
+    assert.deepEqual(loaded, []);
   });
 
   test("repairs a persisted single pane that retained a fractional split size", () => {

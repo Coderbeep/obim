@@ -157,57 +157,6 @@
 .calendar-app-file-link .ui-button {
   font-size: 11px;
 }
-.calendar-app-empty-day {
-  max-width: 784px;
-  margin-inline: auto;
-  padding: clamp(64px, 6vw, 76px) clamp(24px, 5vw, 64px);
-}
-.calendar-app-section-label {
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  text-align: left;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--muted-foreground);
-}
-.calendar-app-section-rule {
-  flex: 1;
-  height: 1px;
-  background: var(--border-subtle);
-}
-.calendar-app-note-prompt {
-  margin-top: 48px;
-  text-align: center;
-}
-.calendar-app-empty-icon {
-  display: grid;
-  place-items: center;
-  width: 54px;
-  height: 54px;
-  margin: 56px auto 20px;
-  border-radius: 16px;
-  background: color-mix(in srgb, var(--accent) 9%, transparent);
-  color: var(--accent);
-}
-.calendar-app-note-prompt h2 {
-  font-size: 19px;
-  letter-spacing: -0.02em;
-  font-weight: 600;
-}
-.calendar-app-note-prompt p {
-  max-width: 290px;
-  margin: 10px auto 24px;
-  font-size: 13px;
-  line-height: 1.7;
-  color: var(--muted-foreground);
-}
-.calendar-app-empty-hint {
-  display: block;
-  margin-top: 18px;
-  font-size: 11px;
-  color: var(--muted-foreground);
-}
 .calendar-app-status {
   padding: 48px 28px;
   font-size: 13px;
@@ -249,9 +198,6 @@
   .calendar-app-navigation {
     right: 16px;
   }
-  .calendar-app-empty-day {
-    padding-inline: 24px;
-  }
 }
 @container (max-width: 600px) {
   .calendar-app-layout {
@@ -275,11 +221,5 @@
   .calendar-app-sidebar-title {
     max-width: 340px;
     margin-inline: auto;
-  }
-  .calendar-app-note-prompt {
-    margin-top: 30px;
-  }
-  .calendar-app-empty-icon {
-    margin-top: 32px;
   }
 }

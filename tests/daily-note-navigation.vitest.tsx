@@ -4,22 +4,29 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { FileItem } from "../src/shared/file-item";
-import { createFileWorkspaceItem, createFileWorkspaceItemKey } from "../src/shared/workspace";
+import {
+  createDailyNoteDayWorkspaceItem,
+  createFileWorkspaceItem,
+  createFileWorkspaceItemKey,
+} from "../src/shared/workspace";
 import { activePaneIdAtom, workspacePanesAtom } from "../src/renderer/src/store/editorPaneStore";
 import { createEditorTab, workspaceTabsByIdAtom } from "../src/renderer/src/store/editorTabStore";
 import { fileTreeAtom } from "../src/renderer/src/store/fileExplorerStore";
 import { notificationsAtom } from "../src/renderer/src/store/NotificationsStore";
 import { openWorkspaceItemsByKeyAtom } from "../src/renderer/src/store/workspaceResourceStore";
+import { openWorkspaceResourceAtom } from "../src/renderer/src/store/workspaceActionStore";
+import type { OpenWorkspaceItemOptions } from "../src/renderer/src/features/workspace/workspaceItemOperations";
 
 const actions = vi.hoisted(() => ({
   createMarkdownFile: vi.fn(),
   open: vi.fn(),
+  openWorkspaceItem: vi.fn(),
   remove: vi.fn(),
   saveDirtyFileBuffers: vi.fn(),
 }));
 vi.mock("../src/renderer/src/features/files/fileActions", () => ({
   useFileCreate: () => ({ createMarkdownFile: actions.createMarkdownFile }),
-  useFileOpen: () => ({ open: actions.open }),
+  useFileOpen: () => ({ open: actions.open, openWorkspaceItem: actions.openWorkspaceItem }),
   useFileRemove: () => ({ remove: actions.remove }),
 }));
 vi.mock("../src/renderer/src/features/files/dirtyFileBuffers", () => ({
@@ -41,6 +48,7 @@ const target = fileForDay(23);
 const date = new Date(2026, 9, 23);
 const options = { paneId: "source-pane", targetTabId: "source-tab", openInNewTab: false };
 const expectedOpenOptions = { focusEditor: true, ...options };
+const creationOptions = { ...options, createIfMissing: true };
 let workspacePath = "/notes";
 
 beforeEach(() => {
@@ -51,6 +59,7 @@ beforeEach(() => {
   });
   actions.createMarkdownFile.mockReset().mockResolvedValue(null);
   actions.open.mockReset().mockResolvedValue(true);
+  actions.openWorkspaceItem.mockReset().mockResolvedValue(true);
   actions.remove.mockReset().mockResolvedValue(true);
   actions.saveDirtyFileBuffers.mockReset().mockResolvedValue({ success: true });
 });
@@ -77,6 +86,39 @@ function setup(files: FileItem[] = [source, target]) {
 }
 
 describe("daily-note navigation in a regular tab", () => {
+  it("replaces an empty date with its real file without trapping Back in a date-to-file loop", async () => {
+    const { result, store } = setup();
+    const day = createDailyNoteDayWorkspaceItem(target.relativePath)!;
+    const previous = createFileWorkspaceItemKey(source.path);
+    const forward = createDailyNoteDayWorkspaceItem("Journal/2026-10-24.md")!.key;
+    store.set(workspaceTabsByIdAtom, (tabs) => ({
+      ...tabs,
+      "source-tab": {
+        ...tabs["source-tab"],
+        currentResourceKey: day.key,
+        backStack: [previous],
+        forwardStack: [forward],
+      },
+    }));
+    store.set(openWorkspaceItemsByKeyAtom, { [day.key]: day, [previous]: createFileWorkspaceItem(source) });
+    actions.open.mockImplementationOnce(async (file: FileItem, openOptions: OpenWorkspaceItemOptions) => {
+      store.set(openWorkspaceResourceAtom, {
+        item: createFileWorkspaceItem(file),
+        paneId: openOptions.paneId,
+        targetTabId: openOptions.targetTabId,
+        openInNewTab: openOptions.openInNewTab,
+        skipHistoryPush: openOptions.skipHistoryPush,
+      });
+      return true;
+    });
+    expect(await result.current(date, "Journal", { ...options, skipHistoryPush: true })).toBe(true);
+    expect(store.get(workspaceTabsByIdAtom)["source-tab"]).toMatchObject({
+      currentResourceKey: createFileWorkspaceItemKey(target.path),
+      backStack: [previous],
+      forwardStack: [forward],
+    });
+    expect(actions.createMarkdownFile).not.toHaveBeenCalled();
+  });
   it("saves the originating tab before navigating there even when the target is open in another pane", async () => {
     let finishSave!: (result: { success: true }) => void;
     actions.saveDirtyFileBuffers.mockReturnValueOnce(
@@ -101,12 +143,27 @@ describe("daily-note navigation in a regular tab", () => {
     expect(store.get(activePaneIdAtom)).toBe("source-pane");
   });
 
+  it("browses several absent days as virtual views without creating any notes", async () => {
+    const { result, store } = setup([source]);
+    for (const day of [23, 24, 25]) {
+      expect(await result.current(new Date(2026, 9, day), "Journal", options)).toBe(true);
+      expect(actions.openWorkspaceItem).toHaveBeenLastCalledWith(
+        createDailyNoteDayWorkspaceItem(`Journal/2026-10-${day}.md`),
+        expectedOpenOptions,
+      );
+    }
+    expect(actions.openWorkspaceItem).toHaveBeenCalledTimes(3);
+    expect(actions.createMarkdownFile).not.toHaveBeenCalled();
+    expect(actions.open).not.toHaveBeenCalled();
+    expect(store.get(notificationsAtom)).toEqual([]);
+  });
+
   it("creates a missing dated note without auto-opening another tab, then opens it in the source tab", async () => {
     actions.createMarkdownFile.mockResolvedValueOnce(target);
     const { result, store } = setup([source]);
     let opened = false;
     await act(async () => {
-      opened = await result.current(date, "Journal", options);
+      opened = await result.current(date, "Journal", creationOptions);
     });
     expect(opened).toBe(true);
     expect(actions.createMarkdownFile).toHaveBeenCalledExactlyOnceWith("/notes/Journal", "2026-10-23.md", "", false, {
@@ -128,17 +185,21 @@ describe("daily-note navigation in a regular tab", () => {
     expect(actions.createMarkdownFile).not.toHaveBeenCalled();
   });
 
-  it("does not navigate or create after a failed source save", async () => {
-    actions.saveDirtyFileBuffers.mockResolvedValueOnce({ success: false, error: "Disk full" });
-    const { result } = setup([source]);
-    expect(await result.current(date, "Journal", options)).toBe(false);
-    expect(actions.createMarkdownFile).not.toHaveBeenCalled();
-    expect(actions.open).not.toHaveBeenCalled();
-  });
+  it.each([false, true])(
+    "does not navigate or create after a failed source save (createIfMissing=%s)",
+    async (createIfMissing) => {
+      actions.saveDirtyFileBuffers.mockResolvedValueOnce({ success: false, error: "Disk full" });
+      const { result } = setup([source]);
+      expect(await result.current(date, "Journal", { ...options, createIfMissing })).toBe(false);
+      expect(actions.createMarkdownFile).not.toHaveBeenCalled();
+      expect(actions.open).not.toHaveBeenCalled();
+      expect(actions.openWorkspaceItem).not.toHaveBeenCalled();
+    },
+  );
 
-  it("does not open or manufacture a numbered duplicate when creation fails", async () => {
+  it("does not open or manufacture a numbered duplicate when explicit creation fails", async () => {
     const { result, store } = setup([source]);
-    expect(await result.current(date, "Journal", options)).toBe(false);
+    expect(await result.current(date, "Journal", creationOptions)).toBe(false);
     expect(actions.open).not.toHaveBeenCalled();
     expect(actions.createMarkdownFile).toHaveBeenCalledWith("/notes/Journal", "2026-10-23.md", "", false, {
       openInNewTab: false,
@@ -160,6 +221,7 @@ describe("daily-note navigation in a regular tab", () => {
     expect(await operation).toBe(false);
     expect(actions.createMarkdownFile).not.toHaveBeenCalled();
     expect(actions.open).not.toHaveBeenCalled();
+    expect(actions.openWorkspaceItem).not.toHaveBeenCalled();
   });
 
   it("captures the source before awaiting its configured directory", async () => {
@@ -181,6 +243,7 @@ describe("daily-note navigation in a regular tab", () => {
     expect(await operation).toBe(false);
     expect(actions.saveDirtyFileBuffers).not.toHaveBeenCalled();
     expect(actions.open).not.toHaveBeenCalled();
+    expect(actions.openWorkspaceItem).not.toHaveBeenCalled();
   });
 
   it.each(["tab", "workspace"])(
@@ -193,7 +256,7 @@ describe("daily-note navigation in a regular tab", () => {
         }),
       );
       const { result, store } = setup([source]);
-      const operation = result.current(date, "Journal", options);
+      const operation = result.current(date, "Journal", creationOptions);
       await act(async () => {
         await Promise.resolve();
       });
@@ -218,6 +281,31 @@ describe("daily-note navigation in a regular tab", () => {
       title: "Could not open daily note",
       message: "The file is unavailable",
     });
+  });
+
+  it("opens a missing day as a virtual tab by default and reuses an already-open empty day", async () => {
+    const { result, store, sourceTab } = setup([source]);
+    store.set(workspaceTabsByIdAtom, { [sourceTab.id]: sourceTab });
+    store.set(workspacePanesAtom, [{ id: "source-pane", tabs: [sourceTab.id], activeTabId: sourceTab.id, size: 1 }]);
+    expect(await result.current(date, "Journal")).toBe(true);
+    const day = createDailyNoteDayWorkspaceItem("Journal/2026-10-23.md")!;
+    expect(actions.openWorkspaceItem).toHaveBeenCalledExactlyOnceWith(day, {
+      focusEditor: true,
+      openInNewTab: true,
+    });
+    const emptyTab = createEditorTab("empty-tab", day.key);
+    act(() => {
+      store.set(workspaceTabsByIdAtom, { [sourceTab.id]: sourceTab, [emptyTab.id]: emptyTab });
+      store.set(workspacePanesAtom, [
+        { id: "source-pane", tabs: [sourceTab.id], activeTabId: sourceTab.id, size: 1 },
+        { id: "empty-pane", tabs: [emptyTab.id], activeTabId: emptyTab.id, size: 1 },
+      ]);
+    });
+    expect(await result.current(date, "Journal")).toBe(true);
+    expect(store.get(activePaneIdAtom)).toBe("empty-pane");
+    expect(actions.openWorkspaceItem).toHaveBeenCalledTimes(1);
+    expect(actions.createMarkdownFile).not.toHaveBeenCalled();
+    expect(store.get(notificationsAtom)).toEqual([]);
   });
 
   it("keeps the default behavior of activating an already-open daily-note tab", async () => {

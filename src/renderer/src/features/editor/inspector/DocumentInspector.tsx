@@ -13,6 +13,7 @@ import {
   isFileHistoryWorkspaceItem,
   isFileWorkspaceItem,
   isGitConflictWorkspaceItem,
+  isDailyNoteDayWorkspaceItem,
   WORKSPACE_ITEM_KINDS,
 } from "@shared/workspace";
 import { getMarkdownSidebarInfo } from "./documentInfo";
@@ -115,6 +116,17 @@ export function DocumentInspector() {
     <div className="flex h-full min-h-0 min-w-0 flex-col text-sidebar-foreground">
       {currentItem?.kind === WORKSPACE_ITEM_KINDS.taskboard ? (
         <TaskBoardInspector>{calendarWidget}</TaskBoardInspector>
+      ) : isDailyNoteDayWorkspaceItem(currentItem) ? (
+        <RightSidebarWidgetStack autoSaveId="daily-note-day-right-sidebar-widget-stack">
+          <RightSidebarWidget
+            id="daily-notes"
+            title="Calendar"
+            icon={IconCalendar}
+            contentClassName="px-1 pb-2 pt-0 [scrollbar-gutter:stable]"
+          >
+            <DailyNotesCalendar selectedDate={new Date(`${currentItem.date}T12:00:00`)} />
+          </RightSidebarWidget>
+        </RightSidebarWidgetStack>
       ) : markdown && file && !isLargeTextFile(file) ? (
         <MarkdownInspector text={text} sourcePath={file.path} />
       ) : (

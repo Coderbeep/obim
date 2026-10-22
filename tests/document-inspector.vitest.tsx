@@ -12,7 +12,9 @@ vi.mock("../src/renderer/src/features/editor/inspector/documentInfo", () => ({
 }));
 
 vi.mock("../src/renderer/src/features/daily-notes/DailyNotesCalendar", () => ({
-  DailyNotesCalendar: () => <input aria-label="Calendar month" defaultValue="September" />,
+  DailyNotesCalendar: ({ selectedDate }: { selectedDate?: Date }) => (
+    <input aria-label="Calendar month" defaultValue="September" data-selected-day={selectedDate?.getDate()} />
+  ),
 }));
 
 vi.mock("react-resizable-panels", () => ({
@@ -30,7 +32,11 @@ import { taskBoardInspectorSnapshotAtom } from "../src/renderer/src/store/taskBo
 import { openWorkspaceItemsByKeyAtom } from "../src/renderer/src/store/workspaceResourceStore";
 import type { FileItem } from "../src/shared/file-item";
 import { MAX_FULL_TEXT_EDITOR_BYTES } from "../src/shared/large-files";
-import { createFileWorkspaceItem, createTaskBoardWorkspaceItem } from "../src/shared/workspace";
+import {
+  createFileWorkspaceItem,
+  createTaskBoardWorkspaceItem,
+  createDailyNoteDayWorkspaceItem,
+} from "../src/shared/workspace";
 
 const file = (path: string, mimeType: string): FileItem => ({
   id: path,
@@ -96,6 +102,24 @@ afterEach(() => {
 });
 
 describe("DocumentInspector", () => {
+  it("shows the selected date calendar without inventing file metadata for an empty day", () => {
+    const store = createStore();
+    const item = createDailyNoteDayWorkspaceItem("Journal/2026-10-23.md")!;
+    const tab = createEditorTab("empty-day", item.key);
+    store.set(workspacePanesAtom, [{ id: "pane-1", tabs: [tab.id], activeTabId: tab.id, size: 1 }]);
+    store.set(workspaceTabsByIdAtom, { [tab.id]: tab });
+    store.set(openWorkspaceItemsByKeyAtom, { [item.key]: item });
+    render(
+      <Provider store={store}>
+        <DocumentInspector />
+      </Provider>,
+    );
+    expect(screen.getByRole("textbox", { name: "Calendar month" }).getAttribute("data-selected-day")).toBe("23");
+    expect(screen.queryByText("No file metadata")).toBeNull();
+    expect(screen.queryByText("File information")).toBeNull();
+    expect(analyzeMarkdown).not.toHaveBeenCalled();
+    expect(store.get(fileBuffersByPathAtom)).toEqual({});
+  });
   it("preserves the calendar when switching notes and immediately updates the outline", () => {
     const { store } = renderInspector(file("/notes/page.md", "text/markdown"), "# Page");
     fireEvent.click(screen.getByRole("tab", { name: "Calendar" }));

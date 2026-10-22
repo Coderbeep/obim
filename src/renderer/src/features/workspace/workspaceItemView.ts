@@ -47,6 +47,7 @@ export const getWorkspaceItemTitle = (
   if (!parsed) return stripLastExt(basename(workspaceItemKey));
   if (parsed.kind === WORKSPACE_ITEM_KINDS.taskboard) return "Task Board";
   if (parsed.kind === WORKSPACE_ITEM_KINDS.calendar) return "Calendar";
+  if (parsed.kind === WORKSPACE_ITEM_KINDS.dailyNoteDay) return stripLastExt(basename(parsed.id));
   if (parsed.kind === WORKSPACE_ITEM_KINDS.file) return stripLastExt(basename(parsed.id));
   if (parsed.kind === WORKSPACE_ITEM_KINDS.fileHistory) return `Git · ${stripLastExt(basename(parsed.id))}`;
   if (parsed.kind === WORKSPACE_ITEM_KINDS.gitConflict) return `Resolve · ${basename(parsed.id)}`;

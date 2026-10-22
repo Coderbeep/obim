@@ -4,6 +4,7 @@ import { FileBufferBoundary } from "@renderer/features/files/FileBufferBoundary"
 import { IconGitBranch } from "@renderer/shared/icons/IconGitBranch";
 import { IconCalendar } from "@renderer/shared/icons/IconCalendar";
 import { CalendarApp } from "@renderer/features/daily-notes/CalendarApp";
+import { DailyNoteDayView } from "@renderer/features/daily-notes/DailyNoteDayView";
 import { IconTaskBoard } from "@renderer/shared/icons/IconTaskBoard";
 import { useSetAtom } from "jotai";
 import { lazy, Suspense, useCallback } from "react";
@@ -28,6 +29,7 @@ import {
   isFileHistoryWorkspaceItem,
   isFileWorkspaceItem,
   isGitConflictWorkspaceItem,
+  isDailyNoteDayWorkspaceItem,
   WORKSPACE_ITEM_KINDS,
   type FileWorkspaceItem,
   type WorkspaceItem,
@@ -206,6 +208,13 @@ export const createWorkspaceItemViews = ({
       getTabIcon: () => IconCalendar,
       managesOwnOverflow: () => true,
       render: (_item, paneId, tabId) => <CalendarApp paneId={paneId} tabId={tabId} openLinkedFile={openLinkedFile} />,
+    },
+    [WORKSPACE_ITEM_KINDS.dailyNoteDay]: {
+      getTitle: (item) => (isDailyNoteDayWorkspaceItem(item) ? item.title : "Daily note"),
+      getTabIcon: () => IconCalendar,
+      managesOwnOverflow: () => true,
+      render: (item, paneId, tabId) =>
+        isDailyNoteDayWorkspaceItem(item) ? <DailyNoteDayView item={item} paneId={paneId} tabId={tabId} /> : null,
     },
     [WORKSPACE_ITEM_KINDS.fileHistory]: {
       getTitle: (item) =>

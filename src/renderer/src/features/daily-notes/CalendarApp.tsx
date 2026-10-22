@@ -1,4 +1,4 @@
-import { IconCalendar, IconPlus } from "@pierre/icons";
+import { IconCalendar } from "@pierre/icons";
 import { format, isSameDay } from "date-fns";
 import { useAtom, useAtomValue, useStore } from "jotai";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
@@ -32,7 +32,7 @@ import {
   calendarDirectoryAtom,
   calendarSelectedDateAtom,
 } from "@renderer/store/calendarStore";
-import { DailyNoteHeading } from "./DailyNoteHeading";
+import { DailyNoteEmptyState } from "./DailyNoteEmptyState";
 import { DailyNotesCalendar } from "./DailyNotesCalendar";
 import { DailyNoteNavigation } from "./DailyNoteNavigation";
 import { dailyNoteDateFromPath, dailyNoteFilename, dailyNoteInitialContent, dailyNoteRelativePath } from "./dailyNotes";
@@ -270,25 +270,7 @@ export function CalendarApp({
               openLinkedFile={openLinkedFile}
             />
           ) : (
-            <div className="calendar-app-empty-day">
-              <DailyNoteHeading date={date} />
-              <section className="calendar-app-note-prompt" aria-label="Daily note">
-                <div className="calendar-app-section-label">
-                  <span>Daily note</span>
-                  <span className="calendar-app-section-rule" />
-                </div>
-                <div className="calendar-app-empty-icon">
-                  <IconCalendar size={24} />
-                </div>
-                <h2>A little space for your day.</h2>
-                <p>Capture a thought, make a plan, or leave a note for your future self.</p>
-                <Button onClick={() => void createNote()} disabled={busy}>
-                  <IconPlus />
-                  {busy ? "Creating daily note…" : "Create daily note"}
-                </Button>
-                <span className="calendar-app-empty-hint">Your day, in your own words.</span>
-              </section>
-            </div>
+            <DailyNoteEmptyState date={date} disabled={busy} creating={busy} onCreate={() => void createNote()} />
           )}
         </div>
         {sidebarOpen && (

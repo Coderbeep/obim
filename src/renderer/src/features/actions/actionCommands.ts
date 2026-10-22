@@ -261,7 +261,7 @@ export const createActionCommands = ({
     {
       id: "open-today-daily-note",
       label: ACTION_LABELS.openTodayNote,
-      description: "Open or create today's daily note",
+      description: "Open today's daily note",
       icon: IconFileText,
       purpose: "Notes",
       keywords: ["journal", "today", "daily", "diary"],

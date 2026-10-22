@@ -5,9 +5,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { FileItem } from "../src/shared/file-item";
 import { activePaneIdAtom, workspacePanesAtom } from "../src/renderer/src/store/editorPaneStore";
 import { createEditorTab, workspaceTabsByIdAtom } from "../src/renderer/src/store/editorTabStore";
-import { notificationsAtom, NotificationLevel } from "../src/renderer/src/store/NotificationsStore";
+import { notificationsAtom } from "../src/renderer/src/store/NotificationsStore";
 import { fileTreeAtom } from "../src/renderer/src/store/fileExplorerStore";
-import { createFileWorkspaceItemKey } from "../src/shared/workspace";
+import { createDailyNoteDayWorkspaceItem, createFileWorkspaceItemKey } from "../src/shared/workspace";
 
 const workspace = vi.hoisted(() => ({
   discoveredTasks: [] as import("../src/renderer/src/features/task-board/taskBoardModel").TaskBoardTask[],
@@ -21,12 +21,13 @@ vi.mock("../src/renderer/src/features/task-board/taskBoardWorkspace", () => ({
 const fileActions = vi.hoisted(() => ({
   createMarkdownFile: vi.fn(),
   open: vi.fn(),
+  openWorkspaceItem: vi.fn(),
   remove: vi.fn(),
 }));
 
 vi.mock("../src/renderer/src/features/files/fileActions", () => ({
   useFileCreate: () => ({ createMarkdownFile: fileActions.createMarkdownFile }),
-  useFileOpen: () => ({ open: fileActions.open }),
+  useFileOpen: () => ({ open: fileActions.open, openWorkspaceItem: fileActions.openWorkspaceItem }),
   useFileRemove: () => ({ remove: fileActions.remove }),
 }));
 
@@ -45,6 +46,7 @@ beforeEach(() => {
   workspace.discoveredTasks = [];
   fileActions.createMarkdownFile.mockResolvedValue(null);
   fileActions.open.mockResolvedValue(true);
+  fileActions.openWorkspaceItem.mockResolvedValue(true);
   fileActions.remove.mockResolvedValue(true);
   window.config = {
     getMainDirectoryPathSync: () => "/notes",
@@ -59,7 +61,7 @@ afterEach(() => {
   cleanup();
 });
 
-it("marks and opens existing notes, and creates missing dates", async () => {
+it("marks and opens existing notes, and browses missing dates without creating files", async () => {
   const store = createStore();
   store.set(fileTreeAtom, [dailyNote]);
 
@@ -81,35 +83,15 @@ it("marks and opens existing notes, and creates missing dates", async () => {
   );
 
   expect(store.get(notificationsAtom)).toEqual([]);
-  fileActions.createMarkdownFile.mockResolvedValueOnce({
-    ...dailyNote,
-    filename: "2026-09-17.md",
-    relativePath: "Journal/2026-09-17.md",
-    path: "/notes/Journal/2026-09-17.md",
-  });
   fireEvent.click(screen.getByRole("button", { name: /Thursday, September 17/u }));
   await waitFor(() =>
-    expect(fileActions.createMarkdownFile).toHaveBeenCalledWith("/notes/Journal", "2026-09-17.md", "", true, {
-      openInNewTab: true,
-    }),
+    expect(fileActions.openWorkspaceItem).toHaveBeenCalledWith(
+      createDailyNoteDayWorkspaceItem("Journal/2026-09-17.md"),
+      { focusEditor: true, openInNewTab: true },
+    ),
   );
-  await waitFor(() => expect(store.get(notificationsAtom)).toHaveLength(1));
-  const notification = store.get(notificationsAtom)[0];
-  expect(notification).toMatchObject({
-    level: NotificationLevel.INFO,
-    title: "Daily note created",
-    message: "Created Journal/2026-09-17.md.",
-    path: "/notes/Journal/2026-09-17.md",
-    action: { label: "Undo" },
-    timeout: 8000,
-  });
-  await notification.action?.onClick();
-  expect(fileActions.remove).toHaveBeenCalledWith({
-    ...dailyNote,
-    filename: "2026-09-17.md",
-    relativePath: "Journal/2026-09-17.md",
-    path: "/notes/Journal/2026-09-17.md",
-  });
+  expect(fileActions.createMarkdownFile).not.toHaveBeenCalled();
+  expect(store.get(notificationsAtom)).toEqual([]);
 });
 
 it("activates an existing daily-note tab before opening the file again", async () => {
@@ -163,7 +145,8 @@ it("coalesces repeated clicks while a daily note is opening", async () => {
   await act(async () => finishOpen(true));
 });
 
-it("does not announce creation when creating the daily note fails or is cancelled", async () => {
+it("does not create or announce a note when opening an empty day fails", async () => {
+  fileActions.openWorkspaceItem.mockResolvedValueOnce(false);
   const store = createStore();
   render(
     <Provider store={store}>
@@ -173,7 +156,8 @@ it("does not announce creation when creating the daily note fails or is cancelle
   const day = screen.getByRole("button", { name: /Thursday, September 17/u });
   await waitFor(() => expect(day.hasAttribute("disabled")).toBe(false));
   await act(async () => fireEvent.click(day));
-  expect(fileActions.createMarkdownFile).toHaveBeenCalled();
+  expect(fileActions.openWorkspaceItem).toHaveBeenCalled();
+  expect(fileActions.createMarkdownFile).not.toHaveBeenCalled();
   expect(store.get(notificationsAtom)).toEqual([]);
 });
 

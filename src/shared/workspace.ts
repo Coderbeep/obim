@@ -1,5 +1,5 @@
 import type { FileItem } from "./file-item";
-import { getRelativePathFromPath, normalizeFileItemPath } from "./pathUtils";
+import { getRelativePathFromPath, isValidRelativePath, normalizeFileItemPath } from "./pathUtils";
 
 // ========================================
 // WORKSPACE ITEM KEYS
@@ -10,6 +10,7 @@ export const WORKSPACE_ITEM_KINDS = {
   gitConflict: "git-conflict",
   taskboard: "taskboard",
   calendar: "calendar",
+  dailyNoteDay: "daily-note-day",
 } as const;
 
 export type WorkspaceItemKind = (typeof WORKSPACE_ITEM_KINDS)[keyof typeof WORKSPACE_ITEM_KINDS];
@@ -126,12 +127,22 @@ export interface CalendarWorkspaceItem extends BaseWorkspaceItem {
   file?: FileItem;
 }
 
+/** A browsed calendar date with no file until the user explicitly creates its note. */
+export interface DailyNoteDayWorkspaceItem extends BaseWorkspaceItem {
+  kind: typeof WORKSPACE_ITEM_KINDS.dailyNoteDay;
+  title: string;
+  relativePath: string;
+  date: string;
+  directory: string;
+}
+
 export type WorkspaceItem =
   | FileWorkspaceItem
   | FileHistoryWorkspaceItem
   | GitConflictWorkspaceItem
   | TaskBoardWorkspaceItem
-  | CalendarWorkspaceItem;
+  | CalendarWorkspaceItem
+  | DailyNoteDayWorkspaceItem;
 
 export const createFileWorkspaceItem = (file: FileItem): FileWorkspaceItem => ({
   key: createFileWorkspaceItemKey(file.path),
@@ -164,6 +175,31 @@ export const createCalendarWorkspaceItem = (): CalendarWorkspaceItem => ({
   title: "Calendar",
 });
 
+/** Encode a date and its directory without pretending that a Markdown file exists. */
+export const createDailyNoteDayWorkspaceItem = (relativePath: string): DailyNoteDayWorkspaceItem | null => {
+  const normalized = relativePath.replaceAll("\\", "/");
+  if (!isValidRelativePath(normalized)) return null;
+  const match = /^(?:(.*)\/)?(\d{4})-(\d{2})-(\d{2})\.md$/u.exec(normalized);
+  if (!match) return null;
+  const year = Number(match[2]);
+  const monthIndex = Number(match[3]) - 1;
+  const day = Number(match[4]);
+  const date = new Date(year, monthIndex, day);
+  if (date.getFullYear() !== year || date.getMonth() !== monthIndex || date.getDate() !== day) return null;
+  const dateKey = `${match[2]}-${match[3]}-${match[4]}`;
+  return {
+    key: createWorkspaceItemKey({ kind: WORKSPACE_ITEM_KINDS.dailyNoteDay, id: normalized }),
+    kind: WORKSPACE_ITEM_KINDS.dailyNoteDay,
+    title: dateKey,
+    relativePath: normalized,
+    date: dateKey,
+    directory: match[1] ?? "",
+  };
+};
+
+export const isDailyNoteDayWorkspaceItem = (item?: WorkspaceItem | null): item is DailyNoteDayWorkspaceItem =>
+  item?.kind === WORKSPACE_ITEM_KINDS.dailyNoteDay;
+
 export const isCalendarWorkspaceItem = (item?: WorkspaceItem | null): item is CalendarWorkspaceItem =>
   item?.kind === WORKSPACE_ITEM_KINDS.calendar;
 
@@ -192,6 +228,7 @@ export const restoreStaticWorkspaceItem = (workspaceItemKey: string): WorkspaceI
   if (parsed?.kind === WORKSPACE_ITEM_KINDS.taskboard) return createTaskBoardWorkspaceItem();
   if (parsed?.kind === WORKSPACE_ITEM_KINDS.calendar && parsed.id === CALENDAR_RESOURCE_ID)
     return createCalendarWorkspaceItem();
+  if (parsed?.kind === WORKSPACE_ITEM_KINDS.dailyNoteDay) return createDailyNoteDayWorkspaceItem(parsed.id);
   return null;
 };
 
