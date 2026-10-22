@@ -1,0 +1,142 @@
+.calendar-concept-preview.app-shell {
+  display: flex;
+  flex-direction: row;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--surface-1);
+  color: var(--foreground);
+}
+
+.calendar-concept-navigation {
+  display: flex;
+  flex: 0 0 220px;
+  flex-direction: column;
+  gap: 4px;
+  padding: 20px 12px 14px;
+  border-right: 1px solid var(--border);
+  background: var(--surface-2);
+  font-size: 12px;
+}
+
+.calendar-concept-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px 22px;
+  font-size: 21px;
+  font-weight: 650;
+  letter-spacing: -0.8px;
+}
+
+.calendar-concept-brand > span {
+  color: var(--primary);
+  font-size: 30px;
+  line-height: 0.8;
+}
+
+.calendar-concept-workspace,
+.calendar-concept-nav-search,
+.calendar-concept-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 10px;
+}
+
+.calendar-concept-workspace {
+  font-weight: 600;
+}
+
+.calendar-concept-nav-search {
+  margin: 6px 0;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+
+.calendar-concept-nav-search kbd {
+  margin-left: auto;
+  white-space: nowrap;
+  opacity: 0.6;
+  font-size: 10px;
+}
+
+.calendar-concept-nav-label {
+  padding: 22px 10px 5px;
+  color: var(--muted-foreground);
+  font-size: 9px;
+  font-weight: 650;
+  letter-spacing: 1.1px;
+}
+
+.calendar-concept-nav-item {
+  border-radius: 7px;
+  color: var(--muted-foreground);
+}
+
+.calendar-concept-nav-item > span {
+  margin-left: auto;
+  font-size: 10px;
+}
+
+.calendar-concept-nav-item.is-active {
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.calendar-concept-preview-caption {
+  margin-top: auto;
+  padding: 18px 10px;
+  color: var(--muted-foreground);
+  font-size: 10px;
+  line-height: 1.7;
+}
+
+.calendar-concept-workspace-main {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.calendar-concept-tabs {
+  display: flex;
+  flex: 0 0 44px;
+  align-items: end;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.calendar-concept-tab {
+  display: flex;
+  min-width: 145px;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 14px;
+  border-bottom: 2px solid var(--primary);
+  font-size: 12px;
+}
+
+.calendar-concept-link-status {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 20px;
+  background: var(--surface-2);
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+
+.calendar-concept-link-status button {
+  color: var(--primary);
+}
+
+@media (max-width: 850px) {
+  .calendar-concept-navigation {
+    display: none;
+  }
+}

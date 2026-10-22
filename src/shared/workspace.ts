@@ -9,6 +9,7 @@ export const WORKSPACE_ITEM_KINDS = {
   fileHistory: "file-history",
   gitConflict: "git-conflict",
   taskboard: "taskboard",
+  calendar: "calendar",
 } as const;
 
 export type WorkspaceItemKind = (typeof WORKSPACE_ITEM_KINDS)[keyof typeof WORKSPACE_ITEM_KINDS];
@@ -19,6 +20,7 @@ export interface WorkspaceItemKeyParts {
 }
 
 const TASK_BOARD_RESOURCE_ID = "taskboard";
+const CALENDAR_RESOURCE_ID = "calendar";
 
 export const createWorkspaceItemKey = ({ kind, id }: WorkspaceItemKeyParts) => `${kind}:${encodeURIComponent(id)}`;
 
@@ -117,11 +119,19 @@ export interface TaskBoardWorkspaceItem extends BaseWorkspaceItem {
   title: string;
 }
 
+export interface CalendarWorkspaceItem extends BaseWorkspaceItem {
+  kind: typeof WORKSPACE_ITEM_KINDS.calendar;
+  title: string;
+  /** Selected daily note, retained only for this session to share editor/save ownership. */
+  file?: FileItem;
+}
+
 export type WorkspaceItem =
   | FileWorkspaceItem
   | FileHistoryWorkspaceItem
   | GitConflictWorkspaceItem
-  | TaskBoardWorkspaceItem;
+  | TaskBoardWorkspaceItem
+  | CalendarWorkspaceItem;
 
 export const createFileWorkspaceItem = (file: FileItem): FileWorkspaceItem => ({
   key: createFileWorkspaceItemKey(file.path),
@@ -148,6 +158,20 @@ export const createTaskBoardWorkspaceItem = (): TaskBoardWorkspaceItem => ({
   title: "Task Board",
 });
 
+export const createCalendarWorkspaceItem = (): CalendarWorkspaceItem => ({
+  key: createWorkspaceItemKey({ kind: WORKSPACE_ITEM_KINDS.calendar, id: CALENDAR_RESOURCE_ID }),
+  kind: WORKSPACE_ITEM_KINDS.calendar,
+  title: "Calendar",
+});
+
+export const isCalendarWorkspaceItem = (item?: WorkspaceItem | null): item is CalendarWorkspaceItem =>
+  item?.kind === WORKSPACE_ITEM_KINDS.calendar;
+
+export const isAppWorkspaceItem = (
+  item?: WorkspaceItem | null,
+): item is TaskBoardWorkspaceItem | CalendarWorkspaceItem =>
+  item?.kind === WORKSPACE_ITEM_KINDS.taskboard || item?.kind === WORKSPACE_ITEM_KINDS.calendar;
+
 export const isFileWorkspaceItem = (item?: WorkspaceItem | null): item is FileWorkspaceItem =>
   item?.kind === WORKSPACE_ITEM_KINDS.file;
 
@@ -160,11 +184,14 @@ export const isGitConflictWorkspaceItem = (item?: WorkspaceItem | null): item is
 export const isTaskBoardWorkspaceItem = (item?: WorkspaceItem | null): item is TaskBoardWorkspaceItem =>
   item?.kind === WORKSPACE_ITEM_KINDS.taskboard;
 
-export const getWorkspaceFilePath = (item?: WorkspaceItem | null) => (isFileWorkspaceItem(item) ? item.file.path : "");
+export const getWorkspaceFilePath = (item?: WorkspaceItem | null) =>
+  isFileWorkspaceItem(item) || isCalendarWorkspaceItem(item) ? (item.file?.path ?? "") : "";
 
 export const restoreStaticWorkspaceItem = (workspaceItemKey: string): WorkspaceItem | null => {
   const parsed = parseWorkspaceItemKey(workspaceItemKey);
   if (parsed?.kind === WORKSPACE_ITEM_KINDS.taskboard) return createTaskBoardWorkspaceItem();
+  if (parsed?.kind === WORKSPACE_ITEM_KINDS.calendar && parsed.id === CALENDAR_RESOURCE_ID)
+    return createCalendarWorkspaceItem();
   return null;
 };
 
@@ -180,6 +207,11 @@ export const remapWorkspaceItems = (
 ) =>
   Object.fromEntries(
     Object.values(itemsByKey).map((item) => {
+      if (isCalendarWorkspaceItem(item)) {
+        if (!item.file) return [item.key, item];
+        const path = remapPath(item.file.path);
+        return [item.key, { ...item, file: normalizeFileItemPath(item.file, path, notesDirectoryPath) }];
+      }
       if (isGitConflictWorkspaceItem(item)) {
         const path = remapPath(item.path);
         const relativePath = getRelativePathFromPath(path, notesDirectoryPath);

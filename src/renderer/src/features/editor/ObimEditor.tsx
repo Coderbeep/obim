@@ -1,3 +1,6 @@
+import { getWorkspacePath } from "@renderer/config";
+import { dailyNoteDateFromPath } from "@renderer/features/daily-notes/dailyNotes";
+import { useDailyNoteDirectory } from "@renderer/features/daily-notes/useDailyNoteDirectory";
 import { pdfLinkEditGateAtom } from "@renderer/store/workspaceTransitionStore";
 import { history } from "@codemirror/commands";
 import { toggleEditorFindPanel } from "./editorFindPanel";
@@ -39,7 +42,7 @@ import {
 } from "@renderer/store/fileExplorerStore";
 import { fileSaveStatesByPathAtom } from "@renderer/store/fileSaveStore";
 import { activateWorkspacePaneAtom } from "@renderer/store/workspaceActionStore";
-import { getFilenameNoExtFromPath } from "@shared/pathUtils";
+import { getFilenameNoExtFromPath, getRelativePathFromPath } from "@shared/pathUtils";
 import { useFileRename } from "../files/fileActions";
 import {
   canonicalWikiNoteTarget,
@@ -144,9 +147,26 @@ const ObimEditor = memo(({ fileId, filePath, paneId, tabId, isMarkdown, openReso
     [filePath],
   );
   const consumeTitleEditRequest = useCallback(() => stopRenamingRef.current(filePath), [filePath]);
+  const dailyNoteDirectory = useDailyNoteDirectory();
+  const dailyNoteDate = useMemo(() => {
+    if (!isMarkdown || dailyNoteDirectory === null) return undefined;
+    try {
+      return (
+        dailyNoteDateFromPath(getRelativePathFromPath(filePath, getWorkspacePath()), dailyNoteDirectory) ?? undefined
+      );
+    } catch {
+      return undefined;
+    }
+  }, [dailyNoteDirectory, filePath, isMarkdown]);
   const noteHeader = useMemo(
-    () => createNoteHeaderExtension(getFilenameNoExtFromPath(filePath), renameTitle, consumeTitleEditRequest),
-    [consumeTitleEditRequest, filePath, renameTitle],
+    () =>
+      createNoteHeaderExtension(
+        getFilenameNoExtFromPath(filePath),
+        renameTitle,
+        consumeTitleEditRequest,
+        dailyNoteDate,
+      ),
+    [consumeTitleEditRequest, dailyNoteDate, filePath, renameTitle],
   );
   const overlay = useMemo<EditorOverlayPort>(
     () => ({

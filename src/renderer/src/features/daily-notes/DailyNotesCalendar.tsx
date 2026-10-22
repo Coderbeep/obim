@@ -38,7 +38,17 @@ function TaskDayButton(props: DayButtonProps) {
   );
 }
 
-export const DailyNotesCalendar = ({ initialMonth }: { initialMonth?: Date }) => {
+export const DailyNotesCalendar = ({
+  initialMonth,
+  selectedDate: controlledDate,
+  onSelectDate,
+  disabled = false,
+}: {
+  initialMonth?: Date;
+  selectedDate?: Date;
+  onSelectDate?: (date: Date) => void;
+  disabled?: boolean;
+}) => {
   const { discoveredTasks, error: taskError, isLoading: tasksLoading } = useTaskBoardWorkspace();
   const [inspectedDate, setInspectedDate] = useState<Date | null>(null);
   const tasksByDate = useMemo(() => {
@@ -59,6 +69,11 @@ export const DailyNotesCalendar = ({ initialMonth }: { initialMonth?: Date }) =>
   const [month, setMonth] = useState(() => initialMonth ?? new Date());
   const [openingDateKey, setOpeningDateKey] = useState<string | null>(null);
   const pendingDateKeyRef = useRef<string | null>(null);
+
+  const controlledDateKey = controlledDate ? dailyNoteFilename(controlledDate) : null;
+  useEffect(() => {
+    if (controlledDateKey) setMonth(new Date(`${controlledDateKey.slice(0, 10)}T12:00:00`));
+  }, [controlledDateKey]);
 
   const refreshDirectory = useCallback(() => {
     void getDailyNoteCreationDirectory().then(setDirectory);
@@ -105,7 +120,7 @@ export const DailyNotesCalendar = ({ initialMonth }: { initialMonth?: Date }) =>
     }
   };
 
-  const taskDate = inspectedDate ?? selectedDate ?? new Date();
+  const taskDate = controlledDate ?? inspectedDate ?? selectedDate ?? new Date();
   const dayTasks = tasksByDate.get(toDateInputValue(taskDate)) ?? [];
   const monthKey = toDateInputValue(month).slice(0, 7);
   const monthTaskCount = [...tasksByDate].reduce(
@@ -123,9 +138,13 @@ export const DailyNotesCalendar = ({ initialMonth }: { initialMonth?: Date }) =>
             mode="single"
             month={month}
             onMonthChange={setMonth}
-            selected={inspectedDate ?? selectedDate}
-            disabled={directory === null}
+            selected={controlledDate ?? inspectedDate ?? selectedDate}
+            disabled={directory === null || disabled}
             onDayClick={(date) => {
+              if (onSelectDate) {
+                onSelectDate(date);
+                return;
+              }
               setInspectedDate(date);
               void openDate(date);
             }}

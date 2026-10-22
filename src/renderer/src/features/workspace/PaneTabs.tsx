@@ -22,7 +22,7 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "@renderer/shared/ui/dropdown-menu";
-import { isFileWorkspaceItem, type WorkspaceItem } from "@shared/workspace";
+import { getWorkspaceFilePath, isFileWorkspaceItem, type WorkspaceItem } from "@shared/workspace";
 
 import type { WorkspaceItemResolver } from "./workspaceItemOperations";
 import {
@@ -31,7 +31,7 @@ import {
   type WorkspaceItemView,
   type WorkspaceItemViewMap,
 } from "./workspaceItemView";
-import { isTaskBoardWorkspaceItem } from "@shared/workspace";
+import { isAppWorkspaceItem } from "@shared/workspace";
 
 interface PaneTabsProps {
   activateTab: (paneId: string, tabId: string) => void;
@@ -96,7 +96,7 @@ const PaneTab = ({
   view,
 }: PaneTabProps) => {
   const openContextMenu = useSetAtom(openContextMenuAtom);
-  const savePresentation = useFileSavePresentation(isFileWorkspaceItem(item) ? item.file.path : null);
+  const savePresentation = useFileSavePresentation(getWorkspaceFilePath(item));
   const TabIcon = item ? view?.getTabIcon?.(item) : null;
   const descriptiveTitle = pathContext ? `${title} — ${pathContext}` : title;
   const showBeforeSeparator = index > 0;
@@ -139,7 +139,7 @@ const PaneTab = ({
         {...(!pinnedApp ? { "data-app-drag-handle": true, ...dragProps } : {})}
         title={
           pinnedApp
-            ? title
+            ? `${title}${savePresentation ? ` — ${savePresentation.label}` : ""}`
             : `${descriptiveTitle}${savePresentation ? ` — ${savePresentation.label}` : ""} — drag to reorder or move`
         }
         aria-label={`${descriptiveTitle}${savePresentation ? `, ${savePresentation.label}` : ""}`}
@@ -279,8 +279,8 @@ export const PaneTabs = ({
     (titleCounts.get(title) ?? 0) > 1 && isFileWorkspaceItem(item)
       ? item.file.relativePath || item.file.path
       : undefined;
-  const pinnedAppTabs = resolvedTabs.filter(({ item }) => isTaskBoardWorkspaceItem(item));
-  const documentTabs = resolvedTabs.filter(({ item }) => !isTaskBoardWorkspaceItem(item));
+  const pinnedAppTabs = resolvedTabs.filter(({ item }) => isAppWorkspaceItem(item));
+  const documentTabs = resolvedTabs.filter(({ item }) => !isAppWorkspaceItem(item));
   const tabZone = useAppDropZone<HTMLDivElement, number>({
     accepts: (entity) => entity.kind === "workspace-tab",
     resolve: (event) => {

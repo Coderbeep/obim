@@ -2,6 +2,8 @@ import { IconDiffSplit } from "@pierre/icons";
 import { LazyObimEditor as ObimEditor } from "@renderer/features/editor/editorLoader";
 import { FileBufferBoundary } from "@renderer/features/files/FileBufferBoundary";
 import { IconGitBranch } from "@renderer/shared/icons/IconGitBranch";
+import { IconCalendar } from "@renderer/shared/icons/IconCalendar";
+import { CalendarApp } from "@renderer/features/daily-notes/CalendarApp";
 import { IconTaskBoard } from "@renderer/shared/icons/IconTaskBoard";
 import { useSetAtom } from "jotai";
 import { lazy, Suspense, useCallback } from "react";
@@ -198,6 +200,12 @@ export const createWorkspaceItemViews = ({
       getTabIcon: () => IconTaskBoard,
       isEditorContent: () => true,
       render: () => <TaskBoard />,
+    },
+    [WORKSPACE_ITEM_KINDS.calendar]: {
+      getTitle: () => "Calendar",
+      getTabIcon: () => IconCalendar,
+      managesOwnOverflow: () => true,
+      render: (_item, paneId, tabId) => <CalendarApp paneId={paneId} tabId={tabId} openLinkedFile={openLinkedFile} />,
     },
     [WORKSPACE_ITEM_KINDS.fileHistory]: {
       getTitle: (item) =>

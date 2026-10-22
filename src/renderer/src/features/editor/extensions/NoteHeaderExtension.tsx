@@ -14,6 +14,7 @@ import {
   WidgetType,
   type DecorationSet,
 } from "@renderer/features/editor/codemirror-view";
+import { DailyNoteHeading, DailyNoteLabel } from "@renderer/features/daily-notes/DailyNoteHeading";
 import { IconTask } from "@renderer/shared/icons/IconTask";
 import { useEffect, useRef, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -443,6 +444,7 @@ const NoteTitle = ({
 };
 
 const NoteHeader = ({
+  dailyNoteDate,
   editingYaml,
   hasFrontmatter,
   onRenameTitle,
@@ -453,13 +455,16 @@ const NoteHeader = ({
   titleEditRequest,
   view,
 }: NoteHeaderState & {
+  dailyNoteDate?: Date;
   onRenameTitle?: RenameNoteTitle;
   onTitleEditRequestStarted?: () => void;
   view: EditorView;
 }) =>
   title || showDetails ? (
-    <section className="cm-note-header" aria-label="Note header">
-      {title ? (
+    <section className={`cm-note-header${dailyNoteDate ? " cm-note-header-daily" : ""}`} aria-label="Note header">
+      {dailyNoteDate ? (
+        <DailyNoteHeading date={dailyNoteDate} showLabel={false} />
+      ) : title ? (
         onRenameTitle ? (
           <NoteTitle
             editRequest={titleEditRequest}
@@ -477,7 +482,7 @@ const NoteHeader = ({
       ) : null}
       {showDetails ? (
         <div className="cm-note-header-bar">
-          <NoteTypeSelector properties={properties} view={view} />
+          {dailyNoteDate ? <DailyNoteLabel /> : <NoteTypeSelector properties={properties} view={view} />}
           <div className="cm-note-header-details">
             <NoteDetailsEditor
               editingYaml={editingYaml}
@@ -507,6 +512,7 @@ class NoteHeaderWidget extends WidgetType {
     private readonly headerState: NoteHeaderState,
     private readonly onRenameTitle?: RenameNoteTitle,
     private readonly onTitleEditRequestStarted?: () => void,
+    private readonly dailyNoteDate?: Date,
   ) {
     super();
     this.renderKey = noteHeaderRenderKey(headerState);
@@ -516,6 +522,7 @@ class NoteHeaderWidget extends WidgetType {
     root.render(
       <NoteHeader
         {...this.headerState}
+        dailyNoteDate={this.dailyNoteDate}
         onRenameTitle={this.onRenameTitle}
         onTitleEditRequestStarted={this.onTitleEditRequestStarted}
         view={view}
@@ -543,7 +550,8 @@ class NoteHeaderWidget extends WidgetType {
     return (
       this.renderKey === other.renderKey &&
       this.onRenameTitle === other.onRenameTitle &&
-      this.onTitleEditRequestStarted === other.onTitleEditRequestStarted
+      this.onTitleEditRequestStarted === other.onTitleEditRequestStarted &&
+      this.dailyNoteDate?.getTime() === other.dailyNoteDate?.getTime()
     );
   }
 
@@ -570,12 +578,18 @@ const createNoteHeaderDecorations = (
   title: string,
   onRenameTitle?: RenameNoteTitle,
   onTitleEditRequestStarted?: () => void,
+  dailyNoteDate?: Date,
 ) =>
   Decoration.set([
     Decoration.widget({
       block: true,
       side: -2,
-      widget: new NoteHeaderWidget(getNoteHeaderState(state, title), onRenameTitle, onTitleEditRequestStarted),
+      widget: new NoteHeaderWidget(
+        getNoteHeaderState(state, title),
+        onRenameTitle,
+        onTitleEditRequestStarted,
+        dailyNoteDate,
+      ),
     }).range(0),
   ]);
 
@@ -583,12 +597,20 @@ export const createNoteHeaderExtension = (
   title = "",
   onRenameTitle?: RenameNoteTitle,
   onTitleEditRequestStarted?: () => void,
+  dailyNoteDate?: Date,
 ): Extension => {
   const noteHeaderField = StateField.define<DecorationSet>({
-    create: (state) => createNoteHeaderDecorations(state, title, onRenameTitle, onTitleEditRequestStarted),
+    create: (state) =>
+      createNoteHeaderDecorations(state, title, onRenameTitle, onTitleEditRequestStarted, dailyNoteDate),
     update(decorations, transaction) {
       if (noteHeaderStateChanged(transaction, title)) {
-        return createNoteHeaderDecorations(transaction.state, title, onRenameTitle, onTitleEditRequestStarted);
+        return createNoteHeaderDecorations(
+          transaction.state,
+          title,
+          onRenameTitle,
+          onTitleEditRequestStarted,
+          dailyNoteDate,
+        );
       }
       return decorations;
     },

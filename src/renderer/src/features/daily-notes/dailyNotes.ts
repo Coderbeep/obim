@@ -8,7 +8,11 @@ export const dailyNoteFilename = (date: Date) => `${format(date, "yyyy-MM-dd")}.
 
 export const dailyNoteRelativePath = (date: Date, directory: string) => joinFsPath(directory, dailyNoteFilename(date));
 
-export const dailyNoteInitialContent = (date: Date) => `# ${format(date, "EEEE, MMMM d, yyyy")}\n\n`;
+// Daily-note dates live in the app header; the authored body starts empty.
+export const dailyNoteInitialContent = (date: Date) => {
+  void date;
+  return "";
+};
 
 export const dailyNoteDateFromPath = (relativePath: string, directory: string): Date | null => {
   const normalizedPath = relativePath.replaceAll("\\", "/");

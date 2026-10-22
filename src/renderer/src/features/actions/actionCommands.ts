@@ -43,6 +43,7 @@ type ActionCommandContext = {
   openFileInNewPane: (file: FileItem) => void | Promise<unknown>;
   openSettings: () => void;
   openTaskBoard: () => void;
+  openCalendar: () => void;
   openTodayDailyNote: () => void | Promise<unknown>;
   showKeyboardShortcuts: () => void;
   findFiles: () => void;
@@ -88,6 +89,7 @@ export const createActionCommands = ({
   openFileInNewPane,
   openSettings,
   openTaskBoard,
+  openCalendar,
   showKeyboardShortcuts,
   findFiles,
   exportNotePdf,
@@ -306,6 +308,15 @@ export const createActionCommands = ({
       purpose: "Tasks",
       keywords: ["tasks", "kanban", "todo", "show task board"],
       perform: openTaskBoard,
+    },
+    {
+      id: "open-calendar",
+      label: ACTION_LABELS.openCalendar,
+      description: "Browse your days and write daily notes",
+      icon: IconFileText,
+      purpose: "Notes",
+      keywords: ["daily notes", "journal", "diary", "date", "show calendar"],
+      perform: openCalendar,
     },
     {
       id: "import-article",

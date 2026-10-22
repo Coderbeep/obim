@@ -31,6 +31,7 @@ const codeMirrorState = vi.hoisted(() => {
         title: string,
         onRenameTitle?: (nextTitle: string) => Promise<boolean>,
         onTitleEditRequestStarted?: () => void,
+        dailyNoteDate?: Date,
       ) => never[]
     >(() => []),
     createEditorExtensions: vi.fn<
@@ -178,6 +179,32 @@ afterEach(() => {
 });
 
 describe("ObimEditor lifecycle", () => {
+  it.each([
+    ["/notes/Journal/Daily/2026-10-22.md", new Date(2026, 9, 22)],
+    ["/notes/2026-10-22.md", undefined],
+    ["/notes/Journal/Daily/archive/2026-10-22.md", undefined],
+    ["/notes/Journal/Daily/2026-02-30.md", undefined],
+  ])("recognizes daily-note headings only in the configured directory (%s)", async (path, expectedDate) => {
+    window.config = {
+      ...window.config,
+      getConfigValue: vi.fn(async () => "Journal/Daily") as Window["config"]["getConfigValue"],
+    };
+    const item = file(path);
+    const store = createStore();
+    store.set(fileBuffersByPathAtom, { [path]: { savedText: "body", editorText: "body" } });
+    const views = createWorkspaceItemViews({
+      openWorkspaceItem: vi.fn(),
+      openLinkedFile: vi.fn(),
+      resolveWorkspaceItem: vi.fn(),
+    });
+    render(<Provider store={store}>{views.file.render(createFileWorkspaceItem(item), "pane-1")}</Provider>);
+    await screen.findByTestId("code-mirror");
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(codeMirrorState.createNoteHeaderExtension.mock.lastCall?.[3]).toEqual(expectedDate);
+  });
+
   it("restores a serialized cursor into an externally shortened note", async () => {
     // Exercise a real mount/onCreate callback after the independent lazy-import promise settles.
     await preloadEditor();

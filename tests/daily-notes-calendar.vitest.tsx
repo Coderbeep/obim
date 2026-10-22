@@ -89,13 +89,9 @@ it("marks and opens existing notes, and creates missing dates", async () => {
   });
   fireEvent.click(screen.getByRole("button", { name: /Thursday, September 17/u }));
   await waitFor(() =>
-    expect(fileActions.createMarkdownFile).toHaveBeenCalledWith(
-      "/notes/Journal",
-      "2026-09-17.md",
-      "# Thursday, September 17, 2026\n\n",
-      true,
-      { openInNewTab: true },
-    ),
+    expect(fileActions.createMarkdownFile).toHaveBeenCalledWith("/notes/Journal", "2026-09-17.md", "", true, {
+      openInNewTab: true,
+    }),
   );
   await waitFor(() => expect(store.get(notificationsAtom)).toHaveLength(1));
   const notification = store.get(notificationsAtom)[0];

@@ -18,6 +18,7 @@ export const ACTION_LABELS = {
   openInNewPane: "Open in new pane",
   openSettings: "Open settings",
   openTaskBoard: "Open Task Board",
+  openCalendar: "Open Calendar",
   openTodayNote: "Open today's note",
   openVersionHistory: "Open version history",
   removeBookmark: "Remove bookmark",

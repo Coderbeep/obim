@@ -1,0 +1,186 @@
+import { IconCalendar, IconFolder, IconSearch } from "@pierre/icons";
+import { createStore, Provider } from "jotai";
+import { useState } from "react";
+import { createRoot } from "react-dom/client";
+
+import { CalendarApp } from "@renderer/features/daily-notes/CalendarApp";
+import { activePaneIdAtom, workspacePanesAtom } from "@renderer/store/editorPaneStore";
+import { createEditorTab, workspaceTabsByIdAtom } from "@renderer/store/editorTabStore";
+import { fileTreeAtom } from "@renderer/store/fileExplorerStore";
+import { hydrateFileBufferAtom } from "@renderer/store/fileLifecycleStore";
+import { openWorkspaceItemsByKeyAtom } from "@renderer/store/workspaceResourceStore";
+import { FileGlyphSprite } from "@renderer/shared/icons/FileGlyphs";
+import { IconTaskBoard } from "@renderer/shared/icons/IconTaskBoard";
+import { Button } from "@renderer/shared/ui/button";
+import type { FileItem, WorkspaceFileVersion } from "@shared/file-item";
+import type { IndexedDocument } from "@shared/workspace-index";
+import { createCalendarWorkspaceItem } from "@shared/workspace";
+
+import "../styles/index.css";
+import "./daily-calendar.css";
+
+// Every read and write in this specimen is scoped to an in-memory workspace.
+const workspacePath = "/calendar-concept";
+const initialDate = new Date(2026, 9, 22);
+const store = createStore();
+const sources = new Map<string, string>();
+const versions = new Map<string, WorkspaceFileVersion>();
+let files: FileItem[] = [];
+let revision = 1;
+
+const fileFor = (relativePath: string): Extract<FileItem, { isDirectory: false }> => ({
+  id: `${workspacePath}/${relativePath}`,
+  filename: relativePath.split("/").pop()!.replace(/\.md$/u, ""),
+  path: `${workspacePath}/${relativePath}`,
+  relativePath,
+  isDirectory: false,
+  mimeType: "text/markdown",
+});
+const seed = (relativePath: string, source: string) => {
+  const file = fileFor(relativePath);
+  const version = { mtimeMs: revision++, sizeBytes: source.length };
+  sources.set(file.path, source);
+  versions.set(file.path, version);
+  files = [...files, file];
+  store.set(hydrateFileBufferAtom, file.path, source, version);
+  return file;
+};
+seed(
+  "Journal/2026-10-22.md",
+  "## A little space to think\n\nToday is for finding the thread between the things I’m working on.\n\n- Finish the calendar concept\n- Read a paper and capture one useful idea\n- Leave room for a walk\n\n## Notes & observations\n\nA daily note can be a quiet home for unfinished thoughts, small discoveries, and whatever the day brings.\n",
+);
+seed("Journal/2026-10-21.md", "## Looking back\n\nA productive afternoon of reading and sketching.\n");
+seed("Journal/2026-10-19.md", "The beginning of a new week.\n");
+seed("Journal/2026-10-15.md", "A promising conversation about the next experiment.\n");
+seed(
+  "Tasks/Review calendar concept.md",
+  "---\ntype: task\ntask-status: open\ntask-due: 2026-10-22\ntask-project: Obim\n---\n\nReview the daily notes concept and its navigation.\n",
+);
+seed(
+  "Tasks/Read the new paper.md",
+  "---\ntype: task\ntask-status: open\ntask-due: 2026-10-22\ntask-project: Research\n---\n\nCapture the main idea and one open question.\n",
+);
+store.set(fileTreeAtom, files);
+const calendar = createCalendarWorkspaceItem();
+store.set(openWorkspaceItemsByKeyAtom, { [calendar.key]: calendar });
+store.set(workspaceTabsByIdAtom, { "calendar-preview-tab": createEditorTab("calendar-preview-tab", calendar.key) });
+store.set(workspacePanesAtom, [
+  { id: "calendar-preview", tabs: ["calendar-preview-tab"], activeTabId: "calendar-preview-tab", size: 1 },
+]);
+store.set(activePaneIdAtom, "calendar-preview");
+
+const normalizePath = (path: string) => (path.startsWith("/") ? path : `${workspacePath}/${path}`);
+const documents = (): IndexedDocument[] =>
+  files.flatMap((file) => (file.isDirectory ? [] : [{ file, source: sources.get(file.path) ?? "" }]));
+window.config = {
+  isMacOS: false,
+  getMainDirectoryPathSync: () => workspacePath,
+  getConfigValue: async (key: string) =>
+    key === "dailyNoteCreationDirectory" ? "Journal" : key === "taskCreationDirectory" ? "Tasks" : undefined,
+  getKeyboardShortcutsSync: () => ({}),
+  getThemeSync: () => "dark",
+} as unknown as Window["config"];
+window.api = {
+  focusAppWindow: () => undefined,
+  openFile: async (path: string) => sources.get(normalizePath(path)) ?? "",
+  openTextFile: async (path: string) => {
+    const normalized = normalizePath(path);
+    if (!sources.has(normalized)) throw new Error("This sample note does not exist.");
+    return { content: sources.get(normalized)!, version: versions.get(normalized)! };
+  },
+  doesFileExist: async (path: string) => sources.has(normalizePath(path)),
+  queryWorkspaceProperty: async () =>
+    files
+      .filter((file) => file.relativePath.startsWith("Tasks/"))
+      .map((file) => ({ file, values: [{ type: "string", value: "task" }] })),
+  listWorkspaceFrontmatterFields: async () => [],
+  readIndexedDocuments: async (paths: string[]) => documents().filter(({ file }) => paths.includes(file.path)),
+  createFile: async (path: string, content: string) => {
+    if (sources.has(path)) return { success: false, error: "Destination file already exists" };
+    const created = seed(path.slice(workspacePath.length + 1), content);
+    store.set(fileTreeAtom, files);
+    return { success: true, file: created };
+  },
+  saveFile: async (path: string, content: string) => {
+    sources.set(path, content);
+    const version = { mtimeMs: revision++, sizeBytes: content.length };
+    versions.set(path, version);
+    return { success: true, version };
+  },
+  openExternalLink: async () => ({ success: true }),
+} as unknown as Window["api"];
+
+function Preview() {
+  const [dark, setDark] = useState(true);
+  const [linkedFile, setLinkedFile] = useState("");
+  return (
+    <div className="calendar-concept-preview app-shell">
+      <aside className="calendar-concept-navigation">
+        <div className="calendar-concept-brand">
+          <span>o</span> obim
+        </div>
+        <div className="calendar-concept-workspace">
+          <IconFolder size={15} /> My workspace
+        </div>
+        <div className="calendar-concept-nav-search">
+          <IconSearch size={15} /> Search anything <kbd>⌘ K</kbd>
+        </div>
+        <div className="calendar-concept-nav-label">APPS</div>
+        <div className="calendar-concept-nav-item">
+          <IconTaskBoard size={16} /> Task Board
+        </div>
+        <div className="calendar-concept-nav-item is-active">
+          <IconCalendar size={16} /> Calendar <span>22</span>
+        </div>
+        <div className="calendar-concept-nav-label">NOTES</div>
+        <div className="calendar-concept-nav-item">
+          <IconFolder size={16} /> Journal <span>4</span>
+        </div>
+        <div className="calendar-concept-nav-item">
+          <IconFolder size={16} /> Research
+        </div>
+        <div className="calendar-concept-preview-caption">
+          Daily notes concept
+          <br />
+          Changes stay in this preview.
+        </div>
+        <Button
+          variant="outline"
+          size="xs"
+          onClick={() => {
+            const next = !dark;
+            document.documentElement.classList.toggle("dark", next);
+            setDark(next);
+          }}
+        >
+          {dark ? "Light appearance" : "Dark appearance"}
+        </Button>
+      </aside>
+      <main className="calendar-concept-workspace-main">
+        <div className="calendar-concept-tabs">
+          <div className="calendar-concept-tab">
+            <IconCalendar size={15} /> Calendar
+          </div>
+        </div>
+        {linkedFile && (
+          <div className="calendar-concept-link-status" role="status">
+            Selected note: {linkedFile.split("/").pop()} <button onClick={() => setLinkedFile("")}>Dismiss</button>
+          </div>
+        )}
+        <CalendarApp
+          paneId="calendar-preview"
+          tabId="calendar-preview-tab"
+          initialDate={initialDate}
+          openLinkedFile={(path) => setLinkedFile(path)}
+        />
+      </main>
+    </div>
+  );
+}
+
+createRoot(document.getElementById("root")!).render(
+  <Provider store={store}>
+    <FileGlyphSprite />
+    <Preview />
+  </Provider>,
+);

@@ -3,7 +3,11 @@ import { describe, test } from "vitest";
 
 import { loadRestoredTextFileBuffers, restoreWorkspaceSession } from "../src/renderer/src/app/useWorkspaceSession";
 import type { FileItem } from "../src/shared/file-item";
-import { createFileWorkspaceItemKey, createTaskBoardWorkspaceItem } from "../src/shared/workspace";
+import {
+  createCalendarWorkspaceItem,
+  createFileWorkspaceItemKey,
+  createTaskBoardWorkspaceItem,
+} from "../src/shared/workspace";
 import {
   MAX_WORKSPACE_SESSION_RECENT_FILES,
   MAX_WORKSPACE_SESSION_VIEW_POSITIONS,
@@ -310,6 +314,25 @@ describe("workspace session", () => {
     assert.deepEqual(restored.explorerSectionSizes, { bookmarks: 1.25, files: 2.5, recent: 0.75 });
     assert.deepEqual(restored.fileAccesses, { [note.path]: 1_787_933_300_000 });
     assert.equal(restored.taskBoard.lifecycleView, "closed");
+  });
+
+  test("restores the Calendar app as a tab without requiring a backing file", () => {
+    const saved = session();
+    const calendar = createCalendarWorkspaceItem();
+    saved.tabs.push({
+      id: "tab-calendar",
+      currentResourceKey: calendar.key,
+      backStack: [calendar.key],
+      forwardStack: [],
+    });
+    saved.panes[1].tabs.push("tab-calendar");
+    saved.panes[1].activeTabId = "tab-calendar";
+    const parsed = parseWorkspaceSession(JSON.parse(JSON.stringify(saved)));
+    assert.ok(parsed);
+    const restored = restoreWorkspaceSession(parsed, tree);
+    assert.equal(restored.tabsById["tab-calendar"].currentResourceKey, calendar.key);
+    assert.equal(restored.panes[1].activeTabId, "tab-calendar");
+    assert.deepEqual(restored.itemsByKey[calendar.key], calendar);
   });
 
   test("repairs a persisted single pane that retained a fractional split size", () => {

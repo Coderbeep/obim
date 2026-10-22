@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 
 import { EditorState, type Extension } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, test, vi } from "vitest";
 
@@ -17,7 +17,8 @@ beforeEach(() => vi.stubGlobal("api", createNoteDetailsApi()));
 
 const views: EditorView[] = [];
 
-const settle = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+// React roots in editor widgets commit asynchronously, especially while the suite is busy.
+const settle = (view: EditorView) => waitFor(() => assert.ok(view.dom.querySelector(".cm-note-header-type")));
 
 const createView = (doc: string, extra: Extension = []) => {
   const parent = document.body.appendChild(document.createElement("div"));
@@ -57,7 +58,7 @@ afterEach(async () => {
 test("treats legacy clipped notes as ordinary Markdown without rewriting their type", async () => {
   const user = userEvent.setup();
   const view = createView("---\ntype: clipped-note\npdf: Papers/report.pdf\n---\nBody");
-  await settle();
+  await settle(view);
 
   await user.click(typeButton(view, "Note"));
   assert.equal(screen.queryByRole("menuitemradio", { name: "Clipped note" }), null);
@@ -80,7 +81,7 @@ test("shows Task only for the exact value and otherwise falls back to Note", asy
 
   for (const [doc, label] of cases) {
     const view = createView(doc);
-    await settle();
+    await settle(view);
     assert.ok(typeButton(view, label));
     destroyView(view);
     await Promise.resolve();
@@ -90,7 +91,7 @@ test("shows Task only for the exact value and otherwise falls back to Note", asy
 test("uses keyboard radio-menu behavior for Note and Task", async () => {
   const user = userEvent.setup();
   const view = createView("Body");
-  await settle();
+  await settle(view);
 
   const trigger = typeButton(view, "Note");
   trigger.focus();
@@ -114,7 +115,7 @@ test("uses keyboard radio-menu behavior for Note and Task", async () => {
 test("replaces a fallback value through the ordinary Note to Task transition", async () => {
   const user = userEvent.setup();
   const view = createView("---\ntype: journal # keep\n---\nBody");
-  await settle();
+  await settle(view);
 
   await user.click(typeButton(view, "Note"));
   assert.equal(screen.getByRole("menuitemradio", { name: "Note" }).getAttribute("aria-checked"), "true");
@@ -127,7 +128,7 @@ test("replaces a fallback value through the ordinary Note to Task transition", a
 test("leaves an authored fallback value untouched while Note remains selected", async () => {
   const user = userEvent.setup();
   const view = createView("---\ntype: note\n---\nBody");
-  await settle();
+  await settle(view);
 
   await user.click(typeButton(view, "Note"));
   assert.equal(screen.getByRole("menuitemradio", { name: "Note" }).getAttribute("aria-checked"), "true");
@@ -137,7 +138,7 @@ test("leaves an authored fallback value untouched while Note remains selected", 
 test("edits note type and fields in flow-style frontmatter", async () => {
   const user = userEvent.setup();
   const view = createView("---\n{ type: task, author: Ada }\n---\nBody");
-  await settle();
+  await settle(view);
 
   assert.ok(typeButton(view, "Task"));
   assert.ok(within(view.dom).getByRole("group", { name: "Note details" }));
@@ -166,7 +167,7 @@ test("converts to a task in one body-preserving editor transaction and keeps tas
       if (update.docChanged) updates.push(update.transactions.length);
     }),
   );
-  await settle();
+  await settle(view);
 
   await user.click(typeButton(view, "Note"));
   await user.click(screen.getByRole("menuitemradio", { name: "Task" }));
@@ -194,7 +195,7 @@ test.each([undefined, "Research", "iNbOx"])(
     const user = userEvent.setup();
     const source = project === undefined ? "Body" : `---\ntask-project: ${project}\n---\nBody`;
     const view = createView(source);
-    await settle();
+    await settle(view);
     await user.click(typeButton(view, "Note"));
     await user.click(screen.getByRole("menuitemradio", { name: "Task" }));
     assert.match(view.state.doc.toString(), new RegExp(`^task-project: ${project ?? "Inbox"}$`, "m"));
