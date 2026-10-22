@@ -1,5 +1,5 @@
-import { IconCalendar, IconChevronSm, IconPlus } from "@pierre/icons";
-import { addDays, format, isSameDay } from "date-fns";
+import { IconCalendar, IconPlus } from "@pierre/icons";
+import { format, isSameDay } from "date-fns";
 import { useAtom, useAtomValue, useStore } from "jotai";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 
@@ -34,6 +34,7 @@ import {
 } from "@renderer/store/calendarStore";
 import { DailyNoteHeading } from "./DailyNoteHeading";
 import { DailyNotesCalendar } from "./DailyNotesCalendar";
+import { DailyNoteNavigation } from "./DailyNoteNavigation";
 import { dailyNoteDateFromPath, dailyNoteFilename, dailyNoteInitialContent, dailyNoteRelativePath } from "./dailyNotes";
 import { useDailyNoteDirectory } from "./useDailyNoteDirectory";
 import "./CalendarApp.css";
@@ -96,6 +97,7 @@ function CalendarNoteEditor({
           paneId={paneId}
           tabId={tabId}
           isMarkdown
+          dailyNoteNavigation={false}
           openResource={(path) => openLinkedFile(path, file.path)}
         />
       </Suspense>
@@ -238,28 +240,12 @@ export function CalendarApp({
       )}
       <div className="calendar-app-layout">
         <div className="calendar-app-day" aria-label={format(date, "EEEE, MMMM d, yyyy")}>
-          <nav className="calendar-app-navigation" aria-label="Day navigation">
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Previous day"
-              disabled={busy}
-              onClick={() => void selectDate(addDays(date, -1))}
-            >
-              <IconChevronSm className="rotate-90" />
-            </Button>
-            <Button variant="ghost" disabled={busy} onClick={() => void selectDate(new Date())}>
-              Today
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label="Next day"
-              disabled={busy}
-              onClick={() => void selectDate(addDays(date, 1))}
-            >
-              <IconChevronSm className="-rotate-90" />
-            </Button>
+          <DailyNoteNavigation
+            className="calendar-app-navigation"
+            date={date}
+            disabled={busy}
+            onNavigate={(next) => void selectDate(next)}
+          >
             <span className="calendar-app-navigation-divider" />
             <Button
               variant="ghost"
@@ -270,7 +256,7 @@ export function CalendarApp({
             >
               <IconCalendar />
             </Button>
-          </nav>
+          </DailyNoteNavigation>
           {directory === null ? (
             <p className="calendar-app-status" role="status">
               Opening calendar…

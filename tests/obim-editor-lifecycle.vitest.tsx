@@ -203,6 +203,13 @@ describe("ObimEditor lifecycle", () => {
       await Promise.resolve();
     });
     expect(codeMirrorState.createNoteHeaderExtension.mock.lastCall?.[3]).toEqual(expectedDate);
+    if (expectedDate) {
+      expect(screen.getByRole("navigation", { name: "Day navigation" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Previous day" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Next day" })).toBeTruthy();
+    } else {
+      expect(screen.queryByRole("navigation", { name: "Day navigation" })).toBeNull();
+    }
   });
 
   it("restores a serialized cursor into an externally shortened note", async () => {

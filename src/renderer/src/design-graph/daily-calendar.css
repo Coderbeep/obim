@@ -107,6 +107,8 @@
   display: flex;
   flex: 0 0 44px;
   align-items: end;
+  overflow-x: auto;
+  min-width: 0;
   padding: 0 12px;
   border-bottom: 1px solid var(--border);
   background: var(--surface-2);
@@ -115,24 +117,39 @@
 .calendar-concept-tab {
   display: flex;
   min-width: 145px;
+  flex: 0 0 auto;
+  white-space: nowrap;
   align-items: center;
   gap: 8px;
   padding: 11px 14px;
-  border-bottom: 2px solid var(--primary);
+  border-bottom: 2px solid transparent;
   font-size: 12px;
 }
 
-.calendar-concept-link-status {
-  display: flex;
-  justify-content: space-between;
-  padding: 8px 20px;
-  background: var(--surface-2);
-  color: var(--muted-foreground);
-  font-size: 11px;
+.calendar-concept-tab[aria-selected="true"] {
+  border-bottom-color: var(--primary);
 }
-
-.calendar-concept-link-status button {
-  color: var(--primary);
+.calendar-concept-active-view {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.calendar-concept-nav-item:is(button) {
+  width: 100%;
+  text-align: left;
+}
+.calendar-concept-nav-item:is(button):hover {
+  background: var(--surface-hover);
+}
+.calendar-concept-nav-item:is(button):focus-visible,
+.calendar-concept-tab:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+.calendar-concept-nav-note {
+  padding-left: 26px;
+  font-size: 11px;
 }
 
 @media (max-width: 850px) {

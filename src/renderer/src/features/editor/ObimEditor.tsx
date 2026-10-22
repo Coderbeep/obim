@@ -1,6 +1,7 @@
 import { getWorkspacePath } from "@renderer/config";
 import { dailyNoteDateFromPath } from "@renderer/features/daily-notes/dailyNotes";
 import { useDailyNoteDirectory } from "@renderer/features/daily-notes/useDailyNoteDirectory";
+import { DailyNoteFileNavigation } from "@renderer/features/daily-notes/DailyNoteFileNavigation";
 import { pdfLinkEditGateAtom } from "@renderer/store/workspaceTransitionStore";
 import { history } from "@codemirror/commands";
 import { toggleEditorFindPanel } from "./editorFindPanel";
@@ -69,10 +70,12 @@ export interface ObimEditorProps {
   filePath: string;
   paneId: string;
   isMarkdown: boolean;
+  dailyNoteNavigation?: boolean;
   openResource(path: string): void | Promise<void>;
 }
 
-const ObimEditor = memo(({ fileId, filePath, paneId, tabId, isMarkdown, openResource }: ObimEditorProps) => {
+const ObimEditor = memo((props: ObimEditorProps) => {
+  const { fileId, filePath, paneId, tabId, isMarkdown, dailyNoteNavigation = true, openResource } = props;
   const { imageActions, imageViewer } = useEditorImages(filePath);
   const store = useStore();
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -470,10 +473,13 @@ const ObimEditor = memo(({ fileId, filePath, paneId, tabId, isMarkdown, openReso
   return (
     <div
       ref={containerRef}
-      className="flex h-full"
+      className={`flex h-full${dailyNoteDate && dailyNoteNavigation ? " daily-note-editor" : ""}`}
       onMouseDownCapture={activatePane}
       onScrollCapture={schedulePositionCapture}
     >
+      {dailyNoteDate && dailyNoteDirectory !== null && dailyNoteNavigation && (
+        <DailyNoteFileNavigation date={dailyNoteDate} directory={dailyNoteDirectory} paneId={paneId} tabId={tabId} />
+      )}
       {imageViewer}
       <div className="cm-window" style={{ width: "100%", height: "100%" }}>
         <CodeMirror

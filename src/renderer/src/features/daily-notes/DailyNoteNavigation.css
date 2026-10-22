@@ -1,0 +1,24 @@
+.daily-note-navigation {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font-sans);
+}
+
+.daily-note-editor {
+  position: relative;
+  min-width: 0;
+}
+
+.daily-note-editor > .daily-note-navigation {
+  position: absolute;
+  z-index: 2;
+  top: 16px;
+  right: 24px;
+}
+
+@media (max-width: 600px) {
+  .daily-note-editor > .daily-note-navigation {
+    right: 16px;
+  }
+}

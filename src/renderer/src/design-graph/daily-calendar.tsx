@@ -1,9 +1,12 @@
-import { IconCalendar, IconFolder, IconSearch } from "@pierre/icons";
-import { createStore, Provider } from "jotai";
-import { useState } from "react";
+import { IconCalendar, IconFileText, IconFolder, IconSearch } from "@pierre/icons";
+import { createStore, Provider, useAtomValue } from "jotai";
+import { Suspense, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 
-import { CalendarApp } from "@renderer/features/daily-notes/CalendarApp";
+import { createWorkspaceItemViews } from "@renderer/app/workspaceItemViews";
+import { useFileOpen } from "@renderer/features/files/fileActions";
+import { calendarSelectedDateAtom } from "@renderer/store/calendarStore";
+import { activateWorkspaceResourceAtom, activateWorkspaceTabAtom } from "@renderer/store/workspaceActionStore";
 import { activePaneIdAtom, workspacePanesAtom } from "@renderer/store/editorPaneStore";
 import { createEditorTab, workspaceTabsByIdAtom } from "@renderer/store/editorTabStore";
 import { fileTreeAtom } from "@renderer/store/fileExplorerStore";
@@ -14,7 +17,7 @@ import { IconTaskBoard } from "@renderer/shared/icons/IconTaskBoard";
 import { Button } from "@renderer/shared/ui/button";
 import type { FileItem, WorkspaceFileVersion } from "@shared/file-item";
 import type { IndexedDocument } from "@shared/workspace-index";
-import { createCalendarWorkspaceItem } from "@shared/workspace";
+import { createCalendarWorkspaceItem, isCalendarWorkspaceItem, resolveStoredWorkspaceItem } from "@shared/workspace";
 
 import "../styles/index.css";
 import "./daily-calendar.css";
@@ -45,7 +48,7 @@ const seed = (relativePath: string, source: string) => {
   store.set(hydrateFileBufferAtom, file.path, source, version);
   return file;
 };
-seed(
+const todaysNote = seed(
   "Journal/2026-10-22.md",
   "## A little space to think\n\nToday is for finding the thread between the things I’m working on.\n\n- Finish the calendar concept\n- Read a paper and capture one useful idea\n- Leave room for a walk\n\n## Notes & observations\n\nA daily note can be a quiet home for unfinished thoughts, small discoveries, and whatever the day brings.\n",
 );
@@ -60,7 +63,12 @@ seed(
   "Tasks/Read the new paper.md",
   "---\ntype: task\ntask-status: open\ntask-due: 2026-10-22\ntask-project: Research\n---\n\nCapture the main idea and one open question.\n",
 );
+const researchNote = seed(
+  "Research/Ideas.md",
+  "## Ideas worth keeping\n\nThis is an ordinary note, opened through the same file and editor flow as the daily notes.\n",
+);
 store.set(fileTreeAtom, files);
+store.set(calendarSelectedDateAtom, initialDate);
 const calendar = createCalendarWorkspaceItem();
 store.set(openWorkspaceItemsByKeyAtom, { [calendar.key]: calendar });
 store.set(workspaceTabsByIdAtom, { "calendar-preview-tab": createEditorTab("calendar-preview-tab", calendar.key) });
@@ -112,7 +120,25 @@ window.api = {
 
 function Preview() {
   const [dark, setDark] = useState(true);
-  const [linkedFile, setLinkedFile] = useState("");
+  const panes = useAtomValue(workspacePanesAtom);
+  const tabs = useAtomValue(workspaceTabsByIdAtom);
+  const items = useAtomValue(openWorkspaceItemsByKeyAtom);
+  const pane = panes[0];
+  const activeTab = pane.activeTabId ? tabs[pane.activeTabId] : null;
+  const activeItem = activeTab ? resolveStoredWorkspaceItem(activeTab.currentResourceKey, items) : null;
+  const { open, openWorkspaceItem, openLinkedFile } = useFileOpen();
+  const views = useMemo(
+    () =>
+      createWorkspaceItemViews({
+        openWorkspaceItem,
+        openLinkedFile: async (path, sourcePath) => {
+          await openLinkedFile(path, sourcePath);
+        },
+        resolveWorkspaceItem: resolveStoredWorkspaceItem,
+      }),
+    [openWorkspaceItem, openLinkedFile],
+  );
+  const calendarActive = isCalendarWorkspaceItem(activeItem);
   return (
     <div className="calendar-concept-preview app-shell">
       <aside className="calendar-concept-navigation">
@@ -129,16 +155,38 @@ function Preview() {
         <div className="calendar-concept-nav-item">
           <IconTaskBoard size={16} /> Task Board
         </div>
-        <div className="calendar-concept-nav-item is-active">
+        <button
+          type="button"
+          className={`calendar-concept-nav-item${calendarActive ? " is-active" : ""}`}
+          onClick={() =>
+            store.set(activateWorkspaceResourceAtom, {
+              resourceKey: calendar.key,
+              item: store.get(openWorkspaceItemsByKeyAtom)[calendar.key] ?? calendar,
+            })
+          }
+        >
           <IconCalendar size={16} /> Calendar <span>22</span>
-        </div>
+        </button>
         <div className="calendar-concept-nav-label">NOTES</div>
         <div className="calendar-concept-nav-item">
           <IconFolder size={16} /> Journal <span>4</span>
         </div>
-        <div className="calendar-concept-nav-item">
+        <button
+          type="button"
+          className="calendar-concept-nav-item calendar-concept-nav-note"
+          title="Open today's daily note"
+          onClick={() => void open(todaysNote, { openInNewTab: true, focusEditor: true })}
+        >
+          <IconFileText size={16} /> October 22, 2026
+        </button>
+        <button
+          type="button"
+          className="calendar-concept-nav-item"
+          title="Open ordinary research note"
+          onClick={() => void open(researchNote, { openInNewTab: true, focusEditor: true })}
+        >
           <IconFolder size={16} /> Research
-        </div>
+        </button>
         <div className="calendar-concept-preview-caption">
           Daily notes concept
           <br />
@@ -156,23 +204,35 @@ function Preview() {
           {dark ? "Light appearance" : "Dark appearance"}
         </Button>
       </aside>
-      <main className="calendar-concept-workspace-main">
-        <div className="calendar-concept-tabs">
-          <div className="calendar-concept-tab">
-            <IconCalendar size={15} /> Calendar
-          </div>
+      <main className="calendar-concept-workspace-main pane-column" data-workspace-pane-id={pane.id}>
+        <div className="calendar-concept-tabs" role="tablist" aria-label="Workspace tabs">
+          {pane.tabs.map((id) => {
+            const tab = tabs[id];
+            const item = tab && resolveStoredWorkspaceItem(tab.currentResourceKey, items);
+            const view = item ? views[item.kind] : null;
+            if (!item || !view) return null;
+            const TabIcon = view.getTabIcon?.(item) ?? IconFileText;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={id === pane.activeTabId}
+                className="calendar-concept-tab"
+                data-tab-id={id}
+                data-resource-key={tab.currentResourceKey}
+                onClick={() => store.set(activateWorkspaceTabAtom, { paneId: pane.id, tabId: id })}
+              >
+                <TabIcon size={15} /> {view.getTitle(item)}
+              </button>
+            );
+          })}
         </div>
-        {linkedFile && (
-          <div className="calendar-concept-link-status" role="status">
-            Selected note: {linkedFile.split("/").pop()} <button onClick={() => setLinkedFile("")}>Dismiss</button>
-          </div>
-        )}
-        <CalendarApp
-          paneId="calendar-preview"
-          tabId="calendar-preview-tab"
-          initialDate={initialDate}
-          openLinkedFile={(path) => setLinkedFile(path)}
-        />
+        <div className="calendar-concept-active-view">
+          <Suspense fallback={<p role="status">Opening note…</p>}>
+            {activeItem && views[activeItem.kind]?.render(activeItem, pane.id, activeTab?.id)}
+          </Suspense>
+        </div>
       </main>
     </div>
   );
