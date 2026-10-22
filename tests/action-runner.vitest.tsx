@@ -1,3 +1,10 @@
+import { pdfLinkEditGateAtom } from "../src/renderer/src/store/workspaceTransitionStore";
+import { installCodeMirrorDomPolyfills } from "./cm-extension-test-utils";
+import { EditorState, EditorSelection } from "@codemirror/state";
+import { EditorView } from "@codemirror/view";
+import { history, undo, redo } from "@codemirror/commands";
+import { useMarkdownInsertRequest } from "../src/renderer/src/features/editor/useMarkdownInsertRequest";
+import { markdownInsertRequestAtom } from "../src/renderer/src/store/markdownInsertStore";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createStore, Provider } from "jotai";
@@ -654,4 +661,107 @@ describe("move destination filtering", () => {
 
     expect(destinations.map((item) => item.path)).toEqual(["/notes/Archive"]);
   });
+});
+
+describe("Markdown insert actions", () => {
+  installCodeMirrorDomPolyfills();
+  it("lists the insert group and disables it outside Markdown notes", () => {
+    const store = createStore();
+    store.set(actionRunnerRequestAtom, { view: "commands" });
+    renderRunner(store);
+    const options = within(screen.getByRole("group", { name: "Insert" })).getAllByRole("option");
+    expect(options).toHaveLength(15);
+    expect(options.every((option) => option.getAttribute("aria-disabled") === "true")).toBe(true);
+    act(() => selectCurrentFile(store, pdf("/notes/Paper.pdf")));
+    fireEvent.click(screen.getByRole("option", { name: /Insert Table/ }));
+    expect(store.get(markdownInsertRequestAtom)).toBeNull();
+    expect(store.get(actionRunnerRequestAtom)).toEqual({ view: "commands" });
+    act(() => selectCurrentFile(store, note("/notes/Note.md")));
+    expect(screen.getByRole("option", { name: /Insert Table/ }).getAttribute("aria-disabled")).toBeNull();
+    act(() => store.set(pdfLinkEditGateAtom, true));
+    expect(screen.getByRole("option", { name: /Insert Table/ }).getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("consumes a pending request without editing when workspace changes are gated", () => {
+    const store = createStore();
+    const view = new EditorView({ state: EditorState.create({ doc: "Protected" }) });
+    const viewRef = { current: view };
+    function EditorRequests() {
+      useMarkdownInsertRequest("/notes/Note.md", "pane-1", true, viewRef);
+      return null;
+    }
+    store.set(pdfLinkEditGateAtom, true);
+    store.set(markdownInsertRequestAtom, { filePath: "/notes/Note.md", paneId: "pane-1", id: "heading-1" });
+    try {
+      render(
+        <Provider store={store}>
+          <EditorRequests />
+        </Provider>,
+      );
+      expect(store.get(markdownInsertRequestAtom)).toBeNull();
+      expect(view.state.doc.toString()).toBe("Protected");
+      act(() => store.set(pdfLinkEditGateAtom, false));
+      expect(view.state.doc.toString()).toBe("Protected");
+    } finally {
+      view.destroy();
+    }
+  });
+
+  it.each(["keyboard", "mouse"])(
+    "inserts into the original selection and restores editor focus using %s",
+    async (method) => {
+      const store = createStore();
+      selectCurrentFile(store, note("/notes/Note.md"));
+      const parent = document.createElement("div");
+      document.body.append(parent);
+      const view = new EditorView({
+        parent,
+        state: EditorState.create({
+          doc: "Keep this text",
+          selection: EditorSelection.single(5, 9),
+          extensions: [history()],
+        }),
+      });
+      const otherView = new EditorView({ state: EditorState.create({ doc: "Other pane" }) });
+      const viewRef = { current: view };
+      const otherRef = { current: otherView };
+      function EditorRequests() {
+        useMarkdownInsertRequest("/notes/Note.md", "pane-1", true, viewRef);
+        useMarkdownInsertRequest("/notes/Note.md", "pane-2", true, otherRef);
+        return null;
+      }
+      try {
+        view.focus();
+        store.set(actionRunnerRequestAtom, { view: "commands" });
+        render(
+          <Provider store={store}>
+            <ActionRunner />
+            <EditorRequests />
+          </Provider>,
+        );
+        const input = screen.getByRole("combobox", { name: "Search actions" });
+        fireEvent.change(input, { target: { value: "insert image" } });
+        expect(screen.getAllByRole("option")[0].textContent).toContain("Insert Image");
+        if (method === "keyboard") fireEvent.keyDown(input, { key: "Enter" });
+        else fireEvent.click(screen.getByRole("option", { name: /Insert Image/ }));
+        await waitFor(() => expect(store.get(actionRunnerRequestAtom)).toBeNull());
+        expect(store.get(markdownInsertRequestAtom)).toBeNull();
+        expect(view.state.doc.toString()).toBe("Keep ![this](image-url) text");
+        expect(otherView.state.doc.toString()).toBe("Other pane");
+        expect(view.state.sliceDoc(view.state.selection.main.from, view.state.selection.main.to)).toBe("image-url");
+        await waitFor(() => expect(document.activeElement).toBe(view.contentDOM));
+        // Dialog cleanup must not steal focus on its delayed close-autofocus callback.
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(document.activeElement).toBe(view.contentDOM);
+        expect(undo(view)).toBe(true);
+        expect(view.state.doc.toString()).toBe("Keep this text");
+        expect(redo(view)).toBe(true);
+        expect(view.state.doc.toString()).toBe("Keep ![this](image-url) text");
+      } finally {
+        view.destroy();
+        otherView.destroy();
+        parent.remove();
+      }
+    },
+  );
 });

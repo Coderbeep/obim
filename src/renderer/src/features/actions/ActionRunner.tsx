@@ -40,6 +40,10 @@ import { canEnterFocusModeAtom, focusModePaneIdAtom, toggleFocusModeAtom } from 
 import { addNotificationAtom, NotificationLevel } from "@renderer/store/NotificationsStore";
 import { isVisibleAtom } from "@renderer/store/SearchWindowStore";
 import { activateWorkspaceResourceAtom } from "@renderer/store/workspaceActionStore";
+import { activePaneIdAtom } from "@renderer/store/editorPaneStore";
+import { markdownInsertRequestAtom } from "@renderer/store/markdownInsertStore";
+import { pdfLinkEditGateAtom } from "@renderer/store/workspaceTransitionStore";
+import { isMarkdownFile } from "@shared/mime-types";
 import { currentFileAtom } from "@renderer/store/workspaceResourceStore";
 import type { FileItem } from "@shared/file-item";
 import type { GitFileStatusSnapshot, GitRemoteSyncOperationResult } from "@shared/git";
@@ -73,6 +77,12 @@ const ActionRunner = () => {
   const store = useStore();
   const request = useAtomValue(actionRunnerRequestAtom);
   const activeFile = useAtomValue(currentFileAtom);
+  const activePaneId = useAtomValue(activePaneIdAtom);
+  const editBlocked = useAtomValue(pdfLinkEditGateAtom);
+  const insertingRef = useRef(false);
+  const canInsertMarkdown = Boolean(
+    activeFile && !activeFile.isDirectory && isMarkdownFile(activeFile.mimeType, activeFile.path) && !editBlocked,
+  );
   const focusModeActive = Boolean(useAtomValue(focusModePaneIdAtom));
   const canEnterFocusMode = useAtomValue(canEnterFocusModeAtom);
   const fileTree = useAtomValue(fileTreeAtom);
@@ -435,6 +445,13 @@ const ActionRunner = () => {
     () =>
       createActionCommands({
         activeFile,
+        canInsertMarkdown,
+        insertMarkdown: (id) => {
+          if (!activeFile) return;
+          insertingRef.current = true;
+          store.set(markdownInsertRequestAtom, { filePath: activeFile.path, paneId: activePaneId, id });
+          close();
+        },
         isActiveFileBookmarked: Boolean(activeFile && bookmarks.some((bookmark) => bookmark.path === activeFile.path)),
         primaryKey,
         shortcutLabels: {
@@ -530,6 +547,8 @@ const ActionRunner = () => {
       }),
     [
       activeFile,
+      activePaneId,
+      canInsertMarkdown,
       addBookmark,
       bookmarks,
       canEnterFocusMode,
@@ -687,6 +706,7 @@ const ActionRunner = () => {
 
   useEffect(() => {
     if (!request) return;
+    insertingRef.current = false;
     setQuery("");
     setIsRunning(false);
     setCurrentlySelected(0);
@@ -740,7 +760,13 @@ const ActionRunner = () => {
 
   return (
     <Dialog open onOpenChange={(open) => !open && close()}>
-      <DialogContent className="search-panel action-runner translate-y-0" aria-describedby={undefined}>
+      <DialogContent
+        className="search-panel action-runner translate-y-0"
+        aria-describedby={undefined}
+        onCloseAutoFocus={(event) => {
+          if (insertingRef.current) event.preventDefault();
+        }}
+      >
         <DialogHeader className="sr-only">
           <DialogTitle>{isMoveView ? "Move to folder" : "Action menu"}</DialogTitle>
         </DialogHeader>

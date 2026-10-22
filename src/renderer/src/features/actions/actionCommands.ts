@@ -2,12 +2,14 @@ import { IconFileText, IconFolder, IconFolders } from "@pierre/icons";
 import { IconGitBranch } from "@renderer/shared/icons/IconGitBranch";
 import { IconTask } from "@renderer/shared/icons/IconTask";
 
+import { MARKDOWN_INSERT_OPTIONS, type MarkdownInsertId } from "@renderer/shared/markdownInsertOptions";
+
 import { ACTION_LABELS } from "@renderer/shared/actionLabels";
 import type { IconComponent } from "@renderer/shared/icons/types";
 import type { FileItem } from "@shared/file-item";
 import { isMarkdownFile } from "@shared/mime-types";
 
-export const ACTION_COMMAND_PURPOSES = ["Workspace", "Files", "Notes", "Tasks", "Version history"] as const;
+export const ACTION_COMMAND_PURPOSES = ["Workspace", "Files", "Notes", "Insert", "Tasks", "Version history"] as const;
 export type ActionCommandPurpose = (typeof ACTION_COMMAND_PURPOSES)[number];
 
 export interface ActionCommand {
@@ -24,6 +26,8 @@ export interface ActionCommand {
 
 type ActionCommandContext = {
   activeFile: FileItem | null;
+  canInsertMarkdown: boolean;
+  insertMarkdown: (id: MarkdownInsertId) => void;
   isActiveFileBookmarked: boolean;
   primaryKey: string;
   shortcutLabels?: { newNote: string; searchFiles: string; focusMode?: string };
@@ -66,6 +70,8 @@ type ActionCommandContext = {
  */
 export const createActionCommands = ({
   activeFile,
+  canInsertMarkdown,
+  insertMarkdown,
   isActiveFileBookmarked,
   primaryKey,
   shortcutLabels,
@@ -271,6 +277,18 @@ export const createActionCommands = ({
         if (activeFile && canLinkActiveNote) exportNotePdf(activeFile);
       },
     },
+    ...MARKDOWN_INSERT_OPTIONS.map((option): ActionCommand => ({
+      id: `insert-${option.id}`,
+      label: option.label,
+      description: canInsertMarkdown ? option.description : "Open an editable Markdown note to use this action",
+      icon: IconFileText,
+      purpose: "Insert",
+      keywords: ["markdown", ...option.keywords],
+      disabled: !canInsertMarkdown,
+      perform: () => {
+        if (canInsertMarkdown) insertMarkdown(option.id);
+      },
+    })),
     {
       id: "create-task",
       label: ACTION_LABELS.newTask,

@@ -50,6 +50,7 @@ import type { LinkStatusPort } from "./extensions/shared/linkStatus";
 import { createNoteHeaderExtension, requestNoteTitleEditEffect } from "./extensions/NoteHeaderExtension";
 import { createEditorExtensions, resetEditorHistory } from "./setup";
 import { useEditorImages } from "./useEditorImages";
+import { useMarkdownInsertRequest } from "./useMarkdownInsertRequest";
 import { useObimEditor } from "./useObimEditor";
 
 const editorBasicSetup = {
@@ -73,6 +74,7 @@ const ObimEditor = memo(({ fileId, filePath, paneId, tabId, isMarkdown, openReso
   const store = useStore();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const editorViewRef = useRef<EditorView | null>(null);
+  const consumeMarkdownInsert = useMarkdownInsertRequest(filePath, paneId, isMarkdown, editorViewRef);
   const { initialPosition, initialSessionPosition, savePosition, saveSessionPosition } = useWorkspaceViewPosition(
     tabId,
     createFileWorkspaceItemKey(filePath),
@@ -366,10 +368,12 @@ const ObimEditor = memo(({ fileId, filePath, paneId, tabId, isMarkdown, openReso
       dispatchPendingTitleEditRequest(view);
       dispatchPendingHeadingRequest(view);
       dispatchPendingSubtaskRequest(view);
+      consumeMarkdownInsert(view);
     },
     [
       initialPosition,
       initialSessionPosition,
+      consumeMarkdownInsert,
       dispatchPendingHeadingRequest,
       dispatchPendingTitleEditRequest,
       dispatchPendingSubtaskRequest,
