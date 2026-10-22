@@ -231,46 +231,6 @@ export function CalendarApp({
 
   return (
     <section className="calendar-app" aria-label="Calendar app" data-sidebar-open={sidebarOpen} aria-busy={busy}>
-      <header className="calendar-app-toolbar">
-        <div className="calendar-app-identity">
-          <IconCalendar size={16} />
-          <span>Calendar</span>
-          <span className="calendar-app-view-label">Daily notes</span>
-        </div>
-        <nav className="calendar-app-navigation" aria-label="Day navigation">
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Previous day"
-            disabled={busy}
-            onClick={() => void selectDate(addDays(date, -1))}
-          >
-            <IconChevronSm className="rotate-90" />
-          </Button>
-          <Button variant="ghost" disabled={busy} onClick={() => void selectDate(new Date())}>
-            Today
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Next day"
-            disabled={busy}
-            onClick={() => void selectDate(addDays(date, 1))}
-          >
-            <IconChevronSm className="-rotate-90" />
-          </Button>
-          <span className="calendar-app-toolbar-divider" />
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Toggle calendar sidebar"
-            aria-expanded={sidebarOpen}
-            onClick={() => setSidebarOpen(!sidebarOpen)}
-          >
-            <IconCalendar />
-          </Button>
-        </nav>
-      </header>
       {error && (
         <div role="alert" className="calendar-app-error">
           {error}
@@ -278,6 +238,39 @@ export function CalendarApp({
       )}
       <div className="calendar-app-layout">
         <div className="calendar-app-day" aria-label={format(date, "EEEE, MMMM d, yyyy")}>
+          <nav className="calendar-app-navigation" aria-label="Day navigation">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Previous day"
+              disabled={busy}
+              onClick={() => void selectDate(addDays(date, -1))}
+            >
+              <IconChevronSm className="rotate-90" />
+            </Button>
+            <Button variant="ghost" disabled={busy} onClick={() => void selectDate(new Date())}>
+              Today
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Next day"
+              disabled={busy}
+              onClick={() => void selectDate(addDays(date, 1))}
+            >
+              <IconChevronSm className="-rotate-90" />
+            </Button>
+            <span className="calendar-app-navigation-divider" />
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Toggle calendar sidebar"
+              aria-expanded={sidebarOpen}
+              onClick={() => setSidebarOpen(!sidebarOpen)}
+            >
+              <IconCalendar />
+            </Button>
+          </nav>
           {directory === null ? (
             <p className="calendar-app-status" role="status">
               Opening calendar…
