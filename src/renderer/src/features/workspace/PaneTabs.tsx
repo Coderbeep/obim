@@ -22,7 +22,12 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "@renderer/shared/ui/dropdown-menu";
-import { getWorkspaceFilePath, isFileWorkspaceItem, type WorkspaceItem } from "@shared/workspace";
+import {
+  getWorkspaceFilePath,
+  isCalendarWorkspaceItem,
+  isFileWorkspaceItem,
+  type WorkspaceItem,
+} from "@shared/workspace";
 
 import type { WorkspaceItemResolver } from "./workspaceItemOperations";
 import {
@@ -96,7 +101,7 @@ const PaneTab = ({
   view,
 }: PaneTabProps) => {
   const openContextMenu = useSetAtom(openContextMenuAtom);
-  const savePresentation = useFileSavePresentation(getWorkspaceFilePath(item));
+  const savePresentation = useFileSavePresentation(isCalendarWorkspaceItem(item) ? null : getWorkspaceFilePath(item));
   const TabIcon = item ? view?.getTabIcon?.(item) : null;
   const descriptiveTitle = pathContext ? `${title} — ${pathContext}` : title;
   const showBeforeSeparator = index > 0;

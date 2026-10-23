@@ -171,10 +171,6 @@
 .calendar-app-day .cm-editor {
   background: transparent;
 }
-.calendar-app-day .editor-comp > .cm-editor > .cm-scroller > .cm-content {
-  font-family: var(--font-sans) !important;
-  font-weight: 400;
-}
 .calendar-app-sidebar
   .daily-notes-calendar.task-calendar
   .rdp-selected:not(.rdp-range_start):not(.rdp-range_middle):not(.rdp-range_end)

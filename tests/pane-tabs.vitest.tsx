@@ -227,7 +227,7 @@ describe("PaneTabs accessibility and overflow", () => {
     expect(pinned?.nextElementSibling).toBe(documentRow);
     expect([...pinned!.querySelectorAll("[role='tab']")].map((tab) => tab.getAttribute("aria-label"))).toEqual([
       "Task Board",
-      "Calendar, Unsaved changes",
+      "Calendar",
     ]);
     expect(pinned?.querySelectorAll(".pane-tab-title")).toHaveLength(0);
     expect([...documentRow!.querySelectorAll("[role='tab']")].map((tab) => tab.getAttribute("aria-label"))).toEqual([
@@ -235,12 +235,16 @@ describe("PaneTabs accessibility and overflow", () => {
       "Beta.md",
     ]);
 
-    const calendarTab = screen.getByRole("tab", { name: "Calendar, Unsaved changes" });
-    expect(calendarTab.title).toBe("Calendar — Unsaved changes");
-    expect(calendarTab.querySelector("[data-save-phase='dirty']")).toBeTruthy();
+    const calendarTab = screen.getByRole("tab", { name: "Calendar" });
+    expect(calendarTab.title).toBe("Calendar");
+    expect(calendarTab.querySelector(".pane-tab-save-indicator")).toBeNull();
+    act(() => store.set(fileSaveStatesByPathAtom, { [calendar.file.path]: { phase: "saving" } }));
+    expect(calendarTab.title).toBe("Calendar");
+    expect(calendarTab.getAttribute("aria-label")).toBe("Calendar");
+    expect(calendarTab.querySelector(".pane-tab-save-indicator")).toBeNull();
     act(() => store.set(fileSaveStatesByPathAtom, { [calendar.file.path]: { phase: "error", message: "Disk full" } }));
-    expect(screen.getByRole("tab", { name: "Calendar, Save failed" }).title).toBe("Calendar — Save failed");
-    expect(calendarTab.querySelector("[data-save-phase='error']")).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Calendar" }).title).toBe("Calendar");
+    expect(calendarTab.querySelector(".pane-tab-save-indicator")).toBeNull();
 
     const taskBoardTab = screen.getByRole("tab", { name: "Task Board" });
     vi.spyOn(taskBoardTab.closest<HTMLElement>(".pane-tab")!, "getBoundingClientRect").mockReturnValue({
