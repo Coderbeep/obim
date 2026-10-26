@@ -13,7 +13,11 @@ vi.mock("../src/renderer/src/features/editor/inspector/WidgetStack", () => ({
   ),
 }));
 
-import { DocumentOutline } from "../src/renderer/src/features/editor/inspector/DocumentOutline";
+import {
+  DocumentOutline as OutlineContent,
+  DocumentOutlineActions,
+  useDocumentOutline,
+} from "../src/renderer/src/features/editor/inspector/DocumentOutline";
 import { OutlineNavigationExtension } from "../src/renderer/src/features/editor/extensions/OutlineNavigationExtension";
 
 const headings = [
@@ -22,6 +26,18 @@ const headings = [
   { level: 3, line: 5, text: "Install" },
   { level: 1, line: 7, text: "Page" },
 ];
+
+function DocumentOutline({ headings: items }: { headings: typeof headings }) {
+  const outline = useDocumentOutline(items);
+  return (
+    <>
+      <header>
+        <DocumentOutlineActions outline={outline} />
+      </header>
+      <OutlineContent headings={items} outline={outline} />
+    </>
+  );
+}
 
 let editor: EditorView | null = null;
 
@@ -78,6 +94,22 @@ describe("DocumentOutline", () => {
     rerender(<DocumentOutline headings={headings.map((heading) => ({ ...heading }))} />);
 
     expect(screen.queryByRole("button", { name: /^Setup \d/ })).toBeNull();
+  });
+
+  it("folds from the header and hides the action for flat outlines", () => {
+    const { container, rerender } = render(<DocumentOutline headings={headings} />);
+    expect(container.querySelector("header")?.contains(screen.getByRole("button", { name: "Collapse outline" }))).toBe(
+      true,
+    );
+    expect(container.querySelector(".outline-toolbar")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Collapse outline" }));
+    expect(screen.queryByRole("button", { name: /^Setup \d/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Expand outline" }));
+    expect(screen.getByRole("button", { name: /^Setup \d/ })).toBeTruthy();
+    rerender(<DocumentOutline headings={headings.filter((heading) => heading.level === 1)} />);
+    expect(screen.queryByRole("button", { name: /^(Collapse|Expand) outline$/ })).toBeNull();
+    rerender(<DocumentOutline headings={headings} />);
+    expect(screen.getByRole("button", { name: "Collapse outline" })).toBeTruthy();
   });
 
   it("navigates the active editor and marks the current section", () => {

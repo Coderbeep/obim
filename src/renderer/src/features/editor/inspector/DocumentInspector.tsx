@@ -17,7 +17,7 @@ import {
   WORKSPACE_ITEM_KINDS,
 } from "@shared/workspace";
 import { getMarkdownSidebarInfo } from "./documentInfo";
-import { DocumentOutline } from "./DocumentOutline";
+import { DocumentOutline, DocumentOutlineActions, useDocumentOutline } from "./DocumentOutline";
 import { RightSidebarWidget, RightSidebarWidgetStack } from "./WidgetStack";
 
 import { DocumentProperties } from "./DocumentProperties";
@@ -58,7 +58,7 @@ const MarkdownInspector = ({ text, sourcePath }: { text: string; sourcePath: str
   }, [settledText, sourcePath, text]);
 
   const info = useMemo(() => getMarkdownSidebarInfo(settledText), [settledText]);
-  const outlineKey = info.headings.map((heading) => `${heading.line}:${heading.level}:${heading.text}`).join("\n");
+  const outline = useDocumentOutline(info.headings, sourcePath);
   const tasks = info.tasks ?? [];
   const links = info.links ?? [];
 
@@ -69,9 +69,10 @@ const MarkdownInspector = ({ text, sourcePath }: { text: string; sourcePath: str
         title="Table of contents"
         tabTitle="Outline"
         icon={IconListCheck}
+        actions={outline.hasBranches ? <DocumentOutlineActions outline={outline} /> : undefined}
         contentClassName="px-1.5 pb-2 [scrollbar-gutter:stable]"
       >
-        <DocumentOutline key={`${sourcePath}:${outlineKey}`} headings={info.headings} />
+        <DocumentOutline headings={info.headings} outline={outline} />
       </RightSidebarWidget>
       <RightSidebarWidget id="note-tasks" title="Checklist" icon={IconCheckbox} contentClassName="px-1.5 pb-2">
         <NoteTasks key={sourcePath} tasks={tasks} />

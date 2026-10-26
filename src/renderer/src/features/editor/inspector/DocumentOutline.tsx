@@ -167,16 +167,15 @@ const headingsEqual = (left: readonly MarkdownHeading[], right: readonly Markdow
       heading.level === right[index].level && heading.line === right[index].line && heading.text === right[index].text,
   );
 
-function DocumentOutlineView({ headings }: { headings: MarkdownHeading[] }) {
+export function useDocumentOutline(headings: MarkdownHeading[], sourceKey = "") {
   const nodes = useMemo(() => buildDocumentOutline(headings), [headings]);
   const branches = useMemo(() => branchKeys(nodes), [nodes]);
-  const activeLine = useActiveEditorLine();
+  const [previous, setPrevious] = useState({ headings, sourceKey });
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set(branches));
-  const activeHeading = useMemo(() => {
-    if (activeLine === null) return undefined;
-    return headings.findLast((heading) => heading.line <= activeLine);
-  }, [activeLine, headings]);
-  const activeKey = activeHeading ? headingKey(activeHeading) : undefined;
+  if (previous.sourceKey !== sourceKey || !headingsEqual(previous.headings, headings)) {
+    setPrevious({ headings, sourceKey });
+    setExpanded(new Set(branches));
+  }
 
   const allExpanded = branches.length > 0 && branches.every((key) => expanded.has(key));
   const toggleAll = () => setExpanded(allExpanded ? new Set() : new Set(branches));
@@ -187,23 +186,40 @@ function DocumentOutlineView({ headings }: { headings: MarkdownHeading[] }) {
       else next.delete(key);
       return next;
     });
+  return { nodes, expanded, allExpanded, toggleAll, toggle, hasBranches: branches.length > 0 };
+}
+
+type OutlineState = ReturnType<typeof useDocumentOutline>;
+
+export function DocumentOutlineActions({ outline }: { outline: OutlineState }) {
+  if (!outline.hasBranches) return null;
+  const label = outline.allExpanded ? "Collapse outline" : "Expand outline";
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon-sm"
+      className="h-6 w-6"
+      aria-label={label}
+      title={label}
+      onClick={outline.toggleAll}
+    >
+      {outline.allExpanded ? <IconChevronsClose size={14} /> : <IconExpandAll size={14} />}
+    </Button>
+  );
+}
+
+function DocumentOutlineView({ headings, outline }: { headings: MarkdownHeading[]; outline: OutlineState }) {
+  const { nodes, expanded, toggle } = outline;
+  const activeLine = useActiveEditorLine();
+  const activeHeading = useMemo(() => {
+    if (activeLine === null) return undefined;
+    return headings.findLast((heading) => heading.line <= activeLine);
+  }, [activeLine, headings]);
+  const activeKey = activeHeading ? headingKey(activeHeading) : undefined;
+
   return (
     <div className="document-outline flex min-h-0 flex-col">
-      {headings.length ? (
-        <div className="outline-toolbar mb-1 flex h-7 flex-none items-center justify-end px-1.5">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className="h-6 w-6"
-            aria-label={allExpanded ? "Collapse outline" : "Expand outline"}
-            disabled={!branches.length}
-            onClick={toggleAll}
-          >
-            {allExpanded ? <IconChevronsClose size={14} /> : <IconExpandAll size={14} />}
-          </Button>
-        </div>
-      ) : null}
       {headings.length ? (
         <nav aria-label="Document outline" className="min-w-0 overflow-x-hidden">
           <OutlineList
@@ -224,6 +240,4 @@ function DocumentOutlineView({ headings }: { headings: MarkdownHeading[] }) {
   );
 }
 
-export const DocumentOutline = memo(DocumentOutlineView, (previous, next) =>
-  headingsEqual(previous.headings, next.headings),
-);
+export const DocumentOutline = memo(DocumentOutlineView);
