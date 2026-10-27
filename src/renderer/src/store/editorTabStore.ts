@@ -120,3 +120,6 @@ export const saveWorkspaceViewPositionAtom = atom(
     }));
   },
 );
+
+/** One parent-PDF preview across all workspace panes. */
+export const pdfTabPreviewAtom = atom<{ tabId: string; path: string } | null>(null);

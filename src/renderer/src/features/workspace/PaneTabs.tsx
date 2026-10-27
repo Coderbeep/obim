@@ -1,8 +1,15 @@
 import { IconCheck, IconChevron, IconClockArrow, IconFileText, IconX } from "@pierre/icons";
-import { useSetAtom } from "jotai";
-import { useEffect, useRef, useState } from "react";
+import { useAtom, useAtomValue, useSetAtom } from "jotai";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, DragEvent, ReactNode } from "react";
+import { createPortal } from "react-dom";
 
+import { useFileOpen } from "@renderer/features/files/fileActions";
+import { fileTreeAtom, workspaceFilesAtom } from "@renderer/store/fileExplorerStore";
+import { getPdfNotesGroups } from "@shared/explorer-pdf-notes";
+import { isMarkdownFile } from "@shared/mime-types";
+import { isPathWithinBase } from "@shared/pathUtils";
+import type { FileItem } from "@shared/file-item";
 import { getFileGlyph } from "@renderer/shared/icons/FileGlyphs";
 import { useFileSavePresentation } from "@renderer/features/files/FileSaveStatus";
 import type { ContextMenuEntry } from "@renderer/shared/contextMenu";
@@ -11,7 +18,7 @@ import { getHorizontalInsertIndex } from "@renderer/shared/dnd/geometry";
 import { useAppDropZone } from "@renderer/shared/dnd/useAppDropZone";
 import { useAppDraggable } from "@renderer/shared/dnd/useAppDraggable";
 import type { WorkspacePaneState } from "@renderer/store/editorPaneStore";
-import type { WorkspaceTabState } from "@renderer/store/editorTabStore";
+import { pdfTabPreviewAtom, type WorkspaceTabState } from "@renderer/store/editorTabStore";
 import { openContextMenuAtom } from "@renderer/store/contextMenuStore";
 import {
   DropdownMenu,
@@ -73,6 +80,8 @@ interface PaneTabProps {
   onTabDragStart: (event: DragEvent<HTMLElement>, paneId: string, tabId: string) => void;
   paneId: string;
   pathContext?: string;
+  parentPdf?: FileItem;
+  openParentPdf: (pdf: FileItem) => void;
   pinnedApp?: boolean;
   showEndMarker: boolean;
   tabCount: number;
@@ -93,6 +102,8 @@ const PaneTab = ({
   onTabDragStart,
   paneId,
   pathContext,
+  parentPdf,
+  openParentPdf,
   pinnedApp = false,
   showEndMarker,
   tabCount,
@@ -100,6 +111,78 @@ const PaneTab = ({
   title,
   view,
 }: PaneTabProps) => {
+  const [preview, setPreview] = useAtom(pdfTabPreviewAtom);
+  const previewOpen = Boolean(parentPdf && preview?.tabId === tabId && preview.path === parentPdf.path);
+  const [previewVisible, setPreviewVisible] = useState(false);
+  useLayoutEffect(() => {
+    if (previewOpen) setPreviewVisible(true);
+    else if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) setPreviewVisible(false);
+  }, [previewOpen]);
+  const previewBackground = isActive ? "var(--surface-1)" : "var(--surface-2)";
+  const [overlayStyle, setOverlayStyle] = useState<CSSProperties>({ position: "fixed", top: 0, left: 0, width: 0 });
+  const tabLabelRef = useRef<HTMLButtonElement>(null);
+  const parentButtonRef = useRef<HTMLButtonElement>(null);
+  const previewTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelPreviewTimer = () => {
+    if (previewTimer.current) clearTimeout(previewTimer.current);
+  };
+  const revealParent = () => {
+    cancelPreviewTimer();
+    if (parentPdf && !document.documentElement.hasAttribute("data-app-drag-kind")) {
+      setPreview({ tabId, path: parentPdf.path });
+    }
+  };
+  const hideParent = () => {
+    cancelPreviewTimer();
+    setPreview((current) => (current?.tabId === tabId ? null : current));
+  };
+  const leavePreview = () => {
+    cancelPreviewTimer();
+    previewTimer.current = setTimeout(hideParent, 60);
+  };
+  useEffect(
+    () => () => {
+      if (previewTimer.current) clearTimeout(previewTimer.current);
+      setPreview((current) => (current?.tabId === tabId ? null : current));
+    },
+    [tabId, parentPdf?.path, setPreview],
+  );
+  useEffect(() => {
+    if (!previewOpen) return;
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      tabLabelRef.current?.focus();
+      setPreview((current) => (current?.tabId === tabId ? null : current));
+    };
+    document.addEventListener("keydown", dismiss);
+    return () => document.removeEventListener("keydown", dismiss);
+  }, [previewOpen, tabId, setPreview]);
+  useLayoutEffect(() => {
+    if (!previewOpen || !tabLabelRef.current) return;
+    const label = tabLabelRef.current;
+    const tab = label.closest<HTMLElement>(".pane-tab")!;
+    const position = () => {
+      const rect = tab.getBoundingClientRect();
+      setOverlayStyle({
+        position: "fixed",
+        top: rect.top,
+        left: rect.left,
+        width: rect.width,
+        "--pdf-preview-background": previewBackground,
+        font: getComputedStyle(label).font,
+        "--pane-tab-height": `${label.getBoundingClientRect().height}px`,
+      } as CSSProperties);
+    };
+    const dismiss = () => setPreview((current) => (current?.tabId === tabId ? null : current));
+    position();
+    window.addEventListener("resize", position);
+    document.addEventListener("scroll", dismiss, true);
+    return () => {
+      window.removeEventListener("resize", position);
+      document.removeEventListener("scroll", dismiss, true);
+    };
+  }, [previewOpen, previewBackground, tabId, setPreview]);
   const openContextMenu = useSetAtom(openContextMenuAtom);
   const savePresentation = useFileSavePresentation(isCalendarWorkspaceItem(item) ? null : getWorkspaceFilePath(item));
   const TabIcon = item ? view?.getTabIcon?.(item) : null;
@@ -107,13 +190,28 @@ const PaneTab = ({
   const showBeforeSeparator = index > 0;
   const dragProps = useAppDraggable<HTMLButtonElement>({
     entity: { kind: "workspace-tab", id: tabId, sourcePaneId: paneId },
-    preview: { icon: item ? view?.getDragIcon?.(item) : undefined, text: title },
+    preview: {
+      icon: item ? view?.getDragIcon?.(item) : undefined,
+      text: title,
+    },
     onDragStart: (event) => onTabDragStart(event, paneId, tabId),
   });
 
   return (
     <div
-      className={`pane-tab${pinnedApp ? " pane-tab-app" : ""} ${isActive ? "pane-tab-active" : ""}`}
+      onMouseEnter={() => {
+        cancelPreviewTimer();
+        if (parentPdf) previewTimer.current = setTimeout(revealParent, 50);
+      }}
+      onMouseLeave={leavePreview}
+      onFocus={revealParent}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) leavePreview();
+      }}
+      onDragStartCapture={hideParent}
+      data-pdf-expanded={previewOpen || undefined}
+      style={previewVisible ? { backgroundColor: previewBackground } : undefined}
+      className={`pane-tab${parentPdf ? " pane-tab-pdf-note" : ""}${pinnedApp ? " pane-tab-app" : ""} ${isActive ? "pane-tab-active" : ""}`}
       onContextMenu={(event) => {
         event.preventDefault();
         openContextMenu({
@@ -126,67 +224,136 @@ const PaneTab = ({
       data-tab-id={tabId}
       data-tab-index={index}
     >
-      {!pinnedApp ? (
-        <>
-          <span
-            className={`pane-tab-separator pane-tab-separator-before ${
-              showBeforeSeparator ? "" : "pane-tab-separator-hidden"
-            }`}
-            aria-hidden="true"
-          />
-          <VerticalInsertionLine side="before" active={dragInsertIndex === index} />
-          {showEndMarker ? <VerticalInsertionLine side="after" active={dragInsertIndex === tabCount} /> : null}
-        </>
-      ) : null}
-      <button
-        type="button"
-        className="pane-tab-label"
-        {...(!pinnedApp ? { "data-app-drag-handle": true, ...dragProps } : {})}
-        title={
-          pinnedApp
-            ? `${title}${savePresentation ? ` — ${savePresentation.label}` : ""}`
-            : `${descriptiveTitle}${savePresentation ? ` — ${savePresentation.label}` : ""} — drag to reorder or move`
-        }
-        aria-label={`${descriptiveTitle}${savePresentation ? `, ${savePresentation.label}` : ""}`}
-        aria-selected={isActive}
-        role="tab"
-        tabIndex={isActive ? 0 : -1}
-        onPointerDown={(event) => {
-          if (event.button > 0) return;
-          activateTab(paneId, tabId);
-        }}
-        onClick={(event) => {
-          if (event.detail === 0) activateTab(paneId, tabId);
-        }}
-        onMouseUp={(event) => {
-          if (event.button !== 1) return;
-          event.preventDefault();
-          if (!pinnedApp) freezeTabWidths(event.currentTarget, { x: event.clientX, y: event.clientY });
-          closeTab(paneId, tabId);
-        }}
-      >
-        <span className="pane-title-with-icon">
-          {TabIcon ? <TabIcon size={pinnedApp ? 16 : 14} /> : null}
-          {!pinnedApp ? <span className="pane-tab-title">{title}</span> : null}
-          {savePresentation && savePresentation.phase !== "saved" ? (
-            <span className="pane-tab-save-indicator" data-save-phase={savePresentation.phase} aria-hidden="true" />
-          ) : null}
-        </span>
-      </button>
-      {!pinnedApp ? (
+      <div className="pane-tab-main">
+        {!pinnedApp ? (
+          <>
+            <span
+              className={`pane-tab-separator pane-tab-separator-before ${
+                showBeforeSeparator ? "" : "pane-tab-separator-hidden"
+              }`}
+              aria-hidden="true"
+            />
+            <VerticalInsertionLine side="before" active={dragInsertIndex === index} />
+            {showEndMarker ? <VerticalInsertionLine side="after" active={dragInsertIndex === tabCount} /> : null}
+          </>
+        ) : null}
         <button
           type="button"
-          className="pane-tab-close"
+          ref={tabLabelRef}
+          className="pane-tab-label"
+          aria-keyshortcuts={parentPdf ? "ArrowDown" : undefined}
+          aria-description={parentPdf ? "Press ArrowDown to focus the parent PDF" : undefined}
+          onKeyDown={(event) => {
+            if (parentPdf && event.key === "ArrowDown") {
+              event.preventDefault();
+              revealParent();
+              requestAnimationFrame(() => parentButtonRef.current?.focus());
+            }
+          }}
+          {...(!pinnedApp ? { "data-app-drag-handle": true, ...dragProps } : {})}
+          title={
+            pinnedApp
+              ? `${title}${savePresentation ? ` — ${savePresentation.label}` : ""}`
+              : `${descriptiveTitle}${savePresentation ? ` — ${savePresentation.label}` : ""} — drag to reorder or move`
+          }
+          aria-label={`${descriptiveTitle}${parentPdf ? `, note in ${parentPdf.filename}` : ""}${savePresentation ? `, ${savePresentation.label}` : ""}`}
+          aria-selected={isActive}
+          role="tab"
+          tabIndex={isActive ? 0 : -1}
+          onPointerDown={(event) => {
+            if (event.button > 0) return;
+            activateTab(paneId, tabId);
+          }}
           onClick={(event) => {
-            event.stopPropagation();
-            freezeTabWidths(event.currentTarget, { x: event.clientX, y: event.clientY });
+            if (event.detail === 0) activateTab(paneId, tabId);
+          }}
+          onMouseUp={(event) => {
+            if (event.button !== 1) return;
+            event.preventDefault();
+            if (!pinnedApp)
+              freezeTabWidths(event.currentTarget, {
+                x: event.clientX,
+                y: event.clientY,
+              });
             closeTab(paneId, tabId);
           }}
-          aria-label={`Close ${descriptiveTitle}`}
         >
-          <IconX size={14} />
+          <span className="pane-title-with-icon">
+            {TabIcon ? <TabIcon size={pinnedApp ? 16 : 14} /> : null}
+            {!pinnedApp ? <span className="pane-tab-title">{title}</span> : null}
+            {parentPdf ? (
+              <span className="pane-tab-pdf-badge" aria-hidden="true">
+                PDF
+              </span>
+            ) : null}
+            {savePresentation && savePresentation.phase !== "saved" ? (
+              <span className="pane-tab-save-indicator" data-save-phase={savePresentation.phase} aria-hidden="true" />
+            ) : null}
+          </span>
         </button>
-      ) : null}
+        {!pinnedApp ? (
+          <button
+            type="button"
+            className="pane-tab-close"
+            onClick={(event) => {
+              event.stopPropagation();
+              freezeTabWidths(event.currentTarget, {
+                x: event.clientX,
+                y: event.clientY,
+              });
+              closeTab(paneId, tabId);
+            }}
+            aria-label={`Close ${descriptiveTitle}`}
+          >
+            <IconX size={14} />
+          </button>
+        ) : null}
+      </div>
+      {parentPdf
+        ? createPortal(
+            <div
+              className="pane-tab-pdf-preview"
+              style={overlayStyle}
+              data-expanded={previewOpen}
+              onTransitionEnd={(event) => {
+                if (
+                  event.target === event.currentTarget &&
+                  event.propertyName === "grid-template-rows" &&
+                  !previewOpen
+                ) {
+                  setPreviewVisible(false);
+                }
+              }}
+              role="group"
+              aria-label="Parent PDF"
+              aria-hidden={!previewOpen}
+              inert={!previewOpen}
+              onMouseEnter={cancelPreviewTimer}
+              onMouseLeave={leavePreview}
+              onFocus={revealParent}
+            >
+              <div className="pane-tab-pdf-clip">
+                <button
+                  type="button"
+                  ref={parentButtonRef}
+                  className="pane-tab-label pane-tab-pdf-parent"
+                  title={parentPdf.relativePath || parentPdf.path}
+                  aria-label={`Open parent PDF ${parentPdf.filename}`}
+                  onClick={() => {
+                    hideParent();
+                    openParentPdf(parentPdf);
+                  }}
+                >
+                  <span className="pane-title-with-icon">
+                    {getFileGlyph(parentPdf.path)}
+                    <span className="pane-tab-title">{parentPdf.filename}</span>
+                  </span>
+                </button>
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
   );
 };
@@ -211,6 +378,26 @@ export const PaneTabs = ({
   tabsById,
   views,
 }: PaneTabsProps) => {
+  const fileTree = useAtomValue(fileTreeAtom);
+  const workspaceFiles = useAtomValue(workspaceFilesAtom);
+  const { open } = useFileOpen();
+  const pdfGroups = useMemo(
+    () => getPdfNotesGroups(fileTree).sort((a, b) => b.notesDirectoryPath.length - a.notesDirectoryPath.length),
+    [fileTree],
+  );
+  const openParentPdf = (pdf: FileItem) => {
+    for (const candidate of panes) {
+      const tabId = candidate.tabs.find((id) => {
+        const key = tabsById[id]?.currentResourceKey;
+        return key && getWorkspaceFilePath(resolveWorkspaceItem(key, openWorkspaceItemsByKey)) === pdf.path;
+      });
+      if (tabId) {
+        activateTab(candidate.id, tabId);
+        return;
+      }
+    }
+    void open(pdf, { paneId: pane.id, openInNewTab: true });
+  };
   const [frozenTabWidth, setFrozenTabWidth] = useState<number | null>(null);
   const frameRef = useRef<number | null>(null);
   const rowRef = useRef<HTMLDivElement | null>(null);
@@ -261,7 +448,13 @@ export const PaneTabs = ({
   const paneIndex = panes.findIndex((candidate) => candidate.id === pane.id);
   const entriesForTab = (tabId: string, item: WorkspaceItem | null, view: WorkspaceItemView | null) => {
     const entries: ContextMenuEntry[] = [
-      { kind: "action", id: "close-tab", label: "Close tab", icon: IconX, onSelect: () => closeTab(pane.id, tabId) },
+      {
+        kind: "action",
+        id: "close-tab",
+        label: "Close tab",
+        icon: IconX,
+        onSelect: () => closeTab(pane.id, tabId),
+      },
     ];
     const itemEntries =
       item && view?.getTabMenuEntries
@@ -276,7 +469,15 @@ export const PaneTabs = ({
     if (!workspaceItemKey) return [];
     const item = resolveWorkspaceItem(workspaceItemKey, openWorkspaceItemsByKey);
     const view = getWorkspaceItemView(views, item);
-    return [{ index, item, tabId, title: getWorkspaceItemTitle(views, item, workspaceItemKey), view }];
+    return [
+      {
+        index,
+        item,
+        tabId,
+        title: getWorkspaceItemTitle(views, item, workspaceItemKey),
+        view,
+      },
+    ];
   });
   const titleCounts = new Map<string, number>();
   for (const { title } of resolvedTabs) titleCounts.set(title, (titleCounts.get(title) ?? 0) + 1);
@@ -316,6 +517,16 @@ export const PaneTabs = ({
       onTabDragStart={onTabDragStart}
       paneId={pane.id}
       pathContext={getPathContext(item, title)}
+      parentPdf={
+        isFileWorkspaceItem(item) && isMarkdownFile(item.file.mimeType, item.file.path)
+          ? workspaceFiles.find(
+              (file) =>
+                file.path ===
+                pdfGroups.find((group) => isPathWithinBase(item.file.path, group.notesDirectoryPath))?.pdfPath,
+            )
+          : undefined
+      }
+      openParentPdf={openParentPdf}
       pinnedApp={pinnedApp}
       showEndMarker={!pinnedApp && documentTabs[documentTabs.length - 1]?.tabId === tabId}
       tabCount={pane.tabs.length}
@@ -341,7 +552,13 @@ export const PaneTabs = ({
         <div
           ref={rowRef}
           className={`pane-tabs-row ${frozenTabWidth ? "pane-tabs-row-freeze" : ""}`}
-          style={frozenTabWidth ? ({ "--pane-tab-frozen-width": `${frozenTabWidth}px` } as CSSProperties) : undefined}
+          style={
+            frozenTabWidth
+              ? ({
+                  "--pane-tab-frozen-width": `${frozenTabWidth}px`,
+                } as CSSProperties)
+              : undefined
+          }
           {...tabZone.handlers}
           onBlur={(event) => {
             const next = event.relatedTarget;

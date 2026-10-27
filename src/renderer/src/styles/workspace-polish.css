@@ -28,6 +28,7 @@
 /* Match the explorer toolbar's 34px row and 28px controls.
  * The pane frame adds a 1px top border, accounted for by the top inset. */
 .app-shell.workspace-soft-experiment .pane-tabs-group {
+  --pane-tab-height: 28px;
   height: 34px;
   padding: 2px 3px 3px;
 }

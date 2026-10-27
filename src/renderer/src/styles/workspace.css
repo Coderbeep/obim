@@ -881,3 +881,133 @@ button.file-save-status:hover {
 .pane-empty-recent span {
   color: var(--text-secondary);
 }
+
+/* The portal lets the parent slide below the horizontally scrolling tab strip. */
+.pane-tab-pdf-badge {
+  flex-shrink: 0;
+  padding: 1px 3px;
+  border-radius: 3px;
+  color: var(--file-icon-pdf);
+  background: color-mix(in srgb, var(--file-icon-pdf) 12%, transparent);
+  font-size: 8px;
+  font-weight: 650;
+  line-height: 12px;
+  letter-spacing: 0.03em;
+}
+
+/* The overlay follows the source tab while the strip keeps its normal height. */
+.pane-tabs-group {
+  --pane-tab-height: 31px;
+  --pdf-tab-duration: 100ms;
+  --pdf-tab-ease: cubic-bezier(0.2, 0, 0.2, 1);
+}
+.pane-tab-main {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: var(--pane-tab-height);
+  flex-shrink: 0;
+  border-radius: inherit;
+}
+.pane-tab.pane-tab-pdf-note {
+  display: block;
+  height: auto;
+  overflow: hidden;
+}
+.pane-tabs-group .pane-tab.pane-tab-pdf-note,
+.pane-tab-pdf-note .pane-tab-main {
+  transition:
+    border-radius var(--pdf-tab-duration) var(--pdf-tab-ease),
+    background-color var(--pdf-tab-duration) var(--pdf-tab-ease);
+}
+.pane-tabs-group .pane-tab[data-pdf-expanded="true"] {
+  background: var(--surface-1);
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.pane-tab[data-pdf-expanded="true"] .pane-tab-main {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.workspace-soft-experiment .pane-tabs-group {
+  --pane-tab-height: 30px;
+}
+.workspace-soft-experiment .pane-tab.pane-tab-pdf-note {
+  height: auto;
+}
+
+.pane-tab-pdf-preview {
+  --pane-tab-height: 28px;
+  --pdf-tab-duration: 100ms;
+  --pdf-tab-ease: cubic-bezier(0.2, 0, 0.2, 1);
+  z-index: 1000;
+  box-shadow: none;
+  overflow: hidden;
+  border-radius: 8px;
+  pointer-events: none;
+  display: grid;
+  grid-template-rows: var(--pane-tab-height) 0fr;
+  visibility: hidden;
+  transition:
+    grid-template-rows var(--pdf-tab-duration) var(--pdf-tab-ease),
+    box-shadow var(--pdf-tab-duration) var(--pdf-tab-ease),
+    visibility 0s var(--pdf-tab-duration);
+}
+.pane-tab-pdf-preview::before {
+  content: "";
+  height: var(--pane-tab-height);
+}
+.pane-tab-pdf-preview[data-expanded="true"] {
+  box-shadow: var(--shadow-1);
+  grid-template-rows: var(--pane-tab-height) 1fr;
+  visibility: visible;
+  transition:
+    grid-template-rows var(--pdf-tab-duration) var(--pdf-tab-ease),
+    box-shadow var(--pdf-tab-duration) var(--pdf-tab-ease),
+    visibility 0s;
+}
+.pane-tab-pdf-clip {
+  min-height: 0;
+  overflow: hidden;
+  background: var(--pdf-preview-background);
+  transition: background-color var(--pdf-tab-duration) var(--pdf-tab-ease);
+}
+.pane-tab-pdf-parent {
+  width: 100%;
+  height: var(--pane-tab-height);
+  min-height: var(--pane-tab-height);
+  padding: 0 9px;
+  line-height: 20px;
+  border: 0;
+  pointer-events: auto;
+  border-radius: 0 0 8px 8px;
+  background: transparent;
+  color: var(--text-primary);
+  opacity: 1;
+  transform: translateY(calc(-1 * var(--motion-panel-offset)));
+  transition: transform var(--pdf-tab-duration) var(--pdf-tab-ease);
+}
+.pane-tab-pdf-preview[data-expanded="true"] .pane-tab-pdf-parent {
+  opacity: 1;
+  transform: translateY(0);
+  transition: transform var(--pdf-tab-duration) var(--pdf-tab-ease);
+}
+.pane-tab-pdf-parent .pane-title-with-icon > svg {
+  width: 14px;
+  height: 14px;
+}
+.pane-tab-pdf-parent:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pane-tab-pdf-preview,
+  .pane-tab-pdf-parent,
+  .pane-tab-pdf-clip,
+  .pane-tabs-group .pane-tab.pane-tab-pdf-note,
+  .pane-tab-pdf-note .pane-tab-main {
+    transition: none;
+    transform: none;
+  }
+}
