@@ -103,7 +103,7 @@ it("preserves a shared image definition while recoloring text consumers", () => 
   expect(next.replaceAll("\r\n", "")).not.toContain("\n");
 });
 it("repairs moves using full pre-move identities and retains scope and unrelated parameters", () => {
-  const destination = `/Papers/My%2520Paper.pdf${passage}&color=red&obim-scope=workspace&extra=keep`;
+  const destination = `/Papers/My%2520Paper.pdf${passage}&comment=annotation-id&color=red&obim-scope=workspace&extra=keep`;
   const move = {
     beforePaths: ["Papers/My%20Paper.pdf", "Papers/My Paper.pdf", "Notes/n.md"],
     afterPaths: ["Archive/Final.pdf", "Papers/My Paper.pdf", "Notes/n.md"],
@@ -112,7 +112,7 @@ it("repairs moves using full pre-move identities and retains scope and unrelated
     workspaceRoot: "/w",
   };
   const next = rewriteNoteLinks(`[Actual](${destination})`, move);
-  expect(next).toBe(`[Actual](/Archive/Final.pdf${passage}&color=red&obim-scope=workspace&extra=keep)`);
+  expect(next).toBe(`[Actual](/Archive/Final.pdf${passage}&comment=annotation-id&color=red&obim-scope=workspace&extra=keep)`);
   const collision = {
     beforePaths: context.paths,
     afterPaths: ["New.pdf", "Notes/Paper.pdf", "Notes/sub/n.md"],

@@ -45,13 +45,22 @@ export const parsePdfDestination = (value: string) => {
     return null;
   const selectionValue = params.get("selection");
   const selection = parsePdfTextSelection(selectionValue);
+  const annotationIds = params.getAll("comment");
+  const annotationId = annotationIds[0];
+  const validAnnotationId =
+    annotationIds.length === 1 &&
+    annotationId.length > 0 &&
+    annotationId.length <= 1024 &&
+    Array.from(annotationId).every((character) => character.charCodeAt(0) >= 32 && character.charCodeAt(0) !== 127);
   return {
     path,
     page,
     ...(selection ? { selection } : {}),
+    ...(validAnnotationId ? { annotationId } : {}),
     color: parsePdfReferenceColor(params.get("color")),
     ...(scopes.length ? { workspaceScoped: true } : {}),
     ...(selectionValue !== null && !selection ? { invalidSelection: true } : {}),
+    ...(annotationIds.length && !validAnnotationId ? { invalidAnnotation: true } : {}),
   };
 };
 

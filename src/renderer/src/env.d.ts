@@ -68,6 +68,7 @@ import type {
 } from "@shared/workspace-index";
 import type { PdfArticleImportResult } from "@shared/pdf-article-import";
 import type { NotePdfExportPayload, NotePdfExportRequest } from "@shared/note-pdf-export";
+import type { PdfAnnotationSaveRequest, PdfAnnotationSaveResult, PdfAnnotationsReadResult } from "@shared/pdf-annotations";
 
 type ExternalLinkResult = {
   success: boolean;
@@ -90,6 +91,8 @@ declare global {
       getFiles: (directoryPath: string) => Promise<FileItem[]>;
       openFile: (filePath: string) => Promise<string>;
       readBinaryFile: (filePath: string) => Promise<Uint8Array>;
+      readPdfAnnotations: (filePath: string) => Promise<PdfAnnotationsReadResult>;
+      savePdfAnnotation: (request: PdfAnnotationSaveRequest) => Promise<PdfAnnotationSaveResult>;
       fingerprintWorkspaceFile?: (filePath: string) => Promise<string>;
       openTextFile: (filePath: string) => Promise<WorkspaceTextFile>;
       readLargeTextPreview: (filePath: string) => Promise<LargeTextPreview>;

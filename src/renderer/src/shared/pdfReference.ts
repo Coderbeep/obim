@@ -74,8 +74,9 @@ export const pdfSelectionFromDom = (selection: Selection | null, page: HTMLEleme
 export const pdfReferenceMarkdown = (
   relativePath: string,
   page: number,
-  range: PdfTextSelection,
+  range: PdfTextSelection | undefined,
   color: PdfReferenceColor = "yellow",
+  annotationId?: string,
 ) => {
   const path = `/${encodeWorkspaceUriPath(relativePath.replace(/^\/+/, ""))}`;
   const label = `${
@@ -86,5 +87,10 @@ export const pdfReferenceMarkdown = (
   }, p. ${page}`
     .replaceAll("[", "\\[")
     .replaceAll("]", "\\]");
-  return `[${label}](${path}#page=${page}&selection=${serializePdfTextSelection(range)}${color === "yellow" ? "" : `&color=${color}`}&obim-scope=workspace)`;
+  const annotation = annotationId
+    ? `&comment=${encodeURIComponent(annotationId).replaceAll("(", "%28").replaceAll(")", "%29")}`
+    : "";
+  const selection = range ? `&selection=${serializePdfTextSelection(range)}` : "";
+  const legacyColor = !annotationId && color !== "yellow" ? `&color=${color}` : "";
+  return `[${label}](${path}#page=${page}${annotation}${selection}${legacyColor}&obim-scope=workspace)`;
 };

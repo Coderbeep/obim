@@ -8,12 +8,58 @@ import {
   parsePdfTextSelection,
   resolvePdfTextSelectionRanges,
 } from "../src/renderer/src/shared/pdfReference";
-import { parsePdfDeepLink } from "../src/renderer/src/shared/pdfDeepLink";
+import {
+  claimPdfDeepLink,
+  dispatchPdfDeepLink,
+  finishPdfDeepLink,
+  parsePdfDeepLink,
+} from "../src/renderer/src/shared/pdfDeepLink";
 import { getMarkdownSidebarInfo } from "../src/renderer/src/features/editor/inspector/documentInfo";
 import { markdownPdfReferenceLinks } from "../src/shared/pdf-reference-links";
 import { recolorPdfReferenceSource } from "../src/renderer/src/features/files/pdfReferenceActions";
 
 describe("PDF selection references", () => {
+  it("copies an annotation target with a passage fallback without duplicating its color", () => {
+    const range = { startItem: 2, startOffset: 13, endItem: 2, endOffset: 24 };
+    const markdown = pdfReferenceMarkdown("Papers/Paper.pdf", 4, range, "red", "highlight (one)&two");
+    const destination = markdownPdfReferenceLinks(markdown)[0]?.destination;
+    expect(destination).toBe(
+      "/Papers/Paper.pdf#page=4&comment=highlight%20%28one%29%26two&selection=2,13,2,24&obim-scope=workspace",
+    );
+    expect(parsePdfDeepLink(destination!)).toMatchObject({
+      path: "/Papers/Paper.pdf",
+      page: 4,
+      annotationId: "highlight (one)&two",
+      selection: range,
+      workspaceScoped: true,
+    });
+    expect(pdfReferenceMarkdown("Paper.pdf", 4, undefined, "blue", "external-highlight")).toBe(
+      "[Paper, p. 4](/Paper.pdf#page=4&comment=external-highlight&obim-scope=workspace)",
+    );
+  });
+
+  it("preserves annotation identity in pending reader navigation", () => {
+    const parsed = parsePdfDeepLink("/Paper.pdf#page=7&comment=annotation-id&selection=0,0,0,4")!;
+    const request = dispatchPdfDeepLink({ ...parsed, readerId: "annotation-reader" });
+    expect(claimPdfDeepLink(parsed.path, "annotation-reader", "test-viewer")).toMatchObject({
+      page: 7,
+      annotationId: "annotation-id",
+      selection: { startItem: 0, startOffset: 0, endItem: 0, endOffset: 4 },
+      requestId: request.requestId,
+    });
+    finishPdfDeepLink(request);
+    expect(claimPdfDeepLink(parsed.path, "annotation-reader", "test-viewer")).toBeNull();
+  });
+
+  it("retains page and passage fallbacks for malformed annotation targets", () => {
+    for (const fragment of ["comment=", "comment=one&comment=two", "comment=%00bad", `comment=${"x".repeat(1025)}`]) {
+      const parsed = parsePdfDeepLink(`Paper.pdf#page=4&selection=2,13,2,24&${fragment}`);
+      expect(parsed).toMatchObject({ page: 4, invalidAnnotation: true });
+      expect(parsed?.annotationId).toBeUndefined();
+      expect(parsed?.selection).toEqual({ startItem: 2, startOffset: 13, endItem: 2, endOffset: 24 });
+    }
+  });
+
   it("parses colored Markdown links while ignoring code and images", () => {
     const source =
       "[Paper](Papers/W12.pdf#page=4&selection=2,13,2,24&color=blue)\n`[Code](W12.pdf#page=9)`\n![Image](W12.pdf#page=2)";

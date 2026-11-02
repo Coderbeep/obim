@@ -24,7 +24,7 @@ computer, in files you can read and use beyond obim.
 There is no proprietary database holding your work:
 
 - Notes stay plain `.md` Markdown — open them in any other editor, anytime
-- PDFs stay PDFs, untouched
+- PDFs stay ordinary PDFs, carrying their highlights and annotation colors
 - A task is a Markdown note with a small YAML header, not a row in a hidden store
 - obim's internal index and board layout are derived, disposable state — your files
   remain the source of truth
@@ -38,8 +38,8 @@ A paper and a place to think, next to each other.
 - **Import articles** straight into the workspace with a DOI, `doi.org` URL, arXiv
   identifier, or arXiv link — the PDF lands in your workspace as an ordinary file
 - **Keep the spark and its source** — select a passage, pick a color, and paste a
-  Markdown link into a note that reopens the exact page and re-emphasizes the exact
-  selection
+  Markdown link into a note that reopens the saved highlight. The highlight lives
+  inside the PDF and remains there even without a note
 - **Referenced in** shows every note that links to the same passage, so you can jump
   between your highlights and your thinking
 

@@ -22,7 +22,8 @@ const linksForBuffer = (buffer: FileBufferState) => {
 export interface PdfNoteReference extends IndexedPdfReference {
   page: number;
   selection?: NonNullable<ReturnType<typeof parsePdfDeepLink>>["selection"];
-  color: NonNullable<ReturnType<typeof parsePdfDeepLink>>["color"];
+  annotationId?: string;
+  color: NonNullable<NonNullable<ReturnType<typeof parsePdfDeepLink>>["color"]>;
 }
 
 /** A cheap projection of the disposable index, with open editor buffers taking precedence. */
@@ -126,7 +127,15 @@ export const usePdfReferences = (pdfPath: string) => {
         if (!parsed) return [];
         const target = resolveLinkedWorkspaceItem(reference.destination, fileTree, reference.notePath);
         if (!target || target.kind !== "file" || target.file.path !== pdfPath) return [];
-        return [{ ...reference, page: parsed.page, selection: parsed.selection, color: parsed.color }];
+        return [
+          {
+            ...reference,
+            page: parsed.page,
+            selection: parsed.selection,
+            annotationId: parsed.annotationId,
+            color: parsed.color ?? "yellow",
+          },
+        ];
       })
       .sort((a, b) => a.page - b.page || a.noteRelativePath.localeCompare(b.noteRelativePath) || a.line - b.line);
   }, [basename, buffers, fileTree, files, indexed, pdfPath]);

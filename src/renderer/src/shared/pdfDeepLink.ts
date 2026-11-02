@@ -10,8 +10,10 @@ export interface PdfDeepLink {
   page: number;
   path: string;
   selection?: PdfTextSelection;
+  annotationId?: string;
   color?: PdfReferenceColor;
   invalidSelection?: boolean;
+  invalidAnnotation?: boolean;
   workspaceScoped?: boolean;
 }
 

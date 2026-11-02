@@ -303,6 +303,7 @@
 .pdf-page-canvas canvas,
 .pdf-page-selection,
 .pdf-page-search-highlights,
+.pdf-page-native-highlights,
 .pdf-page-text,
 .pdf-page-annotations {
   position: absolute;
@@ -337,6 +338,22 @@
   z-index: 6;
   overflow: hidden;
   pointer-events: none;
+}
+
+.pdf-page-native-highlights {
+  z-index: 6;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.pdf-reference-highlight.pdf-native-highlight {
+  background: transparent;
+  outline: none;
+}
+
+.pdf-native-highlight-linked[data-reference-index] {
+  outline: 2px solid var(--reference-color);
+  outline-offset: 2px;
 }
 
 .pdf-highlight-layer {

@@ -79,7 +79,8 @@ import {
 } from "@renderer/shared/ui/dropdown-menu";
 import { NotificationLevel, addNotificationAtom } from "@renderer/store/NotificationsStore";
 import { fileTreeAtom } from "@renderer/store/fileExplorerStore";
-import type { FileItem } from "@shared/file-item";
+import type { FileItem, WorkspaceFileVersion } from "@shared/file-item";
+import type { PdfAnnotation } from "@shared/pdf-annotations";
 import type { ZoomShortcut } from "@shared/zoom-shortcuts";
 
 import {
@@ -92,7 +93,7 @@ import {
 } from "./pdfSearch";
 import "./PDFViewer.css";
 import { openInDefaultApp, readBinaryFile } from "./workspaceFileService";
-import { usePdfReferences, type PdfNoteReference } from "./usePdfReferences";
+import { usePdfReferences } from "./usePdfReferences";
 import { recolorPdfReferences } from "./pdfReferenceActions";
 import { useFileOpen } from "./fileActions";
 import { findItemNode } from "./fileTreeUtils";
@@ -100,13 +101,24 @@ import { pdfFitScale, revealPdfFragment } from "./pdfViewport";
 import { createPdfGeometryClient, type PdfGeometryClient } from "./pdfGeometryClient";
 import { renderPdfHighlightRects } from "./pdfHighlightRects";
 import { runPdfGeometrySteps } from "./pdfGeometry";
+import { pdfSelectionQuadPoints, pdfQuadPointRects } from "./pdfAnnotationGeometry";
+import { readPdfAnnotations, savePdfAnnotation } from "./pdfAnnotationService";
 import { activePaneIdAtom, workspacePanesAtom } from "@renderer/store/editorPaneStore";
 
 GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 type PdfFile = Extract<FileItem, { isDirectory: false }>;
+interface PdfViewerReference {
+  page: number;
+  selection?: PdfTextSelection;
+  color: PdfReferenceColor;
+  annotationId?: string;
+  quadPoints?: number[];
+  notePath?: string;
+  destination?: string;
+}
 type PdfReferencePopoverTarget =
-  | { kind: "annotation"; reference: PdfNoteReference; bounds: DOMRect }
+  | { kind: "annotation"; reference: PdfViewerReference; bounds: DOMRect }
   | { kind: "selection"; page: number; range: PdfTextSelection; bounds: DOMRect };
 type PickerDismissal = "outside" | "escape" | "action" | "invalidated";
 interface PdfReferencePopoverState {
@@ -179,7 +191,7 @@ const flattenPdfOutline = (items: readonly PdfOutlineNode[], depth = 0): PdfOutl
   ]);
 
 const NO_HIGHLIGHTS: readonly PageHighlight[] = [];
-const NO_REFERENCES: readonly PdfNoteReference[] = [];
+const NO_REFERENCES: readonly PdfViewerReference[] = [];
 const NO_HOVERED_REFERENCES: readonly number[] = [];
 
 const applyLinkedHover = (host: HTMLElement | null, indexes: readonly number[]) => {
@@ -342,6 +354,7 @@ const PDFPage = memo(function PDFPage({
   highlights,
   references,
   hoveredReferenceIndexes,
+  linkedAnnotationId,
   onActivateReference,
   onHighlightsReady,
   onPageSize,
@@ -360,9 +373,10 @@ const PDFPage = memo(function PDFPage({
   getPage: (pageNumber: number) => Promise<PDFPageProxy>;
   getTextContent: (pageNumber: number) => Promise<PdfTextContent>;
   highlights: readonly PageHighlight[];
-  references: readonly PdfNoteReference[];
+  references: readonly PdfViewerReference[];
   hoveredReferenceIndexes: readonly number[];
-  onActivateReference: (reference: PdfNoteReference, anchor: HTMLElement, invocation: "pointer" | "keyboard") => void;
+  linkedAnnotationId: string | null;
+  onActivateReference: (reference: PdfViewerReference, anchor: HTMLElement, invocation: "pointer" | "keyboard") => void;
   onHighlightsReady: (pageNumber: number, geometryReady?: boolean) => void;
   onPageSize: (pageNumber: number, size: PageSize) => void;
   evictPage: (pageNumber: number) => void;
@@ -381,12 +395,13 @@ const PDFPage = memo(function PDFPage({
   const hoveredReferenceIndexesRef = useRef(hoveredReferenceIndexes);
   hoveredReferenceIndexesRef.current = hoveredReferenceIndexes;
   const annotationHostRef = useRef<HTMLDivElement>(null);
+  const nativeHighlightHostRef = useRef<HTMLDivElement>(null);
   const drawLayerRef = useRef<DrawLayer | null>(null);
   const textLayerRef = useRef<TextLayer | null>(null);
   const renderedHighlightsRef = useRef<{
     page: PDFPageProxy;
     highlights: readonly PageHighlight[];
-    references: readonly PdfNoteReference[];
+    references: readonly PdfViewerReference[];
     scale: number;
   } | null>(null);
   const annotationsRef = useRef<PdfLinkAnnotation[]>([]);
@@ -399,6 +414,13 @@ const PDFPage = memo(function PDFPage({
   const [rendering, setRendering] = useState(false);
   const [pageError, setPageError] = useState<string | null>(null);
   const [retryRevision, setRetryRevision] = useState(0);
+
+  useLayoutEffect(() => {
+    if (nativeHighlightHostRef.current) applyLinkedHover(nativeHighlightHostRef.current, hoveredReferenceIndexes);
+  }, [hoveredReferenceIndexes, references, scale]);
+  useLayoutEffect(() => {
+    if (page && isNearViewport && references.some((reference) => reference.quadPoints)) onHighlightsReady(pageNumber);
+  }, [isNearViewport, onHighlightsReady, page, pageNumber, references, scale]);
 
   latestScaleRef.current = scale;
 
@@ -697,7 +719,7 @@ const PDFPage = memo(function PDFPage({
         const indexes = new Set<number>();
         for (const [index, reference] of references.entries()) {
           yield;
-          if (!reference.selection) continue;
+          if (!reference.selection || reference.quadPoints) continue;
           const ranges = resolvePdfTextSelectionRanges(reference.selection, items)?.ranges ?? [];
           for (const range of ranges) {
             combined.push({
@@ -789,6 +811,38 @@ const PDFPage = memo(function PDFPage({
         }}
       />
       <div ref={textHostRef} className="textLayer pdf-page-text" />
+      <div
+        ref={nativeHighlightHostRef}
+        className="pdf-page-native-highlights"
+        onClick={(event) => {
+          const target =
+            event.target instanceof HTMLElement ? event.target.closest<HTMLElement>("[data-reference-index]") : null;
+          const reference = target ? references[Number(target.dataset.referenceIndex)] : undefined;
+          if (target && reference) onActivateReference(reference, target, event.detail === 0 ? "keyboard" : "pointer");
+        }}
+      >
+        {page && isNearViewport
+          ? references.flatMap((reference, index) =>
+              reference.quadPoints
+                ? pdfQuadPointRects(reference.quadPoints, page.getViewport({ scale })).map((rect, part) => {
+                    const Element = part === 0 ? "button" : "div";
+                    return (
+                      <Element
+                        key={`${index}-${reference.annotationId}-${part}`}
+                        className={`pdf-search-highlight pdf-reference-highlight pdf-native-highlight${reference.annotationId === linkedAnnotationId ? " pdf-native-highlight-linked" : ""}`}
+                        data-reference-index={index}
+                        data-reference-color={reference.color}
+                        data-annotation-id={reference.annotationId}
+                        aria-label={part === 0 ? `Open PDF highlight actions, annotation ${index + 1}` : undefined}
+                        aria-hidden={part === 0 ? undefined : true}
+                        style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height }}
+                      />
+                    );
+                  })
+                : [],
+            )
+          : null}
+      </div>
       <div ref={annotationHostRef} className="pdf-page-annotations" />
       {pageError ? (
         <div className="pdf-page-error" role="alert">
@@ -875,18 +929,40 @@ export const PDFViewer = ({
   const [annotationBusy, setAnnotationBusy] = useState(false);
   const [notesExpanded, setNotesExpanded] = useState(false);
   const notesListId = useId();
-  const { references } = usePdfReferences(file.path);
+  const { references: noteReferences } = usePdfReferences(file.path);
+  const [embeddedAnnotations, setEmbeddedAnnotations] = useState<PdfAnnotation[]>([]);
+  const [linkedAnnotation, setLinkedAnnotation] = useState<{ page: number; annotationId: string } | null>(null);
+  const annotationVersionRef = useRef<WorkspaceFileVersion | null>(null);
+  const annotationErrorRef = useRef<string | null>(null);
+  const annotationSaveRef = useRef(false);
+  const references = useMemo<PdfViewerReference[]>(
+    () => [
+      ...embeddedAnnotations,
+      ...noteReferences.filter(
+        (reference) =>
+          !embeddedAnnotations.some(
+            (annotation) =>
+              annotation.annotationId === reference.annotationId ||
+              (annotation.page === reference.page &&
+                annotation.selection &&
+                reference.selection &&
+                serializePdfTextSelection(annotation.selection) === serializePdfTextSelection(reference.selection)),
+          ),
+      ),
+    ],
+    [embeddedAnnotations, noteReferences],
+  );
   const matchingReferences = useMemo(() => {
     const selected = activeAnnotation?.reference;
-    if (!selected?.selection) return [];
-    const range = serializePdfTextSelection(selected.selection);
-    return references.filter(
+    if (!selected) return [];
+    const range = selected.selection ? serializePdfTextSelection(selected.selection) : null;
+    return noteReferences.filter(
       (reference) =>
         reference.page === selected.page &&
-        reference.selection &&
-        serializePdfTextSelection(reference.selection) === range,
+        ((selected.annotationId && selected.annotationId === reference.annotationId) ||
+          (range && reference.selection && serializePdfTextSelection(reference.selection) === range)),
     );
-  }, [activeAnnotation, references]);
+  }, [activeAnnotation, noteReferences]);
   const referencingNotes = useMemo(() => {
     const paths = new Set<string>();
     return matchingReferences.flatMap((reference) => {
@@ -899,7 +975,7 @@ export const PDFViewer = ({
   }, [fileTree, matchingReferences]);
   const [hoveredReference, setHoveredReference] = useState<PdfReferenceHover | null>(null);
   const referencesByPage = useMemo(() => {
-    const byPage = new Map<number, PdfNoteReference[]>();
+    const byPage = new Map<number, PdfViewerReference[]>();
     for (const reference of references) byPage.set(reference.page, [...(byPage.get(reference.page) ?? []), reference]);
     return byPage;
   }, [references]);
@@ -959,6 +1035,7 @@ export const PDFViewer = ({
     page: number;
     resultKey: string;
     ranges: readonly PdfItemMatchRange[];
+    annotationId?: string;
   } | null>(null);
   const cancelPendingReveal = useCallback(() => {
     pendingFragmentRef.current = null;
@@ -989,7 +1066,10 @@ export const PDFViewer = ({
     const marks = page.querySelectorAll<HTMLElement>(".pdf-search-highlight");
     const mark = Array.from(marks).find(
       (candidate) =>
-        candidate.dataset.searchResultKey === pending.resultKey && !candidate.closest("[data-pdf-highlight-staging]"),
+        (pending.annotationId
+          ? candidate.dataset.annotationId === pending.annotationId
+          : candidate.dataset.searchResultKey === pending.resultKey) &&
+        !candidate.closest("[data-pdf-highlight-staging]"),
     );
     const bounds = mark?.getBoundingClientRect();
     const rect =
@@ -1109,6 +1189,7 @@ export const PDFViewer = ({
     selectionGestureRef.current = null;
     setNotesExpanded(false);
     setLinkedSelection(null);
+    setLinkedAnnotation(null);
     setReferenceCopied(false);
   }, [file.path]);
   const invalidateReferencePopover = useCallback(() => {
@@ -1189,44 +1270,161 @@ export const PDFViewer = ({
       }),
     [addNotification, file.path],
   );
+
+  const persistReference = useCallback(
+    async (reference: PdfViewerReference, color?: PdfReferenceColor) => {
+      if (annotationSaveRef.current) throw new Error("A PDF highlight is already being saved.");
+      const expectedVersion = annotationVersionRef.current;
+      if (!expectedVersion || !pdfDocument || loadedSourceRevisionRef.current !== sourceRevision)
+        throw new Error(annotationErrorRef.current ?? "Reload the PDF before saving highlights.");
+      const generation = currentFileRef.current.generation;
+      annotationSaveRef.current = true;
+      setAnnotationBusy(true);
+      try {
+        let quadPoints = reference.quadPoints;
+        let contents = "";
+        let normalizedSelection = reference.selection;
+        if (!reference.annotationId) {
+          const pageElement = pagesRef.current?.querySelector<HTMLElement>(`[data-page-number="${reference.page}"]`);
+          if (!pageElement || !reference.selection) throw new Error("The selected PDF passage is no longer available.");
+          const page = await pdfDocument.getPage(reference.page);
+          const items = textItemsFromContent(await page.getTextContent());
+          const ranges = resolvePdfTextSelectionRanges(reference.selection, items)?.ranges;
+          if (!ranges?.length) throw new Error("The selected PDF passage no longer exists on this page.");
+          const first = ranges[0];
+          const last = ranges[ranges.length - 1];
+          normalizedSelection = {
+            startItem: first.itemIndex,
+            startOffset: first.start,
+            endItem: last.itemIndex,
+            endOffset: last.end,
+          };
+          quadPoints = pdfSelectionQuadPoints(
+            pageElement,
+            normalizedSelection,
+            page.getViewport({ scale: scaleRef.current }),
+          );
+          if (!quadPoints.length) throw new Error("The selected PDF passage could not be measured. Select it again.");
+          contents = ranges.map((range) => items[range.itemIndex].str.slice(range.start, range.end)).join(" ");
+        }
+        if (currentFileRef.current.generation !== generation)
+          throw new Error("The PDF changed before the highlight was saved.");
+        const result = await savePdfAnnotation({
+          path: file.path,
+          expectedVersion,
+          page: reference.page,
+          annotationId: reference.annotationId,
+          quadPoints,
+          ...(color || !reference.annotationId ? { color: color ?? reference.color } : {}),
+          ...(!reference.annotationId ? { contents, selection: normalizedSelection } : {}),
+        });
+        if (!result.success) throw new Error(result.error);
+        if (currentFileRef.current.generation === generation) {
+          annotationVersionRef.current = result.version;
+          const saved: PdfAnnotation = {
+            ...reference,
+            annotationId: result.annotationId,
+            quadPoints: quadPoints!,
+            color: color ?? reference.color,
+            contents,
+            selection: normalizedSelection,
+          };
+          setEmbeddedAnnotations((annotations) => [
+            ...annotations.filter(
+              (annotation) =>
+                annotation.page !== reference.page ||
+                (annotation.annotationId !== reference.annotationId && annotation.annotationId !== saved.annotationId),
+            ),
+            saved,
+          ]);
+          setReloadRevision((revision) => revision + 1);
+        } else {
+          throw new Error("The highlight was saved in the previous PDF. Reopen it to copy its reference.");
+        }
+        return result.annotationId;
+      } finally {
+        annotationSaveRef.current = false;
+        setAnnotationBusy(false);
+      }
+    },
+    [file.path, pdfDocument, sourceRevision],
+  );
+
   const copySavedReference = useCallback(async () => {
     const reference = activeAnnotation?.reference;
-    if (!reference?.selection) return;
+    if (!reference || (!reference.selection && !reference.annotationId)) return;
     try {
+      const annotationId =
+        typeof window.api.savePdfAnnotation === "function" &&
+        (!reference.annotationId || reference.annotationId.startsWith("pdfobj:"))
+          ? await persistReference(reference)
+          : reference.annotationId;
       await navigator.clipboard.writeText(
-        pdfReferenceMarkdown(file.relativePath, reference.page, reference.selection, reference.color),
+        pdfReferenceMarkdown(file.relativePath, reference.page, reference.selection, reference.color, annotationId),
       );
       if (activeAnnotation && targetIsCurrent(activeAnnotation)) setReferenceCopied(true);
     } catch (error) {
       notifyError("Could not copy PDF reference", errorMessage(error));
     }
-  }, [activeAnnotation, file.relativePath, notifyError, targetIsCurrent]);
+  }, [activeAnnotation, file.relativePath, notifyError, persistReference, targetIsCurrent]);
 
   const copySelectedReference = useCallback(
     async (color: PdfReferenceColor) => {
       if (!selectedText) return;
       try {
+        const existing = embeddedAnnotations.find(
+          (annotation) =>
+            annotation.page === selectedText.page &&
+            annotation.selection &&
+            serializePdfTextSelection(annotation.selection) === serializePdfTextSelection(selectedText.range),
+        );
+        const annotationId =
+          typeof window.api.savePdfAnnotation === "function"
+            ? await persistReference(
+                existing ?? { page: selectedText.page, selection: selectedText.range, color },
+                color,
+              )
+            : undefined;
         await navigator.clipboard.writeText(
-          pdfReferenceMarkdown(file.relativePath, selectedText.page, selectedText.range, color),
+          pdfReferenceMarkdown(file.relativePath, selectedText.page, selectedText.range, color, annotationId),
         );
         closeReferencePopover(selectedText, "action");
         addNotification({
           id: crypto.randomUUID(),
           level: NotificationLevel.INFO,
           title: "Reference copied",
-          message: `Paste into a note to show the ${color} highlight.`,
+          message: annotationId
+            ? "Highlight saved in the PDF. Paste its reference into a note."
+            : `Paste into a note to show the ${color} highlight.`,
           timestamp: Date.now(),
         });
       } catch (error) {
         notifyError("Could not copy PDF reference", errorMessage(error));
       }
     },
-    [addNotification, closeReferencePopover, file.relativePath, notifyError, selectedText],
+    [
+      addNotification,
+      closeReferencePopover,
+      embeddedAnnotations,
+      file.relativePath,
+      notifyError,
+      persistReference,
+      selectedText,
+    ],
   );
 
   const changeReferenceColor = useCallback(
     async (color: PdfReferenceColor) => {
       if (!activeAnnotation) return;
+      if (typeof window.api.savePdfAnnotation === "function") {
+        try {
+          await persistReference(activeAnnotation.reference, color);
+          closeReferencePopover(activeAnnotation, "action");
+        } catch (error) {
+          notifyError("Could not change PDF reference color", errorMessage(error));
+        }
+        return;
+      }
       if (matchingReferences.length === 0) {
         notifyError("Could not change PDF reference color", "The source references are no longer available.");
         return;
@@ -1273,7 +1471,15 @@ export const PDFViewer = ({
         }
       }
     },
-    [activeAnnotation, addNotification, closeReferencePopover, matchingReferences, notifyError, store],
+    [
+      activeAnnotation,
+      addNotification,
+      closeReferencePopover,
+      matchingReferences,
+      notifyError,
+      persistReference,
+      store,
+    ],
   );
 
   useEffect(
@@ -1289,6 +1495,8 @@ export const PDFViewer = ({
     let cancelled = false;
     let task: PDFDocumentLoadingTask | null = null;
     let taskAdopted = false;
+    let annotationSnapshot: { version: WorkspaceFileVersion; annotations: PdfAnnotation[] } | null = null;
+    let annotationError: string | null = null;
     const isRefresh = displayedTaskRef.current?.path === file.path;
     const restorePage = requestedInitialPage;
     if (!isRefresh) {
@@ -1315,7 +1523,21 @@ export const PDFViewer = ({
     setPassword("");
     passwordCallbackRef.current = null;
 
-    void readBinaryFile(file.path)
+    void (async () => {
+      if (typeof window.api.readPdfAnnotations === "function") {
+        try {
+          const result = await readPdfAnnotations(file.path);
+          if (result.success) {
+            annotationSnapshot = result;
+            return result;
+          }
+          annotationError = result.error;
+        } catch (error) {
+          annotationError = errorMessage(error);
+        }
+      }
+      return readBinaryFile(file.path);
+    })()
       .then(async (result) => {
         if (cancelled) return;
         if (!result.success) {
@@ -1356,6 +1578,9 @@ export const PDFViewer = ({
             setCurrentPage(restoredPage);
             setPageField(String(restoredPage));
             loadedSourceRevisionRef.current = sourceRevision;
+            annotationVersionRef.current = annotationSnapshot?.version ?? null;
+            annotationErrorRef.current = annotationError;
+            setEmbeddedAnnotations(annotationSnapshot?.annotations ?? []);
             const previous = displayedTaskRef.current;
             displayedTaskRef.current = { path: file.path, task: task! };
             taskAdopted = true;
@@ -2150,10 +2375,26 @@ export const PDFViewer = ({
       setNavigationRequest(null);
       setNavigationError(null);
     };
-    const targetPage = Math.min(pdfDocument.numPages, Math.max(1, request.page));
+    const annotationMatches = request.annotationId
+      ? embeddedAnnotations.filter((candidate) => candidate.annotationId === request.annotationId)
+      : [];
+    const pageMatches = annotationMatches.filter((candidate) => candidate.page === request.page);
+    const annotation =
+      pageMatches.length === 1
+        ? pageMatches[0]
+        : pageMatches.length === 0 && annotationMatches.length === 1
+          ? annotationMatches[0]
+          : undefined;
+    const targetPage = Math.min(pdfDocument.numPages, Math.max(1, annotation?.page ?? request.page));
     // Explicit destinations supersede restoration, even when loading finishes later.
     initialPageAppliedRef.current = true;
     setLinkedSelection(null);
+    setLinkedAnnotation(annotation ? { page: annotation.page, annotationId: annotation.annotationId } : null);
+    if (request.annotationId && !annotation)
+      notifyError(
+        "PDF highlight unavailable",
+        "The annotation could not be found. Opening the saved passage or page instead.",
+      );
     void getPage(targetPage)
       .then(async (page) => {
         if (!current()) return;
@@ -2163,7 +2404,7 @@ export const PDFViewer = ({
         let selectionRanges: PdfItemMatchRange[] | null = null;
         if (request.invalidSelection)
           notifyError("PDF selection unavailable", "The link contains an invalid text range.");
-        if (request.selection) {
+        if (request.selection && !annotation) {
           try {
             const content = await getTextContent(targetPage);
             if (!current()) return;
@@ -2181,6 +2422,16 @@ export const PDFViewer = ({
           const pages = pagesRef.current;
           if (!viewport || !pages || !pages.querySelector(`[data-page-number="${targetPage}"]`)) return;
           scrollToPage(targetPage);
+          if (annotation) {
+            pendingFragmentRef.current = {
+              owner: sourceRevision,
+              page: targetPage,
+              resultKey: "",
+              ranges: [],
+              annotationId: annotation.annotationId,
+            };
+            revealPendingFragment();
+          }
           if (selectionRanges) {
             const resultKey = `linked-reference-${request.requestId}`;
             setLinkedSelection({
@@ -2210,6 +2461,7 @@ export const PDFViewer = ({
     };
   }, [
     file.path,
+    embeddedAnnotations,
     getPage,
     getTextContent,
     navigationAttempt,
@@ -2412,7 +2664,7 @@ export const PDFViewer = ({
   const progressPercent =
     loadProgress?.total && loadProgress.total > 0 ? Math.round((loadProgress.loaded / loadProgress.total) * 100) : null;
   const activateReference = useCallback(
-    (reference: PdfNoteReference, anchor: HTMLElement, invocation: "pointer" | "keyboard") => {
+    (reference: PdfViewerReference, anchor: HTMLElement, invocation: "pointer" | "keyboard") => {
       showReferencePopover(
         { kind: "annotation", reference, bounds: anchor.getBoundingClientRect() },
         invocation,
@@ -2428,7 +2680,19 @@ export const PDFViewer = ({
       const pageReferences = referencesByPage.get(pageNumber) ?? NO_REFERENCES;
       const matchingIndexes = hoveredReference
         ? pageReferences.flatMap((reference, referenceIndex) =>
-            reference.notePath === hoveredReference.notePath && reference.destination === hoveredReference.destination
+            (reference.notePath === hoveredReference.notePath &&
+              reference.destination === hoveredReference.destination) ||
+            (reference.annotationId &&
+              noteReferences.some(
+                (note) =>
+                  note.notePath === hoveredReference.notePath &&
+                  note.destination === hoveredReference.destination &&
+                  ((note.page === reference.page && note.annotationId === reference.annotationId) ||
+                    (note.page === reference.page &&
+                      note.selection &&
+                      reference.selection &&
+                      serializePdfTextSelection(note.selection) === serializePdfTextSelection(reference.selection))),
+              ))
               ? [referenceIndex]
               : [],
           )
@@ -2445,6 +2709,7 @@ export const PDFViewer = ({
           highlights={pageHighlights.get(pageNumber) ?? NO_HIGHLIGHTS}
           references={pageReferences}
           hoveredReferenceIndexes={matchingIndexes.length ? matchingIndexes : NO_HOVERED_REFERENCES}
+          linkedAnnotationId={linkedAnnotation?.page === pageNumber ? linkedAnnotation.annotationId : null}
           onActivateReference={activateReference}
           onHighlightsReady={revealPendingFragment}
           onPageSize={recordPageSize}
@@ -2471,7 +2736,9 @@ export const PDFViewer = ({
     pageSizesRevision,
     pageHighlights,
     referencesByPage,
+    noteReferences,
     hoveredReference,
+    linkedAnnotation,
     pdfDocument,
     recordPageSize,
     registerPageElement,
@@ -2728,6 +2995,7 @@ export const PDFViewer = ({
                 variant="ghost"
                 size="xs"
                 className="pdf-viewer-reference-copy"
+                disabled={annotationBusy}
                 onClick={() => void copySavedReference()}
                 aria-label="Copy PDF selection reference"
               >

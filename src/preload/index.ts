@@ -33,6 +33,8 @@ contextBridge.exposeInMainWorld("api", {
   getFiles: (directoryPath) => ipcRenderer.invoke("get-files", directoryPath),
   openFile: (filePath) => ipcRenderer.invoke("open-file", filePath),
   readBinaryFile: (filePath) => ipcRenderer.invoke("read-binary-file", filePath),
+  readPdfAnnotations: (filePath) => ipcRenderer.invoke("read-pdf-annotations", filePath),
+  savePdfAnnotation: (request) => ipcRenderer.invoke("save-pdf-annotation", request),
   fingerprintWorkspaceFile: (filePath) => ipcRenderer.invoke("fingerprint-workspace-file", filePath),
   openTextFile: (filePath) => ipcRenderer.invoke("open-text-file", filePath),
   readLargeTextPreview: (filePath) => ipcRenderer.invoke("read-large-text-preview", filePath),
