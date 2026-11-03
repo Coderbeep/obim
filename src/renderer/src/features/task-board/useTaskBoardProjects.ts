@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useStore } from "jotai";
 import { taskBoardProjectMutationCountAtom } from "@renderer/store/taskBoardProjectMutationStore";
+import { appleRemindersActionsAtom, appleRemindersSyncAtom } from "@renderer/store/appleRemindersStore";
 import {
   DEFAULT_TASK_BOARD_PROJECT_COLOR,
   TASK_BOARD_PROJECT_COLOR_OPTIONS,
@@ -22,10 +23,12 @@ export const useTaskBoardProjects = ({
   workspace,
   mutateTaskFile,
   notifyError,
+  syncReminders = true,
 }: {
   workspace: ReturnType<typeof useTaskBoardWorkspace>;
   mutateTaskFile: TaskFileMutation;
   notifyError: (title: string, message: string) => void;
+  syncReminders?: boolean;
 }) => {
   const store = useStore();
   const { configuredProjects, discoveredTasks, persistConfig, refresh } = workspace;
@@ -112,11 +115,19 @@ export const useTaskBoardProjects = ({
           )
         ).filter((task): task is TaskBoardTask => task !== null);
         const layoutPending = failures.length === 0 && !(await persistConfig(finalize));
-        if (failures.length || layoutPending) {
+        let remindersError: string | undefined;
+        if (syncReminders && !failures.length && !layoutPending) {
+          try {
+            await store.get(appleRemindersActionsAtom)?.renameProject?.(from, to ?? null);
+          } catch (cause) {
+            remindersError = cause instanceof Error ? cause.message : String(cause);
+          }
+        }
+        if (failures.length || layoutPending || remindersError) {
           workspace.setProjectRecovery({
             title,
             files: failures,
-            layoutPending,
+            layoutPending: layoutPending || Boolean(remindersError),
             busy: false,
             retry: () => perform(failures),
           });
@@ -125,7 +136,7 @@ export const useTaskBoardProjects = ({
             title,
             failures.length
               ? `Could not update: ${failures.map(({ path }) => path).join(", ")}`
-              : "Task files were updated, but the board layout still needs to be saved.",
+              : (remindersError ?? "Task files were updated, but the board layout still needs to be saved."),
           );
           return false;
         }
@@ -181,6 +192,15 @@ export const useTaskBoardProjects = ({
   };
   const deleteProject = async (name: string) => {
     if (!editable()) return false;
+    if (
+      syncReminders &&
+      window.config?.isMacOS &&
+      typeof window.api?.appleReminders === "function" &&
+      !store.get(appleRemindersSyncAtom).loaded
+    ) {
+      notifyError("Reminders settings are loading", "Wait for Reminders settings to load before deleting a project.");
+      return false;
+    }
     const current = find(name);
     if (!current) return false;
     if (taskBoardProjectNameKey(current.name) === taskBoardProjectNameKey(getTaskProject())) {
@@ -200,6 +220,17 @@ export const useTaskBoardProjects = ({
       }));
       if (!success) notifyError("Inbox reset failed", "The board settings could not be reset.");
       return success;
+    }
+    if (syncReminders) {
+      const sync = store.get(appleRemindersSyncAtom);
+      const linked = sync.mappings.some(
+        (mapping) =>
+          !mapping.detached &&
+          !mapping.deleted &&
+          taskBoardProjectNameKey(mapping.project) === taskBoardProjectNameKey(current.name),
+      );
+      const removeLinkedProject = store.get(appleRemindersActionsAtom)?.deleteProject;
+      if (linked && removeLinkedProject) return removeLinkedProject(current.name);
     }
     return changeAssignments(current.name, undefined, (config) => ({
       ...config,

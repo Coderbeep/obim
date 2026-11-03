@@ -19,7 +19,14 @@ mac:
   hardenedRuntime: true
   entitlements: build/entitlements.mac.plist
   entitlementsInherit: build/entitlements.mac.plist
+  extraResources:
+    - from: out/native/apple-reminders
+      to: apple-reminders
+  binaries:
+    - Contents/Resources/apple-reminders
   extendInfo:
+    NSRemindersFullAccessUsageDescription: Obim syncs your tasks with the Reminders lists you choose for each project.
+    NSRemindersUsageDescription: Obim syncs your tasks with the Reminders lists you choose for each project.
     NSDocumentsFolderUsageDescription: Obim opens and saves the notes in your selected workspace.
     NSDownloadsFolderUsageDescription: Obim imports the files you choose into your workspace.
   notarize: true

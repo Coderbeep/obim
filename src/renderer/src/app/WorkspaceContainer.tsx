@@ -20,6 +20,7 @@ import { WORKSPACE_ITEM_KINDS } from "@shared/workspace";
 
 import { createWorkspaceItemViews } from "./workspaceItemViews";
 import { useSidebarPlacement } from "./sidebarPlacement";
+import { useAppleRemindersSync } from "@renderer/features/reminders/useAppleRemindersSync";
 
 const InspectorToggle = ({ side }: { side: "left" | "right" }) => {
   const { isSidebarCollapsed, toggleSidebar } = useInspectorSidebarControls();
@@ -41,6 +42,7 @@ const InspectorToggle = ({ side }: { side: "left" | "right" }) => {
 };
 
 export const WorkspaceContainer = () => {
+  useAppleRemindersSync();
   const store = useStore();
   const workspacePath = getWorkspacePath();
   const sidebarPlacement = useSidebarPlacement();

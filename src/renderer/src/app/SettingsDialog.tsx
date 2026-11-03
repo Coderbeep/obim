@@ -25,6 +25,7 @@ import { IconTaskBoard } from "@renderer/shared/icons/IconTaskBoard";
 import { useAtomValue, useSetAtom, useStore } from "jotai";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { KeyboardShortcutSettings } from "./KeyboardShortcutSettings";
+import { AppleRemindersSettings } from "./AppleRemindersSettings";
 
 import {
   getDailyNoteCreationDirectory,
@@ -87,7 +88,13 @@ const NAV_ITEMS = [
     icon: IconFolders,
     terms: "folder recent creation location",
   },
-  { id: "task-board", label: "Task Board", group: "Workspace", icon: IconTaskBoard, terms: "tasks opening" },
+  {
+    id: "task-board",
+    label: "Task Board",
+    group: "Workspace",
+    icon: IconTaskBoard,
+    terms: "tasks opening reminders apple iphone icloud sync projects lists",
+  },
   { id: "backup", label: "Backup & export", group: "Data", icon: IconFileExport, terms: "archive save copy" },
   { id: "git", label: "Version history", group: "Data", icon: IconGitBranch, terms: "git repository sync remote" },
   {
@@ -703,7 +710,14 @@ export const SettingsDialog = () => {
               ) : null}
             </SettingsPage>
           ) : section === "task-board" ? (
-            <SettingsPage title="Task Board" description="Choose how task notes open.">
+            <SettingsPage
+              title="Task Board"
+              description={
+                window.config.isMacOS
+                  ? "Choose how task notes open and connect your reminders."
+                  : "Choose how task notes open."
+              }
+            >
               <SettingsGroup title="Opening tasks">
                 <SettingsRow
                   label="Open tasks in"
@@ -729,6 +743,7 @@ export const SettingsDialog = () => {
                   </p>
                 ) : null}
               </SettingsGroup>
+              {window.config.isMacOS ? <AppleRemindersSettings /> : null}
             </SettingsPage>
           ) : section === "appearance" ? (
             <SettingsPage title="Appearance" description="Choose how Obim looks and arranges your workspace.">

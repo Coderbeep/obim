@@ -24,6 +24,18 @@ const serializeExternalFiles = (files: readonly File[]) =>
   );
 
 contextBridge.exposeInMainWorld("api", {
+  appleReminders: (request, workspacePath: string) => ipcRenderer.invoke("apple-reminders", request, workspacePath),
+  getRemindersAccountOwnership: (workspacePath: string, sourceId: string) =>
+    ipcRenderer.invoke("get-reminders-account-ownership", workspacePath, sourceId),
+  releaseRemindersAccount: (workspacePath: string, sourceId: string) =>
+    ipcRenderer.invoke("release-reminders-account", workspacePath, sourceId),
+  trashRemindersTaskFile: (workspacePath: string, relativePath: string, contentHash: string) =>
+    ipcRenderer.invoke("trash-reminders-task-file", workspacePath, relativePath, contentHash),
+  remindersTaskFileExists: (workspacePath: string, relativePath: string) =>
+    ipcRenderer.invoke("reminders-task-file-exists", workspacePath, relativePath),
+  readRemindersSyncState: (workspacePath: string) => ipcRenderer.invoke("read-reminders-sync-state", workspacePath),
+  writeRemindersSyncState: (workspacePath: string, state, expectedIntents: string[]) =>
+    ipcRenderer.invoke("write-reminders-sync-state", workspacePath, state, expectedIntents),
   getExplorerSnapshot: () => ipcRenderer.invoke("get-explorer-snapshot"),
   createPdfNote: (request) => ipcRenderer.invoke("create-pdf-note", request),
   attachPdfNote: (request) => ipcRenderer.invoke("attach-pdf-note", request),

@@ -22,10 +22,11 @@
     "typecheck": "pnpm run typecheck:node && pnpm run typecheck:web && pnpm run typecheck:tests",
     "verify": "pnpm run typecheck && pnpm run lint:check && pnpm test",
     "start": "electron-vite preview",
-    "dev": "electron-vite dev",
-    "build": "pnpm run typecheck && electron-vite build",
+    "dev": "pnpm run build:reminders && electron-vite dev",
+    "build": "pnpm run typecheck && electron-vite build && pnpm run build:reminders",
+    "build:reminders": "node scripts/build-apple-reminders.mjs",
     "build:win": "pnpm run build && electron-builder --win --config",
-    "build:mac": "pnpm run build && electron-builder --mac --config",
+    "build:mac": "pnpm run build && pnpm run build:reminders --universal && electron-builder --mac --config",
     "build:linux": "pnpm run build && electron-builder --linux --config"
   },
   "dependencies": {

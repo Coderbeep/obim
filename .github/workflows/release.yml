@@ -84,6 +84,9 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm run build
+      - name: Build Reminders support for Apple Silicon and Intel
+        if: matrix.platform == 'macos'
+        run: pnpm run build:reminders --universal --test
       - name: Build installers
         run: ${{ matrix.command }}
       - name: Verify macOS app signatures

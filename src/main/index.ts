@@ -56,6 +56,8 @@ import { installMainProcessLoggingGuards } from "./main-process-logging";
 import { importPdfArticle } from "./pdf-article-import";
 import { registerNotePdfExportIpc } from "./note-pdf-export";
 import { registerExplorerPdfNotesIpc } from "./explorer-pdf-notes-ipc";
+import { registerAppleRemindersIpc } from "./apple-reminders";
+import { recordRemindersTrashIntent, registerRemindersSyncStateIpc } from "./reminders-sync-state";
 import { registerPdfAnnotationsIpc } from "./pdf-annotations-ipc";
 
 installMainProcessLoggingGuards();
@@ -64,6 +66,8 @@ app.commandLine.appendSwitch("enable-zero-copy");
 app.commandLine.appendSwitch("enable-features", "OverlayScrollbar");
 
 registerGitFileStatusIpc();
+registerAppleRemindersIpc();
+registerRemindersSyncStateIpc();
 registerNotePdfExportIpc();
 registerExplorerPdfNotesIpc(() => ConfigManager.getConfigValue("mainDirectory"));
 registerPdfAnnotationsIpc(() => ConfigManager.getConfigValue("mainDirectory"));
@@ -476,9 +480,10 @@ ipcMain.handle(
 ipcMain.handle("trash-file", async (_, filePath: string): Promise<FileOperationResult> => {
   try {
     const mainDirectoryPath = await ConfigManager.getConfigValue("mainDirectory");
-    await trashWorkspaceItem(resolveNotesPath(mainDirectoryPath, filePath), (resolvedPath) =>
-      shell.trashItem(resolvedPath),
-    );
+    await trashWorkspaceItem(resolveNotesPath(mainDirectoryPath, filePath), async (resolvedPath) => {
+      await recordRemindersTrashIntent(mainDirectoryPath, resolvedPath);
+      await shell.trashItem(resolvedPath);
+    });
     return { success: true };
   } catch (error) {
     console.error("Error moving file to Trash:", error);

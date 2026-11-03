@@ -39,6 +39,20 @@
 .app-status-save[data-attention] {
   color: var(--destructive);
 }
+.app-status-reminders[data-attention] {
+  color: var(--status-warning, var(--destructive));
+}
+.app-status-reminders svg {
+  flex: none;
+}
+.app-status-reminders[data-syncing] svg {
+  animation: reminders-status-spin 1.5s linear infinite;
+}
+@keyframes reminders-status-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
 .app-status-bar button {
   height: 25px;
   padding: 0 5px;
@@ -69,8 +83,14 @@
   }
 }
 @media (max-width: 720px) {
+  .app-status-reminders-label,
   .app-status-commands kbd,
   .app-status-commands span {
     display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-status-reminders[data-syncing] svg {
+    animation: none;
   }
 }

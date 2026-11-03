@@ -22,6 +22,9 @@ import type {
 import type { WorkspaceSession } from "@shared/workspace-session";
 import type { WorkspaceFileChange } from "@shared/workspace-change";
 import type { ZoomShortcut } from "@shared/zoom-shortcuts";
+import type { AppleRemindersRequest, AppleRemindersResponse } from "@shared/apple-reminders";
+import type { RemindersAccountOwnership } from "@shared/reminders-ownership";
+import type { RemindersSyncState } from "@shared/reminders-sync";
 import type {
   GitConflictOperationResult,
   GitAutoSyncResult,
@@ -83,6 +86,21 @@ type WorkspaceTreeSnapshot = {
 declare global {
   interface Window {
     api: {
+      appleReminders: (request: AppleRemindersRequest, workspacePath: string) => Promise<AppleRemindersResponse>;
+      getRemindersAccountOwnership: (workspacePath: string, sourceId: string) => Promise<RemindersAccountOwnership>;
+      releaseRemindersAccount: (workspacePath: string, sourceId: string) => Promise<void>;
+      trashRemindersTaskFile: (
+        workspacePath: string,
+        relativePath: string,
+        contentHash: string,
+      ) => Promise<FileOperationResult>;
+      remindersTaskFileExists: (workspacePath: string, relativePath: string) => Promise<boolean>;
+      readRemindersSyncState: (workspacePath: string) => Promise<RemindersSyncState>;
+      writeRemindersSyncState: (
+        workspacePath: string,
+        state: RemindersSyncState,
+        expectedTaskDeletionIntents: string[],
+      ) => Promise<void>;
       getExplorerSnapshot: () => Promise<ExplorerSnapshot>;
       createPdfNote: (request: CreatePdfNoteRequest) => Promise<CreatePdfNoteResult>;
       attachPdfNote: (request: AttachPdfNoteRequest) => Promise<MovePdfNotesResult>;

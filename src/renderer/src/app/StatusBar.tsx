@@ -15,6 +15,7 @@ import { useAtomValue, useSetAtom } from "jotai";
 import { useEffect, useMemo, useState } from "react";
 import { primaryShortcutLabel } from "./ShortcutHelpCard";
 import { FocusModeControls } from "./FocusModeControls";
+import { RemindersSyncStatus } from "./RemindersSyncStatus";
 import { useFocusModeBar } from "./FocusModeChrome";
 import "./StatusBar.css";
 
@@ -119,6 +120,7 @@ export function StatusBar() {
           </span>
         )}
         {git?.status === "unavailable" && <span title={git.error}>Git unavailable</span>}
+        <RemindersSyncStatus />
         {buffer && (
           <span
             className="app-status-save"

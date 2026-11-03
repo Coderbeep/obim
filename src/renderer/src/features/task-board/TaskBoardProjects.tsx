@@ -21,6 +21,8 @@ import { useAppDraggable } from "@renderer/shared/dnd/useAppDraggable";
 import { TASK_BOARD_PROJECT_DRAG_DATA_MIME } from "@shared/drag-data";
 import { type FileItem } from "@shared/file-item";
 import { type ProjectRecovery } from "./taskBoardWorkspace";
+import { useAtomValue } from "jotai";
+import { appleRemindersSyncAtom } from "@renderer/store/appleRemindersStore";
 
 const ProjectManagerRow = ({
   project,
@@ -42,6 +44,13 @@ const ProjectManagerRow = ({
   onRenamed: (nextName: string) => void;
 }) => {
   const isInbox = taskBoardProjectNameKey(project.name) === taskBoardProjectNameKey(getTaskProject());
+  const reminders = useAtomValue(appleRemindersSyncAtom);
+  const linkedReminders = reminders.mappings.some(
+    (mapping) =>
+      !mapping.detached &&
+      !mapping.deleted &&
+      taskBoardProjectNameKey(mapping.project) === taskBoardProjectNameKey(project.name),
+  );
   const removalLabel = isInbox ? "Reset Inbox settings" : `Delete ${project.name} project`;
   const [draftName, setDraftName] = useState(project.name);
   const [isRenaming, setIsRenaming] = useState(false);
@@ -234,9 +243,11 @@ const ProjectManagerRow = ({
             <p className="task-board-project-delete-confirmation">
               {isInbox
                 ? "Use the default Inbox color and visibility. Task files stay unchanged."
-                : usageCount
-                  ? `${usageCount} ${usageCount === 1 ? "task" : "tasks"} will move to Inbox.`
-                  : "This project is empty."}
+                : linkedReminders
+                  ? `The linked Reminders list will be deleted. ${usageCount ? `${usageCount} task ${usageCount === 1 ? "note will" : "notes will"} move to Trash.` : "The project is empty."} Newer edits stop deletion for review.`
+                  : usageCount
+                    ? `${usageCount} ${usageCount === 1 ? "task" : "tasks"} will move to Inbox.`
+                    : "This project is empty."}
             </p>
             <div className="task-board-project-delete-actions">
               <Button type="button" variant="ghost" size="xs" disabled={isBusy} onClick={() => setConfirmDelete(false)}>
