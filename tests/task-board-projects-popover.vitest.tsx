@@ -1,7 +1,10 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { TaskBoardProjectsPopover } from "../src/renderer/src/features/task-board/TaskBoardProjects";
+import {
+  TaskBoardProjectsPopover,
+  TaskBoardProjectTabs,
+} from "../src/renderer/src/features/task-board/TaskBoardProjects";
 
 afterEach(cleanup);
 const setup = (overrides = {}) => {
@@ -100,4 +103,33 @@ describe("TaskBoardProjectsPopover", () => {
     await user.click(screen.getByRole("button", { name: "Delete" }));
     expect(props.onDeleteProject).toHaveBeenCalledWith("Research");
   });
+});
+
+it.each(["Inbox", "inbox", "INBOX"])("distinguishes %s while preserving project selection", async (name) => {
+  const onSelect = vi.fn();
+  const props = {
+    projects: [
+      { name, colorId: "teal" },
+      { name: "Research", colorId: "blue" },
+    ],
+    selectedProject: "Research",
+    canReorder: true,
+    onMove: vi.fn(async () => true),
+    onSelect,
+  };
+  const { rerender } = render(<TaskBoardProjectTabs {...props} />);
+  const inbox = screen.getByRole("button", { name });
+  const research = screen.getByRole("button", { name: "Research" });
+  expect(inbox.dataset.inbox).toBe("true");
+  expect(inbox.querySelector('svg[aria-hidden="true"]')).toBeTruthy();
+  expect(inbox.title).toContain("tasks without a project assignment");
+  expect(inbox.getAttribute("aria-pressed")).toBe("false");
+  expect(inbox.draggable).toBe(true);
+  expect(research.hasAttribute("data-inbox")).toBe(false);
+  expect(research.querySelector("svg")).toBeNull();
+  await userEvent.setup().click(inbox);
+  expect(onSelect).toHaveBeenCalledWith(name);
+  rerender(<TaskBoardProjectTabs {...props} selectedProject={name} />);
+  expect(inbox.getAttribute("aria-pressed")).toBe("true");
+  expect(inbox.dataset.inbox).toBe("true");
 });

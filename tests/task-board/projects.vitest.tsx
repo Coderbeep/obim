@@ -41,14 +41,14 @@ describe("Task Board project mutations", () => {
     await waitFor(() => expect(result.current.hasLoaded).toBe(true));
 
     expect(result.current.projects.filter(({ hidden }) => !hidden).map(({ name }) => name)).toEqual([
-      "Writing",
       "Inbox",
+      "Writing",
     ]);
     expect(result.current.allTasks.map(({ path }) => path)).toEqual([inbox.path, active.path, closed.path]);
     expect(result.current.projects).toEqual([
+      { name: "Inbox", colorId: "teal", implicitInbox: true },
       { name: "Research", colorId: "blue", hidden: true },
       { name: "Writing", colorId: "rose" },
-      { name: "Inbox", colorId: "teal", implicitInbox: true },
     ]);
     expect(result.current.usageCountByProjectName.Inbox).toBe(1);
     expect(result.current.usageCountByProjectName.Research).toBe(2);

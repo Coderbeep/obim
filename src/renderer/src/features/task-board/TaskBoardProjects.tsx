@@ -1,5 +1,5 @@
 import "./TaskBoard.css";
-import { IconEye, IconEyeSlash, IconPlus, IconSearch, IconTrash } from "@pierre/icons";
+import { IconEye, IconEyeSlash, IconInbox, IconPlus, IconSearch, IconTrash } from "@pierre/icons";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Button } from "@renderer/shared/ui/button";
 import { ColorSwatches } from "@renderer/shared/ui/color-swatches";
@@ -450,6 +450,7 @@ const TaskBoardProjectTab = ({
   onDragFinish: () => void;
   onSelect: () => void;
 }) => {
+  const isInbox = taskBoardProjectNameKey(project.name) === taskBoardProjectNameKey(getTaskProject());
   const dragProps = useAppDraggable<HTMLButtonElement>({
     enabled: canReorder,
     entity: { kind: "task-project", id: project.name },
@@ -471,6 +472,8 @@ const TaskBoardProjectTab = ({
         {...dragProps}
         type="button"
         className="task-board-project-tab"
+        data-inbox={isInbox || undefined}
+        title={isInbox ? "Inbox — tasks without a project assignment land here" : undefined}
         style={
           {
             "--task-board-project-color": getTaskBoardProjectColorTheme(project.colorId).accent,
@@ -480,6 +483,7 @@ const TaskBoardProjectTab = ({
         data-app-drag-handle
         onClick={onSelect}
       >
+        {isInbox ? <IconInbox size={14} aria-hidden="true" /> : null}
         <span>{project.name}</span>
       </button>
     </div>

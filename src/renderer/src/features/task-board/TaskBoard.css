@@ -658,6 +658,7 @@
 
 .task-board-project-tab {
   display: inline-flex;
+  gap: 6px;
   height: 28px;
   align-items: center;
   max-width: 13rem;
@@ -670,6 +671,14 @@
   font-size: var(--text-ui-control);
   font-weight: 550;
   cursor: pointer;
+}
+
+.task-board-project-tab[data-inbox] {
+  border-style: dashed;
+}
+
+.task-board-project-tab > svg {
+  flex: none;
 }
 
 :root:not([data-app-drag-kind]):not([data-app-drag-just-ended]) .task-board-project-tab:hover {

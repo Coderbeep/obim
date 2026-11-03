@@ -497,6 +497,10 @@ export const deriveTaskBoardProjects = (
       projectByName.set(taskBoardProjectNameKey(name), project);
       projects.push(project);
     });
+  const inboxIndex = projects.findIndex(
+    ({ name }) => taskBoardProjectNameKey(name) === taskBoardProjectNameKey(getTaskProject()),
+  );
+  if (inboxIndex > 0) projects.unshift(...projects.splice(inboxIndex, 1));
   return projects;
 };
 

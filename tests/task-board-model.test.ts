@@ -156,8 +156,8 @@ describe("Task Board manual order", () => {
       ["external", "two", "one", "three"],
     );
     assert.deepEqual(deriveTaskBoardProjects(ordered, [{ name: "Research", colorId: "blue" }]), [
-      { name: "Research", colorId: "blue" },
       { name: "Inbox", colorId: "teal", implicitInbox: true },
+      { name: "Research", colorId: "blue" },
     ]);
   });
 
@@ -285,7 +285,7 @@ describe("Task Board columns", () => {
     );
   });
 
-  test("uses case-insensitive identity and permits Inbox as an ordinary project", () => {
+  test("puts configured Inbox first using case-insensitive identity", () => {
     assert.deepEqual(
       deriveTaskBoardProjects(
         [task("one", "research"), task("two", " RESEARCH "), task("three", "inbox")],
@@ -296,8 +296,8 @@ describe("Task Board columns", () => {
         ],
       ),
       [
-        { name: "Research", colorId: "blue" },
         { name: "INBOX", colorId: "amber" },
+        { name: "Research", colorId: "blue" },
       ],
     );
   });
@@ -574,6 +574,23 @@ test("resolves a cancelled anchor against the full sequence while retaining its 
 });
 
 describe("Inbox task reachability", () => {
+  test("puts discovered Inbox first and preserves the remaining project order", () => {
+    const configured = [
+      { name: "Writing", colorId: "rose" },
+      { name: "Research", colorId: "blue" },
+    ];
+    const before = JSON.stringify(configured);
+    assert.deepEqual(
+      deriveTaskBoardProjects([task("legacy"), task("alpha", "Alpha"), task("zeta", "Zeta")], configured),
+      [
+        { name: "Inbox", colorId: "teal", implicitInbox: true },
+        ...configured,
+        { name: "Alpha", colorId: "teal" },
+        { name: "Zeta", colorId: "teal" },
+      ],
+    );
+    assert.equal(JSON.stringify(configured), before);
+  });
   test("offers Inbox before the first task without requiring a project manifest", () => {
     assert.deepEqual(deriveTaskBoardProjects([], []), [{ name: "Inbox", colorId: "teal", implicitInbox: true }]);
   });
