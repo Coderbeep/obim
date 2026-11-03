@@ -1,5 +1,6 @@
 import { obimMarkdownParser } from "../language";
 import { locateFrontmatter } from "@shared/frontmatter";
+import { markdownSourceLinks } from "@shared/markdown-link-source";
 
 export interface MarkdownHeading {
   level: number;
@@ -60,9 +61,10 @@ const headingText = (source: string, setext: boolean) => {
 
 const getMarkdownStructure = (text: string) => {
   const headings: MarkdownHeading[] = [];
-  const links: MarkdownLink[] = [];
+  const links: Array<MarkdownLink & { from: number }> = [];
   const tasks: MarkdownTask[] = [];
   const tasksByListItem = new Map<number, MarkdownTask>();
+  const pdfWikiLinks = markdownSourceLinks(text).links.filter((link) => link.syntax === "wiki");
   const lines = splitLines(text);
   const lineStarts = [0];
 
@@ -108,6 +110,7 @@ const getMarkdownStructure = (text: string) => {
       }
 
       if (node.name === "Link" || node.name === "Image" || node.name === "Autolink") {
+        if (pdfWikiLinks.some((link) => node.from >= link.from && node.to <= link.to)) return false;
         const source = text.slice(node.from, node.to);
         const url = node.node.getChild("URL");
         const destination = url ? text.slice(url.from, url.to).replace(/^<|>$/g, "") : null;
@@ -122,16 +125,28 @@ const getMarkdownStructure = (text: string) => {
                 ? "note"
                 : "internal";
         links.push({
+          from: node.from,
           text: /^!?\[([^\]]*)\]/.exec(source)?.[1] ?? destination,
           destination,
           line: lineIndex + 1,
           kind,
         });
       }
+      return undefined;
     },
   });
 
-  return { headings, links, tasks };
+  for (const link of pdfWikiLinks)
+    links.push({ from: link.from, text: link.label, destination: link.destination, line: link.line, kind: "internal" });
+
+  return {
+    headings,
+    links: links
+      .sort((left, right) => left.from - right.from)
+      .map(({ kind, destination, text, line }) => ({ kind, destination, text, line })),
+    tasks,
+    pdfWikiLinkCount: pdfWikiLinks.length,
+  };
 };
 
 const readableMarkdown = (text: string) => {
@@ -180,8 +195,14 @@ const countWords = (text: string) => {
 };
 
 export const getMarkdownSidebarInfo = (text: string): MarkdownSidebarInfo => {
-  const { headings, links, tasks, readableText, lines, codeBlocks } = readableMarkdown(text);
-  const markdownLinks = Array.from(readableText.matchAll(/!?\[[^\]\n]*\]\([^)]+\)/g));
+  const { headings, links, tasks, readableText, lines, codeBlocks, pdfWikiLinkCount } = readableMarkdown(text);
+  const statsSource = pdfWikiLinkCount
+    ? markdownSourceLinks(readableText)
+        .links.filter((link) => link.syntax === "wiki")
+        .reverse()
+        .reduce((source, link) => `${source.slice(0, link.from)} ${source.slice(link.to)}`, readableText)
+    : readableText;
+  const markdownLinks = Array.from(statsSource.matchAll(/!?\[[^\]\n]*\]\([^)]+\)/g));
   const images = markdownLinks.filter((match) => match[0].startsWith("!")).length;
   const taskMatches = Array.from(readableText.matchAll(/^\s*[-*+]\s+\[([ xX])\]\s+/gm));
   const completedTasks = taskMatches.filter((match) => match[1].toLowerCase() === "x").length;
@@ -196,7 +217,7 @@ export const getMarkdownSidebarInfo = (text: string): MarkdownSidebarInfo => {
       characters: text.length,
       lines: lines.length,
       readingMinutes: words ? Math.max(1, Math.ceil(words / 200)) : 0,
-      links: markdownLinks.length - images,
+      links: markdownLinks.length - images + pdfWikiLinkCount,
       images,
       tasks: taskMatches.length,
       completedTasks,

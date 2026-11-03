@@ -1,6 +1,7 @@
 import { parser, GFM } from "@lezer/markdown";
 import type { SyntaxNode } from "@lezer/common";
 import MarkdownIt from "markdown-it";
+import { pdfWikiDestination } from "./pdf-reference";
 
 const markdown = new MarkdownIt({ html: false, linkify: false });
 const syntax = parser.configure(GFM);
@@ -16,6 +17,7 @@ export interface MarkdownLinkDefinition extends SourceSpan {
   destination: string;
 }
 export interface MarkdownSourceLink extends SourceSpan {
+  syntax?: "wiki";
   line: number;
   label: string;
   image: boolean;
@@ -43,15 +45,31 @@ const destinationInfo = (source: string, span: SourceSpan) => {
 export const markdownSourceLinks = (source: string) => {
   const definitions = new Map<string, MarkdownLinkDefinition>();
   const nodes: SyntaxNode[] = [];
+  const blocked: SourceSpan[] = [];
   const frontmatter = /^(?:\uFEFF)?---\r?\n[\s\S]*?\r?\n(?:---|\.\.\.)(?:\r?\n|$)/.exec(source);
   syntax.parse(source).iterate({
     enter(node) {
-      if (frontmatter && node.from < frontmatter[0].length && node.name !== "Document") return false;
-      if (
-        ["FencedCode", "CodeBlock", "InlineCode", "HTMLBlock", "HTMLTag", "Comment", "CommentBlock"].includes(node.name)
-      )
+      if (frontmatter && node.from < frontmatter[0].length && node.name !== "Document") {
+        blocked.push({ from: node.from, to: node.to });
         return false;
+      }
+      if (
+        [
+          "FencedCode",
+          "CodeBlock",
+          "InlineCode",
+          "HTMLBlock",
+          "HTMLTag",
+          "Comment",
+          "CommentBlock",
+          "Autolink",
+        ].includes(node.name)
+      ) {
+        blocked.push({ from: node.from, to: node.to });
+        return false;
+      }
       if (node.name === "LinkReference") {
+        blocked.push({ from: node.from, to: node.to });
         const parts = children(node.node);
         const label = parts.find((part) => part.name === "LinkLabel");
         const url = parts.find((part) => part.name === "URL");
@@ -71,6 +89,7 @@ export const markdownSourceLinks = (source: string) => {
         return false;
       }
       if (node.name === "Link" || node.name === "Image") {
+        if (node.name === "Image") blocked.push({ from: node.from, to: node.to });
         nodes.push(node.node);
         // A link label may contain an image using a shared definition. Its
         // consumer must remain visible to safe definition edits. Image alt
@@ -116,6 +135,7 @@ export const markdownSourceLinks = (source: string) => {
           ),
         );
     if (!url && !definition) continue;
+    blocked.push({ from: node.from, to: node.to });
     links.push({
       from: node.from,
       to: node.to,
@@ -133,6 +153,43 @@ export const markdownSourceLinks = (source: string) => {
         : {}),
     });
   }
+  const escapedAt = (position: number) => {
+    let escapes = 0;
+    for (let index = position - 1; index >= 0 && source[index] === "\\"; index--) escapes++;
+    return escapes % 2 === 1;
+  };
+  for (const match of source.matchAll(/\[\[([^\r\n]*?)\]\]/g)) {
+    const from = match.index;
+    const to = from + match[0].length;
+    if (blocked.some((span) => span.from <= from && from < span.to)) continue;
+    if (escapedAt(from) || (source[from - 1] === "!" && !escapedAt(from - 1))) continue;
+    const pipe = match[1].indexOf("|");
+    const rawTarget = match[1].slice(0, pipe < 0 ? undefined : pipe);
+    const target = rawTarget.trim();
+    const destination = pdfWikiDestination(target);
+    if (!destination) continue;
+    const destinationFrom = from + 2 + rawTarget.length - rawTarget.trimStart().length;
+    // Wiki display text is literal, so nested Markdown does not create separate links.
+    for (let index = links.length - 1; index >= 0; index--)
+      if (links[index].from > from && links[index].to < to) links.splice(index, 1);
+    links.push({
+      from,
+      to,
+      syntax: "wiki",
+      line: lineAt(from),
+      label:
+        pipe < 0
+          ? target
+          : match[1]
+              .slice(pipe + 1)
+              .trim()
+              .replaceAll("\\|", "|"),
+      image: false,
+      destination,
+      destinationSpan: { from: destinationFrom, to: destinationFrom + target.length },
+    });
+  }
+  links.sort((left, right) => left.from - right.from);
   return { links, definitions };
 };
 

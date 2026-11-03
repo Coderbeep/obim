@@ -25,6 +25,37 @@ const seed = (savedText = "Existing text\r\n", editorText = `${savedText}[new](P
 };
 
 describe("PDF links authored during background moves", () => {
+  it("quarantines wiki PDF identities across a note move and clears them after a literal target repair", () => {
+    const before = "Notes/n.md";
+    const after = "Archive/n.md";
+    const path = `${root}/${after}`;
+    const target = "./My paper.pdf#page=1&annotation=123R";
+    const canonical = "./My%20paper.pdf#page=1&annotation=123R";
+    const original = `[[${target}|First]]\n`;
+    const draft = `${original}[[${target}|Second]]\n`;
+    const store = createStore();
+    store.set(fileBuffersByPathAtom, { [path]: { savedText: original, editorText: draft, version: opened } });
+    store.set(applyBackgroundNoteLinkMoveAtom, {
+      updates: [],
+      root,
+      move: {
+        beforePaths: [before, "Notes/My paper.pdf", "Archive/My paper.pdf"],
+        afterPaths: [after, "Notes/My paper.pdf", "Archive/My paper.pdf"],
+        workspaceRoot: root,
+      },
+      beforeSources: new Map([[`${root}/${before}`, original]]),
+    });
+    expect(store.get(fileBuffersByPathAtom)[path]).toMatchObject({
+      editorText: draft,
+      pdfLinkConflicts: [{ destination: canonical, candidates: ["Archive/My paper.pdf", "Notes/My paper.pdf"] }],
+    });
+    store.set(fileBuffersByPathAtom, (buffers) => ({
+      ...buffers,
+      [path]: { ...buffers[path], editorText: draft.replaceAll(target, "Notes/My paper.pdf#page=1&annotation=123R") },
+    }));
+    expect(hasPdfLinkConflicts(store.get(fileBuffersByPathAtom)[path])).toBe(false);
+  });
+
   it("resolves a newly authored explicit relative link in the optimistically displayed folder", () => {
     const before = "Notes/n.md";
     const after = "Archive/n.md";

@@ -89,6 +89,24 @@ export const encodeWorkspaceUriPath = (path: string) =>
     )
     .join("/");
 
+/** Wiki paths are literal filenames, including any percent sequences. */
+export const pdfWikiDestination = (value: string): string | null => {
+  const hash = value.indexOf("#");
+  if (hash < 0) return null;
+  const path = value.slice(0, hash);
+  if (
+    !/\.pdf$/i.test(path) ||
+    path.startsWith("/") ||
+    path.trim() !== path ||
+    /[#|^:[\]\\]/.test(path) ||
+    path.includes("%%") ||
+    Array.from(path).some((character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127)
+  )
+    return null;
+  const destination = `${encodeWorkspaceUriPath(path)}${value.slice(hash)}`;
+  return parsePdfDestination(destination) ? destination : null;
+};
+
 /** Obsidian vault-root destination used by explicit single-link repairs. */
 export const pdfWorkspaceDestination = (path: string, previousDestination: string) => {
   const hash = previousDestination.lastIndexOf("#");

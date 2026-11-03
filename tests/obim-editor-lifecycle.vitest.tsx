@@ -484,6 +484,42 @@ describe("ObimEditor lifecycle", () => {
     expect(codeMirrorState.navigateToHeading).toHaveBeenCalledWith(codeMirrorState.editorView, "#local-heading");
   });
 
+  it("routes canonical PDF wiki destinations ahead of same-name Markdown notes", async () => {
+    const item = file("/notes/current.md");
+    const pdf = { ...file("/notes/Papers/100%20 Paper.pdf"), mimeType: "application/pdf" };
+    const shadow = file("/notes/Papers/100%20 Paper.pdf.md");
+    const store = createStore();
+    store.set(fileBuffersByPathAtom, { [item.path]: { savedText: "", editorText: "" } });
+    store.set(fileTreeAtom, [item, pdf, shadow]);
+    const openLinkedFile = vi.fn();
+    const views = createWorkspaceItemViews({
+      openWorkspaceItem: vi.fn(),
+      openLinkedFile,
+      resolveWorkspaceItem: vi.fn(),
+    });
+    render(<Provider store={store}>{views.file.render(createFileWorkspaceItem(item), "pane-1")}</Provider>);
+    await screen.findByTestId("code-mirror");
+    const options = codeMirrorState.createEditorExtensions.mock.lastCall![0];
+    const target = "Papers/100%2520%20Paper.pdf#page=4&annotation=123R";
+    await act(async () => options.openWikiResource?.(target));
+    expect(openLinkedFile).toHaveBeenCalledExactlyOnceWith(target, item.path);
+    expect(options.linkStatus?.resolve(target, "wiki")).toEqual({ status: "resolved" });
+    await act(async () => options.openWikiResource?.("Papers/100%20 Paper.pdf"));
+    expect(openLinkedFile).toHaveBeenLastCalledWith("Papers/100%20 Paper.pdf.md", item.path);
+    await act(async () => options.openWikiResource?.("Papers/100%20 Paper.pdf#Heading"));
+    expect(openLinkedFile).toHaveBeenLastCalledWith("Papers/100%20 Paper.pdf.md#Heading", item.path);
+    expect(options.linkStatus?.resolve("Papers/100%20 Paper.pdf#Heading", "wiki")).toMatchObject({
+      status: "resolved",
+    });
+    const obsolete = "Papers/100%2520%20Paper.pdf#comment=old";
+    await act(async () => options.openWikiResource?.(obsolete));
+    expect(openLinkedFile).toHaveBeenLastCalledWith(obsolete, item.path);
+    expect(options.linkStatus?.resolve(obsolete, "wiki")).toEqual({ status: "missing" });
+    expect(options.canonicalizeWikiResource?.("Papers/100%20 Paper.pdf#page=4&annotation=123R")).toBe(
+      "Papers/100%20 Paper.pdf#page=4&annotation=123R",
+    );
+  });
+
   it("supplies current link status and tree subscriptions without reconfiguring the editor", async () => {
     const item = file("/notes/current.md");
     const match = file("/notes/A/Review.md");

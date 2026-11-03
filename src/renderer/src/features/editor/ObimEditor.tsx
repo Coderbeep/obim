@@ -44,6 +44,7 @@ import {
 import { fileSaveStatesByPathAtom } from "@renderer/store/fileSaveStore";
 import { activateWorkspacePaneAtom } from "@renderer/store/workspaceActionStore";
 import { getFilenameNoExtFromPath, getRelativePathFromPath } from "@shared/pathUtils";
+import { isPdfReferenceDestination } from "@shared/pdf-workspace-destination";
 import { useFileRename } from "../files/fileActions";
 import {
   canonicalWikiNoteTarget,
@@ -218,7 +219,11 @@ const ObimEditor = memo((props: ObimEditorProps) => {
   );
   const openWikiResource = useCallback(
     (destination: string) =>
-      openEditorResource(resolveWikiNoteWorkspacePath(destination, store.get(fileTreeAtom)) ?? destination),
+      openEditorResource(
+        isPdfReferenceDestination(destination)
+          ? destination
+          : (resolveWikiNoteWorkspacePath(destination, store.get(fileTreeAtom)) ?? destination),
+      ),
     [openEditorResource, store],
   );
   const hoverPdfReference = useCallback(
@@ -234,7 +239,8 @@ const ObimEditor = memo((props: ObimEditorProps) => {
     () => ({
       resolve: (destination, syntax) => {
         const conflict =
-          syntax === "markdown" && pdfLinkConflict(store.get(fileBuffersByPathAtom)[filePath], destination);
+          (syntax === "markdown" || isPdfReferenceDestination(destination)) &&
+          pdfLinkConflict(store.get(fileBuffersByPathAtom)[filePath], destination);
         return conflict
           ? { status: "ambiguous", matches: conflict.candidates.length, target: destination }
           : resolveWorkspaceLinkStatus(destination, syntax, store.get(fileTreeAtom), filePath);

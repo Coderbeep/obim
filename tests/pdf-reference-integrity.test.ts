@@ -6,6 +6,66 @@ import { markdownSourceLinks, rewriteMarkdownSourceLinkDestinations } from "../s
 
 const passage = "#page=1&selection=0,0,0,4";
 describe("current PDF reference integrity", () => {
+  it("projects wiki references into canonical destinations without decoding literal percent sequences", () => {
+    const target = "Papers/Żółć 100%20.pdf#page=4&annotation=123R";
+    const source = `Before [[  ${target}  |Finding]] and [[${target}]].`;
+    const links = markdownSourceLinks(source).links;
+    expect(links).toHaveLength(2);
+    expect(links.map((link) => link.label)).toEqual(["Finding", target]);
+    for (const link of links) {
+      expect(link.syntax).toBe("wiki");
+      expect(source.slice(link.destinationSpan.from, link.destinationSpan.to)).toBe(target);
+      expect(link.destination).toBe("Papers/%C5%BB%C3%B3%C5%82%C4%87%20100%2520.pdf#page=4&annotation=123R");
+      expect(
+        resolvePdfWorkspaceDestination(link.destination, {
+          paths: ["Papers/Żółć 100%20.pdf", "Papers/Żółć 100 .pdf"],
+        }),
+      ).toEqual({ status: "resolved", path: "Papers/Żółć 100%20.pdf" });
+    }
+  });
+
+  it("indexes only active wiki PDF references outside code, metadata, images and Markdown labels", () => {
+    const wiki = "[[My Paper.pdf#page=4&annotation=123R|Finding]]";
+    const source = [
+      "---",
+      `example: '${wiki}'`,
+      "---",
+      wiki,
+      `!${wiki}`,
+      `\\${wiki}`,
+      `\`${wiki}\``,
+      "```md",
+      wiki,
+      "```",
+      `    ${wiki}`,
+      `<!-- ${wiki} -->`,
+      `[${wiki}](Other.pdf#page=1)`,
+      `![${wiki}](image.png)`,
+      "[Other](Other.pdf#page=1)",
+    ].join("\n\n");
+    const references = markdownPdfReferenceLinks(source);
+    expect(references.filter((link) => link.destination.includes("annotation="))).toEqual([
+      {
+        targetBasename: "my paper.pdf",
+        destination: "My%20Paper.pdf#page=4&annotation=123R",
+        label: "Finding",
+        line: 7,
+      },
+    ]);
+    expect(references).toHaveLength(2);
+  });
+
+  it("treats wiki filenames and aliases as literal text even when they contain Markdown markup", () => {
+    const destination = "Papers/My `draft` <final>.pdf#page=1&annotation=12R";
+    const alias = "*Literal* & <tag> `code` [other](Other.pdf#page=2)";
+    const links = markdownPdfReferenceLinks(`[[${destination}|${alias}]]`);
+    expect(links).toHaveLength(1);
+    expect(links[0]).toMatchObject({
+      destination: "Papers/My%20%60draft%60%20%3Cfinal%3E.pdf#page=1&annotation=12R",
+      label: alias,
+    });
+  });
+
   it("resolves vault-root paths and explicit note-relative paths deterministically", () => {
     const context = { paths: ["Paper.pdf", "Notes/Paper.pdf", "Notes/sub/n.md"], sourcePath: "Notes/sub/n.md" };
     expect(resolvePdfWorkspaceDestination(`Paper.pdf${passage}`, context)).toEqual({

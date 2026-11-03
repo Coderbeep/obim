@@ -3,6 +3,7 @@ import MarkdownIt from "markdown-it";
 
 import { imageSourceUrl } from "./imageSource";
 import { locateFrontmatter } from "@shared/frontmatter";
+import { markdownSourceLinks } from "@shared/markdown-link-source";
 
 const renderMath = (source: string, displayMode: boolean) =>
   katex.renderToString(source, {
@@ -118,5 +119,14 @@ export const notePdfBodySource = (source: string) => {
   return frontmatter ? source.slice(frontmatter.range.to).replace(/^\s+/u, "") : source;
 };
 
+const normalizePdfWikiReferences = (source: string) =>
+  markdownSourceLinks(source)
+    .links.filter((link) => link.syntax === "wiki")
+    .sort((left, right) => right.from - left.from)
+    .reduce((text, link) => {
+      const label = link.label.replace(/[\\`*_{}[\]()#+\-.!<>|&$~]/g, "\\$&");
+      return `${text.slice(0, link.from)}[${label}](<${link.destination}>)${text.slice(link.to)}`;
+    }, source);
+
 export const renderNotePdfMarkdown = (source: string) =>
-  decorateCallouts(decorateTaskLists(markdown.render(notePdfBodySource(source))));
+  decorateCallouts(decorateTaskLists(markdown.render(normalizePdfWikiReferences(notePdfBodySource(source)))));

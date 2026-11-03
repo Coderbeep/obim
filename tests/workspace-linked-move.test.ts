@@ -129,6 +129,26 @@ describe("workspace moves with link updates", () => {
     expect(await readFile(path.join(root, "Papers/report.pdf"), "utf8")).toBe("PDF bytes");
   });
 
+  it("repairs readable PDF wikilinks during real moves without rewriting code or alias text", async () => {
+    const reference = "[[Papers/My%20 測試.pdf#page=2&annotation=123R|Original alias]]";
+    const root = await workspace({
+      "Papers/My%20 測試.pdf": "PDF bytes",
+      "Papers/My 測試.pdf": "different PDF bytes",
+      "Notes/source.md": `${reference}\n\n\`${reference}\`\n`,
+    });
+    await mkdir(path.join(root, "Archive"));
+    await moveWorkspaceItemWithLinks(
+      root,
+      path.join(root, "Papers/My%20 測試.pdf"),
+      path.join(root, "Archive/Final%20 結果.pdf"),
+    );
+    expect(await readFile(path.join(root, "Notes/source.md"), "utf8")).toBe(
+      `[[Archive/Final%20 結果.pdf#page=2&annotation=123R|Original alias]]\n\n\`${reference}\`\n`,
+    );
+    expect(await readFile(path.join(root, "Archive/Final%20 結果.pdf"), "utf8")).toBe("PDF bytes");
+    expect(await readFile(path.join(root, "Papers/My 測試.pdf"), "utf8")).toBe("different PDF bytes");
+  });
+
   it("moves notes and PDFs together in a folder while preserving their relative references", async () => {
     const root = await workspace({
       "Old/report.pdf": "PDF bytes",

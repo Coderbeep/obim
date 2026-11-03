@@ -8,6 +8,87 @@ const move: NoteLinkMove = {
   sourceAfter: "Notes/source.md",
 };
 describe("automatic note link updates", () => {
+  it("moves vetted wiki targets containing literal code and HTML markup without editing nested alias links", () => {
+    const alias = "*Literal* <tag> `code` [other](Other.pdf#page=1&annotation=456R)";
+    const source = `[[Papers/My \`draft\` <final>.pdf#page=2&annotation=123R|${alias}]]`;
+    expect(
+      rewriteNoteLinks(source, {
+        beforePaths: ["Papers/My `draft` <final>.pdf", "Other.pdf", "source.md"],
+        afterPaths: ["Archive/New `draft` <final>.pdf", "Renamed.pdf", "source.md"],
+        sourceBefore: "source.md",
+        sourceAfter: "source.md",
+      }),
+    ).toBe(`[[Archive/New \`draft\` <final>.pdf#page=2&annotation=123R|${alias}]]`);
+  });
+
+  it("preserves literal wiki alias markup when a reserved rename requires a Markdown wrapper", () => {
+    const alias = "*Literal* <tag> `code` &copy; $x$ ~strike~";
+    expect(
+      rewriteNoteLinks(`[[Paper.pdf#page=1&annotation=123R|${alias}]]`, {
+        beforePaths: ["Paper.pdf", "source.md"],
+        afterPaths: ["Hash#paper.pdf", "source.md"],
+        sourceBefore: "source.md",
+        sourceAfter: "source.md",
+      }),
+    ).toBe(
+      "[\\*Literal\\* \\<tag\\> \\`code\\` \\&copy; \\$x\\$ \\~strike\\~](Hash%23paper.pdf#page=1&annotation=123R)",
+    );
+  });
+
+  it("does not reinterpret obsolete PDF wiki fragments as headings of a similarly named note", () => {
+    const source =
+      "[[Paper.pdf#page=1&comment=old-id|Obsolete]] [[Paper.pdf#page=1&color=red]] [[Paper.pdf#Heading]] [[Paper.pdf]]";
+    expect(
+      rewriteNoteLinks(source, {
+        beforePaths: ["Paper.pdf", "Paper.pdf.md", "source.md"],
+        afterPaths: ["New.pdf", "Other.md", "source.md"],
+        sourceBefore: "source.md",
+        sourceAfter: "source.md",
+      }),
+    ).toBe("[[Paper.pdf#page=1&comment=old-id|Obsolete]] [[Paper.pdf#page=1&color=red]] [[Other#Heading]] [[Other]]");
+  });
+
+  it("moves readable PDF wikilinks while keeping aliases, fragments, Unicode and literal percent identity", () => {
+    const annotation = "#page=2&annotation=123R";
+    const source =
+      `[[  Papers/My%20Paper – 測試.pdf${annotation}  | Exact alias ]]\r\n` +
+      `[[./Local paper.pdf#page=1&selection=0,0,0,4|Local]]`;
+    expect(
+      rewriteNoteLinks(source, {
+        beforePaths: [
+          "Papers/My%20Paper – 測試.pdf",
+          "Papers/My Paper – 測試.pdf",
+          "Notes/Local paper.pdf",
+          "Notes/source.md",
+        ],
+        afterPaths: [
+          "Archive/Final%20 – 結果.pdf",
+          "Papers/My Paper – 測試.pdf",
+          "Notes/Local paper.pdf",
+          "Deep/Notes/source.md",
+        ],
+        sourceBefore: "Notes/source.md",
+        sourceAfter: "Deep/Notes/source.md",
+      }),
+    ).toBe(
+      `[[  Archive/Final%20 – 結果.pdf${annotation}  | Exact alias ]]\r\n` +
+        `[[../../Notes/Local paper.pdf#page=1&selection=0,0,0,4|Local]]`,
+    );
+  });
+
+  it("leaves inert wiki PDF references unchanged and falls back to Markdown for reserved renamed filenames", () => {
+    const wiki = "[[Paper.pdf#page=1&annotation=123R|Passage]]";
+    const inert = `---\nexample: '${wiki}'\n---\n\n\`${wiki}\`\n\n\`\`\`md\n${wiki}\n\`\`\`\n\n    ${wiki}\n\n<!-- ${wiki} -->\n\\${wiki}\n!${wiki}\n[${wiki}](https://example.com)\n\n`;
+    expect(
+      rewriteNoteLinks(inert + wiki, {
+        beforePaths: ["Paper.pdf", "Paper.pdf.md", "source.md"],
+        afterPaths: ["Archive/Hash#paper.pdf", "Other.md", "source.md"],
+        sourceBefore: "source.md",
+        sourceAfter: "source.md",
+      }),
+    ).toBe(inert + "[Passage](Archive/Hash%23paper.pdf#page=1&annotation=123R)");
+  });
+
   it("renames short and qualified wiki destinations while retaining aliases, headings, and extensions", () => {
     expect(
       rewriteNoteLinks(

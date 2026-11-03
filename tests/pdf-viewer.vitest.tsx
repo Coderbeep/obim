@@ -470,7 +470,7 @@ describe("PDF-owned annotations", () => {
     await selectPdfPassage();
     fireEvent.click(await screen.findByRole("button", { name: "Copy PDF passage reference" }));
     await waitFor(() =>
-      expect(writeText).toHaveBeenCalledWith("[report, p. 1](documents/report.pdf#page=1&selection=0,0,0,9)"),
+      expect(writeText).toHaveBeenCalledWith("[[documents/report.pdf#page=1&selection=0,0,0,9|report, p. 1]]"),
     );
     await waitFor(() => expect(screen.queryByLabelText("Copy PDF reference with color")).toBeNull());
     expect(savePdfAnnotation).not.toHaveBeenCalled();
@@ -518,7 +518,7 @@ describe("PDF-owned annotations", () => {
     );
     expect(savePdfAnnotation.mock.calls[0][0]).not.toHaveProperty("selection");
     await waitFor(() =>
-      expect(writeText).toHaveBeenCalledWith("[report, p. 1](documents/report.pdf#page=1&annotation=23R)"),
+      expect(writeText).toHaveBeenCalledWith("[[documents/report.pdf#page=1&annotation=23R|report, p. 1]]"),
     );
   });
 
@@ -649,7 +649,7 @@ describe("PDF-owned annotations", () => {
     fireEvent.click(highlight);
     fireEvent.click(await screen.findByRole("button", { name: "Copy PDF selection reference" }));
     await waitFor(() =>
-      expect(writeText).toHaveBeenCalledWith("[report, p. 1](documents/report.pdf#page=1&annotation=23R)"),
+      expect(writeText).toHaveBeenCalledWith("[[documents/report.pdf#page=1&annotation=23R|report, p. 1]]"),
     );
     await waitFor(() => expect(screen.queryByLabelText("PDF reference actions")).toBeNull());
     expect(savePdfAnnotation).not.toHaveBeenCalled();
@@ -838,7 +838,7 @@ describe("PDF-owned annotations", () => {
       ),
     );
     await waitFor(() =>
-      expect(writeText).toHaveBeenCalledWith("[report, p. 1](documents/report.pdf#page=1&annotation=25R)"),
+      expect(writeText).toHaveBeenCalledWith("[[documents/report.pdf#page=1&annotation=25R|report, p. 1]]"),
     );
     expect(savePdfAnnotation.mock.invocationCallOrder[0]).toBeLessThan(writeText.mock.invocationCallOrder[0]);
   });
@@ -1417,7 +1417,7 @@ describe("PDFViewer", () => {
     expect(blue.getAttribute("aria-pressed")).toBe("false");
     fireEvent.click(blue);
     await waitFor(() =>
-      expect(writeText).toHaveBeenCalledWith("[report, p. 1](documents/report.pdf#page=1&selection=0,0,0,9)"),
+      expect(writeText).toHaveBeenCalledWith("[[documents/report.pdf#page=1&selection=0,0,0,9|report, p. 1]]"),
     );
     await waitFor(() => expect(screen.queryByRole("button", { name: "Copy blue reference" })).toBeNull());
     expect(store.get(notificationsAtom).at(-1)).toMatchObject({
@@ -2088,7 +2088,7 @@ describe("PDFViewer", () => {
     selection.addRange(range);
     fireEvent.pointerUp(institution);
     fireEvent.click(await screen.findByRole("button", { name: "Copy yellow reference" }));
-    const markdown = "[report, p. 1](documents/report.pdf#page=1&selection=10,0,12,19)";
+    const markdown = "[[documents/report.pdf#page=1&selection=10,0,12,19|report, p. 1]]";
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(markdown));
     selection.removeAllRanges();
     act(() => dispatchPdfDeepLink(pdfNavigation(`#page=1&selection=10,0,12,19`)!));

@@ -1,5 +1,6 @@
 import { expect, test, vi } from "vitest";
 import type { FileItem } from "../src/shared/file-item";
+import { isPdfReferenceDestination } from "../src/shared/pdf-workspace-destination";
 import {
   resolveLinkedWorkspaceItem,
   resolveWikiNoteWorkspacePath,
@@ -38,6 +39,31 @@ test("wiki feedback distinguishes missing from ambiguous with navigation's case 
   expect(resolveWikiNoteWorkspacePath("Folder/Dual", tree)).toBe("Folder/Dual.markdown");
   expect(resolveWikiNoteWorkspacePath("100%25", tree)).toBe("100%25.md");
   expect(resolveWorkspaceLinkStatus("Manual.pdf", "wiki", tree).status).toBe("missing");
+});
+
+test("PDF wiki status resolves encoded PDF paths ahead of same-name Markdown shadows", () => {
+  const pdfs = [...tree, file("Papers/100%20 Paper.pdf"), file("Papers/100%20 Paper.pdf.md")];
+  const target = "Papers/100%2520%20Paper.pdf#page=4&annotation=123R";
+  expect(resolveWorkspaceLinkStatus(target, "wiki", pdfs)).toEqual({ status: "resolved" });
+  expect(resolveLinkedWorkspaceItem(target, pdfs)?.file?.relativePath).toBe("Papers/100%20 Paper.pdf");
+  expect(resolveWorkspaceLinkStatus("/Manual.pdf#page=1", "wiki", pdfs)).toEqual({ status: "missing" });
+});
+
+test("dotted wiki-note headings retain note semantics while explicit PDF parameters reject invalid shadows", () => {
+  const targets = [file("Manual.pdf"), file("Manual.pdf.md")];
+  expect(resolveWorkspaceLinkStatus("Manual.pdf#Heading", "wiki", targets)).toMatchObject({ status: "resolved" });
+  expect(resolveWikiNoteWorkspacePath("Manual.pdf#Heading", targets)).toBe("Manual.pdf.md#Heading");
+  expect(isPdfReferenceDestination("Manual.pdf#Heading")).toBe(false);
+  expect(isPdfReferenceDestination("Manual.pdf#page")).toBe(false);
+  for (const target of [
+    "Manual.pdf#comment=old",
+    "Manual.pdf#color=red",
+    "Manual.pdf#x=1&page=wrong",
+    "Manual.pdf#%70age=wrong",
+  ]) {
+    expect(isPdfReferenceDestination(target)).toBe(true);
+    expect(resolveWorkspaceLinkStatus(target, "wiki", targets)).toEqual({ status: "missing" });
+  }
 });
 
 test("Markdown feedback shares source-relative, root, encoded, absolute, PDF, and literal hash handling", () => {

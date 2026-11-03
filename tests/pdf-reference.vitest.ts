@@ -16,7 +16,7 @@ import {
 } from "../src/renderer/src/shared/pdfDeepLink";
 import { getMarkdownSidebarInfo } from "../src/renderer/src/features/editor/inspector/documentInfo";
 import { markdownPdfReferenceLinks } from "../src/shared/pdf-reference-links";
-import { pdfWorkspaceDestination } from "../src/shared/pdf-reference";
+import { pdfWorkspaceDestination, pdfWikiDestination } from "../src/shared/pdf-reference";
 
 describe("PDF selection references", () => {
   it("preserves a current annotation fragment during explicit path repair", () => {
@@ -35,12 +35,43 @@ describe("PDF selection references", () => {
       annotationId: "123R1",
     });
     expect(pdfReferenceMarkdown("Paper.pdf", 4, undefined, "123R")).toBe(
-      "[Paper, p. 4](Paper.pdf#page=4&annotation=123R)",
+      "[[Paper.pdf#page=4&annotation=123R|Paper, p. 4]]",
     );
-    expect(pdfReferenceMarkdown("Paper.pdf", 4)).toBe("[Paper, p. 4](Paper.pdf#page=4)");
+    expect(pdfReferenceMarkdown("Paper.pdf", 4)).toBe("[[Paper.pdf#page=4|Paper, p. 4]]");
     expect(pdfReferenceMarkdown("Papers/My (100%20).pdf", 4, undefined, "123R")).toBe(
-      "[My (100%20), p. 4](Papers/My%20%28100%2520%29.pdf#page=4&annotation=123R)",
+      "[[Papers/My (100%20).pdf#page=4&annotation=123R|My (100%20), p. 4]]",
     );
+  });
+
+  it("keeps Unicode and spaces readable and treats wiki percent sequences as literal filenames", () => {
+    const markdown = pdfReferenceMarkdown("Papers/Żółć 100%20.pdf", 4, undefined, "123R");
+    expect(markdown).toBe("[[Papers/Żółć 100%20.pdf#page=4&annotation=123R|Żółć 100%20, p. 4]]");
+    expect(markdownPdfReferenceLinks(markdown)[0]?.destination).toBe(
+      "Papers/%C5%BB%C3%B3%C5%82%C4%87%20100%2520.pdf#page=4&annotation=123R",
+    );
+    expect(pdfWikiDestination("Papers/My Paper.pdf#page=4")).toBe("Papers/My%20Paper.pdf#page=4");
+    expect(pdfWikiDestination("Papers/My%20Paper.pdf#page=4")).toBe("Papers/My%2520Paper.pdf#page=4");
+  });
+
+  it.each(["Hash#name", "Pipe|name", "Square[name]", "Double%%name", "Block^name", "Colon:name"])(
+    "keeps copying safe for filenames with reserved wiki characters: %s",
+    (name) => {
+      const markdown = pdfReferenceMarkdown(`Papers/${name}.pdf`, 4, undefined, "123R");
+      expect(markdown.startsWith("[[")).toBe(false);
+      expect(markdownPdfReferenceLinks(markdown)[0]?.destination).toContain("#page=4&annotation=123R");
+    },
+  );
+
+  it.each([
+    "Paper.pdf",
+    "/Paper.pdf#page=1",
+    "../Paper.pdf#page=1&color=red",
+    "Paper.pdf#page=1&comment=old",
+    "Paper.pdf#page=1&annotation=123R&selection=0,0,0,1",
+    "Paper.pdf#page=1&page=2",
+    "Folder\\Paper.pdf#page=1",
+  ])("does not normalize invalid or non-reference wiki targets: %s", (destination) => {
+    expect(pdfWikiDestination(destination)).toBeNull();
   });
 
   it("preserves annotation identity in pending reader navigation", () => {
@@ -80,7 +111,7 @@ describe("PDF selection references", () => {
       markdownPdfReferenceLinks(`[Paper](${destination})\n\`[Code](W12.pdf#page=9)\`\n![Image](W12.pdf#page=2)`),
     ).toEqual([{ targetBasename: "w12.pdf", destination, label: "Paper", line: 1 }]);
     expect(pdfReferenceMarkdown("W12.pdf", 4, { startItem: 2, startOffset: 13, endItem: 2, endOffset: 24 })).toBe(
-      "[W12, p. 4](W12.pdf#page=4&selection=2,13,2,24)",
+      "[[W12.pdf#page=4&selection=2,13,2,24|W12, p. 4]]",
     );
   });
   it("parses a bounded one-page item range and preserves it through deep-link parsing", () => {
@@ -127,13 +158,13 @@ describe("PDF selection references", () => {
       { itemIndex: 1, start: 0, end: 7 },
     ]);
     expect(pdfReferenceMarkdown("Papers/My W12.pdf", 4, reference!)).toBe(
-      "[My W12, p. 4](Papers/My%20W12.pdf#page=4&selection=0,4,1,7)",
+      "[[Papers/My W12.pdf#page=4&selection=0,4,1,7|My W12, p. 4]]",
     );
     expect(getMarkdownSidebarInfo(pdfReferenceMarkdown("Papers/My W12.pdf", 4, reference!)).links[0]?.destination).toBe(
       "Papers/My%20W12.pdf#page=4&selection=0,4,1,7",
     );
     expect(pdfReferenceMarkdown("Papers/Trial (revised).pdf", 4, reference!)).toContain(
-      "Papers/Trial%20%28revised%29.pdf#page=4&selection=0,4,1,7",
+      "Papers/Trial (revised).pdf#page=4&selection=0,4,1,7",
     );
     expect(pdfTextSelectionRanges(reference!, [{ str: "short" }])).toBeNull();
     selection.removeAllRanges();

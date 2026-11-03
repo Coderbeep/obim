@@ -1,5 +1,10 @@
-import { isPdfWorkspaceDestination, resolvePdfWorkspaceDestination } from "./pdf-workspace-destination";
-import { pdfWorkspaceDestination } from "./pdf-reference";
+import {
+  isPdfReferenceDestination,
+  isPdfWorkspaceDestination,
+  resolvePdfWorkspaceDestination,
+} from "./pdf-workspace-destination";
+import { decodePdfWorkspaceUriPath, pdfWikiDestination, pdfWorkspaceDestination } from "./pdf-reference";
+import { markdownSourceLinks, type MarkdownSourceLink } from "./markdown-link-source";
 import MarkdownIt from "markdown-it";
 const markdown = new MarkdownIt();
 import { parser } from "@lezer/markdown";
@@ -68,7 +73,8 @@ export const rewriteNoteLinksWithCount = (content: string, move: NoteLinkMove) =
   const notesAfter = move.afterPaths.filter((value) => /\.(md|markdown)$/i.test(value));
   const edits: { from: number; to: number; text: string }[] = [];
   const blocked: { from: number; to: number }[] = [];
-  const urls: { from: number; to: number }[] = [];
+  const urls: { from: number; to: number; wiki?: MarkdownSourceLink }[] = [];
+  const wikiLinks = markdownSourceLinks(content).links.filter((link) => link.syntax === "wiki");
   parser.parse(content).iterate({
     enter(node) {
       if (
@@ -88,11 +94,13 @@ export const rewriteNoteLinksWithCount = (content: string, move: NoteLinkMove) =
     const index = target.indexOf("#");
     return index < 0 ? [target, ""] : [target.slice(0, index), target.slice(index)];
   };
+  for (const link of wikiLinks) urls.push({ ...link.destinationSpan, wiki: link });
 
   for (const match of content.matchAll(/(?<!!)\[\[([^\]\r\n]+)\]\]/g)) {
     const start = match.index;
     if (isBlocked(start, start + match[0].length) || (start > 0 && content[start - 1] === "\\")) continue;
     const raw = match[1].split("|")[0];
+    if (isPdfReferenceDestination(raw.trim())) continue;
     const [target, fragment] = splitFragment(raw.trim());
     if (!target) continue;
     let resolved: string | undefined;
@@ -122,11 +130,15 @@ export const rewriteNoteLinksWithCount = (content: string, move: NoteLinkMove) =
   }
 
   for (const url of urls) {
-    if (isBlocked(url.from, url.to)) continue;
+    if (
+      !url.wiki &&
+      (isBlocked(url.from, url.to) || wikiLinks.some((link) => link.from <= url.from && url.to <= link.to))
+    )
+      continue;
     const raw = content.slice(url.from, url.to);
-    const angled = raw.startsWith("<") && raw.endsWith(">");
-    const literalUrl = angled ? raw.slice(1, -1) : raw;
-    const normalizedUrl = markdown.utils.unescapeAll(literalUrl);
+    const angled = !url.wiki && raw.startsWith("<") && raw.endsWith(">");
+    const literalUrl = url.wiki?.destination ?? (angled ? raw.slice(1, -1) : raw);
+    const normalizedUrl = url.wiki ? literalUrl : markdown.utils.unescapeAll(literalUrl);
     if (move.skipPdfDestinations?.has(normalizedUrl)) continue;
     const urlMove = move.pdfContext?.(normalizedUrl) ?? move;
     const urlRemap =
@@ -207,7 +219,15 @@ export const rewriteNoteLinksWithCount = (content: string, move: NoteLinkMove) =
         fragment = hash < 0 ? "" : canonical.slice(hash).replaceAll("&", separator);
       }
     }
-    edits.push({ ...url, text: angled ? `<${destination}${fragment}>` : `${destination}${fragment}` });
+    if (url.wiki) {
+      const literalPath = decodePdfWorkspaceUriPath(destination);
+      const wikiTarget = literalPath === null ? null : `${literalPath}${fragment}`;
+      if (wikiTarget && pdfWikiDestination(wikiTarget)) edits.push({ ...url, text: wikiTarget });
+      else {
+        const label = url.wiki.label.replace(/[\\`*_{}[\]()#+\-.!<>|&$~]/g, "\\$&");
+        edits.push({ from: url.wiki.from, to: url.wiki.to, text: `[${label}](${destination}${fragment})` });
+      }
+    } else edits.push({ ...url, text: angled ? `<${destination}${fragment}>` : `${destination}${fragment}` });
   }
   const changes = edits.filter((edit) => content.slice(edit.from, edit.to) !== edit.text);
   return {

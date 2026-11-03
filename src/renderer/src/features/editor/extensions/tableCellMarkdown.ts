@@ -46,7 +46,7 @@ function wikiInline(state: StateInline, silent: boolean) {
       token.children = [alt];
     } else {
       token.attrSet("href", item.dest);
-      token.content = item.alias || item.dest;
+      token.content = item.alias || item.displayTarget || item.dest;
     }
   }
   state.pos = item.to;

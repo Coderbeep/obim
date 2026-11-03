@@ -2,6 +2,7 @@ import {
   serializePdfTextSelection,
   parsePdfTextSelection,
   encodeWorkspaceUriPath,
+  pdfWikiDestination,
   type PdfTextSelection,
 } from "@shared/pdf-reference";
 export {
@@ -67,19 +68,20 @@ export const pdfReferenceMarkdown = (
   range?: PdfTextSelection,
   annotationId?: string,
 ) => {
-  const path = encodeWorkspaceUriPath(relativePath.replace(/^\/+/, ""));
+  const literalPath = relativePath.replace(/^\/+/, "");
+  const path = encodeWorkspaceUriPath(literalPath);
   const label = `${
-    relativePath
+    literalPath
       .split("/")
       .at(-1)
       ?.replace(/\.pdf$/i, "") ?? "PDF"
-  }, p. ${page}`
-    .replaceAll("[", "\\[")
-    .replaceAll("]", "\\]");
+  }, p. ${page}`;
   const target = annotationId
     ? `&annotation=${encodeURIComponent(annotationId)}`
     : range
       ? `&selection=${serializePdfTextSelection(range)}`
       : "";
-  return `[${label}](${path}#page=${page}${target})`;
+  const fragment = `#page=${page}${target}`;
+  if (pdfWikiDestination(`${literalPath}${fragment}`)) return `[[${literalPath}${fragment}|${label}]]`;
+  return `[${label.replace(/[\\`*_{}[\]()#+\-.!<>|&$~]/g, "\\$&")}](${path}${fragment})`;
 };

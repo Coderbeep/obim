@@ -1,4 +1,8 @@
-import { isPdfWorkspaceDestination, resolvePdfWorkspaceDestination } from "@shared/pdf-workspace-destination";
+import {
+  isPdfReferenceDestination,
+  isPdfWorkspaceDestination,
+  resolvePdfWorkspaceDestination,
+} from "@shared/pdf-workspace-destination";
 import { findItemNode } from "./fileTreeUtils";
 import {
   createFileHistoryWorkspaceItem,
@@ -229,7 +233,7 @@ export const resolveWorkspaceLinkStatus = (
   fileTree: FileItem[],
   sourceFilePath?: string,
 ): WorkspaceLinkStatus => {
-  if (syntax === "wiki") return resolveWikiNoteWorkspaceTarget(target, fileTree);
+  if (syntax === "wiki" && !isPdfReferenceDestination(target)) return resolveWikiNoteWorkspaceTarget(target, fileTree);
   if (target.startsWith("#")) return { status: "resolved" };
   if (isPdfWorkspaceDestination(target)) {
     const result = resolvePdfWorkspaceLink(target, fileTree, sourceFilePath);
@@ -242,6 +246,7 @@ export const resolveWorkspaceLinkStatus = (
 
 /** Produces Writer's shortest stable wiki target for a selected Markdown file. */
 export const canonicalWikiNoteTarget = (target: string, fileTree: FileItem[]): string => {
+  if (isPdfReferenceDestination(target)) return target;
   const normalizedTarget = target.trim().replace(/\\/g, "/").replace(/^\/+/, "");
   const hash = normalizedTarget.indexOf("#");
   const rawPath = hash === -1 ? normalizedTarget : normalizedTarget.slice(0, hash);

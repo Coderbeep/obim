@@ -224,6 +224,28 @@ test("wiki note links expose target, alias, and delimiter ranges", () => {
   assert.equal(link.closed, true);
 });
 
+test("PDF wiki targets keep readable source and aliases while encoding literal paths for navigation", () => {
+  const rawTarget = "Papers/Żółć 100%20.pdf#page=4&annotation=123R";
+  const text = `Before [[${rawTarget}|Readable reference]] after`;
+  const link = only(wikiLinksInText(text, 0, null));
+  assert.equal(link.dest, "Papers/%C5%BB%C3%B3%C5%82%C4%87%20100%2520.pdf#page=4&annotation=123R");
+  assert.equal(link.alias, "Readable reference");
+  assert.equal(text.slice(link.destFrom, link.destTo), rawTarget);
+  assert.equal(text.slice(link.from, link.to), `[[${rawTarget}|Readable reference]]`);
+});
+
+test("invalid PDF wiki paths are kept invalid instead of normalized into valid note targets", () => {
+  const link = only(wikiLinksInText("[[/Paper.pdf#page=1&annotation=123R|PDF]]", 0, null));
+  assert.equal(link.dest, "/Paper.pdf#page=1&annotation=123R");
+});
+
+test("dotted wiki-note headings preserve ordinary wiki target normalization", () => {
+  const link = only(wikiLinksInText("[[ /Manual.pdf#Heading |Manual notes]]", 0, null));
+  assert.equal(link.dest, "Manual.pdf#Heading");
+  assert.equal(link.alias, "Manual notes");
+  assert.equal(link.displayTarget, undefined);
+});
+
 test("an incomplete wiki note link remains searchable while its target is being typed", () => {
   const text = "[[Arch";
   const link = only(wikiLinksInText(text, 0, { from: text.length, to: text.length }));

@@ -1,8 +1,8 @@
 # PDF-owned annotations
 
-Status: Strict link format implemented; repository migration verified
+Status: Readable PDF wikilinks implemented; native annotations and repository migration verified
 Updated: 2026-11-03
-Branch: `pdf-embedded-annotations`
+Branch: `dev` (original implementation: `pdf-embedded-annotations`)
 
 ## Purpose and accepted contract
 
@@ -11,7 +11,7 @@ The user requested that passage highlights travel inside ordinary PDFs, followin
 - A PDF owns each highlight's existence, native page geometry, object identity and color.
 - Selecting a passage and choosing a color saves a standard Highlight annotation and copies its Markdown reference. A saved highlight can be copied and recolored without a source note.
 - Markdown owns links to those highlights. Deleting a link never deletes the PDF annotation; recoloring the annotation never rewrites notes.
-- Links follow Obsidian's syntax: `Papers/Paper.pdf#page=4&selection=2,13,2,24` for a passage, or `Papers/Paper.pdf#page=4&annotation=123R` for a saved PDF annotation. Copying a plain passage makes no PDF edit; choosing a highlight color saves the annotation and copies its annotation link. Obsolete color/scope/comment formats, rooted Markdown paths, raw/absolute path fallbacks, and old text-index recovery are no longer supported.
+- Copied links use readable Obsidian wikilinks: `[[Papers/My Paper.pdf#page=4&selection=2,13,2,24|My Paper, p. 4]]` for a passage, or `[[Papers/My Paper.pdf#page=4&annotation=123R|My Paper, p. 4]]` for a saved PDF annotation. Current encoded Markdown links remain supported. Copying a plain passage makes no PDF edit; choosing a highlight color saves the annotation and copies its annotation link. Obsolete color/scope/comment formats, rooted Markdown paths, raw/absolute Markdown URL fallbacks, and old text-index recovery are no longer supported.
 - “Referenced in” remains derived from Markdown, including unsaved buffers. Note paths are not embedded in PDFs.
 - Clicking another highlight retargets the popover in one click. Successful Copy Reference closes its originating popover; a late copy completion cannot close a newer popover. References show a pointer cursor without blocking text selection.
 - PDFs created by other tools retain their content and other annotations. Annotation links use the PDF's existing indirect object references and do not require an `/NM` UUID. Existing PDF dictionary entries are preserved when saving, but legacy `/NM` names and `/ObimSelection` fields are not read into the runtime reference model. Encrypted and signed documents remain viewable; editing requires an unencrypted/unsigned copy.
@@ -27,11 +27,11 @@ Use native Highlight annotations with `/QuadPoints`, `/C`, `/AP`, `/Contents`, `
 
 ### E-002 — One authoritative color (active, 2026-11-02)
 
-New Markdown links omit color; the PDF is authoritative. Legacy link colors remain compatible until the passage is saved as an annotation. Backlinks are derived to avoid a second relationship store that would need updates when notes move.
+New links omit color; the PDF is authoritative. Legacy color parameters are rejected under E-005. Backlinks are derived to avoid a second relationship store that would need updates when notes move.
 
 ### E-003 — Explicit adoption and guarded writes (active, 2026-11-02)
 
-Opening PDFs never migrates them. Recolor can save a legacy passage as an annotation. Copying an existing indirect annotation needs no write; malformed direct annotation dictionaries can be made indirect on explicit copy/recolor. The viewer reads annotations, bytes and file version together. Save checks that version before parsing and immediately before atomic replacement. Signed/encrypted documents are refused for mutation rather than rewritten unsafely.
+Opening PDFs never migrates them. Choosing a color saves a selected passage as an annotation. Copying an existing indirect annotation needs no write; malformed direct annotation dictionaries can be made indirect on explicit copy/recolor. The viewer reads annotations, bytes and file version together. Save checks that version before parsing and immediately before atomic replacement. Signed/encrypted documents are refused for mutation rather than rewritten unsafely.
 
 ### E-004 — Obsidian-compatible links and PDF object references (compatibility clauses superseded by E-005, 2026-11-03)
 
@@ -43,7 +43,7 @@ This is a link/storage identity compatibility change, not a full Obsidian UI or 
 
 Implementation milestones: (1) parser/serializer/path compatibility and native object identities; (2) viewer selection copy, annotation navigation/backlinks and legacy resolution; (3) real-PDF/PDF.js ID round trips, move/link and viewer regressions, type/lint/build checks and independent review.
 
-### E-005 — One supported format and explicit repository migration (active, 2026-11-03)
+### E-005 — One supported locator format and explicit repository migration (wrapper extended by E-006, 2026-11-03)
 
 The user explicitly requested making old reference links unusable and updating links in `/Users/coderbeep/Documents/30-obim-repository`. Runtime parsers/resolvers now support only encoded vault-root or explicit note-relative URI paths and `page` with at most one `selection` or `annotation` locator. Reject obsolete/unknown parameters, duplicates, mixed locators, and old path spellings; do not fall back to an exact filename or page open for rejected legacy references. Plain selection links whose syntax was already current remain valid because their bytes are indistinguishable from the current format.
 
@@ -55,22 +55,29 @@ Inventory of the requested repository found four real red selection references i
 
 Four fenced documentation examples are inert and remain unchanged. A historical annotation comment in the AMSE paper overview references missing `2501.19374v2.pdf`; preserve it and its surrounding prose and report the missing source instead of inventing a target. User data must not be written until staged output passes text, annotation, link-target and visual checks.
 
+### E-006 — Readable Obsidian wikilink wrapper (active, 2026-11-03)
+
+The user requested `[[…]]` links so PDF paths remain readable. Reuse the existing editor's wiki support and generate vault-root literal paths with a display alias, retaining the same strict page/selection/annotation fragments. Normalize wiki PDF targets to encoded internal destinations at the source/editor boundary; percent sequences in a wiki path are literal filename characters and must never be URL-decoded. Existing encoded Markdown links continue to work. Filenames with Obsidian-reserved link characters fall back to encoded Markdown links rather than producing broken wiki syntax (https://obsidian.md/help/links).
+
+Scope includes copying, editor click/status/hover, source indexing/backlinks, move/rename and explicit repair, with source alias and fragment preserved. Do not rewrite user notes or PDFs automatically, change PDF annotation persistence, or add a general wiki parser dependency. Validate literal-percent versus space-name identity, Unicode/spaces, code/image exclusions and existing Markdown references. Manual Obsidian round-trip remains a follow-up.
+
 ## Acceptance and validation
 
 - [x] Native highlight persists across reopening without any note (real-PDF round trip and viewer tests).
-- [x] Copied Markdown opens the annotation by object ID, with page fallback if missing; legacy links retain any recorded passage fallback (reference and viewer tests).
+- [x] Copied references open annotations by object ID, with page fallback if missing; current selection links retain their passage locator and obsolete formats are rejected (reference and viewer tests).
 - [x] Recolor updates the same annotation and leaves notes unchanged (backend and viewer tests).
 - [x] Deleting the final Markdown reference leaves the native highlight intact (viewer test).
 - [x] External highlights can be copied/recolored while unrelated PDF objects survive (real-PDF tests).
 - [x] Conflicting, invalid, signed and encrypted save requests preserve the original file (backend tests).
 - [x] Current passage/annotation links and move/rename repair work; obsolete formats and old text-index recovery are rejected. Active references in the requested repository were migrated and verified.
+- [x] New copies use readable PDF wikilinks; encoded Markdown links still work. Editor navigation/hover/status, backlinks/indexing, move/repair, inspector and note-PDF export retain correct identity and literal display text.
 - [x] Type checks, lint and automated tests pass.
 
 Interactive testing in obim and external PDF editors remains a user follow-up after implementation. Other PDF editors may renumber annotation objects; current annotation links then open the recorded page and report the missing target. Obsolete link forms are rejected.
 
 ## Execution state
 
-Implementation in an isolated checkout at `/private/tmp/obim-pdf-embedded`, based on `dev` commit `8e18276`. The main checkout's unrelated uncommitted changes are preserved. Backend, link parsing, selection geometry and viewer integration are implemented and independently reviewed.
+The original implementation was isolated at `/private/tmp/obim-pdf-embedded`, based on `dev` commit `8e18276`, then integrated onto `dev`. Readable-wikilink work continues in the main checkout with unrelated uncommitted changes preserved. Backend, link parsing, selection geometry and viewer integration are implemented and independently reviewed; current validation follows in the dated entries below.
 
 Validation evidence:
 
@@ -120,3 +127,11 @@ Incidental follow-up: the general operator-derived glyph advance mapper omits `T
 Committed the final feature changes as `54646a4` and fast-forwarded `dev` to include both PDF feature commits. The main checkout's unrelated uncommitted work remains unstaged. Only the four shared files were temporarily stashed; their combined contents were independently verified against the saved originals, retaining all Reminders changes alongside the PDF additions. Installed the merged frozen lockfile, including `pdf-lib`.
 
 Validation on the combined `dev` checkout: all node, renderer and test TypeScript checks, full ESLint, 219 focused PDF/link tests across 12 files, production Electron/Vite build and the native Reminders helper build pass. The full suite was not repeated for this integration; its earlier result is recorded above. Manual obim/Obsidian testing remains outstanding. No desktop windows were opened and no remote push was requested.
+
+### Readable PDF wikilinks — 2026-11-03
+
+E-006 is implemented on `dev`. New copies use literal vault-root paths with a readable alias, for example `[[Papers/My Paper.pdf#page=4&annotation=123R|My Paper, p. 4]]`. Paths with Obsidian-reserved characters retain the encoded Markdown fallback. Existing current-format Markdown links continue working; no existing notes or PDFs were rewritten for this change.
+
+The shared source projection and editor normalize wiki PDF destinations to the existing encoded internal identity without decoding literal percent sequences. Disk indexing, unsaved-buffer backlinks, navigation and hover therefore share the same target as before. Move and explicit repair retain literal wiki paths, aliases and fragments, falling back to a Markdown wrapper if the new filename cannot be represented safely. Inspector and note-PDF export render aliases literally. Aliasless links retain readable display paths. Literal Markdown inside aliases cannot create nested links or mutate during moves. Ordinary dotted note names such as `[[Manual.pdf#Heading]]` keep note-heading behavior; explicit PDF parameters use the PDF path and strict validation, including rejection of obsolete parameters.
+
+Validation: the full suite passed 250 files and 3,245 tests, with 7 pre-existing expected failures. Review follow-ups passed 350 focused tests across 15 files; the final active/inactive literal-alias fix passed 88 focused tests plus both independent reviewer reproductions. Final node, renderer and test TypeScript checks, full ESLint, production Electron/Vite build and whitespace checks pass. Independent review has no outstanding actionable findings. Unrelated in-progress work remains untouched and uncommitted. Manual obim/Obsidian round-trip remains a follow-up; no desktop windows or remote push were used.

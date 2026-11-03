@@ -41,6 +41,24 @@ export const isPdfWorkspaceDestination = (destination: string) => {
   }
 };
 
+const pdfReferenceParameters = new Set(["page", "selection", "annotation", "comment", "color", "obim-scope"]);
+/** Explicit PDF parameters distinguish PDF references from dotted wiki-note headings. */
+export const isPdfReferenceDestination = (destination: string) => {
+  const hash = destination.lastIndexOf("#");
+  return (
+    hash >= 0 &&
+    isPdfWorkspaceDestination(destination) &&
+    destination
+      .slice(hash + 1)
+      .split("&")
+      .some(
+        (parameter) =>
+          parameter.includes("=") &&
+          pdfReferenceParameters.has(new URLSearchParams(parameter).keys().next().value ?? ""),
+      )
+  );
+};
+
 /** Resolve only the current encoded PDF URI scheme; filesystem inputs stay explicit. */
 export const resolvePdfWorkspaceDestination = (
   destination: string,

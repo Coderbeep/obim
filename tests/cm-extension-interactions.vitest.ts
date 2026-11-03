@@ -467,6 +467,112 @@ test("wiki note widgets display aliases, use their dedicated resolver callback, 
   assert.equal(openResource.mock.calls.length, 0);
 });
 
+test("PDF wiki aliases click and hover with a canonical destination without changing readable source", () => {
+  const openWikiResource = vi.fn();
+  const onHoverPdfReference = vi.fn();
+  const rawTarget = "Papers/100%20 Paper.pdf#page=4&annotation=123R";
+  const destination = "Papers/100%2520%20Paper.pdf#page=4&annotation=123R";
+  const doc = `\n[[${rawTarget}|Readable PDF reference]] and \`[[${rawTarget}|Code]]\``;
+  const view = createView(
+    doc,
+    createLinkExtension({
+      owner: "pdf-wiki-alias-test",
+      overlay: overlayPort,
+      openResource() {},
+      openExternal() {},
+      openWikiResource,
+      onHoverPdfReference,
+    }).extension,
+  );
+  const links = view.dom.querySelectorAll<HTMLElement>(".cm-link-placeholder");
+  assert.equal(links.length, 1);
+  assert.equal(links[0].textContent, "Readable PDF reference");
+  assert.equal(links[0].getAttribute("href"), destination);
+  links[0].click();
+  assert.deepEqual(openWikiResource.mock.calls, [[destination]]);
+  links[0].dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
+  assert.deepEqual(onHoverPdfReference.mock.calls, [[destination]]);
+  view.dom.dispatchEvent(new MouseEvent("mouseleave"));
+  assert.deepEqual(onHoverPdfReference.mock.calls.at(-1), [null]);
+  assert.equal(view.state.doc.toString(), doc);
+});
+
+test("aliasless PDF wiki references display their readable literal path with a canonical click target", () => {
+  const rawTarget = "Papers/Żółć 100%20 Paper.pdf#page=4&annotation=123R";
+  const destination = "Papers/%C5%BB%C3%B3%C5%82%C4%87%20100%2520%20Paper.pdf#page=4&annotation=123R";
+  const openWikiResource = vi.fn();
+  const view = createView(
+    `\n[[${rawTarget}]]`,
+    createLinkExtension({
+      owner: "aliasless-pdf-wiki-test",
+      overlay: overlayPort,
+      openResource() {},
+      openExternal() {},
+      openWikiResource,
+    }).extension,
+  );
+  const link = view.dom.querySelector<HTMLElement>(".cm-link-placeholder")!;
+  assert.equal(link.textContent, rawTarget);
+  assert.equal(link.getAttribute("href"), destination);
+  link.click();
+  assert.deepEqual(openWikiResource.mock.calls, [[destination]]);
+});
+
+test("active PDF wiki alias source supports PDF hover", () => {
+  const onHoverPdfReference = vi.fn();
+  const doc = "[[Papers/100%20 Paper.pdf#page=4&annotation=123R|Readable PDF reference]]";
+  const position = doc.indexOf("Readable") + 1;
+  const view = createView(
+    doc,
+    createLinkExtension({
+      owner: "active-pdf-wiki-hover-test",
+      overlay: overlayPort,
+      openResource() {},
+      openExternal() {},
+      onHoverPdfReference,
+    }).extension,
+    position,
+  );
+  const alias = view.dom.querySelector<HTMLElement>(".cm-formatting-link-text");
+  assert.ok(alias);
+  vi.spyOn(view, "posAtCoords").mockReturnValue(position);
+  alias.dispatchEvent(new MouseEvent("mousemove", { bubbles: true }));
+  assert.deepEqual(onHoverPdfReference.mock.calls, [["Papers/100%2520%20Paper.pdf#page=4&annotation=123R"]]);
+});
+
+test.each([false, true])("PDF wiki aliases keep nested Markdown links literal (active: %s)", (active) => {
+  const destination = "Paper.pdf#page=1&annotation=12R";
+  const alias = "Alias [other](Other.pdf#page=2)";
+  const doc = `\n[[${destination}|${alias}]]`;
+  const openWikiResource = vi.fn();
+  const openResource = vi.fn();
+  const view = createView(
+    doc,
+    createLinkExtension({
+      owner: "literal-pdf-wiki-alias-test",
+      overlay: overlayPort,
+      openResource,
+      openExternal() {},
+      openWikiResource,
+    }).extension,
+    active ? doc.indexOf("other") + 1 : 0,
+  );
+  const widgets = view.dom.querySelectorAll<HTMLElement>(".cm-link-placeholder");
+  if (active) {
+    assert.equal(widgets.length, 0);
+    assert.equal(view.dom.querySelector(".cm-formatting-link-target")?.textContent, destination);
+    assert.equal(view.dom.querySelector(".cm-formatting-link-text")?.textContent, alias);
+  } else {
+    assert.equal(widgets.length, 1);
+    assert.equal(widgets[0].textContent, alias);
+    assert.equal(widgets[0].getAttribute("href"), destination);
+    widgets[0].click();
+    assert.deepEqual(openWikiResource.mock.calls, [[destination]]);
+  }
+  assert.equal(openResource.mock.calls.length, 0);
+  assert.equal(view.state.doc.toString(), doc);
+});
+
 test("active wiki note syntax styles delimiters, target, and alias separately", () => {
   const doc = "[[Architectures|Architecture notes]]";
   const view = createView(doc, LinkExtension, doc.indexOf("Architectures") + 3);

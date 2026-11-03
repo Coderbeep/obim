@@ -73,6 +73,35 @@ test("indexes PDF references and replaces them after note edits or deletion", as
   );
 });
 
+test("indexes readable PDF wikilinks as canonical targets without decoding literal percent filenames", async () => {
+  const wiki = "[[Papers/My%20 測試.pdf#page=2&annotation=123R|Readable alias]]";
+  await withWorkspaceIndex(
+    "obim-wiki-pdf-links-",
+    {
+      "Notes/wiki.md": `${wiki}\n\n\`${wiki}\`\n\n!${wiki}\n\n[${wiki}](https://example.com)`,
+    },
+    async (index, workspacePath) => {
+      const references = index.queryPdfReferences("my%20 測試.pdf");
+      assert.equal(references.length, 1);
+      assert.deepEqual(references[0], {
+        notePath: path.join(workspacePath, "Notes/wiki.md"),
+        noteRelativePath: "Notes/wiki.md",
+        destination: "Papers/My%2520%20%E6%B8%AC%E8%A9%A6.pdf#page=2&annotation=123R",
+        label: "Readable alias",
+        line: 1,
+      });
+      assert.equal(index.queryPdfReferences("my 測試.pdf").length, 0);
+      await writeFile(
+        path.join(workspacePath, "Notes/wiki.md"),
+        "[[Papers/New paper.pdf#page=3&selection=0,0,0,4|Updated alias]]",
+      );
+      await index.refreshPath(path.join(workspacePath, "Notes/wiki.md"));
+      assert.equal(index.queryPdfReferences("my%20 測試.pdf").length, 0);
+      expectPdfRefs(index.queryPdfReferences("new paper.pdf"), ["Updated alias"]);
+    },
+  );
+});
+
 const expectPdfRefs = (references: ReturnType<WorkspaceIndexInstance["queryPdfReferences"]>, labels: string[]) =>
   assert.deepEqual(references.map((reference) => reference.label).sort(), [...labels].sort());
 

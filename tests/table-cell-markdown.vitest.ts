@@ -47,6 +47,32 @@ test("table cell previews preserve escaped pipes and explicit line breaks", () =
   assert.equal(document.querySelectorAll("br").length, 1);
 });
 
+test("table cell PDF wiki references render readable aliases and canonical navigation targets", async () => {
+  const openWikiResource = vi.fn();
+  const view = new EditorView({
+    parent: document.body,
+    extensions: [createTableCellLinkExtension({ openResource() {}, openExternal() {}, openWikiResource })],
+  });
+  views.push(view);
+  const cell = document.createElement("div");
+  cell.className = "tbl-cell-view";
+  cell.innerHTML = renderTableCellMarkdown("[[Papers/100%20 Paper.pdf#page=4&annotation=123R\\|Readable PDF]]");
+  view.dom.append(cell);
+  const anchor = cell.querySelector("a")!;
+  assert.equal(anchor.textContent, "Readable PDF");
+  assert.equal(anchor.getAttribute("href"), "Papers/100%2520%20Paper.pdf#page=4&annotation=123R");
+  fireEvent.click(anchor);
+  assert.deepEqual(openWikiResource.mock.calls, [["Papers/100%2520%20Paper.pdf#page=4&annotation=123R"]]);
+});
+
+test("aliasless PDF wiki table references display literal paths instead of encoded navigation targets", () => {
+  const rawTarget = "Papers/100%20 Paper.pdf#page=4&annotation=123R";
+  const html = renderTableCellMarkdown(`[[${rawTarget}]]`);
+  const document = new DOMParser().parseFromString(html, "text/html");
+  assert.equal(document.querySelector("a")?.textContent, rawTarget);
+  assert.equal(document.querySelector("a")?.getAttribute("href"), "Papers/100%2520%20Paper.pdf#page=4&annotation=123R");
+});
+
 test("table cell previews keep document-level block syntax inline", () => {
   const html = renderTableCellMarkdown("# Heading - not a list");
   const document = new DOMParser().parseFromString(html, "text/html");

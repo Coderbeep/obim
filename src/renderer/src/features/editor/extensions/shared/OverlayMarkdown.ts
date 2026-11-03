@@ -4,6 +4,8 @@ import { parser } from "@lezer/markdown";
 import { syntaxTree } from "@codemirror/language";
 import type { EditorState } from "@renderer/features/editor/codemirror-state";
 import { isSupportedImagePath } from "@shared/mime-types";
+import { pdfWikiDestination } from "@shared/pdf-reference";
+import { isPdfReferenceDestination } from "@shared/pdf-workspace-destination";
 
 export type TextSelection = DocumentRange;
 
@@ -47,6 +49,7 @@ export interface WikiLinkInfo {
   from: number;
   to: number;
   dest: string;
+  displayTarget?: string;
   destFrom: number;
   destTo: number;
   alias: string | null;
@@ -196,7 +199,10 @@ export function wikiLinksInText(text: string, textFrom: number, selection: TextS
     const rawTarget = inner.slice(0, pipe === -1 ? inner.length : pipe);
     const leadingWhitespace = rawTarget.length - rawTarget.trimStart().length;
     const trailingWhitespace = rawTarget.length - rawTarget.trimEnd().length;
-    const dest = normalizeWikiTarget(rawTarget);
+    const wikiTarget = rawTarget.trim().replace(/\\\|/g, "|");
+    const pdfTarget = isPdfReferenceDestination(wikiTarget);
+    const pdfDestination = pdfTarget ? pdfWikiDestination(wikiTarget) : null;
+    const dest = pdfTarget ? (pdfDestination ?? wikiTarget) : normalizeWikiTarget(rawTarget);
     const from = textFrom + open;
     const to = textFrom + close + (closed ? 2 : 0);
     const destFrom = textFrom + open + 2 + leadingWhitespace;
@@ -214,6 +220,7 @@ export function wikiLinksInText(text: string, textFrom: number, selection: TextS
       from,
       to,
       dest,
+      ...(pdfDestination && pdfDestination !== wikiTarget ? { displayTarget: wikiTarget } : {}),
       destFrom,
       destTo,
       alias: rawAlias === null ? null : rawAlias.trim().replace(/\\\|/g, "|"),

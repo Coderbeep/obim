@@ -217,7 +217,7 @@ function addLinkDecoration(decorations: Range<Decoration>[], link: LinkInfo, act
   decorations.push(
     Decoration.replace({
       widget: new LinkPlaceholderWidget(
-        link.syntax === "wiki" ? link.alias || link.dest : link.text,
+        link.syntax === "wiki" ? link.alias || link.displayTarget || link.dest : link.text,
         link.dest,
         link.syntax === "markdown" && isExternalLink(link.dest),
         actions,
@@ -242,8 +242,34 @@ export function buildLinkDecorations(
       addLinkDecoration(decorations, link, actions);
   };
 
+  const wikiLinks: Array<WikiLinkInfo & { syntax: "wiki" }> = [];
+  const wikiLineStarts = new Set<number>();
+  for (const range of visibleDocumentRanges(view)) {
+    const first = view.state.doc.lineAt(range.from);
+    const last = view.state.doc.lineAt(Math.max(range.from, range.to - 1));
+    for (let lineNumber = first.number; lineNumber <= last.number; lineNumber += 1) {
+      const line = view.state.doc.line(lineNumber);
+      if (line.text.includes("[[")) wikiLineStarts.add(line.from);
+    }
+  }
+  for (const lineStart of wikiLineStarts) {
+    const line = view.state.doc.lineAt(lineStart);
+    for (const link of wikiLinksInText(line.text, line.from, selection)) {
+      if (isInCodeSyntax(view.state, link.from + 1)) continue;
+      wikiLinks.push({ ...link, syntax: "wiki" });
+    }
+  }
+
+  const pdfWikiWrappers = wikiLinks.filter((link) => {
+    const parsed = parsePdfDeepLink(link.dest);
+    return link.closed && parsed && !parsed.invalidSelection && !parsed.invalidAnnotation;
+  });
+  const insidePdfWiki = (from: number, to: number) =>
+    pdfWikiWrappers.some((link) => link.from <= from && to <= link.to);
+
   iterateVisibleSyntaxTree(view, (node) => {
     if (node.name !== "Link") return;
+    if (insidePdfWiki(node.from, node.to)) return false;
 
     const link = linkInfoFromNode(view.state, node, selection);
     if (!link) {
@@ -260,27 +286,12 @@ export function buildLinkDecorations(
     const line = view.state.doc.lineAt(lineStart);
 
     for (const link of markdownLinksInText(line.text, line.from, selection, view.state)) {
-      if (overlapsHandledLink(handledLinks, link.from, link.to)) continue;
+      if (insidePdfWiki(link.from, link.to) || overlapsHandledLink(handledLinks, link.from, link.to)) continue;
       addVisibleLink({ ...link, syntax: "markdown" });
     }
   }
 
-  const wikiLineStarts = new Set<number>();
-  for (const range of visibleDocumentRanges(view)) {
-    const first = view.state.doc.lineAt(range.from);
-    const last = view.state.doc.lineAt(Math.max(range.from, range.to - 1));
-    for (let lineNumber = first.number; lineNumber <= last.number; lineNumber += 1) {
-      const line = view.state.doc.line(lineNumber);
-      if (line.text.includes("[[")) wikiLineStarts.add(line.from);
-    }
-  }
-  for (const lineStart of wikiLineStarts) {
-    const line = view.state.doc.lineAt(lineStart);
-    for (const link of wikiLinksInText(line.text, line.from, selection)) {
-      if (isInCodeSyntax(view.state, link.from + 1)) continue;
-      addVisibleLink({ ...link, syntax: "wiki" });
-    }
-  }
+  for (const link of wikiLinks) addVisibleLink(link);
 
   return decorationSet(decorations);
 }
@@ -437,6 +448,7 @@ export function createLinkExtension({
               const position = this.view.posAtCoords({ x: event.clientX, y: event.clientY });
               if (position !== null) {
                 const link =
+                  wikiLinkAtSelection(this.view.state, { from: position, to: position }) ??
                   linkAtSelection(this.view.state, { from: position, to: position }) ??
                   fallbackLinkAtSelection(this.view.state, { from: position, to: position });
                 destination = link?.dest ?? null;
