@@ -83,7 +83,7 @@ describe("workspace moves with link updates", () => {
   });
 
   it("renames PDF references without rewriting the PDF bytes or its annotation fragment", async () => {
-    const passage = "#page=3&selection=0,2,1,9&color=blue";
+    const passage = "#page=3&annotation=123R";
     const root = await workspace({
       "Papers/Old.pdf": "",
       "Notes/source.md": `[Original label](../Papers/Old.pdf${passage})`,
@@ -112,7 +112,7 @@ describe("workspace moves with link updates", () => {
   });
 
   it("repairs relative PDF links when a note moves while retaining workspace-root links", async () => {
-    const passage = "#page=2&selection=1,0,1,8&color=green";
+    const passage = "#page=2&selection=1,0,1,8";
     const root = await workspace({
       "Papers/report.pdf": "PDF bytes",
       "Notes/source.md": `[Relative](../Papers/report.pdf${passage}) [Root](Papers/report.pdf${passage})`,
@@ -160,7 +160,7 @@ describe("workspace moves with link updates", () => {
   });
 
   it("restores a PDF and rewritten references when a later note write fails", async () => {
-    const reference = "[Passage](Old.pdf#page=1&selection=0,0,0,5&color=red)";
+    const reference = "[Passage](Old.pdf#page=1&annotation=123R)";
     const root = await workspace({ "Old.pdf": "PDF bytes", "a.md": reference, "b.md": reference });
     state.failWrite = 2;
     await expect(

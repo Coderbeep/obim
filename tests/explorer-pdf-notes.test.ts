@@ -131,7 +131,7 @@ it("attaches with normal relative-link repair, numbers collisions, and supports 
 });
 
 it("moves both roots with one combined mapping, including nested notes, assets and PDF fragments", async () => {
-  const fragment = "#page=2&selection=0,0,0,5&color=blue";
+  const fragment = "#page=2&selection=0,0,0,5";
   const root = await workspace({
     "Paper.pdf": "PDF untouched",
     "Paper.pdf.notes/Summary.md": `[PDF](../Paper.pdf${fragment}) [Other](../Other.md)`,
@@ -323,18 +323,41 @@ it("keeps companion Markdown searchable after index recreation and whole-directo
   }
 });
 
-it("rejects a PDF move before relocation when a legacy link has two affected identities", async () => {
-  const source = "[PDF](Paper.pdf#page=1&selection=0,0,0,4)";
-  const root = await workspace({ "Paper.pdf": "root PDF", "Notes/Paper.pdf": "local PDF", "Notes/n.md": source });
+it("does not let an obsolete PDF link block a move or rewrite it into a usable reference", async () => {
+  const source = "[PDF](/Paper%20Name.pdf#page=1&selection=0,0,0,4&color=blue&obim-scope=workspace)";
+  const root = await workspace({
+    "Paper%20Name.pdf": "root PDF",
+    "Notes/Paper Name.pdf": "local PDF",
+    "Notes/n.md": source,
+  });
   const result = await movePdfWithNotes(root, {
-    pdfPath: path.join(root, "Paper.pdf"),
+    pdfPath: path.join(root, "Paper%20Name.pdf"),
     destinationDirectoryPath: root,
     newFilename: "New.pdf",
   });
-  expect(result).toMatchObject({ success: false, error: expect.stringContaining("Ambiguous PDF link") });
-  expect(await readFile(path.join(root, "Paper.pdf"), "utf8")).toBe("root PDF");
+  expect(result).toMatchObject({ success: true });
+  expect(await readFile(path.join(root, "New.pdf"), "utf8")).toBe("root PDF");
+  expect(await readFile(path.join(root, "Notes/Paper Name.pdf"), "utf8")).toBe("local PDF");
   expect(await readFile(path.join(root, "Notes/n.md"), "utf8")).toBe(source);
-  expect(await readdir(root)).not.toContain("New.pdf");
+  expect(await readdir(root)).not.toContain("Paper%20Name.pdf");
+});
+
+it("moves the vault-root PDF referenced by an Obsidian link ahead of a same-name local file", async () => {
+  const root = await workspace({
+    "Paper.pdf": "root PDF",
+    "Notes/Paper.pdf": "local PDF",
+    "Notes/n.md": "[PDF](Paper.pdf#page=1&annotation=23R)",
+  });
+  expect(
+    await movePdfWithNotes(root, {
+      pdfPath: path.join(root, "Paper.pdf"),
+      destinationDirectoryPath: root,
+      newFilename: "New.pdf",
+    }),
+  ).toMatchObject({ success: true });
+  expect(await readFile(path.join(root, "New.pdf"), "utf8")).toBe("root PDF");
+  expect(await readFile(path.join(root, "Notes/Paper.pdf"), "utf8")).toBe("local PDF");
+  expect(await readFile(path.join(root, "Notes/n.md"), "utf8")).toBe("[PDF](New.pdf#page=1&annotation=23R)");
 });
 
 it("imports OS notes into a previously unannotated PDF, preserves sources and numbers collisions", async () => {

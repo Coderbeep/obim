@@ -1,5 +1,5 @@
 import { parsePdfDestination } from "@shared/pdf-reference";
-import type { PdfReferenceColor, PdfTextSelection } from "@shared/pdf-reference";
+import type { PdfTextSelection } from "@shared/pdf-reference";
 
 export const PDF_DEEP_LINK_EVENT = "obim:pdf-deep-link";
 
@@ -11,10 +11,8 @@ export interface PdfDeepLink {
   path: string;
   selection?: PdfTextSelection;
   annotationId?: string;
-  color?: PdfReferenceColor;
   invalidSelection?: boolean;
   invalidAnnotation?: boolean;
-  workspaceScoped?: boolean;
 }
 
 export const parsePdfDeepLink = (value: string): PdfDeepLink | null => parsePdfDestination(value);

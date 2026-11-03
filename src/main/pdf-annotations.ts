@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { lstat, open } from "node:fs/promises";
 import {
   EncryptedPDFError,
@@ -18,7 +17,7 @@ import type {
   PdfAnnotationSaveResult,
   PdfAnnotationsReadResult,
 } from "@shared/pdf-annotations";
-import { parsePdfTextSelection, serializePdfTextSelection, type PdfReferenceColor } from "@shared/pdf-reference";
+import type { PdfReferenceColor } from "@shared/pdf-reference";
 import { resolveWorkspacePath } from "./workspace-paths";
 import { toWorkspaceFileVersion } from "./workspace-files";
 import { overwriteWorkspaceFileIfVersion, queueWorkspaceRead } from "./workspace-mutations";
@@ -73,9 +72,10 @@ const validQuadPoints = (value: unknown): value is number[] =>
 
 const validAnnotationId = (value: unknown): value is string =>
   typeof value === "string" &&
-  value.length > 0 &&
   value.length <= 1024 &&
-  Array.from(value).every((character) => character.charCodeAt(0) >= 32 && character.charCodeAt(0) !== 127);
+  /^(?:[1-9]\d*R(?:[1-9]\d*)?|pdfobj:page:[1-9]\d*:\d+)$/.test(value);
+
+const annotationRefId = (ref: PDFRef) => `${ref.objectNumber}R${ref.generationNumber || ""}`;
 
 const closestColor = (components: number[] | null): PdfReferenceColor => {
   const rgb = components?.length === 3 ? components : [1, 1, 0];
@@ -96,28 +96,20 @@ const highlights = (document: PDFDocument) =>
       if (!(dictionary instanceof PDFDict) || dictionary.lookup(name("Subtype")) !== name("Highlight")) return [];
       const quadPoints = numbers(dictionary.lookup(name("QuadPoints")));
       if (!validQuadPoints(quadPoints)) return [];
-      const storedId = text(dictionary, "NM");
-      const persistentId = validAnnotationId(storedId) && !storedId.startsWith("pdfobj:") ? storedId : "";
-      const annotationId =
-        persistentId ||
-        (raw instanceof PDFRef
-          ? `pdfobj:${raw.objectNumber}:${raw.generationNumber}`
-          : `pdfobj:page:${pageIndex + 1}:${index}`);
-      const selection = parsePdfTextSelection(text(dictionary, "ObimSelection"));
+      const annotationId = raw instanceof PDFRef ? annotationRefId(raw) : `pdfobj:page:${pageIndex + 1}:${index}`;
       const annotation: PdfAnnotation = {
         annotationId,
         page: pageIndex + 1,
         quadPoints,
         color: closestColor(numbers(dictionary.lookup(name("C")))),
         contents: text(dictionary, "Contents"),
-        ...(selection ? { selection } : {}),
       };
       const storedFlags = dictionary.lookup(name("F"));
       const flags =
         storedFlags instanceof PDFNumber && Number.isInteger(storedFlags.asNumber()) && storedFlags.asNumber() > 0
           ? storedFlags.asNumber()
           : 0;
-      return [{ dictionary, annotation, persistentId, visible: (flags & (1 | 2 | 32)) === 0 }];
+      return [{ dictionary, annotation, raw, annotations, index, visible: (flags & (1 | 2 | 32)) === 0 }];
     }).flat();
   });
 
@@ -176,7 +168,6 @@ const parseRequest = (value: unknown): PdfAnnotationSaveRequest => {
     (request.color !== undefined && !Object.hasOwn(palette, request.color)) ||
     (request.quadPoints !== undefined && !validQuadPoints(request.quadPoints)) ||
     (request.contents !== undefined && (typeof request.contents !== "string" || request.contents.length > 100_000)) ||
-    (request.selection !== undefined && !parsePdfTextSelection(serializePdfTextSelection(request.selection))) ||
     (!request.annotationId && (!request.quadPoints || !request.color))
   )
     throw new Error("Invalid PDF annotation request.");
@@ -240,7 +231,6 @@ export const savePdfAnnotation = async (root: string, value: unknown): Promise<P
     const snapshot = await queueWorkspaceRead(() => readSnapshot(root, request.path));
     if (!workspaceFileVersionsEqual(snapshot.version, request.expectedVersion)) return conflict();
     const document = await loadDocument(snapshot.content);
-    assertEditable(document);
     const page = document.getPages()[request.page - 1];
     if (!page) throw new Error("The PDF page no longer exists.");
     let dictionary: PDFDict;
@@ -250,22 +240,27 @@ export const savePdfAnnotation = async (root: string, value: unknown): Promise<P
         ({ annotation }) => annotation.annotationId === request.annotationId && annotation.page === request.page,
       );
       if (matches.length !== 1) throw new Error("The PDF annotation changed or is ambiguous. Reopen the PDF.");
-      dictionary = matches[0].dictionary;
-      annotationId = matches[0].persistentId || randomUUID();
-      if (request.color) setAppearance(document, dictionary, matches[0].annotation.quadPoints, request.color);
+      const match = matches[0];
+      dictionary = match.dictionary;
+      if (match.raw instanceof PDFRef && request.color === undefined && request.contents === undefined)
+        return { success: true, annotationId: annotationRefId(match.raw), version: snapshot.version };
+      assertEditable(document);
+      const ref = match.raw instanceof PDFRef ? match.raw : document.context.register(dictionary);
+      if (!(match.raw instanceof PDFRef)) match.annotations.set(match.index, ref);
+      annotationId = annotationRefId(ref);
+      if (request.color) setAppearance(document, dictionary, match.annotation.quadPoints, request.color);
     } else {
-      annotationId = randomUUID();
+      assertEditable(document);
       dictionary = document.context.obj({ Type: "Annot", Subtype: "Highlight", F: 4, P: page.ref });
       dictionary.set(name("QuadPoints"), document.context.obj(request.quadPoints!));
       setAppearance(document, dictionary, request.quadPoints!, request.color!);
       dictionary.set(name("CreationDate"), PDFString.fromDate(new Date()));
-      page.node.addAnnot(document.context.register(dictionary));
+      const ref = document.context.register(dictionary);
+      annotationId = annotationRefId(ref);
+      page.node.addAnnot(ref);
     }
-    dictionary.set(name("NM"), PDFHexString.fromText(annotationId));
     dictionary.set(name("M"), PDFString.fromDate(new Date()));
     if (request.contents !== undefined) dictionary.set(name("Contents"), PDFHexString.fromText(request.contents));
-    if (request.selection)
-      dictionary.set(name("ObimSelection"), PDFString.of(serializePdfTextSelection(request.selection)));
     const content = await document.save({ updateFieldAppearances: false });
     const saved = await overwriteWorkspaceFileIfVersion(snapshot.path, content, request.expectedVersion, async () => {
       resolveWorkspacePath(root, request.path);

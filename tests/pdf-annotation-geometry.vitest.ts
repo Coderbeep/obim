@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { pdfQuadPointRects, pdfSelectionQuadPoints } from "../src/renderer/src/features/files/pdfAnnotationGeometry";
+import {
+  pdfQuadPointRects,
+  pdfQuadPointsEqual,
+  pdfSelectionQuadPoints,
+} from "../src/renderer/src/features/files/pdfAnnotationGeometry";
 
 const originalClientRects = Object.getOwnPropertyDescriptor(Range.prototype, "getClientRects");
 
@@ -21,6 +25,38 @@ const fixture = () => {
 };
 
 describe("native PDF annotation geometry", () => {
+  it("matches quadrilateral vertices independently of perimeter or Z order within a quarter point", () => {
+    const zOrder = [20, 70, 100, 70, 20, 50, 100, 50];
+    const perimeter = [20, 70, 100, 70, 100, 50, 20, 50];
+    expect(pdfQuadPointsEqual(zOrder, perimeter)).toBe(true);
+    expect(
+      pdfQuadPointsEqual(
+        zOrder,
+        perimeter.map((value) => value + 0.25),
+      ),
+    ).toBe(true);
+    expect(
+      pdfQuadPointsEqual(
+        zOrder,
+        perimeter.map((value) => value + 0.251),
+      ),
+    ).toBe(false);
+  });
+
+  it("keeps separate quadrilaterals ordered and never reuses a matching vertex", () => {
+    const first = [20, 70, 100, 70, 20, 50, 100, 50];
+    const second = first.map((value, index) => value + (index % 2 ? 100 : 0));
+    expect(pdfQuadPointsEqual([...first, ...second], [...first, ...second])).toBe(true);
+    expect(pdfQuadPointsEqual([...first, ...second], [...second, ...first])).toBe(false);
+    expect(pdfQuadPointsEqual(first, [20, 70, 100, 70, 20, 50, 20, 50])).toBe(false);
+    expect(pdfQuadPointsEqual([...first, ...second], first)).toBe(false);
+  });
+
+  it("rejects malformed coordinates during quadrilateral comparison", () => {
+    expect(pdfQuadPointsEqual([0, 0], [0, 0])).toBe(false);
+    expect(pdfQuadPointsEqual([0, 0, 1, 0, 0, NaN, 1, 1], [0, 0, 1, 0, 0, NaN, 1, 1])).toBe(false);
+  });
+
   it("measures selected substrings across text items and nested spans at the current zoom", () => {
     const page = fixture();
     const measured: string[] = [];

@@ -435,6 +435,11 @@
   user-select: text;
 }
 
+.pdf-viewer[data-reference-hover] .pdf-page-text.textLayer,
+.pdf-viewer[data-reference-hover] .pdf-page-text.textLayer :is(span, br) {
+  cursor: pointer;
+}
+
 .pdf-page-text.textLayer > :not(.markedContent),
 .pdf-page-text.textLayer .markedContent span:not(.markedContent) {
   z-index: 1;

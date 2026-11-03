@@ -5,8 +5,6 @@ export interface PdfTextSelection {
   endOffset: number;
 }
 export type PdfReferenceColor = "yellow" | "green" | "blue" | "purple" | "red";
-export const parsePdfReferenceColor = (value: string | null): PdfReferenceColor =>
-  value === "green" || value === "blue" || value === "purple" || value === "red" ? value : "yellow";
 
 const MAX_SELECTION_NUMBER = 1_000_000;
 
@@ -27,7 +25,26 @@ export const parsePdfTextSelection = (value: string | null): PdfTextSelection | 
 export const serializePdfTextSelection = (range: PdfTextSelection) =>
   `${range.startItem},${range.startOffset},${range.endItem},${range.endOffset}`;
 
-export const PDF_WORKSPACE_SCOPE = "obim-scope";
+/** Markdown PDF paths are encoded vault-root URIs or explicit note-relative URIs. */
+export const decodePdfWorkspaceUriPath = (path: string): string | null => {
+  if (!path || path.startsWith("/") || /^[a-z][a-z\d+.-]*:/i.test(path) || /[\\\s#?]/.test(path)) return null;
+  try {
+    return path
+      .split("/")
+      .map((segment) => {
+        const decoded = decodeURIComponent(segment);
+        if (
+          Array.from(decoded).some((character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127) ||
+          /[/\\]/.test(decoded)
+        )
+          throw new Error("Invalid PDF path segment.");
+        return decoded;
+      })
+      .join("/");
+  } catch {
+    return null;
+  }
+};
 
 export const parsePdfDestination = (value: string) => {
   const hash = value.lastIndexOf("#");
@@ -36,29 +53,26 @@ export const parsePdfDestination = (value: string) => {
   const params = new URLSearchParams(value.slice(hash + 1));
   const pageValue = params.get("page");
   const page = pageValue && /^\d+$/.test(pageValue) ? Number(pageValue) : NaN;
-  if (!path || !Number.isSafeInteger(page) || page < 1) return null;
-  const scopes = params.getAll(PDF_WORKSPACE_SCOPE);
+  const decodedPath = decodePdfWorkspaceUriPath(path);
+  if (!decodedPath || !/\.pdf$/i.test(decodedPath) || !Number.isSafeInteger(page) || page < 1) return null;
   if (
-    scopes.length &&
-    (scopes.length !== 1 || scopes[0] !== "workspace" || !path.startsWith("/") || path.startsWith("//"))
+    Array.from(params.keys()).some(
+      (key) => !["page", "selection", "annotation"].includes(key) || params.getAll(key).length !== 1,
+    ) ||
+    (params.has("selection") && params.has("annotation"))
   )
     return null;
   const selectionValue = params.get("selection");
   const selection = parsePdfTextSelection(selectionValue);
-  const annotationIds = params.getAll("comment");
+  const annotationIds = params.getAll("annotation");
   const annotationId = annotationIds[0];
   const validAnnotationId =
-    annotationIds.length === 1 &&
-    annotationId.length > 0 &&
-    annotationId.length <= 1024 &&
-    Array.from(annotationId).every((character) => character.charCodeAt(0) >= 32 && character.charCodeAt(0) !== 127);
+    annotationIds.length === 1 && annotationId.length <= 64 && /^\d+R(?:\d+)?$/.test(annotationId);
   return {
     path,
     page,
     ...(selection ? { selection } : {}),
     ...(validAnnotationId ? { annotationId } : {}),
-    color: parsePdfReferenceColor(params.get("color")),
-    ...(scopes.length ? { workspaceScoped: true } : {}),
     ...(selectionValue !== null && !selection ? { invalidSelection: true } : {}),
     ...(annotationIds.length && !validAnnotationId ? { invalidAnnotation: true } : {}),
   };
@@ -75,10 +89,9 @@ export const encodeWorkspaceUriPath = (path: string) =>
     )
     .join("/");
 
-/** Explicit canonical destination used by copies and user-requested single-link repairs. */
-export const scopedPdfWorkspaceDestination = (path: string, previousDestination: string) => {
+/** Obsidian vault-root destination used by explicit single-link repairs. */
+export const pdfWorkspaceDestination = (path: string, previousDestination: string) => {
   const hash = previousDestination.lastIndexOf("#");
   const fragment = hash < 0 ? "" : previousDestination.slice(hash + 1);
-  const params = new URLSearchParams(fragment);
-  return `/${encodeWorkspaceUriPath(path)}#${fragment}${params.has(PDF_WORKSPACE_SCOPE) ? "" : `${fragment ? "&" : ""}${PDF_WORKSPACE_SCOPE}=workspace`}`;
+  return `${encodeWorkspaceUriPath(path.replace(/^\/+/, ""))}${fragment ? `#${fragment}` : ""}`;
 };

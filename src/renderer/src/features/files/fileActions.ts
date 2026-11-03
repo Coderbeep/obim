@@ -1,6 +1,6 @@
 import { pdfLinkTargetRequestAtom, type PdfLinkTargetRequest } from "@renderer/store/pdfLinkTargetStore";
 import { hasEditorCompositions, waitForEditorCompositions } from "@renderer/store/workspaceTransitionStore";
-import { hasPdfWorkspaceScope, isPdfWorkspaceDestination } from "@shared/pdf-workspace-destination";
+import { isPdfWorkspaceDestination } from "@shared/pdf-workspace-destination";
 import { resolvePdfWorkspaceLink } from "./workspaceFileResolver";
 import { getWorkspaceTabBufferPaths } from "@renderer/store/workspaceBufferOwnership";
 import {
@@ -531,6 +531,12 @@ const performPdfNotesMove = async (
   );
 };
 
+const resolveLinkedFileTarget = (path: string, fileTree: FileItem[], sourceFilePath?: string) => {
+  if (isPdfWorkspaceDestination(path)) return { exactItem: null, deepLink: parsePdfDeepLink(path) };
+  const exactItem = resolveLinkedWorkspaceItem(path, fileTree, sourceFilePath, false);
+  return { exactItem, deepLink: exactItem ? null : parsePdfDeepLink(path) };
+};
+
 export const openLinkedFile = async ({
   path,
   sourceFilePath,
@@ -541,10 +547,7 @@ export const openLinkedFile = async ({
   choosePdfTarget,
   pdfConflictCandidates,
 }: OpenLinkedFileRequest): Promise<boolean> => {
-  const exactItem = hasPdfWorkspaceScope(path)
-    ? null
-    : resolveLinkedWorkspaceItem(path, fileTree, sourceFilePath, false);
-  const deepLink = exactItem ? null : parsePdfDeepLink(path);
+  const { exactItem, deepLink } = resolveLinkedFileTarget(path, fileTree, sourceFilePath);
   const hash = deepLink || exactItem ? -1 : path.indexOf("#");
   const fragment = hash >= 0 ? path.slice(hash) : null;
   const targetPath = fragment
@@ -776,10 +779,7 @@ export const useFileOpen = (): UseFileOpenResult => {
         : undefined;
       const deepLink = captured
         ? null
-        : !hasPdfWorkspaceScope(path) &&
-            resolveLinkedWorkspaceItem(path, store.get(fileTreeAtom), sourceFilePath, false)
-          ? null
-          : parsePdfDeepLink(path);
+        : resolveLinkedFileTarget(path, store.get(fileTreeAtom), sourceFilePath).deepLink;
       if (deepLink) {
         const item = resolveLinkedWorkspaceItem(path, store.get(fileTreeAtom), sourceFilePath);
         if (item && isFileWorkspaceItem(item) && isPdfFile(item.file.mimeType, item.file.path)) {

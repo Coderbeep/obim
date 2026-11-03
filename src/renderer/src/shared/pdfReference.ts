@@ -3,12 +3,10 @@ import {
   parsePdfTextSelection,
   encodeWorkspaceUriPath,
   type PdfTextSelection,
-  type PdfReferenceColor,
 } from "@shared/pdf-reference";
 export {
   serializePdfTextSelection,
   parsePdfTextSelection,
-  parsePdfReferenceColor,
   type PdfTextSelection,
   type PdfReferenceColor,
 } from "@shared/pdf-reference";
@@ -29,17 +27,9 @@ export const pdfTextSelectionRanges = (range: PdfTextSelection, items: readonly 
   return ranges.length ? ranges : null;
 };
 
-/** Recovers links copied before empty PDF.js items were counted in selection offsets. */
 export const resolvePdfTextSelectionRanges = (range: PdfTextSelection, items: readonly { str: string }[]) => {
-  const direct = pdfTextSelectionRanges(range, items);
-  if (direct) return { ranges: direct, recoveredLegacyIndex: false };
-  const visibleItemIndexes = items.flatMap((item, index) => (item.str ? [index] : []));
-  const startItem = visibleItemIndexes[range.startItem];
-  const endItem = visibleItemIndexes[range.endItem];
-  if (startItem === undefined || endItem === undefined || (startItem === range.startItem && endItem === range.endItem))
-    return null;
-  const ranges = pdfTextSelectionRanges({ ...range, startItem, endItem }, items);
-  return ranges ? { ranges, recoveredLegacyIndex: true } : null;
+  const ranges = pdfTextSelectionRanges(range, items);
+  return ranges ? { ranges } : null;
 };
 
 const boundaryInTextLayer = (node: Node, offset: number, textDivs: readonly HTMLElement[]) => {
@@ -74,11 +64,10 @@ export const pdfSelectionFromDom = (selection: Selection | null, page: HTMLEleme
 export const pdfReferenceMarkdown = (
   relativePath: string,
   page: number,
-  range: PdfTextSelection | undefined,
-  color: PdfReferenceColor = "yellow",
+  range?: PdfTextSelection,
   annotationId?: string,
 ) => {
-  const path = `/${encodeWorkspaceUriPath(relativePath.replace(/^\/+/, ""))}`;
+  const path = encodeWorkspaceUriPath(relativePath.replace(/^\/+/, ""));
   const label = `${
     relativePath
       .split("/")
@@ -87,10 +76,10 @@ export const pdfReferenceMarkdown = (
   }, p. ${page}`
     .replaceAll("[", "\\[")
     .replaceAll("]", "\\]");
-  const annotation = annotationId
-    ? `&comment=${encodeURIComponent(annotationId).replaceAll("(", "%28").replaceAll(")", "%29")}`
-    : "";
-  const selection = range ? `&selection=${serializePdfTextSelection(range)}` : "";
-  const legacyColor = !annotationId && color !== "yellow" ? `&color=${color}` : "";
-  return `[${label}](${path}#page=${page}${annotation}${selection}${legacyColor}&obim-scope=workspace)`;
+  const target = annotationId
+    ? `&annotation=${encodeURIComponent(annotationId)}`
+    : range
+      ? `&selection=${serializePdfTextSelection(range)}`
+      : "";
+  return `[${label}](${path}#page=${page}${target})`;
 };

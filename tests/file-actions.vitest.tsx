@@ -159,6 +159,34 @@ describe("PDF destinations in existing readers", () => {
     });
   });
 
+  it("routes marker-free annotation links to an existing reader ahead of a literal fragment filename", async () => {
+    const destination = "report.pdf#page=1&annotation=12R";
+    const pdf = { ...note("/notes/report.pdf"), mimeType: "application/pdf" };
+    const shadow = note(`/notes/${destination}`);
+    const item = createFileWorkspaceItem(pdf);
+    const tab = createEditorTab("reader", item.key);
+    const store = createStore();
+    store.set(fileTreeAtom, [shadow, pdf]);
+    store.set(workspacePanesAtom, [{ id: "pane-1", tabs: [tab.id], activeTabId: tab.id, size: 1 }]);
+    store.set(activePaneIdAtom, "pane-1");
+    store.set(workspaceTabsByIdAtom, { [tab.id]: tab });
+    store.set(openWorkspaceItemsByKeyAtom, { [item.key]: item });
+    const event = vi.fn();
+    window.addEventListener(PDF_DEEP_LINK_EVENT, event);
+    const { result } = renderActions(useFileOpen, store);
+    await act(() => result.current.openLinkedFile(destination));
+    window.removeEventListener(PDF_DEEP_LINK_EVENT, event);
+    expect(store.get(workspaceTabsByIdAtom)[tab.id]).toBe(tab);
+    expect(store.get(currentFileAtom)).toEqual(pdf);
+    expect(event).toHaveBeenCalledOnce();
+    expect((event.mock.calls[0][0] as CustomEvent).detail).toMatchObject({
+      path: pdf.path,
+      page: 1,
+      annotationId: "12R",
+      readerId: JSON.stringify(["pane-1", item.key]),
+    });
+  });
+
   it("opens a standalone reader when no reader hosts the requested source", async () => {
     const pdf = { ...note("/notes/new.pdf"), isDirectory: false as const, mimeType: "application/pdf" };
     const store = createStore();
@@ -1254,7 +1282,7 @@ describe("PDF move source draft reconciliation", () => {
   it("waits for initial and late composition while preserving ordinary typing during the move", async () => {
     const pdf = { ...note("/notes/Old.pdf"), mimeType: "application/pdf" };
     const source = note("/notes/source.md");
-    const initial = "[PDF](/Old.pdf#page=1&selection=0,0,0,4&obim-scope=workspace)";
+    const initial = "[PDF](Old.pdf#page=1&selection=0,0,0,4)";
     const store = createStore();
     store.set(fileTreeAtom, [pdf, source]);
     store.set(fileBuffersByPathAtom, {

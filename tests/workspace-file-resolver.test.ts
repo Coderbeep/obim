@@ -259,35 +259,69 @@ describe("Writer-style wiki note resolution", () => {
   });
 });
 
-describe("PDF path scope", () => {
-  test("passes scoped full destinations to navigation and reports legacy ambiguity", async () => {
+describe("current PDF URI paths", () => {
+  test("decodes root URIs once and rejects obsolete rooted paths", async () => {
     const root = file("/notes/My Paper.pdf", "My Paper.pdf");
     const percent = file("/notes/My%20Paper.pdf", "My%20Paper.pdf");
     const openResource = vi.fn(async () => true);
     const notify = vi.fn();
     vi.stubGlobal("window", { setTimeout: vi.fn() });
-    const destination = "/My%2520Paper.pdf#page=1&selection=0,0,0,4&obim-scope=workspace";
+    const destination = "My%2520Paper.pdf#page=1&selection=0,0,0,4";
     expect(await openLinkedFile({ path: destination, fileTree: [root, percent], openResource, notify })).toBe(true);
     expect(openResource).toHaveBeenCalledWith(expect.objectContaining({ file: percent }));
     openResource.mockClear();
     expect(
       await openLinkedFile({ path: "My%20Paper.pdf#page=1", fileTree: [root, percent], openResource, notify }),
+    ).toBe(true);
+    expect(openResource).toHaveBeenCalledWith(expect.objectContaining({ file: root }));
+    openResource.mockClear();
+    expect(
+      await openLinkedFile({ path: "/My%20Paper.pdf#page=1", fileTree: [root, percent], openResource, notify }),
     ).toBe(false);
     expect(openResource).not.toHaveBeenCalled();
-    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ title: "Ambiguous PDF link" }));
+    expect(notify).toHaveBeenCalled();
     vi.unstubAllGlobals();
   });
 });
 
-test("explicit PDF scope cannot be shadowed by a literal full-destination filename", async () => {
-  const pdf = { ...file("/notes/report.pdf", "report.pdf"), mimeType: "application/pdf" };
-  const destination = "/report.pdf#page=1&selection=0,0,0,4&obim-scope=workspace";
+test.each(["report.pdf#page=1&selection=0,0,0,4", "report.pdf#page=1&annotation=12R"])(
+  "PDF destination %s cannot be shadowed by a literal full-destination filename",
+  async (destination) => {
+    const pdf = { ...file("/notes/report.pdf", "report.pdf"), mimeType: "application/pdf" };
+    const shadowPath = destination.replace(/^\//, "");
+    const shadow = file(`/notes/${shadowPath}`, shadowPath);
+    const openResource = vi.fn(async () => true);
+    vi.stubGlobal("window", { setTimeout: vi.fn() });
+    expect(await openLinkedFile({ path: destination, fileTree: [pdf, shadow], openResource, notify: vi.fn() })).toBe(
+      true,
+    );
+    expect(openResource).toHaveBeenCalledWith(expect.objectContaining({ file: pdf }));
+    vi.unstubAllGlobals();
+  },
+);
+
+test("does not open a literal full-destination filename when the PDF itself is missing", async () => {
+  const destination = "report.pdf#page=1&annotation=12R";
+  const shadow = file(`/notes/${destination}`, destination);
+  const openResource = vi.fn(async () => true);
+  expect(await openLinkedFile({ path: destination, fileTree: [shadow], openResource, notify: vi.fn() })).toBe(false);
+  expect(openResource).not.toHaveBeenCalled();
+});
+
+test.each([
+  "/My%20Paper.pdf#page=1&annotation=12R",
+  "My%20Paper.pdf#page=1&comment=old-id",
+  "My%20Paper.pdf#page=1&color=red",
+  "/My%20Paper.pdf#page=1&obim-scope=workspace",
+])("does not let a literal full-destination filename bypass obsolete PDF rejection: %s", async (destination) => {
+  const pdf = { ...file("/notes/My Paper.pdf", "My Paper.pdf"), mimeType: "application/pdf" };
+  const literalPercent = { ...file("/notes/My%20Paper.pdf", "My%20Paper.pdf"), mimeType: "application/pdf" };
   const shadow = file(`/notes/${destination.slice(1)}`, destination.slice(1));
   const openResource = vi.fn(async () => true);
-  vi.stubGlobal("window", { setTimeout: vi.fn() });
-  expect(await openLinkedFile({ path: destination, fileTree: [pdf, shadow], openResource, notify: vi.fn() })).toBe(
-    true,
-  );
-  expect(openResource).toHaveBeenCalledWith(expect.objectContaining({ file: pdf }));
-  vi.unstubAllGlobals();
+  const notify = vi.fn();
+  expect(
+    await openLinkedFile({ path: destination, fileTree: [pdf, literalPercent, shadow], openResource, notify }),
+  ).toBe(false);
+  expect(openResource).not.toHaveBeenCalled();
+  expect(notify).toHaveBeenCalled();
 });

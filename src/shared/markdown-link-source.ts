@@ -136,32 +136,6 @@ export const markdownSourceLinks = (source: string) => {
   return { links, definitions };
 };
 
-/** Changes only the raw color parameter, preserving path spelling, escaping and other parameters. */
-export const colorMarkdownPdfDestination = (raw: string, color: string) => {
-  const hash = raw.lastIndexOf("#");
-  if (hash < 0) return raw;
-  const fragment = raw.slice(hash + 1);
-  const separators = [...fragment.matchAll(/&amp;|\\&|&/g)];
-  const tokens = [{ separator: "", text: fragment.slice(0, separators[0]?.index ?? fragment.length) }];
-  separators.forEach((match, index) =>
-    tokens.push({
-      separator: match[0],
-      text: fragment.slice(match.index + match[0].length, separators[index + 1]?.index ?? fragment.length),
-    }),
-  );
-  const keep = tokens.filter((token) => {
-    try {
-      return decodeURIComponent(decode(token.text).split("=")[0]) !== "color";
-    } catch {
-      return true;
-    }
-  });
-  const separator = separators[0]?.[0] ?? "&";
-  const next = keep.map((token, index) => `${index ? token.separator || separator : ""}${token.text}`).join("");
-  return `${raw.slice(0, hash + 1)}${next}${color === "yellow" ? "" : `${separator}color=${color}`}`;
-};
-
-/** Produces one safe edit batch; image consumers retain their original shared definition. */
 export const rewriteMarkdownSourceLinkDestinations = (
   source: string,
   projection: ReturnType<typeof markdownSourceLinks>,
@@ -217,11 +191,3 @@ export const rewriteMarkdownSourceLinkDestinations = (
     .sort((a, b) => b.from - a.from)
     .reduce((text, edit) => text.slice(0, edit.from) + edit.text + text.slice(edit.to), source);
 };
-
-export const recolorMarkdownSourceLinks = (
-  source: string,
-  projection: ReturnType<typeof markdownSourceLinks>,
-  selected: readonly MarkdownSourceLink[],
-  color: string,
-) =>
-  rewriteMarkdownSourceLinkDestinations(source, projection, selected, (raw) => colorMarkdownPdfDestination(raw, color));

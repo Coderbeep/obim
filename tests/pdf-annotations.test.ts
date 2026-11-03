@@ -11,15 +11,15 @@ import {
   PDFName,
   PDFNumber,
   PDFRawStream,
+  PDFRef,
   PDFString,
 } from "pdf-lib";
+import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { readPdfAnnotations, savePdfAnnotation } from "../src/main/pdf-annotations";
 import { toWorkspaceFileVersion } from "../src/main/workspace-files";
-import { parsePdfDestination } from "../src/shared/pdf-reference";
 
 const roots: string[] = [];
 const quadPoints = [20, 70, 100, 70, 20, 50, 100, 50];
-const selection = { startItem: 0, startOffset: 0, endItem: 0, endOffset: 4 };
 const name = PDFName.of;
 
 afterEach(async () => {
@@ -38,21 +38,32 @@ const fixture = async (prepare?: (document: PDFDocument) => void) => {
   return { root, file, version: toWorkspaceFileVersion(await lstat(file)) };
 };
 
+const pdfJsHighlights = async (content: Uint8Array) => {
+  const loading = getDocument({ data: content.slice() });
+  try {
+    const document = await loading.promise;
+    return (await (await document.getPage(1)).getAnnotations()).filter(
+      (annotation) => annotation.subtype === "Highlight",
+    );
+  } finally {
+    await loading.destroy();
+  }
+};
+
 describe("native PDF annotation persistence", () => {
-  it("stores a standard highlight, UUID, exact fallback selection and appearance inside the PDF", async () => {
+  it("stores a standard highlight and exposes the same object reference as PDF.js without custom metadata", async () => {
     const { root, file, version } = await fixture();
     const saved = await savePdfAnnotation(root, {
       path: file,
       expectedVersion: version,
       page: 1,
       quadPoints,
-      selection,
       color: "yellow",
       contents: "Quoted text — with Unicode",
     });
     expect(saved.success).toBe(true);
     if (!saved.success) return;
-    expect(saved.annotationId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(saved.annotationId).toMatch(/^\d+R\d*$/);
     const read = await readPdfAnnotations(root, file);
     expect(read.success).toBe(true);
     if (!read.success) return;
@@ -63,7 +74,6 @@ describe("native PDF annotation persistence", () => {
         annotationId: saved.annotationId,
         page: 1,
         quadPoints,
-        selection,
         color: "yellow",
         contents: "Quoted text — with Unicode",
       },
@@ -73,9 +83,11 @@ describe("native PDF annotation persistence", () => {
     expect(document.getPages()[0].getWidth()).toBe(200);
     const annotation = document.getPages()[0].node.lookup(name("Annots"), PDFArray).lookup(0, PDFDict);
     expect(annotation.lookup(name("Subtype"))).toBe(name("Highlight"));
-    expect(annotation.lookup(name("NM"), PDFHexString).decodeText()).toBe(saved.annotationId);
+    expect(annotation.has(name("NM"))).toBe(false);
+    expect(annotation.has(name("ObimSelection"))).toBe(false);
     expect(annotation.lookup(name("AP"), PDFDict).lookup(name("N"))).toBeInstanceOf(PDFRawStream);
     expect(annotation.lookup(name("F"), PDFNumber).asNumber()).toBe(4);
+    expect((await pdfJsHighlights(read.content)).map(({ id }) => id)).toEqual([saved.annotationId]);
   });
 
   it("recolors in place without duplicating highlights or changing their stable ID", async () => {
@@ -101,9 +113,10 @@ describe("native PDF annotation persistence", () => {
     expect(snapshot.annotations).toEqual([
       { annotationId: created.annotationId, page: 1, quadPoints, color: "purple", contents: "" },
     ]);
+    expect((await pdfJsHighlights(snapshot.content)).map(({ id }) => id)).toEqual([created.annotationId]);
   });
 
-  it("adopts an external highlight on copy while preserving its original color, appearance and other annotations", async () => {
+  it("copies an existing indirect highlight without writing or changing its appearance and other annotations", async () => {
     const { root, file, version } = await fixture((document) => {
       const page = document.getPages()[0];
       const appearance = document.context.register(
@@ -135,7 +148,9 @@ describe("native PDF annotation persistence", () => {
     });
     const before = await readPdfAnnotations(root, file);
     if (!before.success) throw new Error(before.error);
-    expect(before.annotations[0].annotationId).toMatch(/^pdfobj:/);
+    const original = await readFile(file);
+    expect(before.annotations[0].annotationId).toMatch(/^\d+R\d*$/);
+    expect((await pdfJsHighlights(before.content)).map(({ id }) => id)).toEqual([before.annotations[0].annotationId]);
     const saved = await savePdfAnnotation(root, {
       path: file,
       expectedVersion: version,
@@ -143,7 +158,9 @@ describe("native PDF annotation persistence", () => {
       annotationId: before.annotations[0].annotationId,
     });
     if (!saved.success) throw new Error(saved.error);
-    expect(saved.annotationId).not.toMatch(/^pdfobj:/);
+    expect(saved.annotationId).toBe(before.annotations[0].annotationId);
+    expect(saved.version).toEqual(version);
+    expect(await readFile(file)).toEqual(original);
     const document = await PDFDocument.load(await readFile(file));
     const annotations = document.getPages()[0].node.lookup(name("Annots"), PDFArray);
     expect(annotations.size()).toBe(2);
@@ -156,6 +173,99 @@ describe("native PDF annotation persistence", () => {
     ).toEqual([0.9, 0.2, 0.1]);
     expect(highlight.lookup(name("AP"), PDFDict).lookup(name("N"))).toBeInstanceOf(PDFRawStream);
     expect(annotations.lookup(1, PDFDict).lookup(name("Contents"), PDFString).decodeText()).toBe("Keep this comment");
+  });
+
+  it("matches PDF.js IDs with nonzero object generations and retains them after recoloring", async () => {
+    const { root, file, version } = await fixture((document) => {
+      const ref = PDFRef.of(123, 2);
+      document.context.assign(
+        ref,
+        document.context.obj({
+          Type: "Annot",
+          Subtype: "Highlight",
+          Rect: [20, 50, 100, 70],
+          QuadPoints: quadPoints,
+          NM: PDFString.of("legacy-name"),
+          ObimSelection: PDFString.of("0,0,0,4"),
+        }),
+      );
+      document.getPages()[0].node.addAnnot(ref);
+    });
+    const before = await readPdfAnnotations(root, file);
+    if (!before.success) throw new Error(before.error);
+    expect(before.annotations[0]).toMatchObject({ annotationId: "123R2" });
+    expect(before.annotations[0]).not.toHaveProperty("annotationName");
+    expect(before.annotations[0]).not.toHaveProperty("selection");
+    expect((await pdfJsHighlights(before.content)).map(({ id }) => id)).toEqual(["123R2"]);
+    const saved = await savePdfAnnotation(root, {
+      path: file,
+      expectedVersion: version,
+      page: 1,
+      annotationId: "123R2",
+      color: "blue",
+    });
+    if (!saved.success) throw new Error(saved.error);
+    expect(saved.annotationId).toBe("123R2");
+    const after = await readPdfAnnotations(root, file);
+    if (!after.success) throw new Error(after.error);
+    expect(after.annotations[0]).toMatchObject({
+      annotationId: "123R2",
+      color: "blue",
+    });
+    expect(after.annotations[0]).not.toHaveProperty("annotationName");
+    expect(after.annotations[0]).not.toHaveProperty("selection");
+    expect((await pdfJsHighlights(after.content)).map(({ id }) => id)).toEqual(["123R2"]);
+    const document = await PDFDocument.load(after.content);
+    const annotation = document.getPages()[0].node.lookup(name("Annots"), PDFArray).lookup(0, PDFDict);
+    expect(annotation.lookup(name("NM"), PDFString).decodeText()).toBe("legacy-name");
+    expect(annotation.lookup(name("ObimSelection"), PDFString).decodeText()).toBe("0,0,0,4");
+  });
+
+  it("makes a direct dictionary annotation indirect on explicit copy while preserving its appearance and legacy metadata", async () => {
+    const { root, file, version } = await fixture((document) => {
+      const appearance = document.context.register(
+        document.context.flateStream("q 1 0 0 rg 20 50 80 20 re f Q", { BBox: [20, 50, 100, 70] }),
+      );
+      const dictionary = document.context.obj({
+        Type: "Annot",
+        Subtype: "Highlight",
+        Rect: [20, 50, 100, 70],
+        QuadPoints: quadPoints,
+        C: [0.9, 0.2, 0.1],
+        AP: { N: appearance },
+        NM: PDFString.of("legacy-direct"),
+        ObimSelection: PDFString.of("0,0,0,4"),
+      });
+      document.getPages()[0].node.set(name("Annots"), document.context.obj([dictionary]));
+    });
+    const before = await readPdfAnnotations(root, file);
+    if (!before.success) throw new Error(before.error);
+    expect(before.annotations[0]).toMatchObject({
+      annotationId: "pdfobj:page:1:0",
+    });
+    const saved = await savePdfAnnotation(root, {
+      path: file,
+      expectedVersion: version,
+      page: 1,
+      annotationId: before.annotations[0].annotationId,
+    });
+    if (!saved.success) throw new Error(saved.error);
+    expect(saved.annotationId).toMatch(/^\d+R\d*$/);
+    const after = await readPdfAnnotations(root, file);
+    if (!after.success) throw new Error(after.error);
+    expect(after.annotations[0]).toMatchObject({
+      annotationId: saved.annotationId,
+    });
+    expect((await pdfJsHighlights(after.content)).map(({ id }) => id)).toEqual([saved.annotationId]);
+    const document = await PDFDocument.load(after.content);
+    const annotations = document.getPages()[0].node.lookup(name("Annots"), PDFArray);
+    expect(annotations.get(0)).toBeInstanceOf(PDFRef);
+    const annotation = annotations.lookup(0, PDFDict);
+    expect(annotation.lookup(name("NM"), PDFString).decodeText()).toBe("legacy-direct");
+    expect(annotation.lookup(name("ObimSelection"), PDFString).decodeText()).toBe("0,0,0,4");
+    const appearance = annotation.lookup(name("AP"), PDFDict).lookup(name("N"));
+    if (!(appearance instanceof PDFRawStream)) throw new Error("Highlight appearance is missing.");
+    expect(Buffer.from(decodePDFRawStream(appearance).decode()).toString()).toBe("q 1 0 0 rg 20 50 80 20 re f Q");
   });
 
   it("recolors imported perimeter-order quads as a filled rectangle without changing their stored points", async () => {
@@ -174,11 +284,13 @@ describe("native PDF annotation persistence", () => {
         ),
       );
     });
+    const before = await readPdfAnnotations(root, file);
+    if (!before.success) throw new Error(before.error);
     const saved = await savePdfAnnotation(root, {
       path: file,
       expectedVersion: version,
       page: 1,
-      annotationId: "external-perimeter",
+      annotationId: before.annotations[0].annotationId,
       color: "green",
     });
     if (!saved.success) throw new Error(saved.error);
@@ -218,6 +330,7 @@ describe("native PDF annotation persistence", () => {
               Rect: [20, 50, 100, 70],
               QuadPoints: quadPoints,
               NM: PDFString.of(`external-${index}`),
+              Contents: PDFString.of(`external-${index}`),
               ...(flag === undefined ? {} : { F: flag }),
             }),
           ),
@@ -227,7 +340,7 @@ describe("native PDF annotation persistence", () => {
     const original = await readFile(file);
     const snapshot = await readPdfAnnotations(root, file);
     if (!snapshot.success) throw new Error(snapshot.error);
-    expect(snapshot.annotations.map(({ annotationId }) => annotationId)).toEqual([
+    expect(snapshot.annotations.map(({ contents }) => contents)).toEqual([
       "external-0",
       "external-1",
       "external-5",
@@ -240,7 +353,7 @@ describe("native PDF annotation persistence", () => {
   });
 
   it.each(["x".repeat(1025), "control\u0000name", "line\nbreak", "delete\u007fname", "pdfobj:reserved"])(
-    "adopts an external name that cannot be used as a persistent link",
+    "uses the PDF object identity without changing an external annotation name",
     async (externalName) => {
       const { root, file, version } = await fixture((document) => {
         document.getPages()[0].node.addAnnot(
@@ -258,7 +371,8 @@ describe("native PDF annotation persistence", () => {
       const original = await readFile(file);
       const snapshot = await readPdfAnnotations(root, file);
       if (!snapshot.success) throw new Error(snapshot.error);
-      expect(snapshot.annotations[0].annotationId).toMatch(/^pdfobj:/);
+      expect(snapshot.annotations[0].annotationId).toMatch(/^\d+R\d*$/);
+      expect(snapshot.annotations[0]).not.toHaveProperty("annotationName");
       expect(await readFile(file)).toEqual(original);
       const saved = await savePdfAnnotation(root, {
         path: file,
@@ -267,12 +381,15 @@ describe("native PDF annotation persistence", () => {
         annotationId: snapshot.annotations[0].annotationId,
       });
       if (!saved.success) throw new Error(saved.error);
-      expect(saved.annotationId).toMatch(/^[0-9a-f-]{36}$/);
-      const destination = `Paper.pdf#page=1&${new URLSearchParams({ comment: saved.annotationId })}`;
-      expect(parsePdfDestination(destination)?.annotationId).toBe(saved.annotationId);
+      expect(saved.annotationId).toBe(snapshot.annotations[0].annotationId);
+      expect(saved.version).toEqual(version);
+      expect(await readFile(file)).toEqual(original);
       const after = await readPdfAnnotations(root, file);
       if (!after.success) throw new Error(after.error);
       expect(after.annotations[0].annotationId).toBe(saved.annotationId);
+      const document = await PDFDocument.load(after.content);
+      const annotation = document.getPages()[0].node.lookup(name("Annots"), PDFArray).lookup(0, PDFDict);
+      expect(annotation.lookup(name("NM"), PDFHexString).decodeText()).toBe(externalName);
     },
   );
 
@@ -351,7 +468,7 @@ describe("native PDF annotation persistence", () => {
         path: file,
         expectedVersion: version,
         page: 1,
-        annotationId: "missing",
+        annotationId: "999999R",
         color: "green",
       }),
     ).toMatchObject({ success: false, error: expect.stringContaining("changed or is ambiguous") });

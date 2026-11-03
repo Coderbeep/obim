@@ -1,7 +1,7 @@
 import { useAtom, useStore } from "jotai";
 import { useRef, useState } from "react";
 import { pdfLinkTargetRequestAtom, type PdfLinkTargetRequest } from "@renderer/store/pdfLinkTargetStore";
-import { scopedPdfWorkspaceDestination } from "@shared/pdf-reference";
+import { pdfWorkspaceDestination } from "@shared/pdf-reference";
 import { Button } from "@renderer/shared/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogFooter } from "@renderer/shared/ui/dialog";
 import { repairPdfReferenceTarget } from "./pdfReferenceActions";
@@ -24,7 +24,7 @@ const TargetChoice = ({ request, close }: { request: PdfLinkTargetRequest; close
           if (current()) setError(result.error);
           return;
         }
-      } else if (!(await request.open(scopedPdfWorkspaceDestination(chosen, request.destination)))) {
+      } else if (!(await request.open(pdfWorkspaceDestination(chosen, request.destination)))) {
         if (current()) setError("This PDF could not be opened. Its location may have changed.");
         return;
       }

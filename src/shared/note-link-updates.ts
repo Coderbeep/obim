@@ -1,5 +1,5 @@
 import { isPdfWorkspaceDestination, resolvePdfWorkspaceDestination } from "./pdf-workspace-destination";
-import { encodeWorkspaceUriPath } from "./pdf-reference";
+import { pdfWorkspaceDestination } from "./pdf-reference";
 import MarkdownIt from "markdown-it";
 const markdown = new MarkdownIt();
 import { parser } from "@lezer/markdown";
@@ -131,31 +131,22 @@ export const rewriteNoteLinksWithCount = (content: string, move: NoteLinkMove) =
     const urlMove = move.pdfContext?.(normalizedUrl) ?? move;
     const urlRemap =
       urlMove === move ? remap : new Map(urlMove.beforePaths.map((value, index) => [value, urlMove.afterPaths[index]]));
-    const exactPdf =
-      normalizedUrl.includes("#") &&
-      /\.pdf$/i.test(normalizedUrl) &&
-      (urlRemap.has(normalizedUrl) || urlRemap.has(decode(normalizedUrl)));
-    const pdf = exactPdf || isPdfWorkspaceDestination(normalizedUrl);
-    const pdfHash = pdf && !exactPdf ? literalUrl.lastIndexOf("#") : -1;
-    const [target, originalFragment] = exactPdf
-      ? [literalUrl, ""]
-      : pdfHash >= 0
-        ? [literalUrl.slice(0, pdfHash), literalUrl.slice(pdfHash)]
-        : splitFragment(literalUrl);
+    const pdf = isPdfWorkspaceDestination(normalizedUrl);
+    const pdfHash = pdf ? literalUrl.lastIndexOf("#") : -1;
+    const [target, originalFragment] =
+      pdfHash >= 0 ? [literalUrl.slice(0, pdfHash), literalUrl.slice(pdfHash)] : splitFragment(literalUrl);
     let fragment = originalFragment;
     if (!target || (/^[a-z][a-z\d+.-]*:/i.test(target) && !/^[a-z]:[\\/]/i.test(target)) || target.startsWith("//"))
       continue;
     const rooted = target.startsWith("/");
     const noteRelative = target.startsWith("./") || target.startsWith("../");
-    const pdfResolution = exactPdf
-      ? { status: "resolved" as const, path: urlRemap.has(normalizedUrl) ? normalizedUrl : decode(normalizedUrl) }
-      : pdf
-        ? resolvePdfWorkspaceDestination(normalizedUrl, {
-            paths: urlMove.beforePaths,
-            sourcePath: urlMove.sourceBefore,
-            workspaceRoot: move.workspaceRoot,
-          })
-        : null;
+    const pdfResolution = pdf
+      ? resolvePdfWorkspaceDestination(normalizedUrl, {
+          paths: urlMove.beforePaths,
+          sourcePath: urlMove.sourceBefore,
+          workspaceRoot: move.workspaceRoot,
+        })
+      : null;
     if (pdfResolution?.status === "ambiguous") {
       if (
         urlMove.sourceBefore !== urlMove.sourceAfter ||
@@ -186,13 +177,16 @@ export const rewriteNoteLinksWithCount = (content: string, move: NoteLinkMove) =
     const sourceBefore = pdf ? urlMove.sourceBefore : move.sourceBefore;
     const sourceAfter = pdf ? urlMove.sourceAfter : move.sourceAfter;
     if (next === resolved && sourceBefore === sourceAfter) continue;
-    let destination = rooted
-      ? `/${next}`
-      : noteRelative || resolved !== normalize(target)
-        ? relative(sourceAfter, next)
-        : next;
+    let destination =
+      pdf && !rooted && !noteRelative
+        ? next
+        : rooted
+          ? `/${next}`
+          : noteRelative || resolved !== normalize(target)
+            ? relative(sourceAfter, next)
+            : next;
     if (target.startsWith("./") && !destination.startsWith(".")) destination = `./${destination}`;
-    if (!angled)
+    if (pdf || !angled)
       destination = destination
         .split("/")
         .map((part) =>
@@ -206,10 +200,11 @@ export const rewriteNoteLinksWithCount = (content: string, move: NoteLinkMove) =
         workspaceRoot: move.workspaceRoot,
       });
       if (after.status !== "resolved" || after.path !== next) {
-        destination = `/${encodeWorkspaceUriPath(next)}`;
+        const canonical = pdfWorkspaceDestination(next, markdown.utils.unescapeAll(fragment));
+        const hash = canonical.lastIndexOf("#");
+        destination = hash < 0 ? canonical : canonical.slice(0, hash);
         const separator = fragment.includes("&amp;") ? "&amp;" : fragment.includes("\\&") ? "\\&" : "&";
-        if (!new URLSearchParams(markdown.utils.unescapeAll(fragment.slice(1))).has("obim-scope"))
-          fragment = fragment ? `${fragment}${separator}obim-scope=workspace` : "#obim-scope=workspace";
+        fragment = hash < 0 ? "" : canonical.slice(hash).replaceAll("&", separator);
       }
     }
     edits.push({ ...url, text: angled ? `<${destination}${fragment}>` : `${destination}${fragment}` });

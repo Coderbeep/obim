@@ -444,7 +444,9 @@ export function createLinkExtension({
             }
             const reference = destination ? parsePdfDeepLink(destination) : null;
             this.setDestination(
-              destination && pdfReferenceTargetBasename(destination) && (reference?.selection || reference?.annotationId)
+              destination &&
+                pdfReferenceTargetBasename(destination) &&
+                (reference?.selection || reference?.annotationId)
                 ? destination
                 : null,
             );

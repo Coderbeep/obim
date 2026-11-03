@@ -16,85 +16,72 @@ import {
 } from "../src/renderer/src/shared/pdfDeepLink";
 import { getMarkdownSidebarInfo } from "../src/renderer/src/features/editor/inspector/documentInfo";
 import { markdownPdfReferenceLinks } from "../src/shared/pdf-reference-links";
-import { recolorPdfReferenceSource } from "../src/renderer/src/features/files/pdfReferenceActions";
+import { pdfWorkspaceDestination } from "../src/shared/pdf-reference";
 
 describe("PDF selection references", () => {
-  it("copies an annotation target with a passage fallback without duplicating its color", () => {
-    const range = { startItem: 2, startOffset: 13, endItem: 2, endOffset: 24 };
-    const markdown = pdfReferenceMarkdown("Papers/Paper.pdf", 4, range, "red", "highlight (one)&two");
-    const destination = markdownPdfReferenceLinks(markdown)[0]?.destination;
-    expect(destination).toBe(
-      "/Papers/Paper.pdf#page=4&comment=highlight%20%28one%29%26two&selection=2,13,2,24&obim-scope=workspace",
+  it("preserves a current annotation fragment during explicit path repair", () => {
+    expect(pdfWorkspaceDestination("Papers/100% Paper.pdf", "Old.pdf#page=4&annotation=123R")).toBe(
+      "Papers/100%25%20Paper.pdf#page=4&annotation=123R",
     );
+  });
+  it("copies Obsidian annotation links without mixing selection, color or application markers", () => {
+    const range = { startItem: 2, startOffset: 13, endItem: 2, endOffset: 24 };
+    const markdown = pdfReferenceMarkdown("Papers/Paper.pdf", 4, range, "123R1");
+    const destination = markdownPdfReferenceLinks(markdown)[0]?.destination;
+    expect(destination).toBe("Papers/Paper.pdf#page=4&annotation=123R1");
     expect(parsePdfDeepLink(destination!)).toMatchObject({
-      path: "/Papers/Paper.pdf",
+      path: "Papers/Paper.pdf",
       page: 4,
-      annotationId: "highlight (one)&two",
-      selection: range,
-      workspaceScoped: true,
+      annotationId: "123R1",
     });
-    expect(pdfReferenceMarkdown("Paper.pdf", 4, undefined, "blue", "external-highlight")).toBe(
-      "[Paper, p. 4](/Paper.pdf#page=4&comment=external-highlight&obim-scope=workspace)",
+    expect(pdfReferenceMarkdown("Paper.pdf", 4, undefined, "123R")).toBe(
+      "[Paper, p. 4](Paper.pdf#page=4&annotation=123R)",
+    );
+    expect(pdfReferenceMarkdown("Paper.pdf", 4)).toBe("[Paper, p. 4](Paper.pdf#page=4)");
+    expect(pdfReferenceMarkdown("Papers/My (100%20).pdf", 4, undefined, "123R")).toBe(
+      "[My (100%20), p. 4](Papers/My%20%28100%2520%29.pdf#page=4&annotation=123R)",
     );
   });
 
   it("preserves annotation identity in pending reader navigation", () => {
-    const parsed = parsePdfDeepLink("/Paper.pdf#page=7&comment=annotation-id&selection=0,0,0,4")!;
+    const parsed = parsePdfDeepLink("Paper.pdf#page=7&annotation=123R")!;
     const request = dispatchPdfDeepLink({ ...parsed, readerId: "annotation-reader" });
     expect(claimPdfDeepLink(parsed.path, "annotation-reader", "test-viewer")).toMatchObject({
       page: 7,
-      annotationId: "annotation-id",
-      selection: { startItem: 0, startOffset: 0, endItem: 0, endOffset: 4 },
+      annotationId: "123R",
       requestId: request.requestId,
     });
     finishPdfDeepLink(request);
     expect(claimPdfDeepLink(parsed.path, "annotation-reader", "test-viewer")).toBeNull();
   });
 
-  it("retains page and passage fallbacks for malformed annotation targets", () => {
-    for (const fragment of ["comment=", "comment=one&comment=two", "comment=%00bad", `comment=${"x".repeat(1025)}`]) {
-      const parsed = parsePdfDeepLink(`Paper.pdf#page=4&selection=2,13,2,24&${fragment}`);
-      expect(parsed).toMatchObject({ page: 4, invalidAnnotation: true });
-      expect(parsed?.annotationId).toBeUndefined();
-      expect(parsed?.selection).toEqual({ startItem: 2, startOffset: 13, endItem: 2, endOffset: 24 });
+  it.each([
+    "/Paper.pdf#page=7",
+    "Paper.pdf#page=7&comment=old-name",
+    "Paper.pdf#page=7&color=red",
+    "Paper.pdf#page=7&obim-scope=workspace",
+    "Paper.pdf#page=7&annotation=123R&selection=0,0,0,4",
+    "Paper.pdf#page=7&page=8",
+    "Paper.pdf#page=7&annotation=123R&annotation=456R",
+    "Paper.pdf#page=7&selection=0,0,0,4&selection=0,0,0,5",
+    "Paper.pdf#page=7&offset=0,0,1",
+  ])("rejects obsolete or conflicting destinations: %s", (destination) => {
+    expect(parsePdfDeepLink(destination)).toBeNull();
+    expect(markdownPdfReferenceLinks(`[PDF](${destination})`)).toEqual([]);
+  });
+  it("reports malformed current annotation targets without inventing an identity", () => {
+    for (const fragment of ["annotation=", "annotation=not-a-reference"]) {
+      expect(parsePdfDeepLink(`Paper.pdf#page=4&${fragment}`)).toMatchObject({ page: 4, invalidAnnotation: true });
     }
   });
-
-  it("parses colored Markdown links while ignoring code and images", () => {
-    const source =
-      "[Paper](Papers/W12.pdf#page=4&selection=2,13,2,24&color=blue)\n`[Code](W12.pdf#page=9)`\n![Image](W12.pdf#page=2)";
-    expect(markdownPdfReferenceLinks(source)).toEqual([
-      {
-        targetBasename: "w12.pdf",
-        destination: "Papers/W12.pdf#page=4&selection=2,13,2,24&color=blue",
-        label: "Paper",
-        line: 1,
-      },
-    ]);
-    expect(parsePdfDeepLink("Papers/W12.pdf#page=4&color=blue")?.color).toBe("blue");
+  it("indexes current Markdown references while ignoring code and images", () => {
+    const destination = "Papers/W12.pdf#page=4&selection=2,13,2,24";
     expect(
-      pdfReferenceMarkdown("W12.pdf", 4, { startItem: 2, startOffset: 13, endItem: 2, endOffset: 24 }, "red"),
-    ).toContain("&color=red");
-  });
-
-  it("changes only the selected note link color and refuses ambiguous duplicates", () => {
-    const reference = {
-      notePath: "/notes/a.md",
-      noteRelativePath: "a.md",
-      line: 1,
-      destination: "W12.pdf#page=1&selection=0,0,0,4",
-      label: "One",
-    };
-    expect(recolorPdfReferenceSource("[One](W12.pdf#page=1&selection=0,0,0,4)", reference, "green")).toBe(
-      "[One](W12.pdf#page=1&selection=0,0,0,4&color=green)",
+      markdownPdfReferenceLinks(`[Paper](${destination})\n\`[Code](W12.pdf#page=9)\`\n![Image](W12.pdf#page=2)`),
+    ).toEqual([{ targetBasename: "w12.pdf", destination, label: "Paper", line: 1 }]);
+    expect(pdfReferenceMarkdown("W12.pdf", 4, { startItem: 2, startOffset: 13, endItem: 2, endOffset: 24 })).toBe(
+      "[W12, p. 4](W12.pdf#page=4&selection=2,13,2,24)",
     );
-    expect(
-      recolorPdfReferenceSource(
-        "[One](W12.pdf#page=1&selection=0,0,0,4) [Two](W12.pdf#page=1&selection=0,0,0,4)",
-        reference,
-        "red",
-      ),
-    ).toBeNull();
   });
   it("parses a bounded one-page item range and preserves it through deep-link parsing", () => {
     const range = parsePdfTextSelection("2,13,2,24");
@@ -140,10 +127,10 @@ describe("PDF selection references", () => {
       { itemIndex: 1, start: 0, end: 7 },
     ]);
     expect(pdfReferenceMarkdown("Papers/My W12.pdf", 4, reference!)).toBe(
-      "[My W12, p. 4](/Papers/My%20W12.pdf#page=4&selection=0,4,1,7&obim-scope=workspace)",
+      "[My W12, p. 4](Papers/My%20W12.pdf#page=4&selection=0,4,1,7)",
     );
     expect(getMarkdownSidebarInfo(pdfReferenceMarkdown("Papers/My W12.pdf", 4, reference!)).links[0]?.destination).toBe(
-      "/Papers/My%20W12.pdf#page=4&selection=0,4,1,7&obim-scope=workspace",
+      "Papers/My%20W12.pdf#page=4&selection=0,4,1,7",
     );
     expect(pdfReferenceMarkdown("Papers/Trial (revised).pdf", 4, reference!)).toContain(
       "Papers/Trial%20%28revised%29.pdf#page=4&selection=0,4,1,7",
@@ -203,13 +190,7 @@ describe("PDF selection references", () => {
         { str: "" },
         { str: "Stanford University" },
       ]),
-    ).toEqual({
-      ranges: [
-        { itemIndex: 10, start: 0, end: 11 },
-        { itemIndex: 12, start: 0, end: 19 },
-      ],
-      recoveredLegacyIndex: true,
-    });
+    ).toBeNull();
     selection.removeAllRanges();
     page.remove();
   });

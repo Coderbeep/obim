@@ -15,6 +15,28 @@ export interface PdfAnnotationRect {
   height: number;
 }
 
+/** PDF editors serialize the same quadrilateral in different vertex orders. */
+export const pdfQuadPointsEqual = (left: readonly number[], right: readonly number[]): boolean => {
+  if (left.length !== right.length || left.length % 8 || !left.every(Number.isFinite) || !right.every(Number.isFinite))
+    return false;
+  for (let quad = 0; quad < left.length; quad += 8) {
+    const matched = new Set<number>();
+    for (let point = 0; point < 4; point++) {
+      const x = left[quad + point * 2];
+      const y = left[quad + point * 2 + 1];
+      const candidate = [0, 1, 2, 3].find(
+        (index) =>
+          !matched.has(index) &&
+          Math.abs(x - right[quad + index * 2]) <= 0.25 &&
+          Math.abs(y - right[quad + index * 2 + 1]) <= 0.25,
+      );
+      if (candidate === undefined) return false;
+      matched.add(candidate);
+    }
+  }
+  return true;
+};
+
 const textBoundary = (host: HTMLElement, offset: number) => {
   if (!Number.isSafeInteger(offset) || offset < 0) return null;
   const walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);

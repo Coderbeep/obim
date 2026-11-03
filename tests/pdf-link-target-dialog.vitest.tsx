@@ -15,7 +15,7 @@ describe("ambiguous PDF destination feedback", () => {
     const store = createStore();
     const open = vi.fn().mockResolvedValue(true);
     store.set(pdfLinkTargetRequestAtom, {
-      destination: "My%20Paper.pdf#page=2&selection=0,0,0,4&color=blue",
+      destination: "My%20Paper.pdf#page=2&selection=0,0,0,4",
       sourcePath: "/w/n.md",
       candidates: ["My Paper.pdf", "My%20Paper.pdf"],
       open,
@@ -28,14 +28,12 @@ describe("ambiguous PDF destination feedback", () => {
     expect(screen.getByRole("button", { name: "Repair this link" })).toBeTruthy();
     fireEvent.click(screen.getByRole("radio", { name: "My%20Paper.pdf" }));
     fireEvent.click(screen.getByRole("button", { name: "Open PDF" }));
-    await waitFor(() =>
-      expect(open).toHaveBeenCalledWith("/My%2520Paper.pdf#page=2&selection=0,0,0,4&color=blue&obim-scope=workspace"),
-    );
+    await waitFor(() => expect(open).toHaveBeenCalledWith("My%2520Paper.pdf#page=2&selection=0,0,0,4"));
     await waitFor(() => expect(store.get(pdfLinkTargetRequestAtom)).toBe(null));
   });
-  it("uses the same entity-decoded scope in editor status and indexed destinations", () => {
-    const target = normalizeMarkdownTarget("/w/Paper.pdf#page=1&amp;obim-scope=workspace");
-    expect(target).toBe("/w/Paper.pdf#page=1&obim-scope=workspace");
+  it("uses the same entity-decoded current fragment and rejects obsolete destinations", () => {
+    const target = normalizeMarkdownTarget("w/Paper.pdf#page=1&amp;annotation=123R");
+    expect(target).toBe("w/Paper.pdf#page=1&annotation=123R");
     const files = ["Paper.pdf", "w/Paper.pdf"].map((relativePath) => ({
       id: relativePath,
       filename: relativePath,
@@ -45,9 +43,8 @@ describe("ambiguous PDF destination feedback", () => {
       isDirectory: false as const,
     }));
     expect(resolveWorkspaceLinkStatus(target, "markdown", files)).toEqual({ status: "resolved" });
-    expect(resolveWorkspaceLinkStatus("/w/Paper.pdf#page=1", "markdown", files)).toMatchObject({
-      status: "ambiguous",
-      matches: 2,
+    expect(resolveWorkspaceLinkStatus("/w/Paper.pdf#page=1&obim-scope=workspace", "markdown", files)).toEqual({
+      status: "missing",
     });
   });
 });

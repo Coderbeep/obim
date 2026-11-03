@@ -1,6 +1,6 @@
 import type { WorkspaceFileVersion } from "./file-item";
 import type { FileOperationResult } from "./file-operations";
-import type { PdfReferenceColor, PdfTextSelection } from "./pdf-reference";
+import type { PdfReferenceColor } from "./pdf-reference";
 
 export interface PdfAnnotation {
   annotationId: string;
@@ -8,7 +8,6 @@ export interface PdfAnnotation {
   quadPoints: number[];
   color: PdfReferenceColor;
   contents: string;
-  selection?: PdfTextSelection;
 }
 
 export interface PdfAnnotationSaveRequest {
@@ -19,7 +18,6 @@ export interface PdfAnnotationSaveRequest {
   quadPoints?: number[];
   color?: PdfReferenceColor;
   contents?: string;
-  selection?: PdfTextSelection;
 }
 
 export type PdfAnnotationsReadResult = FileOperationResult<{

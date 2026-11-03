@@ -53,13 +53,17 @@ test("indexes PDF references and replaces them after note edits or deletion", as
   await withWorkspaceIndex(
     "obim-pdf-links-",
     {
-      "Notes/one.md": "[First](../Papers/W12.pdf#page=4&selection=2,13,2,24&color=blue)\n\n`[Code](W12.pdf#page=9)`",
+      "Notes/one.md":
+        "[First](../Papers/W12.pdf#page=4&selection=2,13,2,24)\n\n`[Code](W12.pdf#page=9)`\n[Obsolete](/Papers/W12.pdf#page=4&color=blue&obim-scope=workspace)",
       "Notes/two.md": "[Other](W12.pdf#page=2)",
     },
     async (index, workspacePath) => {
       expectPdfRefs(index.queryPdfReferences("w12.PDF"), ["First", "Other"]);
       const firstPath = path.join(workspacePath, "Notes/one.md");
-      await writeFile(firstPath, "[Updated](../Papers/W12.pdf#page=5&color=red)");
+      await writeFile(
+        firstPath,
+        "[Updated](../Papers/W12.pdf#page=5&annotation=123R)\n[Obsolete](../Papers/W12.pdf#page=5&comment=old-name)",
+      );
       await index.refreshPath(firstPath);
       expectPdfRefs(index.queryPdfReferences("W12.pdf"), ["Updated", "Other"]);
       await unlink(firstPath);

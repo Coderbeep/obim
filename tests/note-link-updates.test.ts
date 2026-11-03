@@ -63,11 +63,11 @@ describe("automatic note link updates", () => {
   });
 
   it("preserves PDF passage fragments, labels, titles, and destination encoding", () => {
-    const passage = "#page=12&selection=3,2,8,10&color=purple";
+    const passage = "#page=12&selection=3,2,8,10";
     const source =
       `[Passage](../Papers/Old%20Report.pdf${passage} "Original title")\n` +
-      `[Root](/Papers/Old%20Report.pdf${passage})\n` +
-      `[Angle](<../Papers/Old Report.pdf${passage}>)\n\n` +
+      `[Root](Papers/Old%20Report.pdf${passage})\n` +
+      `[Angle](<../Papers/Old%20Report.pdf${passage}>)\n\n` +
       `[clip]: ../Papers/Old%20Report.pdf${passage}\n` +
       `[Web](https://example.com/Papers/Old%20Report.pdf${passage})`;
     expect(
@@ -79,8 +79,8 @@ describe("automatic note link updates", () => {
       }),
     ).toBe(
       `[Passage](../Archive/Final%20%281%29.pdf${passage} "Original title")\n` +
-        `[Root](/Archive/Final%20%281%29.pdf${passage})\n` +
-        `[Angle](<../Archive/Final (1).pdf${passage}>)\n\n` +
+        `[Root](Archive/Final%20%281%29.pdf${passage})\n` +
+        `[Angle](<../Archive/Final%20%281%29.pdf${passage}>)\n\n` +
         `[clip]: ../Archive/Final%20%281%29.pdf${passage}\n` +
         `[Web](https://example.com/Papers/Old%20Report.pdf${passage})`,
     );
@@ -98,7 +98,7 @@ describe("automatic note link updates", () => {
   });
 });
 
-it("uses explicit PDF note-relative identity and rejects only affected legacy ambiguity", () => {
+it("keeps explicit note-relative identity while treating bare PDF paths as vault-root", () => {
   const beforePaths = ["Paper.pdf", "Notes/Paper.pdf", "Notes/n.md"];
   const base = {
     beforePaths,
@@ -110,25 +110,33 @@ it("uses explicit PDF note-relative identity and rejects only affected legacy am
   expect(rewriteNoteLinks("[PDF](./Paper.pdf#page=1&selection=0,0,0,4)", base)).toBe(
     "[PDF](./Paper.pdf#page=1&selection=0,0,0,4)",
   );
-  expect(() => rewriteNoteLinks("[PDF](Paper.pdf#page=1)", base)).toThrow("Ambiguous PDF link");
+  expect(rewriteNoteLinks("[PDF](Paper.pdf#page=1)", base)).toBe("[PDF](New.pdf#page=1)");
   expect(rewriteNoteLinks("[PDF](Paper.pdf#page=1)", { ...base, afterPaths: beforePaths })).toBe(
     "[PDF](Paper.pdf#page=1)",
   );
 });
 
-it("does not bypass shared PDF ambiguity checks for fragment-free links", () => {
+it("uses decoded vault-root paths for fragment-free links and retains rooted legacy ambiguity checks", () => {
   const move = {
     beforePaths: ["Paper.pdf", "Notes/Paper.pdf", "Notes/n.md"],
     afterPaths: ["New.pdf", "Notes/Paper.pdf", "Notes/n.md"],
     sourceBefore: "Notes/n.md",
     sourceAfter: "Notes/n.md",
   };
-  expect(() => rewriteNoteLinks("[PDF](Paper.pdf)", move)).toThrow("Ambiguous PDF link");
+  expect(rewriteNoteLinks("[PDF](Paper.pdf)", move)).toBe("[PDF](New.pdf)");
   const encoded = {
     ...move,
     beforePaths: ["My Paper.pdf", "My%20Paper.pdf", "Notes/n.md"],
     afterPaths: ["New.pdf", "My%20Paper.pdf", "Notes/n.md"],
   };
-  expect(() => rewriteNoteLinks("[PDF](My%20Paper.pdf)", encoded)).toThrow("Ambiguous PDF link");
+  expect(rewriteNoteLinks("[PDF](My%20Paper.pdf)", encoded)).toBe("[PDF](New.pdf)");
   expect(rewriteNoteLinks("[PDF](./Paper.pdf)", move)).toBe("[PDF](./Paper.pdf)");
+  expect(
+    rewriteNoteLinks("[PDF](/w/Paper.pdf)", {
+      ...move,
+      beforePaths: ["Paper.pdf", "w/Paper.pdf", "Notes/n.md"],
+      afterPaths: ["New.pdf", "w/Paper.pdf", "Notes/n.md"],
+      workspaceRoot: "/w",
+    }),
+  ).toBe("[PDF](/w/Paper.pdf)");
 });
