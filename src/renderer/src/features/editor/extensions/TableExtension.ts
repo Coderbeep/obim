@@ -429,14 +429,14 @@ const tableHandleTheme = EditorView.theme({
     outline: "2px solid var(--editor-accent)",
     "outline-offset": "-2px",
   },
-  '&[data-tbl-handle-position="outside"] .tbl-handle[data-type="header"]:hover, &[data-tbl-handle-position="outside"] .tbl-handle[data-type="header"][data-hover]':
-    {
-      "--tbl-handle-opacity": "1",
-      color: "var(--editor-accent)",
-      "border-color": "var(--border-default)",
-      "background-color": "var(--selection-track)",
-    },
-  '&[data-tbl-handle-position="outside"] .tbl-handle[data-type="header"][data-active]': {
+  // The package's data-hover also follows the focused cell, even with the pointer elsewhere.
+  '&[data-tbl-handle-position="outside"] .tbl-handle[data-type="header"]:hover': {
+    "--tbl-handle-opacity": "1",
+    color: "var(--editor-accent)",
+    "border-color": "var(--border-default)",
+    "background-color": "var(--selection-track)",
+  },
+  '&[data-tbl-handle-position="outside"] .tbl-handle[data-type="header"][aria-expanded="true"]': {
     "--tbl-handle-opacity": "1",
     color: "var(--editor-accent)",
     "border-color": "var(--border-strong)",

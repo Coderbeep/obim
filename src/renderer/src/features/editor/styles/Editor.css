@@ -26,6 +26,11 @@
   background-color: var(--editor-selection) !important;
 }
 
+/* Table cells need a distinct text selection against both row surfaces. */
+.editor-comp .tbl-cell-editor {
+  --editor-selection: color-mix(in srgb, var(--editor-accent) 40%, var(--card));
+}
+
 .editor-comp .cm-content {
   caret-color: var(--editor-caret);
 }
