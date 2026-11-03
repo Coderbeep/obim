@@ -114,3 +114,9 @@ Four fenced code examples remain unchanged. The AMSE overview's historical annot
 Validation: 106 PDF viewer tests and 17 native-PDF/backend tests pass; all type checks, full ESLint, production build and diff whitespace checks pass. The full suite passed 3,006 tests with 7 pre-existing expected failures and one unrelated note-header timing failure; rerunning the entire note-header test file passed all 38 tests. Independent runtime and migration safety review found no remaining blocker. Code changes remain uncommitted on the feature branch; the live data migration is applied.
 
 Incidental follow-up: the general operator-derived glyph advance mapper omits `Tc`/`Tw` text spacing. The one-off migration helper accounted for both from the PDF itself; the ordinary viewer's native annotation creation uses DOM selection geometry. No unrelated search-geometry refactor was included in this change.
+
+### Integration onto dev — 2026-11-03
+
+Committed the final feature changes as `54646a4` and fast-forwarded `dev` to include both PDF feature commits. The main checkout's unrelated uncommitted work remains unstaged. Only the four shared files were temporarily stashed; their combined contents were independently verified against the saved originals, retaining all Reminders changes alongside the PDF additions. Installed the merged frozen lockfile, including `pdf-lib`.
+
+Validation on the combined `dev` checkout: all node, renderer and test TypeScript checks, full ESLint, 219 focused PDF/link tests across 12 files, production Electron/Vite build and the native Reminders helper build pass. The full suite was not repeated for this integration; its earlier result is recorded above. Manual obim/Obsidian testing remains outstanding. No desktop windows were opened and no remote push was requested.
