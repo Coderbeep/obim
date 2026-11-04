@@ -254,6 +254,39 @@ private func authorize(_ store: EKEventStore, requestAccess: Bool) async throws 
     }
 }
 
+private func watchEventData(_ type: String, error: String? = nil) throws -> Data {
+    var event: [String: Any] = ["type": type]
+    if let error { event["error"] = error }
+    var data = try JSONSerialization.data(withJSONObject: event, options: [.sortedKeys])
+    data.append(0x0a)
+    return data
+}
+
+private func watchChanges() async throws {
+    let store = EKEventStore()
+    try await authorize(store, requestAccess: false)
+    let observer = NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: store, queue: .main) { _ in
+        if let data = try? watchEventData("changed") { FileHandle.standardOutput.write(data) }
+    }
+    let input = DispatchSource.makeReadSource(fileDescriptor: FileHandle.standardInput.fileDescriptor, queue: .main)
+    defer {
+        NotificationCenter.default.removeObserver(observer)
+        input.setEventHandler {}
+        input.cancel()
+        withExtendedLifetime(store) {}
+    }
+    FileHandle.standardOutput.write(try watchEventData("ready"))
+    await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+        input.setEventHandler {
+            if FileHandle.standardInput.availableData.isEmpty {
+                input.cancel()
+                continuation.resume()
+            }
+        }
+        input.resume()
+    }
+}
+
 private func findReminder(_ store: EKEventStore, id: String?, externalId: String?, calendars: [EKCalendar]) async throws -> EKReminder? {
     if let id, let reminder = store.calendarItem(withIdentifier: id) as? EKReminder {
         if let externalId, externalId != reminder.calendarItemExternalIdentifier {
@@ -417,6 +450,12 @@ private func execute(_ request: Request, calendarScope: String? = nil) async thr
 }
 
 private func selfTest() throws {
+    let watchReady = try watchEventData("ready")
+    let watchError = try watchEventData("error", error: "Line one\nLine two")
+    precondition(watchReady == Data("{\"type\":\"ready\"}\n".utf8))
+    precondition(watchError.filter { $0 == 0x0a }.count == 1)
+    let decodedWatchError = try JSONSerialization.jsonObject(with: watchError) as? [String: String]
+    precondition(decodedWatchError == ["type":"error", "error":"Line one\nLine two"])
     precondition(notesMatch(nil, "Keep") && notesMatch("", nil) && notesMatch("", ""))
     precondition(!notesMatch("", "Keep") && !notesMatch("Before", "After"))
     precondition(!notesMatch("é", "e\u{301}"))
@@ -764,6 +803,16 @@ private func executeSections(_ raw: [String: Any]) async throws -> [String: Any]
 
 @main private struct RemindersBridge {
     static func main() async {
+        if CommandLine.arguments.contains("--watch-changes") {
+            do {
+                try await watchChanges()
+            } catch {
+                if let output = try? watchEventData("error", error: error.localizedDescription) {
+                    FileHandle.standardOutput.write(output)
+                }
+            }
+            return
+        }
         do {
             if CommandLine.arguments.contains("--self-test") {
                 try selfTest()

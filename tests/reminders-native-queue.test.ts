@@ -28,7 +28,7 @@ vi.mock("../src/main/app-config", () => ({
 vi.mock("../src/main/trusted-ipc", () => ({ trustedIpcMain: { handle: context.handle } }));
 import * as nativeBridge from "../src/main/apple-reminders";
 import { invokeAppleReminders } from "../src/main/apple-reminders";
-import { assertRemindersRequestScope } from "../src/main/reminders-request-scope";
+import { assertRemindersRequestScope, assertRemindersWatchScope } from "../src/main/reminders-request-scope";
 import { readRawRemindersSyncState, writeRemindersSyncState } from "../src/main/reminders-sync-state";
 import { emptyRemindersSyncState } from "../src/shared/reminders-sync";
 import { emptyRemindersSectionSyncState } from "../src/shared/reminders-section-sync";
@@ -68,6 +68,47 @@ afterEach(async () => {
 
 const reminder = { id: "native-task", calendarId: "work", title: "Task", completed: false, revision: "123" };
 const reminderWrite = { id: "native-task", calendarId: "work", title: "Task", completed: false, notes: "New notes" };
+
+it("allows watching only the active, enabled and owned legacy workspace", async () => {
+  expect(assertRemindersWatchScope("/notes-a")).toBe("/notes-a");
+  expect(() => assertRemindersWatchScope("/notes-b")).toThrow("workspace changed");
+  const state = readRawRemindersSyncState("/notes-a");
+  await writeRemindersSyncState("/notes-a", { ...state, enabled: false });
+  expect(() => assertRemindersWatchScope("/notes-a")).toThrow("paused");
+});
+
+it("development cannot watch the installed legacy connection", async () => {
+  const { app } = await import("electron");
+  const packaged = Object.getOwnPropertyDescriptor(app, "isPackaged")!;
+  Object.defineProperty(app, "isPackaged", { ...packaged, value: false });
+  try {
+    expect(() => assertRemindersWatchScope("/notes-a")).toThrow("Legacy account sync is paused");
+  } finally {
+    Object.defineProperty(app, "isPackaged", packaged);
+  }
+});
+
+it("watches an owned section connection and stops allowing it after pause", async () => {
+  await writeRemindersSyncState("/notes-a", { ...emptyRemindersSyncState(), sourceId: "icloud" });
+  const section = {
+    ...emptyRemindersSectionSyncState(),
+    connection: { sourceId: "icloud", calendarId: "test-list" },
+    engine: { ...emptyRemindersSyncState(), enabled: true, sourceId: "icloud" },
+  };
+  await writeRemindersSectionSyncState("/notes-a", section);
+  expect(assertRemindersWatchScope("/notes-a")).toBe("/notes-a");
+  const { app } = await import("electron");
+  const packaged = Object.getOwnPropertyDescriptor(app, "isPackaged")!;
+  Object.defineProperty(app, "isPackaged", { ...packaged, value: false });
+  try {
+    expect(assertRemindersWatchScope("/notes-a")).toBe("/notes-a");
+  } finally {
+    Object.defineProperty(app, "isPackaged", packaged);
+  }
+  await writeRemindersSectionSyncState("/notes-a", { ...section, engine: { ...section.engine, enabled: false } });
+  expect(() => assertRemindersWatchScope("/notes-a")).toThrow("paused");
+});
+
 it.each(["legacy", "sections"] as const)(
   "%s notes-off waits for the running write and rejects stale note writes across off/on",
   async (mode) => {

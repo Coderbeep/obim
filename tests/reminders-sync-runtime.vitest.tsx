@@ -2,7 +2,11 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { webcrypto } from "node:crypto";
 import { createStore, Provider } from "jotai";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import type { AppleRemindersRequest, AppleRemindersResponse } from "../src/shared/apple-reminders";
+import type {
+  AppleRemindersChangeEvent,
+  AppleRemindersRequest,
+  AppleRemindersResponse,
+} from "../src/shared/apple-reminders";
 import type { RemindersSyncState } from "../src/shared/reminders-sync";
 import { emptyRemindersSyncState, prepareRemindersNotesSyncState } from "../src/shared/reminders-sync";
 import { emptyRemindersSectionSyncState, type RemindersSectionSyncState } from "../src/shared/reminders-section-sync";
@@ -36,6 +40,7 @@ const mocks = vi.hoisted(() => ({
   tasks: [] as TaskBoardTask[],
   projects: [{ name: "Research", colorId: "teal" }],
   loading: false,
+  recovering: false,
   source: "",
   create: vi.fn(),
   mutate: vi.fn(),
@@ -66,7 +71,9 @@ vi.mock("@renderer/features/task-board/taskBoardWorkspace", () => ({
       isLoading: mocks.loading,
       error: null,
       configStatus: "valid",
-      projectRecovery: null,
+      projectRecovery: mocks.recovering
+        ? { title: "Recover project", files: [], layoutPending: true, busy: false, retry: async () => true }
+        : null,
     }),
     subscribe: mocks.subscribe,
     publishTaskSource: mocks.publish,
@@ -136,6 +143,8 @@ const mount = async (
   isDevelopment = false,
 ) => {
   const store = createStore();
+  const changes = new Set<(event: AppleRemindersChangeEvent) => void>();
+  const watch = vi.fn<(workspacePath: string, watching: boolean) => Promise<void>>(async () => {});
   let persisted = structuredClone(saved);
   let persistedSections = sectionSaved ? structuredClone(sectionSaved) : undefined;
   const writeSections = vi.fn<
@@ -156,6 +165,11 @@ const mount = async (
   Object.assign(window, {
     config: { isMacOS: true, isDevelopment },
     api: {
+      setAppleRemindersWatching: watch,
+      onAppleRemindersChanged: (callback: (event: AppleRemindersChangeEvent) => void) => {
+        changes.add(callback);
+        return () => changes.delete(callback);
+      },
       appleReminders: async (request: AppleRemindersRequest, workspace: string) => {
         const response = structuredClone(await apple(request, workspace));
         if (response.success) {
@@ -194,6 +208,8 @@ const mount = async (
     apple,
     write,
     writeSections,
+    watch,
+    change: (event: AppleRemindersChangeEvent) => changes.forEach((callback) => callback(event)),
     sectionState: () => persistedSections,
     actions: () => store.get(appleRemindersActionsAtom)!,
   };
@@ -206,6 +222,7 @@ beforeEach(() => {
   mocks.tasks = [];
   mocks.projects = [{ name: "Research", colorId: "teal" }];
   mocks.loading = false;
+  mocks.recovering = false;
   mocks.source = setRemindersSyncId(createTaskMarkdown({ taskName: "Read paper", project: "Research" }), ID);
   mocks.read.mockImplementation(async () => ({ success: true, content: mocks.source }));
   mocks.mutate.mockImplementation(async (_task: TaskBoardTask, transform: (source: string) => string) => {
@@ -232,6 +249,399 @@ test("disabled sync never requests permission until Connect is explicitly invoke
   expect(h.apple).toHaveBeenCalledWith({ type: "snapshot", calendarIds: [], requestAccess: true }, "/notes");
   expect(h.store.get(appleRemindersSyncAtom).lists).toEqual(lists);
   expect(h.write).not.toHaveBeenCalled();
+  expect(h.watch).not.toHaveBeenCalled();
+});
+
+test("enabled sync stays idle without polling and coalesces Apple change bursts", async () => {
+  const h = await mount();
+  expect(h.watch).toHaveBeenCalledExactlyOnceWith("/notes", true);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(1000);
+  });
+  expect(h.apple).toHaveBeenCalledTimes(3);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(300_000);
+  });
+  expect(h.apple).toHaveBeenCalledTimes(3);
+  await act(async () => {
+    h.change({ workspacePath: "/another-workspace", type: "changed" });
+    await vi.advanceTimersByTimeAsync(1000);
+  });
+  expect(h.apple).toHaveBeenCalledTimes(3);
+  await act(async () => {
+    h.change({ workspacePath: "/notes", type: "ready" });
+    for (let index = 0; index < 20; index += 1) h.change({ workspacePath: "/notes", type: "changed" });
+    await vi.advanceTimersByTimeAsync(1000);
+  });
+  expect(h.apple).toHaveBeenCalledTimes(6);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(300_000);
+  });
+  expect(h.apple).toHaveBeenCalledTimes(6);
+  expect(h.watch).toHaveBeenCalledTimes(1);
+});
+
+test("an Apple change arriving during a held sync is retained for a follow-up", async () => {
+  mocks.tasks = [parseTaskMarkdown(mocks.source, file)!];
+  const saved = state();
+  let native = { id: "r1", calendarId: "a", title: "Read paper", completed: false, notes: "", revision: "1" };
+  saved.links[ID] = {
+    path: file.relativePath,
+    reminderId: native.id,
+    revision: native.revision,
+    base: taskReminderFields(mocks.tasks[0], "a", false, ""),
+  };
+  let release!: () => void;
+  let hold = true;
+  const apple = vi.fn<(request: AppleRemindersRequest) => Promise<AppleRemindersResponse>>(async (request) => {
+    if (request.type !== "snapshot") throw new Error("Only incoming changes are expected.");
+    const captured = structuredClone(native);
+    if (request.calendarIds.length && hold) {
+      hold = false;
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+    }
+    return { success: true, snapshot: { lists, reminders: request.calendarIds.length ? [captured] : [] } };
+  });
+  const h = await mount(saved, apple);
+  let operation!: Promise<void>;
+  await act(async () => {
+    operation = h.actions().syncNow();
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  expect(h.store.get(appleRemindersSyncAtom).busy).toBe(true);
+  await act(async () => {
+    native = { ...native, title: "Changed on phone during sync", revision: "2" };
+    h.change({ workspacePath: "/notes", type: "changed" });
+    await vi.advanceTimersByTimeAsync(5000);
+  });
+  expect(apple).toHaveBeenCalledTimes(3);
+  await act(async () => {
+    release();
+    await operation;
+  });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(1000);
+  });
+  expect(parseTaskMarkdown(mocks.source, file)?.title).toBe("Changed on phone during sync");
+  expect(h.store.get(appleRemindersSyncAtom).error).toBeNull();
+  expect(apple).toHaveBeenCalledTimes(6);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(300_000);
+  });
+  expect(apple).toHaveBeenCalledTimes(6);
+});
+
+test("notifications caused by Obim's own write settle after one follow-up", async () => {
+  mocks.tasks = [parseTaskMarkdown(setTaskTitle(mocks.source, "Local edit"), file)!];
+  mocks.source = setTaskTitle(mocks.source, "Local edit");
+  const saved = state();
+  let native = { id: "r1", calendarId: "a", title: "Read paper", completed: false, notes: "", revision: "1" };
+  saved.links[ID] = {
+    path: file.relativePath,
+    reminderId: native.id,
+    revision: native.revision,
+    base: { calendarId: "a", title: "Read paper", completed: false, notes: "" },
+  };
+  const apple = vi.fn<(request: AppleRemindersRequest) => Promise<AppleRemindersResponse>>(async (request) => {
+    if (request.type === "upsert") {
+      native = { ...native, ...request.reminder, revision: "2" };
+      for (let index = 0; index < 3; index += 1) h.change({ workspacePath: "/notes", type: "changed" });
+      return { success: true, reminder: { ...native } };
+    }
+    if (request.type !== "snapshot") throw new Error("Only a task edit is expected.");
+    return { success: true, snapshot: { lists, reminders: request.calendarIds.length ? [{ ...native }] : [] } };
+  });
+  const h = await mount(saved, apple);
+  await act(async () => {
+    await h.actions().syncNow();
+  });
+  const followUpFinished = new Promise<void>((resolve) => {
+    const unsubscribe = h.store.sub(appleRemindersSyncAtom, () => {
+      if (h.store.get(appleRemindersSyncAtom).busy) return;
+      unsubscribe();
+      resolve();
+    });
+  });
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(1000);
+    await followUpFinished;
+  });
+  expect(native.title).toBe("Local edit");
+  expect(apple.mock.calls.filter(([request]) => request.type === "upsert")).toHaveLength(1);
+  expect(apple).toHaveBeenCalledTimes(7);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(300_000);
+  });
+  expect(apple).toHaveBeenCalledTimes(7);
+  expect(h.store.get(appleRemindersSyncAtom).error).toBeNull();
+});
+
+test("workspace signals ignore drafts, loading, layout and private notes but sync saved task changes", async () => {
+  const original = setReminderNotes(mocks.source, "Obim private notes\n");
+  mocks.source = original;
+  mocks.tasks = [parseTaskMarkdown(original, file)!];
+  const saved = { ...state(), syncNotes: false };
+  let native = {
+    id: "r1",
+    calendarId: "a",
+    title: "Read paper",
+    completed: false,
+    notes: "Apple private notes\n",
+    revision: "1",
+  };
+  saved.links[ID] = {
+    path: file.relativePath,
+    reminderId: native.id,
+    revision: native.revision,
+    base: taskReminderFields(mocks.tasks[0], "a"),
+  };
+  const apple = vi.fn<(request: AppleRemindersRequest) => Promise<AppleRemindersResponse>>(async (request) => {
+    if (request.type === "upsert") {
+      expect(request.reminder.notes).toBeUndefined();
+      native = { ...native, ...request.reminder, revision: String(Number(native.revision) + 1) };
+      return { success: true, reminder: { ...native } };
+    }
+    if (request.type !== "snapshot") throw new Error("Only an existing task edit is expected.");
+    return { success: true, snapshot: { lists, reminders: request.calendarIds.length ? [{ ...native }] : [] } };
+  });
+  const h = await mount(saved, apple);
+  const workspaceChanged = mocks.subscribe.mock.calls.at(-1)![0];
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(1000);
+  });
+  expect(apple).toHaveBeenCalledTimes(3);
+  const draft = setTaskTitle(original, "Saved local title");
+  await act(async () => {
+    h.store.set(fileBuffersByPathAtom, { [file.path]: { savedText: original, editorText: draft } });
+    mocks.tasks = [{ ...parseTaskMarkdown(draft, file)!, pinned: true }];
+    mocks.projects = [{ name: "Research", colorId: "blue" }];
+    workspaceChanged();
+    mocks.loading = true;
+    workspaceChanged();
+    mocks.loading = false;
+    workspaceChanged();
+    await vi.advanceTimersByTimeAsync(10_000);
+  });
+  expect(apple).toHaveBeenCalledTimes(3);
+  await act(async () => {
+    mocks.source = draft;
+    h.store.set(fileBuffersByPathAtom, { [file.path]: { savedText: draft, editorText: draft } });
+    await vi.advanceTimersByTimeAsync(1000);
+  });
+  expect(native.title).toBe("Saved local title");
+  expect(native.notes).toBe("Apple private notes\n");
+  expect(h.store.get(appleRemindersSyncAtom).error).toBeNull();
+  const count = apple.mock.calls.length;
+  const bodyEdit = setReminderNotes(draft, "More private Obim notes\n");
+  await act(async () => {
+    h.store.set(fileBuffersByPathAtom, { [file.path]: { savedText: draft, editorText: bodyEdit } });
+    h.store.set(fileBuffersByPathAtom, { [file.path]: { savedText: bodyEdit, editorText: bodyEdit } });
+    mocks.source = bodyEdit;
+    workspaceChanged();
+    await vi.advanceTimersByTimeAsync(300_000);
+  });
+  expect(apple).toHaveBeenCalledTimes(count);
+});
+
+test.each(["loading", "project recovery"])(
+  "a requested sync waits for %s and resumes from its ready signal",
+  async (reason) => {
+    mocks.loading = reason === "loading";
+    mocks.recovering = reason === "project recovery";
+    const h = await mount();
+    const workspaceChanged = mocks.subscribe.mock.calls.at(-1)![0];
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(h.apple).not.toHaveBeenCalled();
+    await act(async () => {
+      mocks.loading = false;
+      mocks.recovering = false;
+      workspaceChanged();
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(h.apple).toHaveBeenCalledTimes(3);
+    await act(async () => {
+      mocks.loading = true;
+      workspaceChanged();
+      mocks.loading = false;
+      workspaceChanged();
+      await vi.advanceTimersByTimeAsync(300_000);
+    });
+    expect(h.apple).toHaveBeenCalledTimes(3);
+  },
+);
+
+test.each([false, true])(
+  "an Apple change waits for an unrelated workspace transition (background=%s) without polling",
+  async (background) => {
+    const h = await mount();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    const lease = beginWorkspaceTransition(h.store, "Export unrelated PDF", background)!;
+    expect(lease).not.toBeNull();
+    lease.gateEdits();
+    lease.commit();
+    await act(async () => {
+      h.change({ workspacePath: "/notes", type: "changed" });
+      await vi.advanceTimersByTimeAsync(300_000);
+    });
+    expect(h.apple).toHaveBeenCalledTimes(3);
+    await act(async () => {
+      lease.release();
+      await vi.advanceTimersByTimeAsync(1000);
+    });
+    expect(h.apple).toHaveBeenCalledTimes(6);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(300_000);
+    });
+    expect(h.apple).toHaveBeenCalledTimes(6);
+    expect(h.store.get(appleRemindersSyncAtom).error).toBeNull();
+  },
+);
+
+test("a transition starting and ending during a native read retains one fresh sync", async () => {
+  let hold = false;
+  let release!: () => void;
+  const apple = vi.fn<(request: AppleRemindersRequest) => Promise<AppleRemindersResponse>>(async () => {
+    if (hold) {
+      hold = false;
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+    }
+    return { success: true, snapshot: { lists, reminders: [] } };
+  });
+  const h = await mount(state(), apple);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(1000);
+  });
+  hold = true;
+  let operation!: Promise<void>;
+  await act(async () => {
+    operation = h.actions().syncNow();
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  const lease = beginWorkspaceTransition(h.store, "Export unrelated PDF")!;
+  lease.release();
+  await act(async () => {
+    release();
+    await operation;
+    await vi.advanceTimersByTimeAsync(1000);
+  });
+  expect(apple).toHaveBeenCalledTimes(7);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(300_000);
+  });
+  expect(apple).toHaveBeenCalledTimes(7);
+});
+
+test("a sync blocked by a dirty task resumes when its draft is reverted without saving", async () => {
+  mocks.tasks = [parseTaskMarkdown(mocks.source, file)!];
+  const original = mocks.source;
+  const saved = state();
+  saved.links[ID] = {
+    path: file.relativePath,
+    reminderId: "r1",
+    revision: "1",
+    base: taskReminderFields(mocks.tasks[0], "a", false, ""),
+  };
+  const native = {
+    id: "r1",
+    calendarId: "a",
+    title: "Edited on phone",
+    completed: false,
+    notes: "",
+    revision: "2",
+  };
+  const apple = vi.fn<(request: AppleRemindersRequest) => Promise<AppleRemindersResponse>>(async (request) => {
+    if (request.type !== "snapshot") throw new Error("The Apple edit must be imported.");
+    return { success: true, snapshot: { lists, reminders: request.calendarIds.length ? [native] : [] } };
+  });
+  const h = await mount(saved, apple);
+  mocks.mutate.mockImplementation(async (_task: TaskBoardTask, transform: (source: string) => string) => {
+    mocks.source = transform(mocks.source);
+    h.store.set(fileBuffersByPathAtom, { [file.path]: { savedText: mocks.source, editorText: mocks.source } });
+    return { success: true as const };
+  });
+  await act(async () => {
+    h.store.set(fileBuffersByPathAtom, {
+      [file.path]: { savedText: original, editorText: setReminderNotes(original, "Unsaved draft") },
+    });
+    await vi.advanceTimersByTimeAsync(1000);
+  });
+  expect(mocks.mutate).not.toHaveBeenCalled();
+  await act(async () => {
+    h.store.set(fileBuffersByPathAtom, { [file.path]: { savedText: original, editorText: original } });
+    await vi.advanceTimersByTimeAsync(2000);
+  });
+  expect(parseTaskMarkdown(mocks.source, file)?.title).toBe("Edited on phone");
+  expect(h.store.get(appleRemindersSyncAtom).error).toBeNull();
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(300_000);
+  });
+  expect(apple).toHaveBeenCalledTimes(9);
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(300_000);
+  });
+  expect(apple).toHaveBeenCalledTimes(9);
+});
+
+test("watcher failure stays visible without retries until a healthy listener and sync return", async () => {
+  const h = await mount();
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(1000);
+    h.change({ workspacePath: "/notes", type: "error", error: "Reminders change notifications stopped." });
+    await vi.advanceTimersByTimeAsync(300_000);
+  });
+  expect(h.watch).toHaveBeenCalledTimes(1);
+  expect(h.apple).toHaveBeenCalledTimes(3);
+  expect(h.store.get(appleRemindersSyncAtom).error).toBe("Reminders change notifications stopped.");
+  await act(async () => {
+    await h.actions().syncNow();
+  });
+  expect(h.watch).toHaveBeenCalledTimes(2);
+  expect(h.store.get(appleRemindersSyncAtom).error).toBe("Reminders change notifications stopped.");
+  await act(async () => {
+    h.change({ workspacePath: "/notes", type: "ready" });
+    await vi.advanceTimersByTimeAsync(1000);
+  });
+  expect(h.store.get(appleRemindersSyncAtom).error).toBeNull();
+  await act(async () => {
+    await h.actions().setEnabled(false);
+  });
+  expect(h.watch).toHaveBeenLastCalledWith("/notes", false);
+  const count = h.apple.mock.calls.length;
+  await act(async () => {
+    h.change({ workspacePath: "/notes", type: "changed" });
+    await vi.advanceTimersByTimeAsync(300_000);
+  });
+  expect(h.apple).toHaveBeenCalledTimes(count);
+});
+
+test("focus retries a failed watcher and leaving the workspace detaches its signals", async () => {
+  const h = await mount();
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(1000);
+  });
+  h.watch.mockRejectedValueOnce(new Error("The notification listener could not start."));
+  await act(async () => {
+    window.dispatchEvent(new Event("focus"));
+    await vi.advanceTimersByTimeAsync(1000);
+  });
+  expect(h.store.get(appleRemindersSyncAtom).error).toBe("The notification listener could not start.");
+  const count = h.apple.mock.calls.length;
+  await act(async () => {
+    mocks.path = "/other-workspace";
+    h.change({ workspacePath: "/notes", type: "changed" });
+    await vi.advanceTimersByTimeAsync(1000);
+    cleanup();
+  });
+  expect(h.watch).toHaveBeenLastCalledWith("/notes", false);
+  expect(h.apple).toHaveBeenCalledTimes(count);
 });
 
 test("an account owned by another workspace cannot trigger automatic native reads or writes", async () => {
@@ -399,6 +809,7 @@ test("a real catalog error stays visible through automatic retry and clears only
   });
   response = "deferred";
   await act(async () => {
+    h.change({ workspacePath: "/notes", type: "changed" });
     await vi.advanceTimersByTimeAsync(1000);
   });
   expect(h.store.get(appleRemindersSyncAtom).busy).toBe(true);

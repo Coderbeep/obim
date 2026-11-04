@@ -8,6 +8,7 @@ import type {
 import type { WorkspaceSession } from "@shared/workspace-session";
 import type { WorkspaceFileChange } from "@shared/workspace-change";
 import type { ZoomShortcut } from "@shared/zoom-shortcuts";
+import type { AppleRemindersChangeEvent } from "@shared/apple-reminders";
 
 if (!process.contextIsolated) {
   throw new Error("contextIsolation must be enabled in the BrowserWindow");
@@ -25,6 +26,13 @@ const serializeExternalFiles = (files: readonly File[]) =>
 
 contextBridge.exposeInMainWorld("api", {
   appleReminders: (request, workspacePath: string) => ipcRenderer.invoke("apple-reminders", request, workspacePath),
+  setAppleRemindersWatching: (workspacePath: string, watching: boolean) =>
+    ipcRenderer.invoke("set-apple-reminders-watching", workspacePath, watching),
+  onAppleRemindersChanged: (callback: (event: AppleRemindersChangeEvent) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, event: AppleRemindersChangeEvent) => callback(event);
+    ipcRenderer.on("apple-reminders-changed", listener);
+    return () => ipcRenderer.removeListener("apple-reminders-changed", listener);
+  },
   getRemindersAccountOwnership: (workspacePath: string, sourceId: string) =>
     ipcRenderer.invoke("get-reminders-account-ownership", workspacePath, sourceId),
   releaseRemindersAccount: (workspacePath: string, sourceId: string) =>

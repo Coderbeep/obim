@@ -7,7 +7,7 @@ New connections on macOS synchronize **one selected Apple Reminders list** with 
 1. Enable updated iCloud Reminders on your Mac and iPhone using the same Apple Account.
 2. In Obim, open **Settings → Task Board → Apple Reminders** and choose **Connect Reminders**. Allow access when macOS asks.
 3. Choose one writable **Reminders list**, or explicitly create a new list. Development suggests **Obim Development**; the installed app suggests **Obim**. Choosing or creating a list checks its section/tag metadata without starting sync.
-4. Enable **Two-way sync**. The chosen list belongs to this Obim workspace, and projects pair automatically with its sections. Names must be unambiguous. Sync runs after task changes, on app focus and about every 30 seconds while that workspace is open on an awake Mac. Closing all Obim windows or putting the Mac to sleep pauses exchange.
+4. Enable **Two-way sync**. The chosen list belongs to this Obim workspace, and projects pair automatically with its sections. Names must be unambiguous. Sync follows saved task/project changes and Apple's change notifications, with catch-up when the workspace opens, Obim regains focus or the Mac wakes. There is no periodic polling. Closing all Obim windows or putting the Mac to sleep pauses exchange.
 
 Each selected list belongs to **one chosen Obim workspace on this Mac**. Switching workspaces never transfers ownership, renames sections or treats the original workspace’s projects as deleted. Development and personal workspaces can use different selected lists in the same account. Apple Reminders continues its own iCloud delivery independently.
 
@@ -30,6 +30,8 @@ For temporary live tests, close an older installed build first: its older accoun
 ## Sync status
 
 The bottom bar shows a small, muted **Reminders** indicator. Its icon shows syncing, synced, waiting or paused; the label stays the same so nearby items do not move. An attention state marks a real error or interrupted operation, while normal creation checkpoints do not flash a warning. A retry keeps its current warning visible until it finishes; a successful check clears it. Hover for the current state and latest detail or sync time; click to open **Settings → Task Board** and review the Reminders section. This clears any previous settings search and keeps an already open Settings dialog open. Screen readers receive the current state through a polite announcement. The indicator is hidden until the integration is configured and does not show an old workspace's success while another workspace is loading.
+
+While sync is enabled, the existing native helper keeps a passive EventKit listener open. It does not scan reminders while idle and requests no additional permission. Bursts of notifications share a one-second debounce; a change arriving during sync or an unrelated workspace operation gets a follow-up after that operation finishes. Draft typing, task ordering, project colors and unchanged workspace publications do not trigger scans. Apple notifications are store-wide, so even an unrelated Apple change can require checking the connected list. A failed listener remains visible as an error and retries on focus, wake or an explicit sync action; there is no repeating retry timer. Pausing, disconnecting, changing workspaces or closing the last connected window stops it.
 
 ## What is shared
 

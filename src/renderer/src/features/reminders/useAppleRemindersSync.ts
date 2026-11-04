@@ -19,6 +19,8 @@ import {
   runWorkspaceMutation,
   beginWorkspaceTransition,
   waitForWorkspaceActivity,
+  workspaceTransitionAtom,
+  pdfLinkEditGateAtom,
 } from "@renderer/store/workspaceTransitionStore";
 import { createFile, readTextFile } from "@renderer/features/files/workspaceFileService";
 import { useTaskBoardWorkspace } from "@renderer/features/task-board/taskBoardWorkspace";
@@ -84,6 +86,12 @@ export const useAppleRemindersSync = () => {
     let sectionsAdapter: ReturnType<typeof createRemindersSectionsAdapter> | undefined;
     let adapterConnection: string | undefined;
     let debounce: ReturnType<typeof setTimeout> | undefined;
+    let pendingSync = false;
+    let waitingForWorkspace = false;
+    let waitingForTransition = false;
+    let watchRequested = false;
+    let watchError: string | null = null;
+    const waitingForSavedTasks = new Set<string>();
     const current = () => active && getWorkspacePath() === workspacePath;
     const legacyDevelopmentBlocked = () => mode === "legacy" && window.config.isDevelopment === true;
     const syncEnabled = () => state.enabled && !legacyDevelopmentBlocked();
@@ -95,6 +103,27 @@ export const useAppleRemindersSync = () => {
     };
     const publish = (patch: Partial<AppleRemindersSyncSnapshot>) => {
       if (current()) store.set(appleRemindersSyncAtom, (previous) => ({ ...previous, ...patch }));
+    };
+    const updateWatcher = async (retry = false) => {
+      const watching =
+        current() && loaded && syncEnabled() && store.get(appleRemindersSyncAtom).ownerWorkspacePath === workspacePath;
+      if (watching === watchRequested && !(watching && retry)) return;
+      watchRequested = watching;
+      if (!watching) {
+        watchError = null;
+        if (!syncEnabled()) {
+          pendingSync = false;
+          if (debounce) clearTimeout(debounce);
+          debounce = undefined;
+        }
+      }
+      try {
+        await window.api.setAppleRemindersWatching(workspacePath, watching);
+      } catch (cause) {
+        if (!current() || !watchRequested) return;
+        watchError = cause instanceof Error ? cause.message : String(cause);
+        publish({ error: watchError });
+      }
     };
     store.set(appleRemindersSyncAtom, { ...initialAppleRemindersSnapshot(), workspacePath });
     const callNative = async (request: AppleRemindersRequest) => {
@@ -159,6 +188,7 @@ export const useAppleRemindersSync = () => {
       if (!current()) throw new Error("Workspace changed while saving Reminders settings.");
       state = structuredClone(next);
       publishState();
+      await updateWatcher();
     };
     const reloadState = async () => {
       const saved =
@@ -178,6 +208,7 @@ export const useAppleRemindersSync = () => {
       }
       publishState();
       publish({ pendingCreate: state.pendingCreate, pendingContainerDeletion: state.pendingContainerDeletion });
+      await updateWatcher();
     };
     const deletionPorts = (): RemindersDeletionPorts => {
       let generation = getWorkspaceTransitionGeneration();
@@ -267,6 +298,7 @@ export const useAppleRemindersSync = () => {
         throw new Error(
           "This Reminders account is not bound to this workspace. Enable it here or open its owning workspace.",
         );
+      await updateWatcher();
     };
     const run = async (operation: () => Promise<void | string>, throwErrors = false) => {
       if (!current() || busy || !loaded) return;
@@ -281,6 +313,7 @@ export const useAppleRemindersSync = () => {
         const warning = await operation();
         operationError = typeof warning === "string" ? warning : null;
       } catch (cause) {
+        if (isWorkspaceTransitionActive() || store.get(workspaceTransitionAtom)) waitingForTransition = true;
         operationError = cause instanceof Error ? cause.message : String(cause);
         if (throwErrors) throw cause;
       } finally {
@@ -289,24 +322,26 @@ export const useAppleRemindersSync = () => {
         // A journal written during an active operation is not interrupted recovery.
         publish({
           busy: false,
-          error: operationError,
+          error: operationError ?? watchError,
           pendingCreate: state.pendingCreate,
           pendingContainerDeletion: state.pendingContainerDeletion,
         });
+        if (pendingSync) schedule();
       }
     };
     const synchronize = async () => {
       await reloadState();
       let snapshot = latest.current.getSnapshot();
-      if (
-        !syncEnabled() ||
-        !snapshot.hasLoaded ||
-        snapshot.isLoading ||
-        snapshot.error ||
-        snapshot.configStatus === "invalid"
-      )
+      if (!syncEnabled()) return store.get(appleRemindersSyncAtom).error ?? undefined;
+      if (!snapshot.hasLoaded || snapshot.isLoading || snapshot.error || snapshot.configStatus === "invalid") {
+        waitingForWorkspace = true;
         return store.get(appleRemindersSyncAtom).error ?? undefined;
-      if (snapshot.projectRecovery) throw new Error("Finish the pending project operation before syncing Reminders.");
+      }
+      waitingForWorkspace = false;
+      if (snapshot.projectRecovery) {
+        waitingForWorkspace = true;
+        throw new Error("Finish the pending project operation before syncing Reminders.");
+      }
       await assertAccountOwner();
       if (state.pendingContainerDeletion?.confirmed) {
         state = await finishRemindersContainerDeletion(state, deletionPorts());
@@ -315,11 +350,18 @@ export const useAppleRemindersSync = () => {
       }
       const generation = getWorkspaceTransitionGeneration();
       let ownedProjectMutation = false;
-      const scopeCurrent = () =>
-        current() &&
-        !isWorkspaceTransitionActive() &&
-        getWorkspaceTransitionGeneration() === generation &&
-        (ownedProjectMutation || store.get(taskBoardProjectMutationCountAtom) === 0);
+      const scopeCurrent = () => {
+        if (!current()) return false;
+        if (isWorkspaceTransitionActive() || store.get(workspaceTransitionAtom)) {
+          waitingForTransition = true;
+          return false;
+        }
+        if (getWorkspaceTransitionGeneration() !== generation) {
+          pendingSync = true;
+          return false;
+        }
+        return ownedProjectMutation || store.get(taskBoardProjectMutationCountAtom) === 0;
+      };
       if (!scopeCurrent()) return store.get(appleRemindersSyncAtom).error ?? undefined;
       const listingResponse = await callApple({ type: "snapshot", calendarIds: [], includeReadOnlyLists: true });
       if (!scopeCurrent()) return store.get(appleRemindersSyncAtom).error ?? undefined;
@@ -377,7 +419,9 @@ export const useAppleRemindersSync = () => {
       };
       const dirty = (path: string) => {
         const buffer = store.get(fileBuffersByPathAtom)[path];
-        return Boolean(buffer && buffer.editorText !== buffer.savedText);
+        const unsaved = Boolean(buffer && buffer.editorText !== buffer.savedText);
+        if (unsaved) waitingForSavedTasks.add(path);
+        return unsaved;
       };
       const result = await syncReminders(state, snapshot.discoveredTasks, {
         syncTags: mode === "sections",
@@ -523,10 +567,30 @@ export const useAppleRemindersSync = () => {
       });
       return projectResult.warnings.length ? projectResult.warnings.slice(0, 5).join(" ") : undefined;
     };
-    const syncNow = () => (legacyDevelopmentBlocked() ? Promise.resolve() : run(synchronize));
-    const schedule = () => {
+    const syncNow = () => {
+      if (legacyDevelopmentBlocked() || !current() || !loaded) return Promise.resolve();
+      if (busy) {
+        pendingSync = true;
+        return busyCompletion;
+      }
       if (debounce) clearTimeout(debounce);
-      debounce = setTimeout(() => void syncNow(), 1000);
+      debounce = undefined;
+      pendingSync = false;
+      return run(synchronize);
+    };
+    const schedule = () => {
+      if (!current() || !loaded || !syncEnabled()) {
+        pendingSync = false;
+        return;
+      }
+      pendingSync = true;
+      if (debounce) clearTimeout(debounce);
+      debounce = undefined;
+      if (!busy)
+        debounce = setTimeout(() => {
+          debounce = undefined;
+          void syncNow();
+        }, 1000);
     };
     const readSetupSnapshot = async (connection: NonNullable<RemindersSectionSyncState["connection"]>) => {
       const adapter = createRemindersSectionsAdapter(connection, callNative);
@@ -795,7 +859,10 @@ export const useAppleRemindersSync = () => {
           await save(next);
           schedule();
         }),
-      syncNow,
+      syncNow: async () => {
+        await updateWatcher(true);
+        await syncNow();
+      },
       deleteProject: async (project) => {
         await loadCompletion;
         while (busy && current()) await busyCompletion;
@@ -903,6 +970,74 @@ export const useAppleRemindersSync = () => {
       },
     };
     store.set(appleRemindersActionsAtom, actions);
+    const savedBuffers = new Map<
+      string,
+      { source: string; task: ReturnType<typeof parseTaskMarkdown>; revision: number }
+    >();
+    let savedRevision = 0;
+    const savedWorkspaceKey = () => {
+      const snapshot = latest.current.getSnapshot();
+      if (!snapshot.hasLoaded || snapshot.isLoading || snapshot.error || snapshot.configStatus === "invalid")
+        return undefined;
+      const buffers = store.get(fileBuffersByPathAtom);
+      const tasks = new Map(snapshot.discoveredTasks.map((task) => [task.path, task]));
+      for (const [path, buffer] of Object.entries(buffers)) {
+        if (!path.startsWith(`${workspacePath}/`)) continue;
+        let saved = savedBuffers.get(path);
+        if (saved?.source !== buffer.savedText) {
+          saved = {
+            source: buffer.savedText,
+            revision: ++savedRevision,
+            task: parseTaskMarkdown(buffer.savedText, {
+              id: path,
+              path,
+              relativePath: path.slice(workspacePath.length + 1),
+              filename: path.split("/").at(-1)!,
+              isDirectory: false,
+              mimeType: "text/markdown",
+            }),
+          };
+          savedBuffers.set(path, saved);
+        }
+        if (saved.task) tasks.set(path, saved.task);
+        else tasks.delete(path);
+      }
+      for (const path of savedBuffers.keys()) if (!buffers[path]) savedBuffers.delete(path);
+      return JSON.stringify({
+        projects: snapshot.configuredProjects.map(({ name }) => name).sort(),
+        tasks: [...tasks.values()]
+          .sort((left, right) => left.path.localeCompare(right.path))
+          .map((task) => [
+            task.path,
+            task.title,
+            task.status,
+            task.stage,
+            task.project,
+            task.dueDate,
+            task.priority,
+            mode === "sections" ? task.tags : undefined,
+            task.metadataIssues,
+            state.syncNotes !== false ? (savedBuffers.get(task.path)?.revision ?? task.modifiedAtMs) : undefined,
+          ]),
+      });
+    };
+    let workspaceKey = savedWorkspaceKey();
+    const workspaceChanged = () => {
+      const next = savedWorkspaceKey();
+      if (next === undefined || (next === workspaceKey && !waitingForWorkspace)) return;
+      workspaceKey = next;
+      schedule();
+    };
+    const unsubscribeChanges = window.api.onAppleRemindersChanged((event) => {
+      if (!current() || !syncEnabled() || event.workspacePath !== workspacePath) return;
+      if (event.type === "error") {
+        watchError = event.error;
+        publish({ error: watchError });
+        return;
+      }
+      if (event.type === "ready") watchError = null;
+      schedule();
+    });
     loadCompletion = (async () => {
       const legacy = await window.api.readRemindersSyncState(workspacePath);
       if (!current()) return;
@@ -943,22 +1078,55 @@ export const useAppleRemindersSync = () => {
         ownerWorkspacePath: ownership?.ownerWorkspacePath,
         pendingContainerDeletion: state.pendingContainerDeletion,
       });
+      workspaceKey = savedWorkspaceKey();
+      await updateWatcher();
       schedule();
     })().catch((error) => publish({ loaded: true, error: error instanceof Error ? error.message : String(error) }));
-    const unsubscribe = workspace.subscribe(schedule);
+    const unsubscribe = workspace.subscribe(workspaceChanged);
+    let previousBuffers = store.get(fileBuffersByPathAtom);
+    const unsubscribeBuffers = store.sub(fileBuffersByPathAtom, () => {
+      const next = store.get(fileBuffersByPathAtom);
+      const paths = [...new Set([...Object.keys(previousBuffers), ...Object.keys(next)])];
+      const changed = paths.some((path) => previousBuffers[path]?.savedText !== next[path]?.savedText);
+      const saved = paths.filter(
+        (path) =>
+          waitingForSavedTasks.has(path) &&
+          previousBuffers[path]?.editorText !== previousBuffers[path]?.savedText &&
+          next[path]?.editorText === next[path]?.savedText,
+      );
+      previousBuffers = next;
+      if (changed) workspaceChanged();
+      for (const path of saved) waitingForSavedTasks.delete(path);
+      if (saved.length) schedule();
+    });
     const unsubscribeProjects = store.sub(taskBoardProjectMutationCountAtom, () => {
       projectRevision += 1;
-      schedule();
+      if (store.get(taskBoardProjectMutationCountAtom) === 0) schedule();
     });
-    const interval = setInterval(() => void syncNow(), 30_000);
-    window.addEventListener("focus", schedule);
+    const workspaceOperationFinished = () => {
+      if (waitingForTransition && !isWorkspaceTransitionActive() && !store.get(workspaceTransitionAtom)) {
+        waitingForTransition = false;
+        schedule();
+      }
+    };
+    const unsubscribeTransition = store.sub(workspaceTransitionAtom, workspaceOperationFinished);
+    const unsubscribeEditGate = store.sub(pdfLinkEditGateAtom, workspaceOperationFinished);
+    const onFocus = () => {
+      void updateWatcher(true);
+      schedule();
+    };
+    window.addEventListener("focus", onFocus);
     return () => {
       active = false;
       if (debounce) clearTimeout(debounce);
-      clearInterval(interval);
-      window.removeEventListener("focus", schedule);
+      void updateWatcher();
+      window.removeEventListener("focus", onFocus);
+      unsubscribeChanges();
       unsubscribe();
+      unsubscribeBuffers();
       unsubscribeProjects();
+      unsubscribeTransition();
+      unsubscribeEditGate();
       if (store.get(appleRemindersActionsAtom) === actions) store.set(appleRemindersActionsAtom, null);
     };
   }, [store, workspacePath, workspace.subscribe, mutateTaskFile]);

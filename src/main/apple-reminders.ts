@@ -26,10 +26,13 @@ export const queueRemindersPreferenceChange = <T>(operation: () => Promise<T>): 
   return result;
 };
 
-const runHelper = (request: AppleRemindersRequest): Promise<AppleRemindersResponse> => {
-  const helper = app.isPackaged
+export const appleRemindersHelperPath = () =>
+  app.isPackaged
     ? path.join(process.resourcesPath, "apple-reminders")
     : path.join(app.getAppPath(), "out/native/apple-reminders");
+
+const runHelper = (request: AppleRemindersRequest): Promise<AppleRemindersResponse> => {
+  const helper = appleRemindersHelperPath();
   if (!existsSync(helper))
     return Promise.resolve({
       success: false,

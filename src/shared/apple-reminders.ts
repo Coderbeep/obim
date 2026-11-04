@@ -1,5 +1,8 @@
 export type AppleReminderPriority = "high" | "medium" | "low";
 
+export type AppleRemindersChangeEvent =
+  { workspacePath: string; type: "ready" | "changed" } | { workspacePath: string; type: "error"; error: string };
+
 export interface AppleReminderList {
   id: string;
   title: string;

@@ -22,7 +22,7 @@ import type {
 import type { WorkspaceSession } from "@shared/workspace-session";
 import type { WorkspaceFileChange } from "@shared/workspace-change";
 import type { ZoomShortcut } from "@shared/zoom-shortcuts";
-import type { AppleRemindersRequest, AppleRemindersResponse } from "@shared/apple-reminders";
+import type { AppleRemindersRequest, AppleRemindersResponse, AppleRemindersChangeEvent } from "@shared/apple-reminders";
 import type { RemindersAccountOwnership } from "@shared/reminders-ownership";
 import type { RemindersSectionSyncState } from "@shared/reminders-section-sync";
 import type { RemindersSyncState } from "@shared/reminders-sync";
@@ -92,6 +92,8 @@ declare global {
   interface Window {
     api: {
       appleReminders: (request: AppleRemindersRequest, workspacePath: string) => Promise<AppleRemindersResponse>;
+      setAppleRemindersWatching: (workspacePath: string, watching: boolean) => Promise<void>;
+      onAppleRemindersChanged: (callback: (event: AppleRemindersChangeEvent) => void) => () => void;
       getRemindersAccountOwnership: (workspacePath: string, sourceId: string) => Promise<RemindersAccountOwnership>;
       releaseRemindersAccount: (workspacePath: string, sourceId: string) => Promise<void>;
       trashRemindersTaskFile: (

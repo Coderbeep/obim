@@ -168,6 +168,20 @@ const ownedState = (workspacePath: unknown) => {
   return state;
 };
 
+export const assertRemindersWatchScope = (workspacePath: unknown): string => {
+  const root = requireRemindersWorkspace(workspacePath);
+  const { connection, engine } = readRawRemindersSectionSyncState(root);
+  if (connection) {
+    if (!engine.enabled) throw new Error("Reminders sync is paused for this workspace.");
+    assertRemindersListOwner(root, connection.sourceId, connection.calendarId);
+  } else {
+    if (!app.isPackaged)
+      throw new Error("Development builds use a separate Reminders list. Legacy account sync is paused here.");
+    ownedState(root);
+  }
+  return root;
+};
+
 export const assertRemindersRequestScope = (workspacePath: unknown, request: unknown) => {
   requireRemindersWorkspace(workspacePath);
   if (!isAppleRemindersRequest(request)) throw new Error("Invalid Reminders request.");

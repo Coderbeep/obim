@@ -57,6 +57,7 @@ import { importPdfArticle } from "./pdf-article-import";
 import { registerNotePdfExportIpc } from "./note-pdf-export";
 import { registerExplorerPdfNotesIpc } from "./explorer-pdf-notes-ipc";
 import { registerAppleRemindersIpc } from "./apple-reminders";
+import { registerAppleRemindersWatchIpc } from "./apple-reminders-watch";
 import { recordRemindersTrashIntent, registerRemindersSyncStateIpc } from "./reminders-sync-state";
 import { registerPdfAnnotationsIpc } from "./pdf-annotations-ipc";
 
@@ -67,6 +68,7 @@ app.commandLine.appendSwitch("enable-features", "OverlayScrollbar");
 
 registerGitFileStatusIpc();
 registerAppleRemindersIpc();
+registerAppleRemindersWatchIpc();
 registerRemindersSyncStateIpc();
 registerNotePdfExportIpc();
 registerExplorerPdfNotesIpc(() => ConfigManager.getConfigValue("mainDirectory"));
