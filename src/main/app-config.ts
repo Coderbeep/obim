@@ -43,6 +43,11 @@ type Config = Partial<AppConfig>;
  */
 class ConfigManager {
   private static changeListeners = new Set<(keys: ConfigKey[]) => void>();
+  private static workspaceGeneration = 0;
+
+  static getWorkspaceGenerationSync(): number {
+    return this.workspaceGeneration;
+  }
 
   static onConfigChange(listener: (keys: ConfigKey[]) => void) {
     this.changeListeners.add(listener);
@@ -153,6 +158,7 @@ class ConfigManager {
       changedKeys = [...new Set([...before.keys(), ...Object.keys(config)])].filter(
         (key) => before.get(key) !== JSON.stringify(config[key as ConfigKey]),
       ) as ConfigKey[];
+      if (changedKeys.includes("mainDirectory")) this.workspaceGeneration += 1;
       return result;
     }).then((result) => {
       for (const listener of this.changeListeners) {
@@ -426,6 +432,10 @@ ipcMain.on("get-zoom-factor-sync", (event) => {
 
 ipcMain.on("get-app-version-sync", (event) => {
   event.returnValue = app.getVersion();
+});
+
+ipcMain.on("get-is-development-sync", (event) => {
+  event.returnValue = !app.isPackaged;
 });
 
 ipcMain.handle("set-show-window-controls", async (_, visible: unknown) => {

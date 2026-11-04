@@ -18,9 +18,13 @@ export interface AppleReminder {
   revision?: string;
   calendarId: string;
   title: string;
+  /** Missing is unshared/unknown; an empty string deliberately clears the note. */
+  notes?: string;
   dueDate?: string;
   priority?: AppleReminderPriority;
   completed: boolean;
+  /** Available only in the explicitly scoped sections integration. */
+  tags?: string[];
 }
 
 export interface AppleReminderWrite extends Omit<
@@ -37,7 +41,58 @@ export interface AppleRemindersSnapshot {
   sources?: Array<{ id: string; title: string }>;
 }
 
+export interface AppleReminderSection {
+  id: string;
+  title: string;
+}
+
+export interface AppleSectionReminder extends AppleReminder {
+  sectionId: string | null;
+  tags: string[];
+}
+
+export interface AppleRemindersSectionSnapshot {
+  list: AppleReminderList;
+  sections: AppleReminderSection[];
+  reminders: AppleSectionReminder[];
+  metadataRevision: string;
+}
+
+interface AppleRemindersSectionScope {
+  sourceId: string;
+  calendarId: string;
+}
+
+interface AppleRemindersSectionExpectation extends AppleRemindersSectionScope {
+  expectedMetadataRevision: string;
+  expectedSections: AppleReminderSection[];
+}
+
+export type AppleRemindersSectionRequest =
+  | { type: "create-section-list"; sourceId: string; title: string }
+  | (AppleRemindersSectionScope & { type: "section-snapshot"; requestAccess?: boolean })
+  | (AppleRemindersSectionExpectation & { type: "create-section"; title: string })
+  | (AppleRemindersSectionExpectation & { type: "rename-section"; id: string; title: string; expectedTitle: string })
+  | (AppleRemindersSectionExpectation & {
+      type: "delete-section";
+      id: string | null;
+      expectedTitle: string;
+      expectedReminders: AppleSectionReminder[];
+    })
+  | (AppleRemindersSectionExpectation & {
+      type: "section-upsert";
+      reminder: AppleReminderWrite & { sectionId: string | null; tags: string[] };
+      expected?: AppleSectionReminder;
+    })
+  | (AppleRemindersSectionExpectation & {
+      type: "section-delete";
+      id: string;
+      externalId?: string;
+      expected: AppleSectionReminder;
+    });
+
 export type AppleRemindersRequest =
+  | AppleRemindersSectionRequest
   | { type: "snapshot"; calendarIds: string[]; requestAccess?: boolean; includeReadOnlyLists?: boolean }
   | { type: "create-list"; title: string; sourceId?: string }
   | { type: "rename-list"; id: string; title: string; expectedTitle: string }
@@ -52,6 +107,8 @@ export type AppleRemindersResponse =
       snapshot?: AppleRemindersSnapshot;
       list?: AppleReminderList;
       reminder?: AppleReminder;
+      section?: AppleReminderSection;
+      sectionSnapshot?: AppleRemindersSectionSnapshot;
     }
   | { success: false; error: string };
 
@@ -75,13 +132,17 @@ const createdAt = (value: unknown) => {
 };
 const revision = (value: unknown): value is string =>
   typeof value === "string" && /^(?:0|[1-9]\d{0,19})$/u.test(value) && BigInt(value) <= 18_446_744_073_709_551_615n;
+export const isAppleRemindersNotes = (value: unknown): value is string =>
+  typeof value === "string" && !value.includes("\0");
 const isReminderCore = (value: Record<string, unknown>) =>
   identifier(value.calendarId) &&
   title(value.title) &&
+  (value.notes === undefined || isAppleRemindersNotes(value.notes)) &&
   (value.dueDate === undefined || dueDate(value.dueDate)) &&
   (value.priority === undefined ||
     (typeof value.priority === "string" && ["high", "medium", "low"].includes(value.priority))) &&
-  typeof value.completed === "boolean";
+  typeof value.completed === "boolean" &&
+  (value.tags === undefined || isAppleRemindersTags(value.tags));
 
 const isReminder = (value: unknown): value is AppleReminder =>
   record(value) &&
@@ -94,10 +155,97 @@ const isReminder = (value: unknown): value is AppleReminder =>
   value.syncId === undefined &&
   isReminderCore(value);
 
+export const isAppleRemindersTags = (value: unknown): value is string[] =>
+  Array.isArray(value) &&
+  value.length <= 128 &&
+  value.every((tag) => typeof tag === "string" && tag.length > 0 && tag.length <= 500 && !/[\s#\p{Cc}]/u.test(tag)) &&
+  new Set(value.map((tag) => (tag as string).toLocaleLowerCase())).size === value.length;
+
+const section = (value: unknown): value is AppleReminderSection =>
+  record(value) && identifier(value.id) && title(value.title);
+const sections = (value: unknown): value is AppleReminderSection[] =>
+  Array.isArray(value) &&
+  value.length <= 1000 &&
+  value.every(section) &&
+  new Set(value.map((item) => item.id)).size === value.length;
+const metadataRevision = (value: unknown): value is string =>
+  typeof value === "string" && /^[a-f0-9]{64}$/u.test(value);
+const sectionId = (value: unknown): value is string | null => value === null || identifier(value);
+const sectionReminder = (value: unknown): value is AppleSectionReminder =>
+  isReminder(value) && record(value) && sectionId(value.sectionId) && isAppleRemindersTags(value.tags);
+
 /** Validate renderer and helper boundaries before exposing the native reminder store. */
 export const isAppleRemindersRequest = (value: unknown): value is AppleRemindersRequest => {
   if (!record(value)) return false;
   switch (value.type) {
+    case "create-section-list":
+      return identifier(value.sourceId) && title(value.title);
+    case "section-snapshot":
+      return (
+        identifier(value.sourceId) &&
+        identifier(value.calendarId) &&
+        (value.requestAccess === undefined || typeof value.requestAccess === "boolean")
+      );
+    case "create-section":
+    case "rename-section":
+    case "delete-section":
+    case "section-upsert":
+    case "section-delete": {
+      if (
+        !identifier(value.sourceId) ||
+        !identifier(value.calendarId) ||
+        !metadataRevision(value.expectedMetadataRevision) ||
+        !sections(value.expectedSections)
+      )
+        return false;
+      if (value.type === "create-section") return title(value.title);
+      if (value.type === "rename-section")
+        return identifier(value.id) && title(value.title) && title(value.expectedTitle);
+      if (value.type === "delete-section")
+        return (
+          sectionId(value.id) &&
+          title(value.expectedTitle) &&
+          Array.isArray(value.expectedReminders) &&
+          value.expectedReminders.length <= 100_000 &&
+          value.expectedReminders.every(
+            (item) =>
+              sectionReminder(item) &&
+              revision(item.revision) &&
+              item.calendarId === value.calendarId &&
+              item.sectionId === value.id,
+          ) &&
+          new Set(value.expectedReminders.map((item) => item.id)).size === value.expectedReminders.length
+        );
+      if (value.type === "section-delete")
+        return (
+          identifier(value.id) &&
+          (value.externalId === undefined || identifier(value.externalId)) &&
+          sectionReminder(value.expected) &&
+          revision(value.expected.revision) &&
+          value.expected.calendarId === value.calendarId &&
+          value.expected.id === value.id
+        );
+      const reminder = value.reminder;
+      return (
+        record(reminder) &&
+        isReminderCore(reminder) &&
+        reminder.calendarId === value.calendarId &&
+        sectionId(reminder.sectionId) &&
+        isAppleRemindersTags(reminder.tags) &&
+        (reminder.id === undefined || identifier(reminder.id)) &&
+        (reminder.externalId === undefined || identifier(reminder.externalId)) &&
+        reminder.syncId === undefined &&
+        reminder.legacySyncId === undefined &&
+        reminder.createdAt === undefined &&
+        reminder.updatedAt === undefined &&
+        reminder.revision === undefined &&
+        (reminder.id !== undefined || reminder.externalId !== undefined
+          ? sectionReminder(value.expected) &&
+            value.expected.calendarId === value.calendarId &&
+            revision(value.expected.revision)
+          : value.expected === undefined)
+      );
+    }
     case "snapshot":
       return (
         Array.isArray(value.calendarIds) &&
@@ -138,6 +286,8 @@ export const isAppleRemindersRequest = (value: unknown): value is AppleReminders
         record(reminder) &&
         (reminder.id === undefined || identifier(reminder.id)) &&
         (reminder.externalId === undefined || identifier(reminder.externalId)) &&
+        reminder.tags === undefined &&
+        reminder.sectionId === undefined &&
         reminder.syncId === undefined &&
         reminder.legacySyncId === undefined &&
         reminder.createdAt === undefined &&
@@ -169,6 +319,8 @@ export const isAppleRemindersResponse = (value: unknown): value is AppleReminder
   return (
     (value.list === undefined || isList(value.list)) &&
     (value.reminder === undefined || isReminder(value.reminder)) &&
+    (value.section === undefined || section(value.section)) &&
+    (value.sectionSnapshot === undefined || isAppleRemindersSectionSnapshot(value.sectionSnapshot)) &&
     (value.snapshot === undefined ||
       (record(value.snapshot) &&
         (value.snapshot.defaultSourceId === undefined || identifier(value.snapshot.defaultSourceId)) &&
@@ -181,5 +333,28 @@ export const isAppleRemindersResponse = (value: unknown): value is AppleReminder
         value.snapshot.lists.every(isList) &&
         Array.isArray(value.snapshot.reminders) &&
         value.snapshot.reminders.every(isReminder)))
+  );
+};
+
+export const isAppleRemindersSectionSnapshot = (value: unknown): value is AppleRemindersSectionSnapshot => {
+  if (
+    !record(value) ||
+    !isList(value.list) ||
+    value.list.writable === false ||
+    !sections(value.sections) ||
+    !metadataRevision(value.metadataRevision) ||
+    !Array.isArray(value.reminders) ||
+    value.reminders.length > 100_000
+  )
+    return false;
+  const list = value.list;
+  const catalog = value.sections;
+  return (
+    value.reminders.every(
+      (item) =>
+        sectionReminder(item) &&
+        item.calendarId === list.id &&
+        (item.sectionId === null || catalog.some((entry) => entry.id === item.sectionId)),
+    ) && new Set(value.reminders.map((item) => item.id)).size === value.reminders.length
   );
 };

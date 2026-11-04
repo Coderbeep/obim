@@ -1,9 +1,13 @@
 export interface RemindersSyncFields {
   calendarId: string;
   title: string;
+  /** Missing is an older/unshared baseline, not an empty note. */
+  notes?: string;
   dueDate?: string;
   priority?: "high" | "medium" | "low";
   completed: boolean;
+  /** Present only for the separately persisted sections integration. */
+  tags?: string[];
 }
 
 export interface RemindersSyncMapping {
@@ -98,6 +102,8 @@ export const validateRemindersSyncFields = (value: unknown): value is RemindersS
   text(value.title) &&
   Boolean(value.title.trim()) &&
   typeof value.completed === "boolean" &&
+  (value.notes === undefined || isAppleRemindersNotes(value.notes)) &&
+  (value.tags === undefined || isAppleRemindersTags(value.tags)) &&
   (value.dueDate === undefined || validDate(value.dueDate)) &&
   (value.priority === undefined || ["high", "medium", "low"].includes(value.priority as string));
 
@@ -210,18 +216,32 @@ export const validateRemindersSyncState = (value: unknown): value is RemindersSy
 };
 
 /** Existing task UUIDs remain local; old remote markers are removed after native IDs are recovered. */
-export const migrateRemindersSyncState = (value: unknown): RemindersSyncState => {
-  const clean = (state: RemindersSyncState) => {
-    const migrated = structuredClone(state);
-    for (const link of Object.values(migrated.links)) delete (link.base as unknown as Record<string, unknown>).tags;
-    if (migrated.pendingCreate) delete (migrated.pendingCreate.fields as unknown as Record<string, unknown>).tags;
-    return migrated;
-  };
-  if (validateRemindersSyncState(value)) return clean(value);
-  if (record(value) && value.version === 1) {
-    const migrated = { ...value, version: 2, legacyCleanup: true };
-    if (validateRemindersSyncState(migrated)) return clean(migrated);
+export const migrateRemindersSyncState = (value: unknown, preserveTags = false): RemindersSyncState => {
+  // Legacy tags were unused metadata and had no native tag-name restrictions.
+  // Remove them before applying the stricter section-mode schema.
+  const candidate: unknown = structuredClone(value);
+  if (!preserveTags && record(candidate)) {
+    if (record(candidate.links))
+      for (const link of Object.values(candidate.links)) if (record(link) && record(link.base)) delete link.base.tags;
+    if (record(candidate.pendingCreate) && record(candidate.pendingCreate.fields))
+      delete candidate.pendingCreate.fields.tags;
+    if (
+      record(candidate.pendingContainerDeletion) &&
+      Array.isArray(candidate.pendingContainerDeletion.expectedReminders)
+    )
+      for (const reminder of candidate.pendingContainerDeletion.expectedReminders)
+        if (record(reminder)) delete reminder.tags;
+  }
+  if (validateRemindersSyncState(candidate)) return candidate;
+  if (record(candidate) && candidate.version === 1) {
+    const migrated = { ...candidate, version: 2, legacyCleanup: true };
+    if (validateRemindersSyncState(migrated)) return migrated;
   }
   throw new Error("Saved Reminders sync settings are invalid and have been preserved for recovery.");
 };
-import { isAppleRemindersResponse, type AppleReminder } from "./apple-reminders";
+import {
+  isAppleRemindersResponse,
+  isAppleRemindersNotes,
+  isAppleRemindersTags,
+  type AppleReminder,
+} from "./apple-reminders";

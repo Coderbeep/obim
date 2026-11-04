@@ -5,6 +5,7 @@ import type {
   AppleRemindersSnapshot,
 } from "@shared/apple-reminders";
 import type { RemindersSyncMapping, RemindersSyncState } from "@shared/reminders-sync";
+import { parseSectionCalendarId } from "@shared/reminders-sections";
 import { normalizeTaskBoardProjectName, taskBoardProjectNameKey } from "@renderer/shared/taskBoard";
 
 interface Project {
@@ -124,6 +125,10 @@ export const reconcileRemindersProjects = async (
       continue;
     }
     if (!project || listIndex < 0) {
+      if (parseSectionCalendarId(mapping.calendarId)?.sectionId === null)
+        throw new Error(
+          "Inbox represents Apple's permanent unsectioned reminders. Restore the Inbox project before syncing; move or delete its individual tasks instead.",
+        );
       mapping.detached = true;
       if (!state.pendingContainerDeletion)
         state.pendingContainerDeletion = {

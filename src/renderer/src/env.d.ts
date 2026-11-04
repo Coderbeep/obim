@@ -24,6 +24,7 @@ import type { WorkspaceFileChange } from "@shared/workspace-change";
 import type { ZoomShortcut } from "@shared/zoom-shortcuts";
 import type { AppleRemindersRequest, AppleRemindersResponse } from "@shared/apple-reminders";
 import type { RemindersAccountOwnership } from "@shared/reminders-ownership";
+import type { RemindersSectionSyncState } from "@shared/reminders-section-sync";
 import type { RemindersSyncState } from "@shared/reminders-sync";
 import type {
   GitConflictOperationResult,
@@ -71,7 +72,11 @@ import type {
 } from "@shared/workspace-index";
 import type { PdfArticleImportResult } from "@shared/pdf-article-import";
 import type { NotePdfExportPayload, NotePdfExportRequest } from "@shared/note-pdf-export";
-import type { PdfAnnotationSaveRequest, PdfAnnotationSaveResult, PdfAnnotationsReadResult } from "@shared/pdf-annotations";
+import type {
+  PdfAnnotationSaveRequest,
+  PdfAnnotationSaveResult,
+  PdfAnnotationsReadResult,
+} from "@shared/pdf-annotations";
 
 type ExternalLinkResult = {
   success: boolean;
@@ -101,6 +106,23 @@ declare global {
         state: RemindersSyncState,
         expectedTaskDeletionIntents: string[],
       ) => Promise<void>;
+      readRemindersSectionSyncState: (workspacePath: string) => Promise<RemindersSectionSyncState>;
+      writeRemindersSectionSyncState: (
+        workspacePath: string,
+        state: RemindersSectionSyncState,
+        expectedTaskDeletionIntents: string[],
+      ) => Promise<void>;
+      getRemindersListOwnership: (
+        workspacePath: string,
+        sourceId: string,
+        calendarId: string,
+      ) => Promise<RemindersAccountOwnership>;
+      releaseRemindersList: (workspacePath: string, sourceId: string, calendarId: string) => Promise<void>;
+      trashRemindersSectionTaskFile: (
+        workspacePath: string,
+        relativePath: string,
+        contentHash: string,
+      ) => Promise<FileOperationResult>;
       getExplorerSnapshot: () => Promise<ExplorerSnapshot>;
       createPdfNote: (request: CreatePdfNoteRequest) => Promise<CreatePdfNoteResult>;
       attachPdfNote: (request: AttachPdfNoteRequest) => Promise<MovePdfNotesResult>;
@@ -201,6 +223,7 @@ declare global {
     };
     config: {
       isMacOS: boolean;
+      isDevelopment: boolean;
       initializeConfig: () => Promise<WorkspaceSelectionResult>;
       getWorkspaceStatusSync: () => WorkspaceStatus;
       getRecentWorkspacesSync: () => string[];

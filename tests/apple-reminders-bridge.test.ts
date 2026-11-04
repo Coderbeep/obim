@@ -2,12 +2,23 @@ import { EventEmitter } from "node:events";
 import { readFile } from "node:fs/promises";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { isAppleRemindersRequest, isAppleRemindersResponse } from "../src/shared/apple-reminders";
+import { migrateRemindersSyncState, validateRemindersSyncFields } from "../src/shared/reminders-sync";
 
-const mocks = vi.hoisted(() => ({ spawn: vi.fn(), existsSync: vi.fn(() => true), handle: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  spawn: vi.fn(),
+  existsSync: vi.fn(() => true),
+  handle: vi.fn(),
+  scope: vi.fn(),
+  workspaceGeneration: 0,
+}));
 vi.mock("node:child_process", () => ({ spawn: mocks.spawn }));
 vi.mock("node:fs", () => ({ existsSync: mocks.existsSync }));
 vi.mock("electron", () => ({ app: { isPackaged: false, getAppPath: () => "/obim" } }));
 vi.mock("../src/main/trusted-ipc", () => ({ trustedIpcMain: { handle: mocks.handle } }));
+vi.mock("../src/main/app-config", () => ({
+  default: { getWorkspaceGenerationSync: () => mocks.workspaceGeneration },
+}));
+vi.mock("../src/main/reminders-request-scope", () => ({ assertRemindersRequestScope: mocks.scope }));
 import { invokeAppleReminders, registerAppleRemindersIpc } from "../src/main/apple-reminders";
 
 const platform = Object.getOwnPropertyDescriptor(process, "platform")!;
@@ -16,6 +27,7 @@ beforeEach(() => {
   Object.defineProperty(process, "platform", { ...platform, value: "darwin" });
   vi.clearAllMocks();
   mocks.existsSync.mockReturnValue(true);
+  mocks.workspaceGeneration = 0;
 });
 
 it("keeps unsupported platforms away from the native helper", async () => {
@@ -78,6 +90,48 @@ it("accepts the supported native reminder operations", () => {
   expect(isAppleRemindersRequest({ type: "upsert", reminder: { ...reminder, id: "reminder-id" }, expected })).toBe(
     true,
   );
+});
+
+it.each(["", "Line one\r\n\t- [ ] Zażółć 📝  \n", "Long note\n".repeat(1000)])(
+  "preserves explicit textual notes in native writes, reads and baselines",
+  (notes) => {
+    const expected = { ...reminder, id: "reminder-id", revision: "1", notes };
+    expect(isAppleRemindersRequest({ type: "upsert", reminder: { ...reminder, notes } })).toBe(true);
+    expect(
+      isAppleRemindersRequest({ type: "upsert", reminder: { ...reminder, id: expected.id, notes }, expected }),
+    ).toBe(true);
+    expect(isAppleRemindersResponse({ success: true, reminder: expected })).toBe(true);
+    expect(validateRemindersSyncFields({ ...reminder, notes })).toBe(true);
+  },
+);
+
+it.each([null, 42, [], {}, "Bad\0note"])("rejects invalid notes without treating them as empty: %j", (notes) => {
+  expect(isAppleRemindersRequest({ type: "upsert", reminder: { ...reminder, notes } })).toBe(false);
+  expect(isAppleRemindersResponse({ success: true, reminder: { ...reminder, id: "r", notes } })).toBe(false);
+  expect(validateRemindersSyncFields({ ...reminder, notes })).toBe(false);
+});
+
+it("retains missing versus explicitly empty notes through old checkpoint migration", () => {
+  const id = "7d946bcd-a8f3-41d0-933f-af87d5bc9213";
+  const old = {
+    version: 2,
+    enabled: false,
+    mappings: [],
+    links: { [id]: { path: "Task.md", reminderId: "r", base: { ...reminder } } },
+  };
+  expect(migrateRemindersSyncState(old).links[id].base).not.toHaveProperty("notes");
+  const withNotes = { ...old, links: { [id]: { ...old.links[id], base: { ...reminder, notes: "" } } } };
+  expect(migrateRemindersSyncState(withNotes).links[id].base).toHaveProperty("notes", "");
+});
+
+it("rejects notes larger than the existing IPC request limit before native access rather than truncating them", async () => {
+  const request = { type: "upsert", reminder: { ...reminder, notes: "é".repeat(1024 * 1024) } };
+  expect(isAppleRemindersRequest(request)).toBe(true);
+  expect(await invokeAppleReminders(request)).toMatchObject({
+    success: false,
+    error: expect.stringContaining("too large"),
+  });
+  expect(mocks.spawn).not.toHaveBeenCalled();
 });
 
 it.each([
@@ -164,11 +218,17 @@ it("validates helper output before forwarding it to the renderer", () => {
 it("keeps identity out of Apple fields and confines marker removal to its explicit migration command", async () => {
   const source = await readFile("native/apple-reminders.swift", "utf8");
   const upsert = source.split('case "upsert":')[1].split('case "delete":')[0];
-  expect(upsert).not.toMatch(/reminder\.(notes|url)\s*=/u);
+  expect(upsert).not.toMatch(/reminder\.url\s*=/u);
+  expect(upsert).toContain("if let notes = write.notes, !notesMatch(notes, reminder.notes)");
+  expect(upsert).toContain("reminder.notes = notes.isEmpty ? nil : notes");
+  expect(upsert).not.toContain("obim-task:");
   expect(source).not.toContain("pairedNotes");
   expect(source).not.toMatch(/reminder\.creationDate\s*=/u);
   expect(source).toContain('case "remove-legacy-marker":');
+  expect(source).toContain("let cleaned = try removingLegacyMarkers(reminder.notes)");
   expect(source).toContain("reminder.notes = cleaned");
+  expect(source).toContain("guard matches.count == 1");
+  expect(source).not.toContain('notes.replacingOccurrences(of: markerPattern, with: ""');
   expect(source).toContain("try validateListRename(currentTitle: calendar.title, expectedTitle: expectedTitle)");
 });
 
@@ -222,6 +282,45 @@ it("registers only the trusted IPC boundary and rejects invalid requests without
   expect(mocks.spawn).not.toHaveBeenCalled();
 });
 
+it("captures the workspace generation at IPC entry before any asynchronous module or queue work", async () => {
+  registerAppleRemindersIpc();
+  const registration = mocks.handle.mock.calls.find(([channel]) => channel === "apple-reminders")!;
+  const handler = registration[1] as (event: unknown, request: unknown, workspace: string) => Promise<unknown>;
+  const result = handler(
+    {},
+    {
+      type: "create-section",
+      sourceId: "icloud",
+      calendarId: "fixture-list",
+      title: "Fixture project",
+      expectedSections: [],
+      expectedMetadataRevision: "a".repeat(64),
+    },
+    "/fixture-workspace",
+  );
+  mocks.workspaceGeneration += 2;
+  expect(await result).toMatchObject({
+    success: false,
+    error: expect.stringContaining("workspace changed while this Reminders operation was queued"),
+  });
+  expect(mocks.spawn).not.toHaveBeenCalled();
+});
+
+it.each([
+  { type: "create-list", title: "Personal", sourceId: "icloud" },
+  { type: "rename-list", id: "calendar-id", title: "Changed", expectedTitle: "Personal" },
+  { type: "delete-list", id: "calendar-id", sourceId: "icloud", expectedTitle: "Personal", expectedReminders: [] },
+  { type: "upsert", reminder },
+  { type: "delete", id: "reminder-id", expected: { ...reminder, id: "reminder-id", revision: "1" } },
+  { type: "remove-legacy-marker", id: "reminder-id", expected: { ...reminder, id: "reminder-id" } },
+])("development never launches the native helper for legacy $type writes", async (request) => {
+  expect(await invokeAppleReminders(request)).toMatchObject({
+    success: false,
+    error: expect.stringContaining("Legacy account writes are disabled"),
+  });
+  expect(mocks.spawn).not.toHaveBeenCalled();
+});
+
 it("serializes native operations and captures requests before their caller can change them", async () => {
   const first = helperProcess();
   const second = helperProcess();
@@ -270,4 +369,14 @@ it("rejects malformed or oversized helper responses", async () => {
   oversized.stdout.emit("data", Buffer.alloc(16 * 1024 * 1024 + 1));
   expect(await oversizedResult).toMatchObject({ success: false, error: expect.stringContaining("too large") });
   expect(oversized.kill).toHaveBeenCalledWith("SIGKILL");
+});
+
+it("never accepts a successful section operation without its complete metadata readback", async () => {
+  const child = helperProcess();
+  mocks.spawn.mockReturnValueOnce(child);
+  const result = invokeAppleReminders({ type: "section-snapshot", sourceId: "icloud", calendarId: "test-list" });
+  await vi.waitFor(() => expect(mocks.spawn).toHaveBeenCalledTimes(1));
+  child.stdout.emit("data", Buffer.from(JSON.stringify({ success: true })));
+  child.emit("close", 0);
+  expect(await result).toMatchObject({ success: false, error: expect.stringContaining("invalid response") });
 });

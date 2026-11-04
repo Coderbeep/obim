@@ -36,6 +36,16 @@ contextBridge.exposeInMainWorld("api", {
   readRemindersSyncState: (workspacePath: string) => ipcRenderer.invoke("read-reminders-sync-state", workspacePath),
   writeRemindersSyncState: (workspacePath: string, state, expectedIntents: string[]) =>
     ipcRenderer.invoke("write-reminders-sync-state", workspacePath, state, expectedIntents),
+  readRemindersSectionSyncState: (workspacePath: string) =>
+    ipcRenderer.invoke("read-reminders-section-sync-state", workspacePath),
+  writeRemindersSectionSyncState: (workspacePath: string, state, expectedIntents: string[]) =>
+    ipcRenderer.invoke("write-reminders-section-sync-state", workspacePath, state, expectedIntents),
+  getRemindersListOwnership: (workspacePath: string, sourceId: string, calendarId: string) =>
+    ipcRenderer.invoke("get-reminders-list-ownership", workspacePath, sourceId, calendarId),
+  releaseRemindersList: (workspacePath: string, sourceId: string, calendarId: string) =>
+    ipcRenderer.invoke("release-reminders-list", workspacePath, sourceId, calendarId),
+  trashRemindersSectionTaskFile: (workspacePath: string, relativePath: string, contentHash: string) =>
+    ipcRenderer.invoke("trash-reminders-section-task-file", workspacePath, relativePath, contentHash),
   getExplorerSnapshot: () => ipcRenderer.invoke("get-explorer-snapshot"),
   createPdfNote: (request) => ipcRenderer.invoke("create-pdf-note", request),
   attachPdfNote: (request) => ipcRenderer.invoke("attach-pdf-note", request),
@@ -163,6 +173,7 @@ contextBridge.exposeInMainWorld("api", {
 
 contextBridge.exposeInMainWorld("config", {
   isMacOS: process.platform === "darwin",
+  isDevelopment: ipcRenderer.sendSync("get-is-development-sync") === true,
   initializeConfig: () => {
     return ipcRenderer.invoke("initialize-config");
   },

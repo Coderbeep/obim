@@ -1,8 +1,16 @@
 import type { AppleRemindersRequest, AppleRemindersResponse, AppleRemindersSnapshot } from "@shared/apple-reminders";
 import { remindersContentHash, type RemindersSyncState } from "@shared/reminders-sync";
+import { parseSectionCalendarId } from "@shared/reminders-sections";
 import { getTaskProject, taskBoardProjectNameKey } from "@renderer/shared/taskBoard";
 import type { TaskBoardTask } from "@renderer/features/task-board/taskBoardModel";
-import { readRemindersSyncId, sameReminderFields, taskReminderFields, reminderFields } from "./remindersSync";
+import {
+  assertTaskReminderTags,
+  readRemindersSyncId,
+  sameReminderFields,
+  taskReminderFields,
+  reminderFields,
+} from "./remindersSync";
+import { readReminderNotes } from "./remindersNotes";
 
 export interface RemindersDeletionPorts {
   current(): boolean;
@@ -36,6 +44,10 @@ export const prepareRemindersContainerDeletion = async (
   );
   if (!mapping || mapping.deleted || !previous.sourceId)
     throw new Error("The project is not linked to an active Reminders account.");
+  if (parseSectionCalendarId(mapping.calendarId)?.sectionId === null)
+    throw new Error(
+      "Inbox represents Apple's permanent unsectioned reminders and cannot be deleted. Move or delete its individual tasks instead.",
+    );
   const list = snapshot.lists.find((item) => item.id === mapping.calendarId);
   if (direction === "to-apple" && (!list || list.writable === false || list.sourceId !== previous.sourceId))
     throw new Error("The linked Reminders list is unavailable or read-only. Nothing was deleted.");
@@ -73,7 +85,10 @@ export const prepareRemindersContainerDeletion = async (
       !link.revision ||
       !reminder.revision ||
       link.revision !== reminder.revision ||
-      !sameReminderFields(reminderFields(reminder), link.base)
+      !sameReminderFields(
+        reminderFields({ ...reminder, notes: link.base.notes === undefined ? undefined : reminder.notes }),
+        link.base,
+      )
     )
       throw new Error(
         `“${reminder.title}” has unsynced Reminders changes. Sync and review them before deleting the project.`,
@@ -90,12 +105,21 @@ export const prepareRemindersContainerDeletion = async (
     const taskId = readRemindersSyncId(source);
     const contentHash = await remindersContentHash(source);
     const link = taskId ? previous.links[taskId] : undefined;
+    if (link?.base.tags !== undefined) assertTaskReminderTags(source);
     if (
       !link ||
       link.detached ||
       link.base.calendarId !== mapping.calendarId ||
       link.sourceHash !== contentHash ||
-      !sameReminderFields(taskReminderFields(task, mapping.calendarId), link.base)
+      !sameReminderFields(
+        taskReminderFields(
+          task,
+          mapping.calendarId,
+          link.base.tags !== undefined,
+          link.base.notes !== undefined ? readReminderNotes(source) : undefined,
+        ),
+        link.base,
+      )
     )
       throw new Error(`“${task.title}” has unsynced Obim changes. Sync and review it before deleting the project.`);
     tasks.push({ path: task.relativePath, contentHash, ...(taskId ? { taskId } : {}) });

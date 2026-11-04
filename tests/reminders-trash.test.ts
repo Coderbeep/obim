@@ -8,7 +8,7 @@ import { afterEach, beforeEach, test, vi } from "vitest";
 const context = vi.hoisted(() => ({ directory: "", workspace: "", trashItem: vi.fn() }));
 vi.mock("node:fs/promises", async (original) => ({ ...(await original<typeof import("node:fs/promises")>()) }));
 vi.mock("electron", () => ({
-  app: { getPath: () => path.join(context.directory, "data") },
+  app: { getPath: () => path.join(context.directory, "data"), isPackaged: true },
   shell: { trashItem: context.trashItem },
   ipcMain: { handle: vi.fn(), on: vi.fn() },
 }));

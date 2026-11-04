@@ -13,7 +13,13 @@ import {
 import { SidebarResizer } from "../src/renderer/src/app/SidebarResizer";
 import { APP_THEME_STORAGE_KEY } from "../src/renderer/src/app/theme";
 import { WindowTitleBar } from "../src/renderer/src/app/WindowTitleBar";
-import { versionHistoryOpenRequestAtom } from "../src/renderer/src/store/appSessionStore";
+import {
+  settingsDialogOpenRequestAtom,
+  taskBoardSettingsOpenRequestAtom,
+  versionHistoryOpenRequestAtom,
+} from "../src/renderer/src/store/appSessionStore";
+import { RemindersSyncStatus } from "../src/renderer/src/app/RemindersSyncStatus";
+import { appleRemindersSyncAtom, initialAppleRemindersSnapshot } from "../src/renderer/src/store/appleRemindersStore";
 import { workspacePanesAtom } from "../src/renderer/src/store/editorPaneStore";
 import { createEditorTab, workspaceTabsByIdAtom } from "../src/renderer/src/store/editorTabStore";
 import { fileBuffersByPathAtom } from "../src/renderer/src/store/fileBufferStore";
@@ -574,6 +580,39 @@ describe("application sidebars", () => {
     expect(document.documentElement.classList.contains("dark")).toBe(false);
     expect(window.localStorage.getItem(APP_THEME_STORAGE_KEY)).toBe("light");
     await waitFor(() => expect(setTheme).toHaveBeenLastCalledWith("light"));
+  });
+
+  it("opens Task Board settings from Reminders regardless of the last page or search", async () => {
+    const store = createStore();
+    store.set(appleRemindersSyncAtom, {
+      ...initialAppleRemindersSnapshot(),
+      loaded: true,
+      enabled: true,
+      sourceId: "icloud",
+    });
+    render(
+      <Provider store={store}>
+        <LeftSidebar>Explorer</LeftSidebar>
+        <RemindersSyncStatus />
+      </Provider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Open settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Backup & export" }));
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search settings" }), { target: { value: "backup" } });
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(screen.getByRole("button", { name: /Open Reminders settings/ }));
+    expect(await screen.findByRole("region", { name: "Task Board" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Task Board" }).getAttribute("aria-current")).toBe("page");
+    expect((screen.getByRole("searchbox", { name: "Search settings" }) as HTMLInputElement).value).toBe("");
+    expect(screen.getByRole("heading", { name: "Apple Reminders" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Appearance" }));
+    act(() => store.set(taskBoardSettingsOpenRequestAtom, (request) => request + 1));
+    expect(await screen.findByRole("region", { name: "Task Board" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Settings" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Appearance" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    act(() => store.set(settingsDialogOpenRequestAtom, (request) => request + 1));
+    expect(await screen.findByRole("region", { name: "Appearance" })).toBeTruthy();
   });
 
   it("keeps general display controls in Appearance without an empty Editor page", () => {

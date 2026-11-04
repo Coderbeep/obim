@@ -34,6 +34,9 @@ const setup = (overrides: Partial<ExtractAtomValue<typeof appleRemindersSyncAtom
     setSource: vi.fn<(sourceId: string) => Promise<void>>(async () => {}),
     resolvePending: vi.fn<(reminderId: string | null) => Promise<void>>(async () => {}),
     confirmRemoteDeletion: vi.fn<(project: string) => Promise<void>>(async () => {}),
+    startSections: vi.fn(async () => {}),
+    selectList: vi.fn<(calendarId: string) => Promise<void>>(async () => {}),
+    createList: vi.fn<(title: string) => Promise<void>>(async () => {}),
   };
   store.set(appleRemindersActionsAtom, actions);
   render(
@@ -45,6 +48,102 @@ const setup = (overrides: Partial<ExtractAtomValue<typeof appleRemindersSyncAtom
 };
 
 describe("Apple Reminders settings", () => {
+  it("shows development legacy sync as paused and offers separate-list setup without personal controls", async () => {
+    const { actions, user } = setup({
+      mode: "legacy",
+      enabled: false,
+      legacyDevelopmentBlocked: true,
+      ownerWorkspacePath: "/notes",
+    });
+    expect(screen.getByRole("status").textContent).toBe("Paused in development");
+    const toggle = screen.getByRole("switch", { name: "Apple Reminders sync" }) as HTMLButtonElement;
+    expect(toggle.disabled).toBe(true);
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    expect(
+      screen.getByText("The installed app’s connection is unchanged. Use a separate development list."),
+    ).toBeTruthy();
+    expect(screen.queryByText("Connection settings")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Disconnect workspace" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Reconnect" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Use one list with sections…" }));
+    await user.click(screen.getByRole("button", { name: "Set up sections" }));
+    await waitFor(() => expect(actions.startSections).toHaveBeenCalledOnce());
+    expect(actions.setEnabled).not.toHaveBeenCalled();
+    expect(actions.connect).not.toHaveBeenCalled();
+  });
+  it("requires an explicit single-list choice before section sync can be enabled", async () => {
+    const { actions, user } = setup({
+      mode: "sections",
+      lists: [],
+      mappings: [],
+      availableLists: [
+        { id: "personal", title: "Personal", sourceId: "cloud", sourceTitle: "iCloud" },
+        { id: "test-root", title: "Obim Development", sourceId: "cloud", sourceTitle: "iCloud" },
+        { id: "read-only", title: "Shared", sourceId: "cloud", sourceTitle: "iCloud", writable: false },
+      ],
+    });
+    expect((screen.getByRole("switch", { name: "Apple Reminders sync" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(actions.selectList).not.toHaveBeenCalled();
+    expect(screen.getByText(/Projects pair with sections in this list/u)).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Reminders list" }));
+    expect(
+      screen.getByRole("menuitemradio", { name: "Shared · iCloud (read-only)" }).getAttribute("aria-disabled"),
+    ).toBe("true");
+    await user.click(screen.getByRole("menuitemradio", { name: "Obim Development · iCloud" }));
+    await waitFor(() => expect(actions.selectList).toHaveBeenCalledWith("test-root"));
+    expect(actions.setEnabled).not.toHaveBeenCalled();
+    expect(actions.setMapping).not.toHaveBeenCalled();
+  });
+
+  it("shows only the selected list in the running section connection summary", () => {
+    setup({
+      mode: "sections",
+      enabled: true,
+      listId: "test-root",
+      rootList: { id: "test-root", title: "Obim", sourceId: "cloud", sourceTitle: "iCloud" },
+      availableLists: [{ id: "test-root", title: "Obim", sourceId: "cloud", sourceTitle: "iCloud" }],
+      mappings: [],
+      lists: [],
+      lastSyncedAt: Date.now(),
+      ownerWorkspacePath: "/notes",
+    });
+    expect(screen.getByLabelText("Reminders list: Obim")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Reminders list" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Create.*list/u })).toBeNull();
+    expect(screen.getByRole("status").textContent).toMatch(/^Synced at/u);
+  });
+
+  it("creates a section root list only after an explicit named setup action", async () => {
+    const { actions, user } = setup({
+      mode: "sections",
+      lists: [],
+      mappings: [],
+      availableLists: [{ id: "existing", title: "Existing", sourceId: "cloud", sourceTitle: "iCloud" }],
+    });
+    expect(actions.createList).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Create a new list…" }));
+    const name = screen.getByRole("textbox", { name: "List name" });
+    await user.clear(name);
+    await user.type(name, "Temporary Obim Test");
+    await user.click(screen.getByRole("button", { name: "Create list" }));
+    await waitFor(() => expect(actions.createList).toHaveBeenCalledWith("Temporary Obim Test"));
+    expect(actions.setEnabled).not.toHaveBeenCalled();
+  });
+
+  it("keeps an active legacy connection until the user pauses and explicitly chooses section setup", async () => {
+    const { actions, store, user } = setup({ mode: "legacy", enabled: true });
+    await user.click(screen.getByText("Project-list connection"));
+    const setupButton = screen.getByRole("button", { name: "Use one list with sections…" }) as HTMLButtonElement;
+    expect(setupButton.disabled).toBe(true);
+    expect(actions.startSections).not.toHaveBeenCalled();
+    await act(async () => store.set(appleRemindersSyncAtom, (snapshot) => ({ ...snapshot, enabled: false })));
+    await user.click(setupButton);
+    expect(screen.getByRole("dialog", { name: "Set up project sections?" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Set up sections" }));
+    await waitFor(() => expect(actions.startSections).toHaveBeenCalledOnce());
+    expect(actions.setEnabled).not.toHaveBeenCalled();
+  });
+
   it("waits for an explicit connection and shows permission errors", async () => {
     const { actions, user } = setup({ lists: [], mappings: [], sourceId: undefined });
     expect(actions.connect).not.toHaveBeenCalled();
@@ -355,6 +454,29 @@ describe("Apple Reminders settings", () => {
     expect(actions.confirmRemoteDeletion).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "Delete Apple list" }));
     await waitFor(() => expect(actions.confirmRemoteDeletion).toHaveBeenCalledWith("Research"));
+  });
+
+  it("keeps deletion confirmation open when safe recovery rejects the action", async () => {
+    const { actions, user } = setup({
+      enabled: true,
+      pendingContainerDeletion: {
+        project: "Research",
+        calendarId: "research",
+        sourceId: "cloud",
+        expectedTitle: "Research",
+        direction: "to-obim",
+        confirmed: false,
+        tasks: [],
+        expectedReminders: [],
+        trashedPaths: [],
+      },
+    });
+    actions.confirmRemoteDeletion.mockRejectedValueOnce(new Error("A moved task still needs review."));
+    await user.click(screen.getByRole("button", { name: "Confirm list deletion…" }));
+    await user.click(screen.getByRole("button", { name: "Remove Obim project" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("A moved task still needs review.");
+    expect(screen.getByRole("dialog", { name: "Remove the matching Obim project?" })).toBeTruthy();
+    expect(actions.confirmRemoteDeletion).toHaveBeenCalledOnce();
   });
 
   it("keeps a saved deletion visible with no catalog but requires sync before review", () => {

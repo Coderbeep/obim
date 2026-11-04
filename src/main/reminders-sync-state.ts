@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { lstat, mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import { existsSync, lstatSync, readFileSync } from "node:fs";
-import { app, shell } from "electron";
+import { existsSync, readFileSync } from "node:fs";
+import { app } from "electron";
 import type { FileOperationResult } from "@shared/file-operations";
 import { getFrontmatterProperty, parseFrontmatter } from "@shared/frontmatter";
 
@@ -23,7 +23,13 @@ import {
   releaseRemindersAccount,
   requireRemindersWorkspace,
 } from "./reminders-ownership";
-import { queueWorkspaceMutation, queueWorkspaceRead } from "./workspace-mutations";
+import { queueWorkspaceRead } from "./workspace-mutations";
+import { assertRemindersDeletionReceipts, trashRemindersFileWithIntent } from "./reminders-checkpoint";
+import {
+  readRawRemindersSectionSyncState,
+  recordRemindersSectionTrashIntent,
+  registerRemindersSectionSyncStateIpc,
+} from "./reminders-section-state";
 
 const requireCurrentWorkspace = requireRemindersWorkspace;
 
@@ -73,7 +79,8 @@ export const readRemindersSyncState = (workspacePath: unknown): RemindersSyncSta
   const state = readRawRemindersSyncState(workspacePath);
   if (
     state.enabled &&
-    (!state.sourceId ||
+    (!app.isPackaged ||
+      !state.sourceId ||
       getRemindersAccountOwnership(workspacePath, state.sourceId).ownerWorkspacePath !==
         requireCurrentWorkspace(workspacePath))
   ) {
@@ -94,6 +101,12 @@ const commitRemindersSyncState = async (
   const before = readRawRemindersSyncState(workspacePath);
   const expected = expectedIntents ?? before.taskDeletionIntents ?? [];
   if (state.enabled) {
+    if (!app.isPackaged)
+      throw new Error("Development builds use a separate Reminders list. Legacy account sync cannot be enabled here.");
+    if (readRawRemindersSectionSyncState(workspacePath).connection)
+      throw new Error(
+        "This workspace uses project sections. Disconnect that connection before enabling legacy list sync.",
+      );
     if (!state.sourceId) throw new Error("Choose the Reminders account before enabling synchronization.");
     await claimRemindersAccount(workspacePath, state.sourceId);
   }
@@ -101,28 +114,24 @@ const commitRemindersSyncState = async (
   await mutateConfiguration<Record<string, unknown>, void>(filePath, (previous) => {
     statePath(workspacePath);
     const current = readRawRemindersSyncState(workspacePath);
-    if (state.enabled) assertRemindersAccountOwner(workspacePath, state.sourceId);
-    const currentIntents = current.taskDeletionIntents ?? [];
-    const nextIntents = state.taskDeletionIntents ?? [];
-    const same = (left: readonly string[], right: readonly string[]) =>
-      left.length === right.length && left.every((id) => right.includes(id));
-    if (!same(currentIntents, expected))
-      throw new Error("Task deletion receipts changed during sync. Refresh and retry; they were preserved.");
-    if (expectedIntents && nextIntents.some((id) => !currentIntents.includes(id)))
-      throw new Error("Only an explicit app Trash operation can authorize task deletion.");
-    for (const id of currentIntents.filter((item) => !nextIntents.includes(item))) {
-      if (state.links[id]?.detached) continue;
-      const taskPath = state.links[id]?.path ?? current.links[id]?.path;
-      let restored = false;
-      if (taskPath) {
-        try {
-          restored = lstatSync(resolveWorkspacePath(requireCurrentWorkspace(workspacePath), taskPath)).isFile();
-        } catch (cause) {
-          if ((cause as NodeJS.ErrnoException).code !== "ENOENT") throw cause;
-        }
-      }
-      if (!restored) throw new Error("A task deletion receipt is still pending. Refresh before saving sync state.");
+    if (state.enabled) {
+      if (!app.isPackaged)
+        throw new Error(
+          "Development builds use a separate Reminders list. Legacy account sync cannot be enabled here.",
+        );
+      if (readRawRemindersSectionSyncState(workspacePath).connection)
+        throw new Error(
+          "This workspace uses project sections. Disconnect that connection before enabling legacy list sync.",
+        );
+      assertRemindersAccountOwner(workspacePath, state.sourceId);
     }
+    assertRemindersDeletionReceipts(
+      requireCurrentWorkspace(workspacePath),
+      current,
+      state,
+      expected,
+      Boolean(expectedIntents),
+    );
     if (Object.keys(previous).length) {
       try {
         migrateRemindersSyncState(previous);
@@ -148,6 +157,11 @@ export const writeRemindersSyncState = async (
 /** Only explicit app Trash operations authorize mirrored task deletion. */
 export const recordRemindersTrashIntent = async (workspacePath: unknown, filePath: string): Promise<void> => {
   const root = requireCurrentWorkspace(workspacePath);
+  if (readRawRemindersSectionSyncState(root).connection) {
+    await recordRemindersSectionTrashIntent(root, filePath);
+    return;
+  }
+  if (!app.isPackaged) return;
   const state = readRawRemindersSyncState(root);
   if (!state.sourceId || getRemindersAccountOwnership(root, state.sourceId).ownerWorkspacePath !== root) return;
   const relativePath = path.relative(root, filePath).replaceAll("\\", "/");
@@ -180,48 +194,24 @@ export const trashRemindersTaskFile = async (
   relativePath: unknown,
   expectedContentHash: unknown,
 ): Promise<FileOperationResult> => {
-  try {
-    const root = requireCurrentWorkspace(workspacePath);
-    if (
-      typeof relativePath !== "string" ||
-      typeof expectedContentHash !== "string" ||
-      !/^[a-f0-9]{64}$/u.test(expectedContentHash)
-    )
-      throw new Error("Invalid Reminders deletion request.");
-    const checkIntent = () => {
-      requireCurrentWorkspace(root);
+  return trashRemindersFileWithIntent(
+    workspacePath,
+    relativePath,
+    expectedContentHash,
+    (root, relative, contentHash) => {
+      if (!app.isPackaged)
+        throw new Error("Finish legacy project deletion in the installed app. Development builds preserve its notes.");
       const state = readRawRemindersSyncState(root);
       if (!state.sourceId) throw new Error("This workspace has no connected Reminders account.");
       assertRemindersAccountOwner(root, state.sourceId);
       if (
         !state.pendingContainerDeletion?.confirmed ||
         !state.pendingContainerDeletion.appleDeleted ||
-        !state.pendingContainerDeletion.tasks.some(
-          (task) => task.path === relativePath && task.contentHash === expectedContentHash,
-        )
+        !state.pendingContainerDeletion.tasks.some((task) => task.path === relative && task.contentHash === contentHash)
       )
         throw new Error("The task is not part of the confirmed project deletion.");
-    };
-    checkIntent();
-    await queueWorkspaceMutation(async () => {
-      checkIntent();
-      const filePath = resolveWorkspacePath(root, relativePath);
-      let source: Buffer;
-      try {
-        source = await readFile(filePath);
-      } catch (cause) {
-        if ((cause as NodeJS.ErrnoException).code === "ENOENT") return;
-        throw cause;
-      }
-      if (createHash("sha256").update(source).digest("hex") !== expectedContentHash)
-        throw new Error("The task changed after deletion was requested. Its content was preserved.");
-      checkIntent();
-      await shell.trashItem(filePath);
-    });
-    return { success: true };
-  } catch (cause) {
-    return { success: false, error: cause instanceof Error ? cause.message : "The task could not be moved to Trash." };
-  }
+    },
+  );
 };
 
 export const disconnectRemindersAccount = async (workspacePath: unknown, sourceId: unknown): Promise<void> => {
@@ -232,6 +222,7 @@ export const disconnectRemindersAccount = async (workspacePath: unknown, sourceI
 };
 
 export const registerRemindersSyncStateIpc = () => {
+  registerRemindersSectionSyncStateIpc();
   ipcMain.handle("get-reminders-account-ownership", (_event, workspacePath: unknown, sourceId: unknown) =>
     getRemindersAccountOwnership(workspacePath, sourceId),
   );

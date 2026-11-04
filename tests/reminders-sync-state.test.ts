@@ -9,7 +9,7 @@ vi.mock("node:fs/promises", async (importOriginal) => ({
   ...(await importOriginal<typeof import("node:fs/promises")>()),
 }));
 vi.mock("electron", () => ({
-  app: { getPath: () => context.userData },
+  app: { getPath: () => context.userData, isPackaged: true },
   ipcMain: { handle: vi.fn(), on: vi.fn() },
 }));
 vi.mock("../src/main/app-config", () => ({
@@ -42,6 +42,30 @@ test("sync settings and checkpoints stay local to the active workspace", async (
   assert.deepEqual(readRemindersSyncState("/other-notes"), emptyRemindersSyncState());
   assert.throws(() => readRemindersSyncState("/notes"), /workspace changed/);
   await assert.rejects(writeRemindersSyncState("/notes", state), /workspace changed/);
+});
+
+test("checkpoints preserve exact note baselines and creation bodies without inventing historical empty notes", async () => {
+  const id = "12345678-1234-4123-8123-123456789abc";
+  const state = emptyRemindersSyncState();
+  state.links[id] = {
+    path: "Task.md",
+    reminderId: "apple-native-id",
+    base: { calendarId: "icloud-work", title: "Task", completed: false },
+  };
+  await writeRemindersSyncState("/notes", state);
+  assert.equal(Object.hasOwn(readRemindersSyncState("/notes").links[id].base, "notes"), false);
+  const notes = "# Notes\r\n\r\n- [ ] café 📝  \r\n\tKeep trailing spaces.  \n";
+  state.links[id].base.notes = notes;
+  state.pendingCreate = {
+    direction: "to-apple",
+    taskId: id,
+    path: "Task.md",
+    fields: { ...state.links[id].base, notes: "" },
+  };
+  await writeRemindersSyncState("/notes", state);
+  assert.deepEqual(readRemindersSyncState("/notes"), state);
+  assert.equal(readRemindersSyncState("/notes").links[id].base.notes, notes);
+  assert.equal(readRemindersSyncState("/notes").pendingCreate?.fields.notes, "");
 });
 
 test("version-one links migrate locally before old Apple markers are removed", async () => {

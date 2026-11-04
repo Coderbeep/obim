@@ -9,6 +9,8 @@ import {
   type AppleRemindersResponse,
 } from "@shared/apple-reminders";
 import { trustedIpcMain as ipcMain } from "./trusted-ipc";
+import ConfigManager from "./app-config";
+import { assertRemindersRequestScope } from "./reminders-request-scope";
 
 const MAX_RESPONSE_BYTES = 16 * 1024 * 1024;
 let pending = Promise.resolve();
@@ -42,7 +44,7 @@ const runHelper = (request: AppleRemindersRequest): Promise<AppleRemindersRespon
           error: "Apple Reminders did not respond in time. Check its permission in System Settings, then try again.",
         });
       },
-      request.type === "snapshot" && request.requestAccess ? 120_000 : 30_000,
+      (request.type === "snapshot" || request.type === "section-snapshot") && request.requestAccess ? 120_000 : 30_000,
     );
     const countBytes = (chunk: Buffer) => {
       size += chunk.length;
@@ -85,7 +87,17 @@ const runHelper = (request: AppleRemindersRequest): Promise<AppleRemindersRespon
           (response.success &&
             ((request.type === "snapshot" && !response.snapshot) ||
               ((request.type === "upsert" || request.type === "remove-legacy-marker") && !response.reminder) ||
-              ((request.type === "create-list" || request.type === "rename-list") && !response.list)))
+              ((request.type === "create-list" ||
+                request.type === "rename-list" ||
+                request.type === "create-section-list") &&
+                !response.list) ||
+              ((request.type === "section-snapshot" ||
+                request.type === "create-section" ||
+                request.type === "rename-section" ||
+                request.type === "delete-section" ||
+                request.type === "section-upsert" ||
+                request.type === "section-delete") &&
+                !response.sectionSnapshot)))
         )
           throw new Error("Invalid response");
         finish(response);
@@ -122,9 +134,22 @@ export const invokeAppleReminders = (
   }
   if (queued >= 20)
     return Promise.resolve({ success: false, error: "Apple Reminders is busy. Wait for the current sync to finish." });
+  const mutation = validatedRequest.type !== "snapshot" && validatedRequest.type !== "section-snapshot";
+  const workspaceGeneration = mutation ? ConfigManager.getWorkspaceGenerationSync() : undefined;
   queued += 1;
   const result = pending.then(() => {
+    if (mutation && workspaceGeneration !== ConfigManager.getWorkspaceGenerationSync())
+      throw new Error(
+        "The workspace changed while this Reminders operation was queued. Retry in the current workspace.",
+      );
     assertScope();
+    if (
+      !app.isPackaged &&
+      ["create-list", "rename-list", "delete-list", "upsert", "delete", "remove-legacy-marker"].includes(
+        validatedRequest.type,
+      )
+    )
+      throw new Error("Development builds use a separate Reminders list. Legacy account writes are disabled here.");
     return runHelper(validatedRequest);
   });
   pending = result.then(
@@ -142,8 +167,7 @@ export const invokeAppleReminders = (
 };
 
 export const registerAppleRemindersIpc = () => {
-  ipcMain.handle("apple-reminders", async (_event, request: unknown, workspacePath: unknown) => {
-    const { assertRemindersRequestScope } = await import("./reminders-request-scope");
+  ipcMain.handle("apple-reminders", (_event, request: unknown, workspacePath: unknown) => {
     return invokeAppleReminders(request, () => assertRemindersRequestScope(workspacePath, request));
   });
 };

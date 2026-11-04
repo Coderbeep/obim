@@ -25,8 +25,8 @@ mac:
   binaries:
     - Contents/Resources/apple-reminders
   extendInfo:
-    NSRemindersFullAccessUsageDescription: Obim syncs your tasks with the Reminders lists you choose for each project.
-    NSRemindersUsageDescription: Obim syncs your tasks with the Reminders lists you choose for each project.
+    NSRemindersFullAccessUsageDescription: Obim syncs tasks with the Apple Reminders lists you connect.
+    NSRemindersUsageDescription: Obim syncs tasks with the Apple Reminders lists you connect.
     NSDocumentsFolderUsageDescription: Obim opens and saves the notes in your selected workspace.
     NSDownloadsFolderUsageDescription: Obim imports the files you choose into your workspace.
   notarize: true

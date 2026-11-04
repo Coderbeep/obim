@@ -10,10 +10,14 @@ const electronMocks = vi.hoisted(() => ({
   on: vi.fn(),
   quit: vi.fn(),
   showOpenDialog: vi.fn(),
+  packaged: true,
 }));
 
 vi.mock("electron", () => ({
   app: {
+    get isPackaged() {
+      return electronMocks.packaged;
+    },
     getVersion: () => "1.0.0-test",
     getPath: () => "/tmp/obim-app-config-tests/missing-user-data",
     quit: electronMocks.quit,
@@ -39,6 +43,21 @@ const senderFrame = { url: rendererUrl };
 const sender = { mainFrame: senderFrame, isDestroyed: () => false, once: vi.fn(), on: vi.fn() };
 registerTrustedRenderer(sender as unknown as WebContents, rendererUrl);
 const trustedEvent = { sender, senderFrame };
+const developmentRegistration = electronMocks.on.mock.calls.find(([channel]) => channel === "get-is-development-sync");
+assert.ok(developmentRegistration);
+const getDevelopmentHandler = developmentRegistration[1] as (
+  event: typeof trustedEvent & { returnValue?: unknown },
+) => void;
+
+test("development build identity comes from Electron packaging instead of persisted renderer settings", () => {
+  for (const packaged of [true, false]) {
+    electronMocks.packaged = packaged;
+    const event = { ...trustedEvent, returnValue: undefined };
+    getDevelopmentHandler(event);
+    assert.equal(event.returnValue, !packaged);
+  }
+  electronMocks.packaged = true;
+});
 
 const windowControlsRegistration = electronMocks.handle.mock.calls.find(
   ([channel]) => channel === "set-show-window-controls",

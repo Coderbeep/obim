@@ -44,7 +44,11 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@renderer/shared/ui/dropdown-menu";
-import { settingsDialogOpenRequestAtom, shortcutHelpOpenAtom } from "@renderer/store/appSessionStore";
+import {
+  settingsDialogOpenRequestAtom,
+  shortcutHelpOpenAtom,
+  taskBoardSettingsOpenRequestAtom,
+} from "@renderer/store/appSessionStore";
 import { fileTreeAtom } from "@renderer/store/fileExplorerStore";
 import {
   DEFAULT_DAILY_NOTE_CREATION_DIRECTORY,
@@ -331,16 +335,25 @@ export const SettingsDialog = () => {
   const store = useStore();
   const fileTree = useAtomValue(fileTreeAtom);
   const settingsDialogOpenRequest = useAtomValue(settingsDialogOpenRequestAtom);
+  const taskBoardSettingsOpenRequest = useAtomValue(taskBoardSettingsOpenRequestAtom);
   const setShortcutHelpOpen = useSetAtom(shortcutHelpOpenAtom);
   const [open, setOpen] = useState(false);
   const settingsTriggerRef = useRef<HTMLButtonElement>(null);
   const handledSettingsDialogOpenRequest = useRef(settingsDialogOpenRequest);
+  const handledTaskBoardSettingsOpenRequest = useRef(taskBoardSettingsOpenRequest);
 
   useEffect(() => {
     if (settingsDialogOpenRequest === handledSettingsDialogOpenRequest.current) return;
     handledSettingsDialogOpenRequest.current = settingsDialogOpenRequest;
     settingsTriggerRef.current?.click();
   }, [settingsDialogOpenRequest]);
+  useEffect(() => {
+    if (taskBoardSettingsOpenRequest === handledTaskBoardSettingsOpenRequest.current) return;
+    handledTaskBoardSettingsOpenRequest.current = taskBoardSettingsOpenRequest;
+    setSection("task-board");
+    setNavigationQuery("");
+    if (!open) settingsTriggerRef.current?.click();
+  }, [taskBoardSettingsOpenRequest, open]);
   const [taskOpenMode, setTaskOpenMode] = useState<"tab" | "hover">("tab");
   const [taskOpenModeError, setTaskOpenModeError] = useState(false);
   const [savingTaskOpenMode, setSavingTaskOpenMode] = useState(false);

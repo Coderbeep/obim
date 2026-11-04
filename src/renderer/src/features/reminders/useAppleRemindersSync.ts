@@ -1,6 +1,13 @@
 import { useStore } from "jotai";
 import { useEffect, useRef } from "react";
 import { emptyRemindersSyncState, validateRemindersSyncState, type RemindersSyncState } from "@shared/reminders-sync";
+import {
+  emptyRemindersSectionSyncState,
+  validateRemindersSectionSyncState,
+  type RemindersSectionSyncState,
+} from "@shared/reminders-section-sync";
+import { createRemindersSectionsAdapter } from "./remindersSections";
+import { setReminderNotes } from "./remindersNotes";
 import { getTaskCreationDirectory, getWorkspacePath } from "@renderer/config";
 import { taskBoardProjectNameKey } from "@renderer/shared/taskBoard";
 import { joinFsPath } from "@shared/pathUtils";
@@ -25,13 +32,7 @@ import {
   setTaskLifecycle,
   taskFilenameForTitle,
 } from "@renderer/features/task-board/taskBoardFiles";
-import {
-  parseReminderTitle,
-  readRemindersSyncId,
-  reminderFields,
-  setRemindersSyncId,
-  syncReminders,
-} from "./remindersSync";
+import { parseReminderTitle, readRemindersSyncId, setRemindersSyncId, syncReminders } from "./remindersSync";
 import {
   prepareRemindersContainerDeletion,
   finishRemindersContainerDeletion,
@@ -78,45 +79,99 @@ export const useAppleRemindersSync = () => {
     let busyCompletion = Promise.resolve();
     let loadCompletion = Promise.resolve();
     let state = emptyRemindersSyncState();
+    let mode: "legacy" | "sections" = "legacy";
+    let sectionsState = emptyRemindersSectionSyncState();
+    let sectionsAdapter: ReturnType<typeof createRemindersSectionsAdapter> | undefined;
+    let adapterConnection: string | undefined;
     let debounce: ReturnType<typeof setTimeout> | undefined;
     const current = () => active && getWorkspacePath() === workspacePath;
+    const legacyDevelopmentBlocked = () => mode === "legacy" && window.config.isDevelopment === true;
+    const syncEnabled = () => state.enabled && !legacyDevelopmentBlocked();
+    const assertLegacyAvailable = () => {
+      if (legacyDevelopmentBlocked())
+        throw new Error(
+          "Project-list sync is paused in development. Set up a separate list with sections for testing.",
+        );
+    };
     const publish = (patch: Partial<AppleRemindersSyncSnapshot>) => {
       if (current()) store.set(appleRemindersSyncAtom, (previous) => ({ ...previous, ...patch }));
     };
     store.set(appleRemindersSyncAtom, { ...initialAppleRemindersSnapshot(), workspacePath });
-    const callApple = (request: AppleRemindersRequest) => {
+    const callNative = async (request: AppleRemindersRequest) => {
       if (!current()) throw new Error("The workspace changed before Reminders could be accessed.");
+      if (request.type !== "snapshot") assertLegacyAvailable();
       const operation = () => window.api.appleReminders(request, workspacePath);
-      return request.type === "snapshot" ? operation() : runWorkspaceMutation(operation);
+      const response = await (request.type === "snapshot" || request.type === "section-snapshot"
+        ? operation()
+        : runWorkspaceMutation(operation));
+      if (response.success && response.sectionSnapshot && mode === "sections")
+        publish({ rootList: response.sectionSnapshot.list });
+      return response;
     };
-    const save = async (next: RemindersSyncState) => {
+    const callApple = (request: AppleRemindersRequest) => {
+      if (mode !== "sections") return callNative(request);
+      const connection = sectionsState.connection;
+      if (!connection) throw new Error("Choose a Reminders list before syncing project sections.");
+      const key = JSON.stringify(connection);
+      if (!sectionsAdapter || adapterConnection !== key) {
+        sectionsAdapter = createRemindersSectionsAdapter(connection, callNative);
+        adapterConnection = key;
+      }
+      return sectionsAdapter.apple(request);
+    };
+    const publishState = () =>
+      publish({
+        mode,
+        enabled: syncEnabled(),
+        legacyDevelopmentBlocked: legacyDevelopmentBlocked(),
+        mappings: state.mappings,
+        sourceId: state.sourceId,
+        listId: mode === "sections" ? sectionsState.connection?.calendarId : undefined,
+        ...(mode === "sections" && !sectionsState.connection
+          ? { rootList: undefined, ownerWorkspacePath: undefined }
+          : {}),
+      });
+    const save = async (next: RemindersSyncState, connection = sectionsState.connection) => {
       if (!current()) throw new Error("Workspace changed before Reminders settings could be saved.");
+      assertLegacyAvailable();
       if (!validateRemindersSyncState(next))
         throw new Error("Reminders settings contain an invalid project, task or list.");
-      await runWorkspaceMutation(() =>
-        window.api.writeRemindersSyncState(workspacePath, next, state.taskDeletionIntents ?? []),
-      );
+      if (mode === "sections") {
+        const wrapper: RemindersSectionSyncState = { version: 3, ...(connection ? { connection } : {}), engine: next };
+        if (!validateRemindersSectionSyncState(wrapper))
+          throw new Error("The selected Reminders list connection is invalid.");
+        await runWorkspaceMutation(() =>
+          window.api.writeRemindersSectionSyncState(workspacePath, wrapper, state.taskDeletionIntents ?? []),
+        );
+        if (!current()) throw new Error("Workspace changed while saving Reminders settings.");
+        sectionsState = structuredClone(wrapper);
+      } else {
+        await runWorkspaceMutation(() =>
+          window.api.writeRemindersSyncState(workspacePath, next, state.taskDeletionIntents ?? []),
+        );
+      }
       if (!current()) throw new Error("Workspace changed while saving Reminders settings.");
       state = structuredClone(next);
-      publish({
-        enabled: state.enabled,
-        mappings: state.mappings,
-        sourceId: state.sourceId,
-      });
+      publishState();
     };
     const reloadState = async () => {
-      const saved = await window.api.readRemindersSyncState(workspacePath);
+      const saved =
+        mode === "sections"
+          ? await window.api.readRemindersSectionSyncState(workspacePath)
+          : await window.api.readRemindersSyncState(workspacePath);
       if (!current()) throw new Error("The workspace changed while Reminders settings were loading.");
-      if (!validateRemindersSyncState(saved))
-        throw new Error("Saved Reminders settings are invalid and have been preserved.");
-      state = structuredClone(saved);
-      publish({
-        enabled: state.enabled,
-        sourceId: state.sourceId,
-        mappings: state.mappings,
-        pendingCreate: state.pendingCreate,
-        pendingContainerDeletion: state.pendingContainerDeletion,
-      });
+      if (mode === "sections") {
+        if (!validateRemindersSectionSyncState(saved))
+          throw new Error("Saved section sync settings are invalid and have been preserved.");
+        sectionsState = structuredClone(saved);
+        state = structuredClone(saved.engine);
+      } else {
+        if (!validateRemindersSyncState(saved))
+          throw new Error("Saved Reminders settings are invalid and have been preserved.");
+        state = structuredClone(saved);
+      }
+      publishState();
+      publish({ pendingCreate: state.pendingCreate, pendingContainerDeletion: state.pendingContainerDeletion });
     };
     const deletionPorts = (): RemindersDeletionPorts => {
       let generation = getWorkspaceTransitionGeneration();
@@ -155,7 +210,10 @@ export const useAppleRemindersSync = () => {
             if (buffer && buffer.editorText !== buffer.savedText) throw new Error(`Save “${path}” before deleting it.`);
             if (!lease.commit()) throw new Error("Project deletion was cancelled.");
             const result = await runWorkspaceMutation(
-              () => window.api.trashRemindersTaskFile(workspacePath, path, contentHash),
+              () =>
+                mode === "sections"
+                  ? window.api.trashRemindersSectionTaskFile(workspacePath, path, contentHash)
+                  : window.api.trashRemindersTaskFile(workspacePath, path, contentHash),
               lease,
             );
             if (!current()) throw new Error("The workspace changed during project deletion.");
@@ -189,7 +247,14 @@ export const useAppleRemindersSync = () => {
     };
     const assertAccountOwner = async () => {
       if (!state.sourceId) throw new Error("Choose a Reminders account before syncing.");
-      const ownership = await window.api.getRemindersAccountOwnership(workspacePath, state.sourceId);
+      const ownership =
+        mode === "sections" && sectionsState.connection
+          ? await window.api.getRemindersListOwnership(
+              workspacePath,
+              state.sourceId,
+              sectionsState.connection.calendarId,
+            )
+          : await window.api.getRemindersAccountOwnership(workspacePath, state.sourceId);
       if (!current()) throw new Error("The workspace changed before Reminders sync started.");
       publish({ ownerWorkspacePath: ownership.ownerWorkspacePath });
       if (ownership.ownerWorkspacePath !== workspacePath)
@@ -224,260 +289,376 @@ export const useAppleRemindersSync = () => {
         });
       }
     };
-    const syncNow = () =>
-      run(async () => {
-        await reloadState();
-        let snapshot = latest.current.getSnapshot();
-        if (
-          !state.enabled ||
-          !snapshot.hasLoaded ||
-          snapshot.isLoading ||
-          snapshot.error ||
-          snapshot.configStatus === "invalid"
-        )
-          return store.get(appleRemindersSyncAtom).error ?? undefined;
-        if (snapshot.projectRecovery) throw new Error("Finish the pending project operation before syncing Reminders.");
-        await assertAccountOwner();
-        if (state.pendingContainerDeletion?.confirmed) {
-          state = await finishRemindersContainerDeletion(state, deletionPorts());
-          publish({ pendingContainerDeletion: state.pendingContainerDeletion, lastSyncedAt: Date.now() });
-          return;
-        }
-        const generation = getWorkspaceTransitionGeneration();
-        let ownedProjectMutation = false;
-        const scopeCurrent = () =>
-          current() &&
-          !isWorkspaceTransitionActive() &&
-          getWorkspaceTransitionGeneration() === generation &&
-          (ownedProjectMutation || store.get(taskBoardProjectMutationCountAtom) === 0);
-        if (!scopeCurrent()) return store.get(appleRemindersSyncAtom).error ?? undefined;
-        const listingResponse = await callApple({ type: "snapshot", calendarIds: [], includeReadOnlyLists: true });
-        if (!scopeCurrent()) return store.get(appleRemindersSyncAtom).error ?? undefined;
-        if (!listingResponse.success) throw new Error(listingResponse.error);
-        const listing = listingResponse.snapshot;
-        if (!listing) throw new Error("Apple Reminders did not return its accounts and lists.");
-        publish({ lists: listing.lists, defaultSourceId: listing.defaultSourceId });
-        const projectResult = await reconcileRemindersProjects(
-          state,
-          deriveTaskBoardProjects(snapshot.discoveredTasks, snapshot.configuredProjects),
-          listing,
-          {
-            current: scopeCurrent,
-            apple: async (request) => {
-              if (!scopeCurrent()) throw new Error("Workspace changed.");
-              return callApple(request);
-            },
-            save,
-            createProject: async (name) => {
-              if (!scopeCurrent()) throw new Error("Workspace changed.");
-              ownedProjectMutation = true;
-              try {
-                if (!(await latestProjects.current.createProject({ name })))
-                  throw new Error(`Could not import the “${name}” Reminders list as a project.`);
-              } finally {
-                ownedProjectMutation = false;
-              }
-            },
-            renameProject: async (from, to) => {
-              if (!scopeCurrent()) throw new Error("Workspace changed.");
-              ownedProjectMutation = true;
-              try {
-                if (!(await latestProjects.current.updateProject(from, { name: to })))
-                  throw new Error(`Could not rename project “${from}”. Finish its recovery before syncing.`);
-              } finally {
-                ownedProjectMutation = false;
-              }
-            },
-          },
-        );
-        state = projectResult.state;
-        if (!scopeCurrent()) return store.get(appleRemindersSyncAtom).error ?? undefined;
-        let runtimeLists: AppleReminderList[] = projectResult.lists;
-        publish({
-          lists: runtimeLists,
-          projects: projectResult.projects,
-          sourceId: state.sourceId,
-          mappings: state.mappings,
-        });
-        snapshot = latest.current.getSnapshot();
-        const projectsAtStart = projectRevision;
-        const canContinue = () => scopeCurrent() && projectRevision === projectsAtStart;
-        const assertCurrent = () => {
-          if (!canContinue()) throw new Error("Reminders sync stopped because a workspace operation started.");
-        };
-        const dirty = (path: string) => {
-          const buffer = store.get(fileBuffersByPathAtom)[path];
-          return Boolean(buffer && buffer.editorText !== buffer.savedText);
-        };
-        const result = await syncReminders(state, snapshot.discoveredTasks, {
-          current: canContinue,
-          dirty,
-          read: async (task) => {
-            assertCurrent();
-            const buffer = store.get(fileBuffersByPathAtom)[task.path];
-            if (buffer) return buffer.editorText;
-            const result = await readTextFile(task.path);
-            assertCurrent();
-            if (!result.success) throw new Error(result.error ?? `Could not read ${task.relativePath}.`);
-            return store.get(fileBuffersByPathAtom)[task.path]?.editorText ?? result.content;
-          },
-          mutate: async (task, transform) => {
-            assertCurrent();
-            if (dirty(task.path)) throw new Error(`Save “${task.title}” before syncing its reminder.`);
-            const result = await mutateTaskFile(
-              task,
-              (source) => {
-                assertCurrent();
-                if (dirty(task.path)) throw new Error(`Save “${task.title}” before syncing its reminder.`);
-                return transform(source);
-              },
-              { refreshAfter: false },
-            );
-            assertCurrent();
-            if (!result.success) throw new Error(result.error ?? `Could not update ${task.relativePath}.`);
-          },
-          planPath: async (fields, taskId) => {
-            assertCurrent();
-            const directory = await getTaskCreationDirectory();
-            assertCurrent();
-            const filename = taskFilenameForTitle(parseReminderTitle(fields.title).title);
-            const path = [directory, filename].filter(Boolean).join("/");
-            if (!(await window.api.remindersTaskFileExists(workspacePath, path))) {
-              assertCurrent();
-              return path;
-            }
-            assertCurrent();
-            return [directory, `${filename.slice(0, -3)} ${taskId}.md`].filter(Boolean).join("/");
-          },
-          recover: async (path, taskId) => {
-            assertCurrent();
-            if (!(await window.api.remindersTaskFileExists(workspacePath, path))) {
-              assertCurrent();
-              return undefined;
-            }
-            assertCurrent();
-            const loaded = await readTextFile(joinFsPath(workspacePath, path));
-            assertCurrent();
-            if (!loaded.success)
-              throw new Error(loaded.error ?? "The interrupted task creation could not be inspected.");
-            if (readRemindersSyncId(loaded.content) !== taskId)
-              throw new Error(
-                "The planned import filename now belongs to another note. Resolve the interrupted creation in Settings.",
-              );
-            const known = latest.current.getSnapshot().discoveredTasks.find((task) => task.relativePath === path);
-            if (known) return parseTaskMarkdown(loaded.content, known) ?? undefined;
-            const task = parseTaskMarkdown(loaded.content, {
-              id: path,
-              path: joinFsPath(workspacePath, path),
-              relativePath: path,
-              filename: path.split("/").at(-1)!,
-              isDirectory: false,
-              mimeType: "text/markdown",
-            });
-            if (!task) throw new Error("The interrupted import is no longer a task.");
-            latest.current.publishTaskSource(task, loaded.content, Date.now());
-            return task;
-          },
-          create: async (fields, project, taskId, path) => {
-            assertCurrent();
-            const { title, stage } = parseReminderTitle(fields.title);
-            let source = createTaskMarkdown({
-              taskName: title,
-              stage,
-              project,
-              dueDate: fields.dueDate,
-              priority: fields.priority,
-            });
-            if (fields.completed) source = setTaskLifecycle(source, "done");
-            source = setRemindersSyncId(source, taskId);
-            const slash = path.lastIndexOf("/");
-            const directory = slash < 0 ? "" : path.slice(0, slash);
-            const result = await createFile(joinFsPath(workspacePath, directory), path.slice(slash + 1), source);
-            assertCurrent();
-            if (!result.success || result.file.isDirectory)
-              throw new Error(
-                result.success
-                  ? "The imported task file was not returned."
-                  : (result.error ?? "Could not import the reminder."),
-              );
-            const task = parseTaskMarkdown(source, result.file);
-            if (!task) throw new Error("The imported reminder could not be read as a task.");
-            latest.current.publishTaskSource(task, source, Date.now());
-            return task;
-          },
-          exists: async (relativePath) => {
-            assertCurrent();
-            const exists = await window.api.remindersTaskFileExists(workspacePath, relativePath);
-            assertCurrent();
-            return exists;
-          },
+    const synchronize = async () => {
+      await reloadState();
+      let snapshot = latest.current.getSnapshot();
+      if (
+        !syncEnabled() ||
+        !snapshot.hasLoaded ||
+        snapshot.isLoading ||
+        snapshot.error ||
+        snapshot.configStatus === "invalid"
+      )
+        return store.get(appleRemindersSyncAtom).error ?? undefined;
+      if (snapshot.projectRecovery) throw new Error("Finish the pending project operation before syncing Reminders.");
+      await assertAccountOwner();
+      if (state.pendingContainerDeletion?.confirmed) {
+        state = await finishRemindersContainerDeletion(state, deletionPorts());
+        publish({ pendingContainerDeletion: state.pendingContainerDeletion, lastSyncedAt: Date.now() });
+        return;
+      }
+      const generation = getWorkspaceTransitionGeneration();
+      let ownedProjectMutation = false;
+      const scopeCurrent = () =>
+        current() &&
+        !isWorkspaceTransitionActive() &&
+        getWorkspaceTransitionGeneration() === generation &&
+        (ownedProjectMutation || store.get(taskBoardProjectMutationCountAtom) === 0);
+      if (!scopeCurrent()) return store.get(appleRemindersSyncAtom).error ?? undefined;
+      const listingResponse = await callApple({ type: "snapshot", calendarIds: [], includeReadOnlyLists: true });
+      if (!scopeCurrent()) return store.get(appleRemindersSyncAtom).error ?? undefined;
+      if (!listingResponse.success) throw new Error(listingResponse.error);
+      const listing = listingResponse.snapshot;
+      if (!listing) throw new Error("Apple Reminders did not return its accounts and lists.");
+      publish({ lists: listing.lists, defaultSourceId: listing.defaultSourceId });
+      const projectResult = await reconcileRemindersProjects(
+        state,
+        deriveTaskBoardProjects(snapshot.discoveredTasks, snapshot.configuredProjects),
+        listing,
+        {
+          current: scopeCurrent,
           apple: async (request) => {
-            assertCurrent();
+            if (!scopeCurrent()) throw new Error("Workspace changed.");
             return callApple(request);
           },
-          onSnapshot: (fresh) => {
-            runtimeLists = fresh.lists;
-            publish({
-              lists: fresh.lists,
-              defaultSourceId: fresh.defaultSourceId,
-              pendingReminders: state.pendingCreate
-                ? fresh.reminders.filter(
-                    (reminder) =>
-                      reminder.calendarId === state.pendingCreate!.fields.calendarId &&
-                      !Object.entries(state.links).some(
-                        ([taskId, link]) =>
-                          taskId !== state.pendingCreate!.taskId &&
-                          !link.detached &&
-                          (link.reminderId === reminder.id ||
-                            (link.externalId && link.externalId === reminder.externalId)),
-                      ),
-                  )
-                : undefined,
-            });
+          save,
+          createProject: async (name) => {
+            if (!scopeCurrent()) throw new Error("Workspace changed.");
+            ownedProjectMutation = true;
+            try {
+              if (!(await latestProjects.current.createProject({ name })))
+                throw new Error(`Could not import the “${name}” Reminders list as a project.`);
+            } finally {
+              ownedProjectMutation = false;
+            }
           },
-          save: async (next) => {
-            assertCurrent();
-            await save(next);
-            assertCurrent();
+          renameProject: async (from, to) => {
+            if (!scopeCurrent()) throw new Error("Workspace changed.");
+            ownedProjectMutation = true;
+            try {
+              if (!(await latestProjects.current.updateProject(from, { name: to })))
+                throw new Error(`Could not rename project “${from}”. Finish its recovery before syncing.`);
+            } finally {
+              ownedProjectMutation = false;
+            }
           },
-          uuid: () => crypto.randomUUID(),
-        });
-        assertCurrent();
-        state = result.state;
-        publish({
-          lists: result.lists,
-          lastSyncedAt: Date.now(),
-        });
-        return projectResult.warnings.length ? projectResult.warnings.slice(0, 5).join(" ") : undefined;
+        },
+      );
+      state = projectResult.state;
+      if (!scopeCurrent()) return store.get(appleRemindersSyncAtom).error ?? undefined;
+      let runtimeLists: AppleReminderList[] = projectResult.lists;
+      publish({
+        lists: runtimeLists,
+        projects: projectResult.projects,
+        sourceId: state.sourceId,
+        mappings: state.mappings,
       });
+      snapshot = latest.current.getSnapshot();
+      const projectsAtStart = projectRevision;
+      const canContinue = () => scopeCurrent() && projectRevision === projectsAtStart;
+      const assertCurrent = () => {
+        if (!canContinue()) throw new Error("Reminders sync stopped because a workspace operation started.");
+      };
+      const dirty = (path: string) => {
+        const buffer = store.get(fileBuffersByPathAtom)[path];
+        return Boolean(buffer && buffer.editorText !== buffer.savedText);
+      };
+      const result = await syncReminders(state, snapshot.discoveredTasks, {
+        syncTags: mode === "sections",
+        syncNotes: true,
+        current: canContinue,
+        dirty,
+        read: async (task) => {
+          assertCurrent();
+          const buffer = store.get(fileBuffersByPathAtom)[task.path];
+          if (buffer) return buffer.editorText;
+          const result = await readTextFile(task.path);
+          assertCurrent();
+          if (!result.success) throw new Error(result.error ?? `Could not read ${task.relativePath}.`);
+          return store.get(fileBuffersByPathAtom)[task.path]?.editorText ?? result.content;
+        },
+        mutate: async (task, transform) => {
+          assertCurrent();
+          if (dirty(task.path)) throw new Error(`Save “${task.title}” before syncing its reminder.`);
+          const result = await mutateTaskFile(
+            task,
+            (source) => {
+              assertCurrent();
+              if (dirty(task.path)) throw new Error(`Save “${task.title}” before syncing its reminder.`);
+              return transform(source);
+            },
+            { refreshAfter: false },
+          );
+          assertCurrent();
+          if (!result.success) throw new Error(result.error ?? `Could not update ${task.relativePath}.`);
+        },
+        planPath: async (fields, taskId) => {
+          assertCurrent();
+          const directory = await getTaskCreationDirectory();
+          assertCurrent();
+          const filename = taskFilenameForTitle(parseReminderTitle(fields.title).title);
+          const path = [directory, filename].filter(Boolean).join("/");
+          if (!(await window.api.remindersTaskFileExists(workspacePath, path))) {
+            assertCurrent();
+            return path;
+          }
+          assertCurrent();
+          return [directory, `${filename.slice(0, -3)} ${taskId}.md`].filter(Boolean).join("/");
+        },
+        recover: async (path, taskId) => {
+          assertCurrent();
+          if (!(await window.api.remindersTaskFileExists(workspacePath, path))) {
+            assertCurrent();
+            return undefined;
+          }
+          assertCurrent();
+          const loaded = await readTextFile(joinFsPath(workspacePath, path));
+          assertCurrent();
+          if (!loaded.success) throw new Error(loaded.error ?? "The interrupted task creation could not be inspected.");
+          if (readRemindersSyncId(loaded.content) !== taskId)
+            throw new Error(
+              "The planned import filename now belongs to another note. Resolve the interrupted creation in Settings.",
+            );
+          const known = latest.current.getSnapshot().discoveredTasks.find((task) => task.relativePath === path);
+          if (known) return parseTaskMarkdown(loaded.content, known) ?? undefined;
+          const task = parseTaskMarkdown(loaded.content, {
+            id: path,
+            path: joinFsPath(workspacePath, path),
+            relativePath: path,
+            filename: path.split("/").at(-1)!,
+            isDirectory: false,
+            mimeType: "text/markdown",
+          });
+          if (!task) throw new Error("The interrupted import is no longer a task.");
+          latest.current.publishTaskSource(task, loaded.content, Date.now());
+          return task;
+        },
+        create: async (fields, project, taskId, path) => {
+          assertCurrent();
+          const { title, stage } = parseReminderTitle(fields.title);
+          let source = createTaskMarkdown({
+            taskName: title,
+            stage,
+            project,
+            dueDate: fields.dueDate,
+            priority: fields.priority,
+            ...(mode === "sections" ? { tags: fields.tags } : {}),
+          });
+          if (fields.completed) source = setTaskLifecycle(source, "done");
+          source = setRemindersSyncId(source, taskId);
+          if (fields.notes !== undefined) source = setReminderNotes(source, fields.notes);
+          const slash = path.lastIndexOf("/");
+          const directory = slash < 0 ? "" : path.slice(0, slash);
+          const result = await createFile(joinFsPath(workspacePath, directory), path.slice(slash + 1), source);
+          assertCurrent();
+          if (!result.success || result.file.isDirectory)
+            throw new Error(
+              result.success
+                ? "The imported task file was not returned."
+                : (result.error ?? "Could not import the reminder."),
+            );
+          const task = parseTaskMarkdown(source, result.file);
+          if (!task) throw new Error("The imported reminder could not be read as a task.");
+          latest.current.publishTaskSource(task, source, Date.now());
+          return task;
+        },
+        exists: async (relativePath) => {
+          assertCurrent();
+          const exists = await window.api.remindersTaskFileExists(workspacePath, relativePath);
+          assertCurrent();
+          return exists;
+        },
+        apple: async (request) => {
+          assertCurrent();
+          return callApple(request);
+        },
+        onSnapshot: (fresh) => {
+          runtimeLists = fresh.lists;
+          publish({
+            lists: fresh.lists,
+            defaultSourceId: fresh.defaultSourceId,
+            pendingReminders: state.pendingCreate
+              ? fresh.reminders.filter(
+                  (reminder) =>
+                    reminder.calendarId === state.pendingCreate!.fields.calendarId &&
+                    !Object.entries(state.links).some(
+                      ([taskId, link]) =>
+                        taskId !== state.pendingCreate!.taskId &&
+                        !link.detached &&
+                        (link.reminderId === reminder.id ||
+                          (link.externalId && link.externalId === reminder.externalId)),
+                    ),
+                )
+              : undefined,
+          });
+        },
+        save: async (next) => {
+          assertCurrent();
+          await save(next);
+          assertCurrent();
+        },
+        uuid: () => crypto.randomUUID(),
+      });
+      assertCurrent();
+      state = result.state;
+      publish({
+        lists: result.lists,
+        lastSyncedAt: Date.now(),
+      });
+      return projectResult.warnings.length ? projectResult.warnings.slice(0, 5).join(" ") : undefined;
+    };
+    const syncNow = () => (legacyDevelopmentBlocked() ? Promise.resolve() : run(synchronize));
     const schedule = () => {
       if (debounce) clearTimeout(debounce);
       debounce = setTimeout(() => void syncNow(), 1000);
     };
+    const readSetupSnapshot = async (connection: NonNullable<RemindersSectionSyncState["connection"]>) => {
+      const adapter = createRemindersSectionsAdapter(connection, callNative);
+      const response = await adapter.apple({ type: "snapshot", calendarIds: [] });
+      if (!response.success) throw new Error(response.error);
+      const snapshot = adapter.snapshot();
+      if (!snapshot) throw new Error("Apple did not return the section and tag metadata required for sync.");
+      return snapshot;
+    };
     const actions: AppleRemindersActions = {
       connect: () =>
         run(async () => {
-          const result = await callApple({ type: "snapshot", calendarIds: [], requestAccess: true });
+          const result =
+            mode === "sections" && sectionsState.connection
+              ? await callApple({ type: "snapshot", calendarIds: [], requestAccess: true })
+              : await callNative({ type: "snapshot", calendarIds: [], requestAccess: true });
           if (!current()) return;
           if (!result.success) throw new Error(result.error);
-          publish({ lists: result.snapshot?.lists ?? [], defaultSourceId: result.snapshot?.defaultSourceId });
+          if (!result.snapshot) throw new Error("Apple Reminders did not return its lists.");
+          publish(
+            mode === "sections" && !sectionsState.connection
+              ? { availableLists: result.snapshot.lists, defaultSourceId: result.snapshot.defaultSourceId }
+              : { lists: result.snapshot.lists, defaultSourceId: result.snapshot.defaultSourceId },
+          );
+        }),
+      startSections: () =>
+        run(async () => {
+          await reloadState();
+          if (syncEnabled()) throw new Error("Pause project-list sync before setting up a section list.");
+          if (state.pendingCreate || state.pendingContainerDeletion || state.taskDeletionIntents?.length)
+            throw new Error("Finish the pending Reminders operation before setting up another connection.");
+          const saved = await window.api.readRemindersSectionSyncState(workspacePath);
+          if (!validateRemindersSectionSyncState(saved))
+            throw new Error("Saved section sync settings are invalid and have been preserved.");
+          mode = "sections";
+          sectionsState = structuredClone(saved);
+          state = structuredClone(saved.engine);
+          sectionsAdapter = undefined;
+          publish({
+            ...initialAppleRemindersSnapshot(),
+            loaded: true,
+            workspacePath,
+            mode,
+            listId: saved.connection?.calendarId,
+            sourceId: undefined,
+            defaultSourceId: undefined,
+            ownerWorkspacePath: undefined,
+            rootList: undefined,
+            availableLists: undefined,
+            pendingCreate: undefined,
+            pendingContainerDeletion: undefined,
+          });
+          publishState();
+        }),
+      selectList: (calendarId) =>
+        run(async () => {
+          if (mode !== "sections") throw new Error("Set up project sections before selecting a list.");
+          await reloadState();
+          if (
+            state.enabled ||
+            state.mappings.length ||
+            Object.keys(state.links).length ||
+            state.pendingCreate ||
+            state.pendingContainerDeletion
+          )
+            throw new Error("Disconnect an empty paused connection before changing its Reminders list.");
+          const selected = store.get(appleRemindersSyncAtom).availableLists?.find((list) => list.id === calendarId);
+          if (!selected || selected.writable === false) throw new Error("Choose an available writable Reminders list.");
+          const snapshot = await readSetupSnapshot({ sourceId: selected.sourceId, calendarId });
+          await save(
+            { ...emptyRemindersSyncState(), sourceId: selected.sourceId },
+            { sourceId: selected.sourceId, calendarId },
+          );
+          publish({ rootList: snapshot.list, lists: [], ownerWorkspacePath: undefined });
+        }),
+      createList: (title) =>
+        run(async () => {
+          if (mode !== "sections") throw new Error("Set up project sections before creating a list.");
+          await reloadState();
+          if (
+            sectionsState.connection ||
+            state.enabled ||
+            state.mappings.length ||
+            Object.keys(state.links).length ||
+            state.pendingCreate ||
+            state.pendingContainerDeletion
+          )
+            throw new Error("A fresh Reminders list can only be created for an empty paused connection.");
+          const sourceId = state.sourceId ?? store.get(appleRemindersSyncAtom).defaultSourceId;
+          if (!sourceId) throw new Error("Choose a Reminders account before creating a list.");
+          const response = await callNative({ type: "create-section-list", sourceId, title });
+          if (!response.success) throw new Error(response.error);
+          if (!response.list)
+            throw new Error("Apple did not return the new list. Reconnect and choose it before trying again.");
+          try {
+            await readSetupSnapshot({ sourceId, calendarId: response.list.id });
+          } catch (cause) {
+            throw new Error(
+              `${cause instanceof Error ? cause.message : String(cause)} The new list was kept; reconnect to select it after resolving the issue.`,
+              { cause },
+            );
+          }
+          await save({ ...emptyRemindersSyncState(), sourceId }, { sourceId, calendarId: response.list.id });
+          publish({
+            rootList: response.list,
+            availableLists: [...(store.get(appleRemindersSyncAtom).availableLists ?? []), response.list],
+            lists: [],
+          });
         }),
       setEnabled: async (enabled) => {
         await run(async () => {
+          assertLegacyAvailable();
           await reloadState();
           const sourceId = state.sourceId ?? store.get(appleRemindersSyncAtom).defaultSourceId;
           if (enabled && !sourceId) throw new Error("Choose a Reminders account before enabling sync.");
+          if (enabled && mode === "sections" && !sectionsState.connection)
+            throw new Error("Choose a Reminders list before enabling project section sync.");
           await save({ ...state, enabled, ...(sourceId ? { sourceId } : {}) });
         });
         if (enabled) schedule();
       },
       setSource: (sourceId) =>
         run(async () => {
+          assertLegacyAvailable();
           if (sourceId === state.sourceId) return;
+          if (mode === "sections") {
+            if (sectionsState.connection)
+              throw new Error(
+                "Choose the list’s existing account; changing accounts requires a fresh list connection.",
+              );
+            publish({ defaultSourceId: sourceId });
+            return;
+          }
           await save({ ...state, sourceId, enabled: false });
         }),
       resolvePending: (reminderId) =>
         run(async () => {
+          assertLegacyAvailable();
           const pending = state.pendingCreate;
           if (!pending) return;
           const next = structuredClone(state);
@@ -518,7 +699,8 @@ export const useAppleRemindersSync = () => {
               path: pending.path,
               reminderId: reminder.id,
               ...(reminder.externalId ? { externalId: reminder.externalId } : {}),
-              base: reminderFields(reminder),
+              // Keep the journaled common version so edits made after creation still merge.
+              base: structuredClone(pending.fields),
             };
           }
           delete next.pendingCreate;
@@ -528,6 +710,7 @@ export const useAppleRemindersSync = () => {
         }),
       setMapping: (project, calendarId) =>
         run(async () => {
+          assertLegacyAvailable();
           await reloadState();
           if (state.pendingContainerDeletion?.confirmed)
             throw new Error("Finish the pending project deletion before changing list connections.");
@@ -572,9 +755,10 @@ export const useAppleRemindersSync = () => {
       deleteProject: async (project) => {
         await loadCompletion;
         while (busy && current()) await busyCompletion;
+        if (legacyDevelopmentBlocked()) return false;
         let deleted = false;
         await run(async () => {
-          if (!state.enabled) throw new Error("Enable Reminders sync before deleting a linked project.");
+          if (!syncEnabled()) throw new Error("Enable Reminders sync before deleting a linked project.");
           await assertAccountOwner();
           const response = await callApple({
             type: "snapshot",
@@ -592,30 +776,66 @@ export const useAppleRemindersSync = () => {
         });
         return deleted;
       },
-      confirmRemoteDeletion: (project) =>
-        run(async () => {
+      confirmRemoteDeletion: async (project) => {
+        await loadCompletion;
+        while (busy && current()) await busyCompletion;
+        if (!current() || !loaded) throw new Error("The workspace changed or Reminders settings could not be loaded.");
+        await run(async () => {
+          await reloadState();
           const pending = state.pendingContainerDeletion;
-          if (!pending || taskBoardProjectNameKey(pending.project) !== taskBoardProjectNameKey(project)) return;
-          if (!state.enabled) throw new Error("Enable Reminders sync before confirming a project deletion.");
+          if (!pending || taskBoardProjectNameKey(pending.project) !== taskBoardProjectNameKey(project))
+            throw new Error("The deletion request changed. Review it again in Reminders settings.");
+          assertLegacyAvailable();
+          if (!syncEnabled()) throw new Error("Enable Reminders sync before confirming a project deletion.");
+          if (pending.direction === "to-obim" && !pending.confirmed) await synchronize();
+          const refreshed = state.pendingContainerDeletion;
+          if (
+            !refreshed ||
+            refreshed.calendarId !== pending.calendarId ||
+            refreshed.direction !== pending.direction ||
+            refreshed.sourceId !== pending.sourceId ||
+            refreshed.sourceId !== state.sourceId ||
+            taskBoardProjectNameKey(refreshed.project) !== taskBoardProjectNameKey(project)
+          )
+            throw new Error("The deletion request changed. Review it again in Reminders settings.");
+          const snapshot = latest.current.getSnapshot();
+          if (
+            !snapshot.hasLoaded ||
+            snapshot.isLoading ||
+            snapshot.error ||
+            snapshot.configStatus === "invalid" ||
+            snapshot.projectRecovery
+          )
+            throw new Error(
+              "Wait for the workspace to finish loading and resolve its pending operations before confirming deletion.",
+            );
           await assertAccountOwner();
           const catalog = await callApple({ type: "snapshot", calendarIds: [], includeReadOnlyLists: true });
-          if (!current()) return;
+          if (!current()) throw new Error("The workspace changed before deletion could be confirmed.");
           if (!catalog.success) throw new Error(catalog.error);
           const response = await callApple({
             type: "snapshot",
             calendarIds: catalog.snapshot?.lists.map((list) => list.id) ?? [],
             includeReadOnlyLists: true,
           });
-          if (!current()) return;
+          if (!current()) throw new Error("The workspace changed before deletion could be confirmed.");
           if (!response.success) throw new Error(response.error);
           if (!response.snapshot) throw new Error("Apple did not return the list snapshot required for deletion.");
           const ports = deletionPorts();
-          state = await prepareRemindersContainerDeletion(state, project, pending.direction, response.snapshot, ports);
+          state = await prepareRemindersContainerDeletion(
+            state,
+            project,
+            refreshed.direction,
+            response.snapshot,
+            ports,
+          );
           state = await finishRemindersContainerDeletion(state, ports);
           publish({ pendingContainerDeletion: undefined, mappings: state.mappings, lastSyncedAt: Date.now() });
-        }),
+        }, true);
+      },
       renameProject: async (from, to) => {
         await loadCompletion;
+        if (legacyDevelopmentBlocked()) return;
         while (busy && current()) await busyCompletion;
         if (!current()) return;
         if (!loaded)
@@ -639,30 +859,48 @@ export const useAppleRemindersSync = () => {
       },
     };
     store.set(appleRemindersActionsAtom, actions);
-    loadCompletion = window.api
-      .readRemindersSyncState(workspacePath)
-      .then(async (saved) => {
+    loadCompletion = (async () => {
+      const legacy = await window.api.readRemindersSyncState(workspacePath);
+      if (!current()) return;
+      if (!validateRemindersSyncState(legacy))
+        throw new Error("Saved Reminders settings are invalid and have been preserved.");
+      const hasSections = typeof window.api.readRemindersSectionSyncState === "function";
+      if (hasSections) {
+        const saved = await window.api.readRemindersSectionSyncState(workspacePath);
         if (!current()) return;
-        if (!validateRemindersSyncState(saved))
-          throw new Error("Saved Reminders settings are invalid and have been preserved.");
-        state = saved;
-        const ownership = state.sourceId
-          ? await window.api.getRemindersAccountOwnership(workspacePath, state.sourceId)
-          : undefined;
-        if (!current()) return;
-        loaded = true;
-        publish({
-          loaded: true,
-          enabled: state.enabled,
-          mappings: state.mappings,
-          sourceId: state.sourceId,
-          pendingCreate: state.pendingCreate,
-          ownerWorkspacePath: ownership?.ownerWorkspacePath,
-          pendingContainerDeletion: state.pendingContainerDeletion,
-        });
-        schedule();
-      })
-      .catch((error) => publish({ loaded: true, error: error instanceof Error ? error.message : String(error) }));
+        if (!validateRemindersSectionSyncState(saved))
+          throw new Error("Saved section sync settings are invalid and have been preserved.");
+        sectionsState = structuredClone(saved);
+        const configuredLegacy =
+          legacy.enabled ||
+          legacy.sourceId ||
+          legacy.mappings.length ||
+          Object.keys(legacy.links).length ||
+          legacy.pendingCreate ||
+          legacy.pendingContainerDeletion;
+        mode = saved.connection || !configuredLegacy ? "sections" : "legacy";
+      }
+      state = mode === "sections" ? structuredClone(sectionsState.engine) : legacy;
+      const ownership = state.sourceId
+        ? mode === "sections" && sectionsState.connection
+          ? await window.api.getRemindersListOwnership(
+              workspacePath,
+              state.sourceId,
+              sectionsState.connection.calendarId,
+            )
+          : await window.api.getRemindersAccountOwnership(workspacePath, state.sourceId)
+        : undefined;
+      if (!current()) return;
+      loaded = true;
+      publishState();
+      publish({
+        loaded: true,
+        pendingCreate: state.pendingCreate,
+        ownerWorkspacePath: ownership?.ownerWorkspacePath,
+        pendingContainerDeletion: state.pendingContainerDeletion,
+      });
+      schedule();
+    })().catch((error) => publish({ loaded: true, error: error instanceof Error ? error.message : String(error) }));
     const unsubscribe = workspace.subscribe(schedule);
     const unsubscribeProjects = store.sub(taskBoardProjectMutationCountAtom, () => {
       projectRevision += 1;

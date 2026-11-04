@@ -28,6 +28,7 @@ import {
   setTaskTitle,
   setTaskTags,
 } from "../src/renderer/src/features/task-board/taskBoardFiles";
+import { readReminderNotes, setReminderNotes } from "../src/renderer/src/features/reminders/remindersNotes";
 
 const ID = "7d946bcd-a8f3-41d0-933f-af87d5bc9213";
 const SECOND_ID = "7d946bcd-a8f3-41d0-933f-af87d5bc9214";
@@ -66,7 +67,9 @@ const linkedState = (): RemindersSyncState => ({
     { project: "Research", calendarId: "a" },
     { project: "Home", calendarId: "b" },
   ],
-  links: { [ID]: { path: "paper.md", reminderId: "r1", externalId: "server-r1", revision: "1", sourceHash, base } },
+  links: {
+    [ID]: { path: "paper.md", reminderId: "r1", externalId: "server-r1", revision: "1", sourceHash, base: { ...base } },
+  },
 });
 const confirmedDeletionState = (): RemindersSyncState => ({ ...linkedState(), taskDeletionIntents: [ID] });
 const setup = (sources: Record<string, string> = { "paper.md": taskSource() }, reminders = [reminder()]) => {
@@ -105,7 +108,9 @@ const setup = (sources: Record<string, string> = { "paper.md": taskSource() }, r
         project,
         dueDate: fields.dueDate,
         priority: fields.priority,
+        tags: fields.tags,
       });
+      if (fields.notes !== undefined) source = setReminderNotes(source, fields.notes);
       if (fields.completed) source = setTaskLifecycle(source, "done");
       files.set(path, setRemindersSyncId(source, id));
       return parseTaskMarkdown(files.get(path)!, taskFile(path))!;
@@ -147,6 +152,7 @@ const setup = (sources: Record<string, string> = { "paper.md": taskSource() }, r
       if (request.type === "remove-legacy-marker") {
         writes.push("clean-marker");
         const result = { ...remote.get(request.id)! };
+        if (result.notes !== undefined) result.notes = result.notes.replace(/\[obim-task:[0-9a-f-]{36}\]/giu, "");
         delete result.legacySyncId;
         remote.set(result.id, result);
         return { success: true, reminder: result };
@@ -936,3 +942,476 @@ test.each([false, true])(
     assert.deepEqual(h.writes, []);
   },
 );
+
+test("section-mode tags merge independent additions and removals on both sides", async () => {
+  const source = setTaskTags(taskSource(), ["keep", "local"]);
+  const state = linkedState();
+  state.links[ID].base = { ...state.links[ID].base, tags: ["keep", "remove"] };
+  const h = setup({ "paper.md": source }, [reminder({ tags: ["keep", "remove", "remote"] })]);
+  h.ports.syncTags = true;
+  const result = await syncReminders(state, h.tasks(), h.ports);
+  assert.deepEqual(h.tasks()[0].tags, ["keep", "local", "remote"]);
+  assert.deepEqual(h.remote.get("r1")!.tags, ["keep", "local", "remote"]);
+  assert.deepEqual(result.state.links[ID].base.tags, ["keep", "local", "remote"]);
+  assert.match(h.files.get("paper.md")!, /Keep this body/);
+});
+
+test("section-mode removing native tags updates Obim without replacing its note body", async () => {
+  const source = setTaskTags(taskSource(), ["remove", "keep"]);
+  const state = linkedState();
+  state.links[ID].base = { ...state.links[ID].base, tags: ["keep", "remove"] };
+  const h = setup({ "paper.md": source }, [reminder({ tags: ["keep"] })]);
+  h.ports.syncTags = true;
+  await syncReminders(state, h.tasks(), h.ports);
+  assert.deepEqual(h.tasks()[0].tags, ["keep"]);
+  assert.equal(h.writes.includes("reminder"), false);
+  assert.match(h.files.get("paper.md")!, /Keep this body/);
+});
+
+test("section-mode outgoing creation includes native tags and stores them in its durable journal", async () => {
+  const h = setup({ "paper.md": setTaskTags(taskSource(undefined), ["Work", "local"]) }, []);
+  h.ports.syncTags = true;
+  const result = await syncReminders(
+    {
+      ...emptyRemindersSyncState(),
+      enabled: true,
+      sourceId: "icloud",
+      mappings: [{ project: "Research", calendarId: "a" }],
+    },
+    h.tasks(),
+    h.ports,
+  );
+  assert.deepEqual(h.saves.find((item) => item.pendingCreate)?.pendingCreate?.fields.tags, ["local", "Work"]);
+  assert.deepEqual(Object.values(result.state.links)[0].base.tags, ["local", "Work"]);
+});
+
+test("section-mode imports incoming native tags and preserves them across completion and reopening", async () => {
+  const h = setup({}, [reminder({ title: "[Doing] Native task", tags: ["native"], completed: true })]);
+  h.ports.syncTags = true;
+  const first = await syncReminders(
+    {
+      ...emptyRemindersSyncState(),
+      enabled: true,
+      sourceId: "icloud",
+      mappings: [{ project: "Research", calendarId: "a" }],
+    },
+    h.tasks(),
+    h.ports,
+  );
+  assert.deepEqual(h.tasks()[0].tags, ["native"]);
+  assert.equal(h.tasks()[0].status, "done");
+  h.remote.set("r1", { ...h.remote.get("r1")!, completed: false });
+  const second = await syncReminders(first.state, h.tasks(), h.ports);
+  assert.equal(h.tasks()[0].stage, "doing");
+  assert.equal(h.tasks()[0].status, "open");
+  assert.deepEqual(second.state.links[SECOND_ID].base.tags, ["native"]);
+});
+
+test("section-mode unknown tags are never treated as an empty remote tag set", async () => {
+  const h = setup({ "paper.md": setTaskTags(taskSource(), ["keep"]) }, [reminder()]);
+  h.ports.syncTags = true;
+  await assert.rejects(() => syncReminders(linkedState(), h.tasks(), h.ports), /metadata is unavailable/);
+  assert.deepEqual(h.writes, []);
+  assert.deepEqual(h.tasks()[0].tags, ["keep"]);
+});
+
+test("section-mode rejects unsupported local tag names before native writes", async () => {
+  const h = setup({ "paper.md": setTaskTags(taskSource(), ["two words"]) }, [reminder({ tags: [] })]);
+  h.ports.syncTags = true;
+  await assert.rejects(() => syncReminders(linkedState(), h.tasks(), h.ports), /single words/);
+  assert.equal(h.writes.includes("reminder"), false);
+  assert.deepEqual(h.tasks()[0].tags, ["two words"]);
+});
+
+test("section-mode malformed authored tags cannot clear native tags or lose the authored value", async () => {
+  for (const raw of ["[work, 42]", "42", "null", "{ name: work }", "[work, null]"]) {
+    const source = taskSource().replace("---\n", `---\ntags: ${raw}\n`);
+    const state = linkedState();
+    state.links[ID].base.tags = ["work"];
+    const h = setup({ "paper.md": source }, [reminder({ tags: ["work"] })]);
+    h.ports.syncTags = true;
+    await assert.rejects(() => syncReminders(state, h.tasks(), h.ports), /tags before syncing/);
+    assert.deepEqual(h.writes, []);
+    assert.deepEqual(h.remote.get("r1")!.tags, ["work"]);
+    assert.equal(h.files.get("paper.md"), source);
+    assert.equal(
+      h.requests.some((request) => request.type !== "snapshot"),
+      false,
+    );
+  }
+});
+
+test("section-mode checkpoint cloning preserves tag baselines while legacy migration still removes them", () => {
+  const state = linkedState();
+  state.links[ID].base = { ...state.links[ID].base, tags: ["native"] };
+  assert.deepEqual(migrateRemindersSyncState(state, true).links[ID].base.tags, ["native"]);
+  assert.equal(migrateRemindersSyncState(state).links[ID].base.tags, undefined);
+  assert.deepEqual(state.links[ID].base.tags, ["native"]);
+});
+
+test("legacy migration ignores obsolete tag shapes before native section tag validation", () => {
+  for (const version of [1, 2]) {
+    for (const tags of [["two words"], ["#old-tag"], { obsolete: true }]) {
+      const saved = {
+        ...linkedState(),
+        version,
+        links: { [ID]: { ...linkedState().links[ID], base: { ...base, tags } } },
+        pendingCreate: { direction: "to-apple", taskId: SECOND_ID, path: "new.md", fields: { ...base, tags } },
+        pendingContainerDeletion: {
+          project: "Research",
+          calendarId: "a",
+          sourceId: "icloud",
+          expectedTitle: "Research",
+          direction: "to-apple",
+          confirmed: true,
+          tasks: [],
+          trashedPaths: [],
+          expectedReminders: [{ ...reminder(), tags }],
+        },
+      };
+      const migrated = migrateRemindersSyncState(saved);
+      assert.equal(migrated.links[ID].base.tags, undefined);
+      assert.equal(migrated.pendingCreate?.fields.tags, undefined);
+      assert.equal(migrated.pendingContainerDeletion?.expectedReminders[0].tags, undefined);
+      assert.equal(migrated.version, 2);
+      assert.deepEqual(saved.links[ID].base.tags, tags);
+      assert.throws(() => migrateRemindersSyncState(saved, true), /invalid/);
+    }
+  }
+});
+
+test("notes body helpers preserve exact Markdown and frontmatter while excluding local metadata", () => {
+  const prefix = "---\r\ntype: task\r\ntitle: Title\r\nprivate-field: keep\r\n---\r\n";
+  const notes = "# Title\r\n\r\n- [ ] Child\r\nUnicode 📝 zażółć\r\n\tindent  \r\n\r\n";
+  assert.equal(readReminderNotes(prefix + notes), notes);
+  const changed = "---\nthis is body text, not metadata\n---\n\n";
+  assert.equal(setReminderNotes(prefix + notes, changed), prefix + changed);
+  assert.equal(readReminderNotes(setReminderNotes(prefix + notes, changed)), changed);
+  assert.equal(setReminderNotes(prefix + notes, ""), prefix);
+  assert.equal(readReminderNotes(setReminderNotes(prefix.slice(0, -2), notes)), notes);
+  assert.throws(() => readReminderNotes("---\ntype: task\n"), /metadata/u);
+});
+
+test.each([
+  ["", "Phone body\n", "Phone body\n"],
+  ["Local body\n", "", "Local body\n"],
+  ["Same body\n", "Same body\n", "Same body\n"],
+  ["", "", ""],
+])("unknown notes baseline pairs populated/equal text without guessing: %j / %j", (local, remote, expected) => {
+  const merged = mergeReminderFields(base, { ...base, notes: local }, { ...base, notes: remote });
+  assert.deepEqual(merged.conflicts, []);
+  assert.equal(merged.value.notes, expected);
+});
+
+test("unknown differing nonempty notes and simultaneous edits require review", () => {
+  assert.deepEqual(mergeReminderFields(base, { ...base, notes: "Local" }, { ...base, notes: "Apple" }).conflicts, [
+    "notes",
+  ]);
+  assert.deepEqual(
+    mergeReminderFields({ ...base, notes: "Original" }, { ...base, notes: "Local" }, { ...base, notes: "Apple" })
+      .conflicts,
+    ["notes"],
+  );
+  assert.throws(() => mergeReminderFields(base, { ...base, notes: "Local" }, base), /notes are unavailable/u);
+});
+
+test("notes export and incoming edits preserve exact Markdown metadata, stages and local UUIDs", async () => {
+  const source = taskSource();
+  const body = readReminderNotes(source);
+  const h = setup({ "paper.md": source }, [reminder({ notes: "" })]);
+  h.ports.syncNotes = true;
+  let state = (await syncReminders(linkedState(), h.tasks(), h.ports)).state;
+  assert.equal(h.remote.get("r1")!.notes, body);
+  assert.equal(h.files.get("paper.md"), source);
+  assert.equal(state.links[ID].base.notes, body);
+  const request = h.requests.find((item) => item.type === "upsert");
+  assert.ok(request?.type === "upsert");
+  assert.equal(request.reminder.notes, body);
+  assert.equal(request.reminder.notes.includes("reminders-id:"), false);
+  const updated = "# Rich Markdown\n\n- [ ] Keep this checkbox\n\nzażółć 📝  \n";
+  h.remote.set("r1", { ...h.remote.get("r1")!, notes: updated, title: "[Review] Updated" });
+  state = (await syncReminders(state, h.tasks(), h.ports)).state;
+  assert.equal(readReminderNotes(h.files.get("paper.md")!), updated);
+  assert.equal(readRemindersSyncId(h.files.get("paper.md")!), ID);
+  assert.equal(h.tasks()[0].stage, "review");
+  assert.equal(h.tasks()[0].title, "Updated");
+  assert.equal(state.links[ID].base.notes, updated);
+  assert.equal(h.remote.get("r1")!.notes, updated);
+});
+
+test("notes clearing and edits propagate in both directions after a baseline", async () => {
+  const notes = readReminderNotes(taskSource());
+  const h = setup(undefined, [reminder({ notes })]);
+  h.ports.syncNotes = true;
+  let state = (await syncReminders(linkedState(), h.tasks(), h.ports)).state;
+  h.files.set("paper.md", setReminderNotes(h.files.get("paper.md")!, ""));
+  state = (await syncReminders(state, h.tasks(), h.ports)).state;
+  assert.equal(h.remote.get("r1")!.notes, "");
+  h.files.set("paper.md", setReminderNotes(h.files.get("paper.md")!, "Local after clear\n"));
+  state = (await syncReminders(state, h.tasks(), h.ports)).state;
+  assert.equal(h.remote.get("r1")!.notes, "Local after clear\n");
+  h.remote.set("r1", { ...h.remote.get("r1")!, notes: "" });
+  state = (await syncReminders(state, h.tasks(), h.ports)).state;
+  assert.equal(readReminderNotes(h.files.get("paper.md")!), "");
+  assert.equal(state.links[ID].base.notes, "");
+});
+
+test("unavailable notes, bootstrap conflicts, dirty buffers and later note conflicts do not write either side", async () => {
+  for (const problem of ["unavailable", "bootstrap-conflict", "dirty", "conflict"] as const) {
+    const source = taskSource();
+    const body = readReminderNotes(source);
+    const h = setup(undefined, [reminder({ ...(problem === "unavailable" ? {} : { notes: "Phone notes" }) })]);
+    h.ports.syncNotes = true;
+    const state = linkedState();
+    if (problem === "dirty") h.dirty.add("/notes/paper.md");
+    if (problem === "conflict") state.links[ID].base.notes = "Older notes";
+    if (problem === "dirty") await syncReminders(state, h.tasks(), h.ports);
+    else await assert.rejects(syncReminders(state, h.tasks(), h.ports), /notes/u);
+    assert.equal(readReminderNotes(h.files.get("paper.md")!), body);
+    assert.equal(h.files.get("paper.md"), source);
+    assert.deepEqual(h.writes, []);
+    assert.deepEqual(h.saves, []);
+  }
+});
+
+test("an incoming reminder creates its exact body even when notes start with YAML fences", async () => {
+  const notes = "---\ntitle: This is authored body\n---\n\n- [ ] Native notes\n";
+  const h = setup({}, [reminder({ notes })]);
+  h.ports.syncNotes = true;
+  const result = await syncReminders({ ...linkedState(), links: {} }, [], h.ports);
+  const created = [...h.files.values()][0];
+  assert.equal(readReminderNotes(created), notes);
+  assert.equal(h.tasks()[0].title, base.title);
+  assert.equal(readRemindersSyncId(created), SECOND_ID);
+  assert.equal(result.state.links[SECOND_ID].base.notes, notes);
+});
+
+test("notes changed while applying remote fields stop before replacing fresh local content", () => {
+  const source = taskSource();
+  const task = parseTaskMarkdown(source, taskFile("paper.md"))!;
+  const local = taskReminderFields(task, "a", false, readReminderNotes(source));
+  const newer = setReminderNotes(source, "Fresh editor notes\n");
+  assert.throws(
+    () => applyReminderFields(newer, task, { ...local, notes: "Incoming notes\n" }, "Research", ID, local),
+    /changed while syncing/u,
+  );
+  assert.equal(readReminderNotes(newer), "Fresh editor notes\n");
+});
+
+test("authored legacy-looking markers are preserved during first export and repeated native scans", async () => {
+  const notes = `Example literal [obim-task:${ID}]\n\nDo not strip this authored text.\n`;
+  const source = setReminderNotes(taskSource(), notes);
+  const h = setup({ "paper.md": source }, [reminder({ notes: "" })]);
+  h.ports.syncNotes = true;
+  let state = (await syncReminders(linkedState(), h.tasks(), h.ports)).state;
+  h.remote.set("r1", { ...h.remote.get("r1")!, legacySyncId: ID });
+  state = (await syncReminders(state, h.tasks(), h.ports)).state;
+  const edited = notes + "Remote appended text\n";
+  h.remote.set("r1", { ...h.remote.get("r1")!, notes: edited, title: "Phone title", legacySyncId: ID });
+  state = (await syncReminders(state, h.tasks(), h.ports)).state;
+  state = (await syncReminders(state, h.tasks(), h.ports)).state;
+  assert.equal(readReminderNotes(h.files.get("paper.md")!), edited);
+  assert.equal(h.remote.get("r1")!.notes, edited);
+  assert.equal(state.links[ID].base.notes, edited);
+  assert.equal(h.tasks()[0].title, "Phone title");
+  assert.equal(h.writes.includes("clean-marker"), false);
+  assert.equal(readRemindersSyncId(h.files.get("paper.md")!), ID);
+});
+
+test("literal marker text in an established notes baseline survives a stale migration flag", async () => {
+  const notes = `Example [obim-task:${ID}]\n`;
+  const source = setReminderNotes(taskSource(), notes);
+  const h = setup({ "paper.md": source }, [reminder({ notes, legacySyncId: ID })]);
+  h.ports.syncNotes = true;
+  const state = { ...linkedState(), legacyCleanup: true as const };
+  state.links[ID].base.notes = notes;
+  const result = await syncReminders(state, h.tasks(), h.ports);
+  assert.equal(h.files.get("paper.md"), source);
+  assert.equal(h.remote.get("r1")!.notes, notes);
+  assert.equal(h.writes.includes("clean-marker"), false);
+  assert.equal(result.state.legacyCleanup, undefined);
+});
+
+test("genuine v1 cleanup does not export removed bookkeeping back through a notes baseline", async () => {
+  const source = taskSource();
+  const notes = readReminderNotes(source);
+  const h = setup({ "paper.md": source }, [reminder({ notes: notes + `[obim-task:${ID}]`, legacySyncId: ID })]);
+  h.ports.syncNotes = true;
+  const state = migrateRemindersSyncState({ ...linkedState(), version: 1, links: {} });
+  const result = await syncReminders(state, h.tasks(), h.ports);
+  assert.equal(h.remote.get("r1")!.notes, notes);
+  assert.equal(h.files.get("paper.md"), source);
+  assert.equal(result.state.links[ID].base.notes, notes);
+  assert.deepEqual(h.writes, ["clean-marker"]);
+});
+
+test("new native notes and interrupted imports preserve their original notes baseline across restart", async () => {
+  const notes = "Original imported notes\n";
+  const h = setup({}, [reminder({ notes })]);
+  h.ports.syncNotes = true;
+  const save = h.ports.save;
+  let interrupted = false;
+  h.ports.save = async (next) => {
+    await save(next);
+    if (!next.pendingCreate && next.links[SECOND_ID] && !interrupted) {
+      interrupted = true;
+      throw new Error("interrupted after import");
+    }
+  };
+  await assert.rejects(syncReminders({ ...linkedState(), links: {} }, [], h.ports), /interrupted/u);
+  const checkpoint = h.saves.find((next) => next.pendingCreate?.direction === "to-obim")!;
+  assert.equal(checkpoint.pendingCreate?.fields.notes, notes);
+  h.remote.set("r1", { ...h.remote.get("r1")!, notes: "Phone changed after interruption\n" });
+  h.ports.save = save;
+  const result = await syncReminders(checkpoint, h.tasks(), h.ports);
+  assert.equal(h.files.size, 1);
+  assert.equal(readReminderNotes([...h.files.values()][0]), "Phone changed after interruption\n");
+  assert.equal(result.state.links[SECOND_ID].base.notes, "Phone changed after interruption\n");
+});
+
+test("bootstrap does not reinterpret an existing authored marker as pre-notes migration bookkeeping", async () => {
+  const notes = `Author text [obim-task:${ID}]\n`;
+  const source = setReminderNotes(taskSource(), notes);
+  const h = setup({ "paper.md": source }, [reminder({ notes, legacySyncId: ID })]);
+  h.ports.syncNotes = true;
+  const result = await syncReminders(linkedState(), h.tasks(), h.ports);
+  assert.equal(result.state.links[ID].base.notes, notes);
+  assert.equal(h.files.get("paper.md"), source);
+  assert.equal(h.remote.get("r1")!.notes, notes);
+  assert.deepEqual(h.writes, []);
+});
+
+test("outgoing creation journals its exact body before an uncertain native result and never retries automatically", async () => {
+  const notes = "New local body\n- [ ] Keep checklist\n";
+  const source = setReminderNotes(taskSource(undefined), notes);
+  const h = setup({ "paper.md": source }, []);
+  h.ports.syncNotes = true;
+  const apple = h.ports.apple;
+  h.ports.apple = async (request) => {
+    const response = await apple(request);
+    if (request.type === "upsert") throw new Error("lost native response");
+    return response;
+  };
+  await assert.rejects(syncReminders({ ...linkedState(), links: {} }, h.tasks(), h.ports), /lost native response/u);
+  const pending = h.saves.findLast((next) => next.pendingCreate?.direction === "to-apple")!;
+  assert.equal(pending.pendingCreate?.fields.notes, notes);
+  assert.equal([...h.remote.values()][0].notes, notes);
+  assert.equal(readReminderNotes(h.files.get("paper.md")!), notes);
+  const count = h.requests.filter((request) => request.type === "upsert").length;
+  h.ports.apple = apple;
+  await assert.rejects(syncReminders(pending, h.tasks(), h.ports), /interrupted/u);
+  assert.equal(h.requests.filter((request) => request.type === "upsert").length, count);
+  assert.equal(h.remote.size, 1);
+});
+
+test("individual deletion protects shared notes even if a provider leaves its revision unchanged", async () => {
+  const state = confirmedDeletionState();
+  state.links[ID].base.notes = "Earlier safe notes";
+  const h = setup({}, [reminder({ notes: "New phone notes" })]);
+  h.ports.syncNotes = true;
+  await assert.rejects(syncReminders(state, [], h.ports), /changed in Reminders/u);
+  assert.equal(h.remote.get("r1")!.notes, "New phone notes");
+  assert.deepEqual(h.writes, []);
+});
+
+test("unsupported local notes stop before assigning an ID or creating a journal", async () => {
+  const source = setReminderNotes(
+    createTaskMarkdown({ taskName: base.title, project: "Research", dueDate: base.dueDate }),
+    "Authored NUL: \0\n",
+  );
+  const h = setup({ "paper.md": source }, []);
+  h.ports.syncNotes = true;
+  await assert.rejects(syncReminders({ ...linkedState(), links: {} }, h.tasks(), h.ports), /unsupported text/u);
+  assert.equal(h.files.get("paper.md"), source);
+  assert.equal(readRemindersSyncId(h.files.get("paper.md")!), undefined);
+  assert.deepEqual(h.writes, []);
+  assert.deepEqual(h.saves, []);
+});
+
+test("recovering a genuine pre-notes marker never manufactures a shared notes baseline", async () => {
+  const source = setReminderNotes(taskSource(), "Local note\n");
+  const h = setup({ "paper.md": source }, [reminder({ notes: `Apple note\n[obim-task:${ID}]`, legacySyncId: ID })]);
+  h.ports.syncNotes = true;
+  const state = migrateRemindersSyncState({ ...linkedState(), version: 1, links: {} });
+  await assert.rejects(syncReminders(state, h.tasks(), h.ports), /conflicting notes/u);
+  assert.equal(h.files.get("paper.md"), source);
+  assert.equal(h.remote.get("r1")!.notes, "Apple note\n");
+  assert.deepEqual(h.writes, ["clean-marker"]);
+  assert.equal(h.saves[0].links[ID].base.notes, undefined);
+  const next = h.saves.at(-1)!;
+  assert.equal(next.links[ID].base.notes, undefined);
+  await assert.rejects(syncReminders(next, h.tasks(), h.ports), /conflicting notes/u);
+  assert.deepEqual(h.writes, ["clean-marker"]);
+  assert.equal(h.remote.get("r1")!.notes, "Apple note\n");
+});
+
+test("a crash after marker identity checkpoint retains pre-notes cleanup and bootstrap safeguards", async () => {
+  const source = setReminderNotes(taskSource(), "Local note\n");
+  const h = setup({ "paper.md": source }, [reminder({ notes: `Apple note\n[obim-task:${ID}]`, legacySyncId: ID })]);
+  h.ports.syncNotes = true;
+  const save = h.ports.save;
+  h.ports.save = async (next) => {
+    await save(next);
+    throw new Error("crash after pairing checkpoint");
+  };
+  const state = migrateRemindersSyncState({ ...linkedState(), version: 1, links: {} });
+  await assert.rejects(syncReminders(state, h.tasks(), h.ports), /crash after pairing/u);
+  assert.deepEqual(h.writes, []);
+  assert.equal(h.saves[0].links[ID].base.notes, undefined);
+  h.ports.save = save;
+  await assert.rejects(syncReminders(h.saves[0], h.tasks(), h.ports), /conflicting notes/u);
+  assert.equal(h.files.get("paper.md"), source);
+  assert.equal(h.remote.get("r1")!.notes, "Apple note\n");
+  assert.deepEqual(h.writes, ["clean-marker"]);
+});
+
+test("unverified incoming note bodies keep their journal and cannot become an outgoing clear on recovery", async () => {
+  const notes = "Keep this Apple note\n";
+  const h = setup({}, [reminder({ notes })]);
+  h.ports.syncNotes = true;
+  const create = h.ports.create;
+  h.ports.create = async (...args) => {
+    const task = await create(...args);
+    h.files.set(task.relativePath, setReminderNotes(h.files.get(task.relativePath)!, ""));
+    return task;
+  };
+  await assert.rejects(syncReminders({ ...linkedState(), links: {} }, [], h.ports), /could not be verified/u);
+  const checkpoint = h.saves.at(-1)!;
+  assert.equal(checkpoint.pendingCreate?.fields.notes, notes);
+  assert.equal(checkpoint.links[SECOND_ID], undefined);
+  h.ports.create = create;
+  await assert.rejects(syncReminders(checkpoint, h.tasks(), h.ports), /interrupted import has different notes/u);
+  assert.equal(h.remote.get("r1")!.notes, notes);
+  assert.equal(
+    h.requests.some((request) => request.type === "upsert"),
+    false,
+  );
+  assert.equal(h.files.size, 1);
+  assert.equal(readReminderNotes([...h.files.values()][0]), "");
+});
+
+test("already aligned recovered import bodies resume without replacing either copy", async () => {
+  const notes = "Original import plan\n";
+  const changed = "Changed but aligned\n";
+  const source = setReminderNotes(taskSource(SECOND_ID), changed);
+  const h = setup({ "planned.md": source }, [reminder({ notes: changed })]);
+  h.ports.syncNotes = true;
+  const state: RemindersSyncState = {
+    ...linkedState(),
+    links: {},
+    pendingCreate: {
+      direction: "to-obim",
+      taskId: SECOND_ID,
+      path: "planned.md",
+      fields: { ...base, notes },
+      reminderId: "r1",
+      externalId: "server-r1",
+    },
+  };
+  const result = await syncReminders(state, h.tasks(), h.ports);
+  assert.equal(result.state.pendingCreate, undefined);
+  assert.equal(result.state.links[SECOND_ID].base.notes, changed);
+  assert.equal(h.files.get("planned.md"), source);
+  assert.equal(h.remote.get("r1")!.notes, changed);
+  assert.deepEqual(h.writes, []);
+});

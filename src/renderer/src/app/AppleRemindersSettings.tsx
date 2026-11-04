@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { appleRemindersActionsAtom, appleRemindersSyncAtom } from "@renderer/features/reminders/useAppleRemindersSync";
 import { Button } from "@renderer/shared/ui/button";
+import { Input } from "@renderer/shared/ui/input";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -27,13 +28,23 @@ export const AppleRemindersSettings = () => {
   const [actionError, setActionError] = useState<string | null>(null);
   const [retryOpen, setRetryOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [setupOpen, setSetupOpen] = useState(false);
+  const [createListOpen, setCreateListOpen] = useState(false);
+  const [newListTitle, setNewListTitle] = useState(window.config?.isDevelopment === true ? "Obim Development" : "Obim");
   const [ownership, setOwnership] = useState<RemindersAccountOwnership>();
   const [ownershipError, setOwnershipError] = useState<string | null>(null);
   const workspacePath =
     sync.workspacePath ?? (typeof window.config?.getMainDirectoryPathSync === "function" ? getWorkspacePath() : "");
   const busy = sync.busy || pending || !sync.loaded || !actions;
   const error = actionError ?? sync.error ?? ownershipError;
-  const accounts = [...new Map(sync.lists.map((list) => [list.sourceId, list.sourceTitle])).entries()];
+  const sectionMode = sync.mode === "sections";
+  const legacyBlocked = sync.legacyDevelopmentBlocked === true;
+  const accountLists = sectionMode
+    ? (sync.availableLists ?? (sync.rootList ? [sync.rootList] : sync.lists))
+    : sync.lists;
+  const accounts = [...new Map(accountLists.map((list) => [list.sourceId, list.sourceTitle])).entries()];
+  const rootListTitle = sync.rootList?.title ?? (sync.listId ? "Selected Reminders list" : "Choose a list");
+  const remoteContainer = sectionMode ? "section" : "list";
   const sourceId = sync.sourceId ?? sync.defaultSourceId ?? "";
   const selectedAccount = accounts.find(([id]) => id === sourceId);
   const sourceName = selectedAccount?.[1] ?? (accounts.length ? "Choose an account" : "Reminders account");
@@ -46,6 +57,7 @@ export const AppleRemindersSettings = () => {
   const ownsAccount = Boolean(ownerPath && ownerPath === workspacePath);
   const connected = Boolean(
     accounts.length ||
+    sync.listId ||
     sync.sourceId ||
     ownerPath ||
     sync.enabled ||
@@ -55,6 +67,7 @@ export const AppleRemindersSettings = () => {
   );
   const workspaceName = basename(ownerPath || workspacePath) || "Choose a workspace";
   const repairs = sync.mappings.filter((mapping) => {
+    if (legacyBlocked) return false;
     if (mapping.deleted || pendingDeletion?.confirmed || pendingCreate) return false;
     const list = sync.lists.find((item) => item.id === mapping.calendarId);
     return (
@@ -74,19 +87,23 @@ export const AppleRemindersSettings = () => {
       ? "Checking connection…"
       : sync.busy || pending
         ? "Syncing…"
-        : needsAttention
-          ? "Needs attention"
-          : ownedElsewhere
-            ? "Sync belongs to another workspace"
-            : !accounts.length
-              ? "Reconnect to check this account"
-              : !sync.enabled
-                ? ownerPath
-                  ? "Paused"
-                  : "Ready to sync"
-                : lastSynced
-                  ? `Synced at ${lastSynced.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
-                  : "Waiting for changes";
+        : legacyBlocked
+          ? "Paused in development"
+          : needsAttention
+            ? "Needs attention"
+            : ownedElsewhere
+              ? "Sync belongs to another workspace"
+              : sectionMode && !sync.listId && accounts.length > 0
+                ? "Choose a list to finish connecting"
+                : !accounts.length
+                  ? "Reconnect to check this account"
+                  : !sync.enabled
+                    ? ownerPath
+                      ? "Paused"
+                      : "Ready to sync"
+                    : lastSynced
+                      ? `Synced at ${lastSynced.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+                      : "Waiting for changes";
   const run = async (action: () => Promise<void>) => {
     setPending(true);
     setActionError(null);
@@ -102,9 +119,15 @@ export const AppleRemindersSettings = () => {
     let active = true;
     setOwnership(undefined);
     setOwnershipError(null);
-    if (sourceId && workspacePath && typeof window.api?.getRemindersAccountOwnership === "function") {
-      void window.api
-        .getRemindersAccountOwnership(workspacePath, sourceId)
+    const readOwnership = sectionMode
+      ? sync.listId && typeof window.api?.getRemindersListOwnership === "function"
+        ? () => window.api.getRemindersListOwnership(workspacePath, sourceId, sync.listId!)
+        : undefined
+      : typeof window.api?.getRemindersAccountOwnership === "function"
+        ? () => window.api.getRemindersAccountOwnership(workspacePath, sourceId)
+        : undefined;
+    if (sourceId && workspacePath && readOwnership) {
+      void readOwnership()
         .then((result) => {
           if (active) setOwnership(result);
         })
@@ -116,7 +139,7 @@ export const AppleRemindersSettings = () => {
     return () => {
       active = false;
     };
-  }, [sourceId, workspacePath, sync.enabled]);
+  }, [sourceId, workspacePath, sync.enabled, sync.listId, sectionMode]);
 
   return (
     <section
@@ -145,6 +168,12 @@ export const AppleRemindersSettings = () => {
                 <strong>Two-way sync</strong>
                 <div className="apple-reminders-identity">
                   <span aria-label={`Reminders account: ${sourceName}`}>{sourceName}</span>
+                  {sectionMode && sync.listId ? (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span aria-label={`Reminders list: ${rootListTitle}`}>{rootListTitle}</span>
+                    </>
+                  ) : null}
                   <span aria-hidden="true">·</span>
                   <span
                     title={ownerPath || workspacePath}
@@ -158,13 +187,57 @@ export const AppleRemindersSettings = () => {
                 aria-label="Apple Reminders sync"
                 aria-describedby="apple-reminders-description"
                 aria-checked={sync.enabled}
-                disabled={busy || (!sync.enabled && (!selectedAccount || ownedElsewhere))}
+                disabled={
+                  busy ||
+                  legacyBlocked ||
+                  (!sync.enabled && (!selectedAccount || ownedElsewhere || (sectionMode && !sync.listId)))
+                }
                 onClick={() => actions && void run(() => actions.setEnabled(!sync.enabled))}
               />
             </div>
             <p className="apple-reminders-description" id="apple-reminders-description">
-              Projects and lists pair automatically while Obim is open on this Mac.
+              {legacyBlocked
+                ? "Project-list sync is paused in development. Set up a separate list with sections for testing."
+                : sectionMode
+                  ? "Projects pair with sections in this list. Notes and tags sync both ways while Obim is open on this Mac."
+                  : "Projects and lists pair automatically. Notes sync both ways while Obim is open on this Mac."}
             </p>
+            {sectionMode && !sync.enabled && !sync.listId && accounts.length > 0 ? (
+              <div className="apple-reminders-account-setting">
+                <span>Reminders list</span>
+                <div className="apple-reminders-list-setup">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild disabled={busy}>
+                      <Button type="button" variant="outline" aria-label="Reminders list" disabled={busy}>
+                        {rootListTitle}
+                        <IconChevron size={12} aria-hidden="true" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuRadioGroup
+                        value={sync.listId ?? ""}
+                        onValueChange={(value) => actions?.selectList && void run(() => actions.selectList!(value))}
+                      >
+                        {accountLists.map((list) => (
+                          <DropdownMenuRadioItem key={list.id} value={list.id} disabled={list.writable === false}>
+                            {list.title} · {list.sourceTitle}
+                            {list.writable === false ? " (read-only)" : ""}
+                          </DropdownMenuRadioItem>
+                        ))}
+                      </DropdownMenuRadioGroup>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={busy || !sourceId || !actions?.createList}
+                    onClick={() => setCreateListOpen(true)}
+                  >
+                    Create a new list…
+                  </Button>
+                </div>
+              </div>
+            ) : null}
             <div className="apple-reminders-status-row">
               <span
                 className="apple-reminders-status"
@@ -185,7 +258,7 @@ export const AppleRemindersSettings = () => {
                 <span className="apple-reminders-status-dot" aria-hidden="true" />
                 {status}
               </span>
-              {!accounts.length ? (
+              {!accounts.length && !legacyBlocked ? (
                 <Button
                   type="button"
                   variant="ghost"
@@ -196,12 +269,13 @@ export const AppleRemindersSettings = () => {
                 </Button>
               ) : null}
             </div>
-            {ownedElsewhere ? (
+            {ownedElsewhere && !legacyBlocked ? (
               <p className="apple-reminders-description">
-                Open {workspaceName} to manage sync. Its Apple lists stay unchanged here.
+                Open {workspaceName} to manage sync. Its Apple {sectionMode ? "list stays" : "lists stay"} unchanged
+                here.
               </p>
             ) : null}
-            {!sync.enabled && (canChooseAccount || ownsAccount) ? (
+            {!sync.enabled && !legacyBlocked && (canChooseAccount || ownsAccount) ? (
               <details className="apple-reminders-connection-settings" open={missingAccount || undefined}>
                 <summary>Connection settings</summary>
                 {missingAccount ? <p>Choose an available account to resume sync.</p> : null}
@@ -230,7 +304,11 @@ export const AppleRemindersSettings = () => {
                     </DropdownMenu>
                   </div>
                 ) : null}
-                <p>Switching workspaces leaves this account and its Apple lists unchanged.</p>
+                <p>
+                  {sectionMode
+                    ? "Switching workspaces leaves this selected list and its sections unchanged."
+                    : "Switching workspaces leaves this account and its Apple lists unchanged."}
+                </p>
                 {ownsAccount ? (
                   <Button
                     type="button"
@@ -239,7 +317,9 @@ export const AppleRemindersSettings = () => {
                     title="Lists and tasks remain unchanged."
                     onClick={() =>
                       void run(async () => {
-                        await window.api.releaseRemindersAccount(workspacePath, sourceId);
+                        if (sectionMode && sync.listId)
+                          await window.api.releaseRemindersList(workspacePath, sourceId, sync.listId);
+                        else await window.api.releaseRemindersAccount(workspacePath, sourceId);
                         setOwnership({});
                       })
                     }
@@ -249,14 +329,103 @@ export const AppleRemindersSettings = () => {
                 ) : null}
               </details>
             ) : null}
+            {sync.mode === "legacy" && actions?.startSections ? (
+              <details className="apple-reminders-connection-settings" open={legacyBlocked || undefined}>
+                <summary>Project-list connection</summary>
+                <p>
+                  This existing connection uses one Apple list per project. A section connection uses a separate
+                  selected list; existing Apple lists are kept.
+                </p>
+                {legacyBlocked ? (
+                  <p>The installed app’s connection is unchanged. Use a separate development list.</p>
+                ) : sync.enabled ? (
+                  <p>Pause sync before setting up a section connection.</p>
+                ) : null}
+                {legacyBlocked && (sync.pendingCreate || pendingDeletion) ? (
+                  <p>Finish the saved recovery operation in the installed app before setting up sections.</p>
+                ) : null}
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={busy || sync.enabled || Boolean(sync.pendingCreate || pendingDeletion)}
+                  onClick={() => setSetupOpen(true)}
+                >
+                  Use one list with sections…
+                </Button>
+              </details>
+            ) : null}
           </>
         )}
-        {error ? (
+        <Dialog open={setupOpen} onOpenChange={setSetupOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Set up project sections?</DialogTitle>
+            </DialogHeader>
+            <p>
+              Choose a separate Reminders list for this workspace. Existing Apple lists and their reminders will be
+              kept. Sync starts only after you choose a list and turn it on.
+            </p>
+            <Button type="button" variant="outline" onClick={() => setSetupOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              disabled={busy || sync.enabled || !actions?.startSections}
+              onClick={() =>
+                actions?.startSections &&
+                void run(async () => {
+                  await actions.startSections!();
+                  setSetupOpen(false);
+                })
+              }
+            >
+              Set up sections
+            </Button>
+          </DialogContent>
+        </Dialog>
+        <Dialog open={createListOpen} onOpenChange={setCreateListOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Create a Reminders list</DialogTitle>
+            </DialogHeader>
+            <label htmlFor="reminders-new-list-name">List name</label>
+            <Input
+              id="reminders-new-list-name"
+              value={newListTitle}
+              onChange={(event) => setNewListTitle(event.target.value)}
+            />
+            <p>
+              The list will be created in {sourceName}. Your projects will use sections inside it when you enable sync.
+            </p>
+            <Button type="button" variant="outline" onClick={() => setCreateListOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              disabled={busy || !newListTitle.trim() || !actions?.createList}
+              onClick={() =>
+                actions?.createList &&
+                void run(async () => {
+                  await actions.createList!(newListTitle.trim());
+                  setCreateListOpen(false);
+                })
+              }
+            >
+              Create list
+            </Button>
+          </DialogContent>
+        </Dialog>
+        {error && !(deleteOpen && actionError) ? (
           <div className="settings-message">
             <p className="settings-message-error" role="alert">
               {error}
             </p>
-            {connected && accounts.length > 0 && !pendingCreate && !pendingDeletion && !ownedElsewhere ? (
+            {connected &&
+            accounts.length > 0 &&
+            !pendingCreate &&
+            !pendingDeletion &&
+            !ownedElsewhere &&
+            !legacyBlocked ? (
               <Button
                 type="button"
                 variant="outline"
@@ -285,7 +454,7 @@ export const AppleRemindersSettings = () => {
                     <span>
                       {!projectExists
                         ? "Restore this project in Obim before reconnecting."
-                        : "Choose its existing list to reconnect."}
+                        : `Choose its existing ${remoteContainer} to reconnect.`}
                     </span>
                   </div>
                   {projectExists ? (
@@ -300,7 +469,9 @@ export const AppleRemindersSettings = () => {
                             disabled={repairDisabled}
                           >
                             <span>
-                              {selected ? `${selected.title} · ${selected.sourceTitle}` : "Choose existing list"}
+                              {selected
+                                ? `${selected.title} · ${selected.sourceTitle}`
+                                : `Choose existing ${remoteContainer}`}
                             </span>
                             <IconChevron size={12} aria-hidden="true" />
                           </Button>
@@ -358,10 +529,14 @@ export const AppleRemindersSettings = () => {
               {pendingDeletion.confirmed
                 ? `Deletion of “${pendingDeletion.project}” was interrupted. Resume its saved plan to continue.`
                 : pendingDeletion.direction === "to-apple"
-                  ? `The Obim project “${pendingDeletion.project}” is missing. Check whether it was deleted before removing its Apple list and reminders.`
-                  : `The Apple list for “${pendingDeletion.project}” is missing. Check whether it was deleted rather than temporarily unavailable before removing its Obim project and task notes.`}
+                  ? `The Obim project “${pendingDeletion.project}” is missing. Check whether it was deleted before removing its Apple ${remoteContainer} and reminders.`
+                  : `The Apple ${remoteContainer} for “${pendingDeletion.project}” is missing. Check whether it was deleted rather than temporarily unavailable before removing its Obim project and task notes.`}
             </p>
-            {!sync.enabled ? <p>Turn on sync to review or resume this deletion.</p> : null}
+            {legacyBlocked ? (
+              <p>Review this saved deletion in the installed app.</p>
+            ) : !sync.enabled ? (
+              <p>Turn on sync to review or resume this deletion.</p>
+            ) : null}
             <Button
               type="button"
               variant="outline"
@@ -372,7 +547,7 @@ export const AppleRemindersSettings = () => {
                 ? "Resume deletion"
                 : pendingDeletion.direction === "to-apple"
                   ? "Confirm project deletion…"
-                  : "Confirm list deletion…"}
+                  : `Confirm ${remoteContainer} deletion…`}
             </Button>
           </div>
         ) : null}
@@ -381,15 +556,20 @@ export const AppleRemindersSettings = () => {
             <DialogHeader>
               <DialogTitle>
                 {pendingDeletion?.direction === "to-apple"
-                  ? "Remove the matching Apple list?"
+                  ? `Remove the matching Apple ${remoteContainer}?`
                   : "Remove the matching Obim project?"}
               </DialogTitle>
             </DialogHeader>
             <p>
               {pendingDeletion?.direction === "to-apple"
-                ? `Confirm that you deleted “${pendingDeletion.project}” in Obim. Its Apple list and its reminders will be removed. Newer Reminders edits stop deletion for review.`
-                : `Confirm that you deleted “${pendingDeletion?.expectedTitle}” in Apple Reminders. Its Obim project will be removed and its task notes moved to Trash. Newer or unsaved edits stop deletion for review.`}
+                ? `Confirm that you deleted “${pendingDeletion.project}” in Obim. Its Apple ${remoteContainer} and its reminders will be removed. Newer Reminders edits stop deletion for review.`
+                : `Confirm that you deleted “${pendingDeletion?.expectedTitle}” in Apple Reminders. Tasks moved to other synced ${sectionMode ? "sections" : "lists"} keep their notes in their destination projects. This Obim project will be removed and its remaining task notes moved to Trash. Newer or unsaved edits stop deletion for review.`}
             </p>
+            {actionError ? (
+              <p className="settings-message-error" role="alert">
+                {actionError}
+              </p>
+            ) : null}
             <Button type="button" variant="outline" onClick={() => setDeleteOpen(false)}>
               Keep waiting
             </Button>
@@ -405,22 +585,23 @@ export const AppleRemindersSettings = () => {
                 })
               }
             >
-              {pendingDeletion?.direction === "to-apple" ? "Delete Apple list" : "Remove Obim project"}
+              {pendingDeletion?.direction === "to-apple" ? `Delete Apple ${remoteContainer}` : "Remove Obim project"}
             </Button>
           </DialogContent>
         </Dialog>
         {pendingCreate ? (
           <div className="settings-message" role="group" aria-label="Unfinished reminder creation">
             <p>
-              Creation of “{pendingCreate.fields.title}” was interrupted. Choose the reminder it created, or confirm
-              another attempt.
+              {legacyBlocked
+                ? `Creation of “${pendingCreate.fields.title}” was interrupted. Review it in the installed app.`
+                : `Creation of “${pendingCreate.fields.title}” was interrupted. Choose the reminder it created, or confirm another attempt.`}
             </p>
             <DropdownMenu>
-              <DropdownMenuTrigger asChild disabled={busy}>
+              <DropdownMenuTrigger asChild disabled={busy || legacyBlocked}>
                 <Button
                   type="button"
                   variant="outline"
-                  disabled={busy}
+                  disabled={busy || legacyBlocked}
                   aria-label="Link reminder from interrupted creation"
                 >
                   Choose existing reminder
@@ -441,7 +622,7 @@ export const AppleRemindersSettings = () => {
                 </DropdownMenuRadioGroup>
               </DropdownMenuContent>
             </DropdownMenu>
-            <Button type="button" variant="ghost" disabled={busy} onClick={() => setRetryOpen(true)}>
+            <Button type="button" variant="ghost" disabled={busy || legacyBlocked} onClick={() => setRetryOpen(true)}>
               Retry creation…
             </Button>
           </div>

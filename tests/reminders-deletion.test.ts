@@ -2,8 +2,13 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { AppleReminder, AppleRemindersSnapshot } from "../src/shared/apple-reminders";
 import { remindersContentHash, type RemindersSyncState } from "../src/shared/reminders-sync";
-import { createTaskMarkdown, parseTaskMarkdown } from "../src/renderer/src/features/task-board/taskBoardFiles";
+import {
+  createTaskMarkdown,
+  parseTaskMarkdown,
+  setTaskTags,
+} from "../src/renderer/src/features/task-board/taskBoardFiles";
 import { setRemindersSyncId, taskReminderFields } from "../src/renderer/src/features/reminders/remindersSync";
+import { readReminderNotes, setReminderNotes } from "../src/renderer/src/features/reminders/remindersNotes";
 import {
   prepareRemindersContainerDeletion,
   finishRemindersContainerDeletion,
@@ -145,6 +150,43 @@ test("a newer phone-only notes or alarm revision blocks list deletion even when 
   assert.equal(h.files.get(file.relativePath), source);
 });
 
+test("shared note changes stop whole-project deletion even when a native revision is unchanged", async () => {
+  const h = await setup();
+  h.state.links[ID].base.notes = readReminderNotes(source);
+  h.snapshot.reminders[0].notes = "New phone notes not yet imported\n";
+  await assert.rejects(
+    prepareRemindersContainerDeletion(h.state, "Research", "to-apple", h.snapshot, h.ports),
+    /unsynced Reminders changes/u,
+  );
+  assert.deepEqual(h.events, []);
+  assert.equal(h.files.get(file.relativePath), source);
+});
+
+test("whole-project deletion compares the current authored body as well as its file hash", async () => {
+  const h = await setup();
+  const notes = readReminderNotes(source);
+  h.state.links[ID].base.notes = notes;
+  h.snapshot.reminders[0].notes = notes;
+  const changed = setReminderNotes(source, "New body requiring sync\n");
+  h.files.set(file.relativePath, changed);
+  h.state.links[ID].sourceHash = await remindersContentHash(changed);
+  await assert.rejects(
+    prepareRemindersContainerDeletion(h.state, "Research", "to-apple", h.snapshot, h.ports),
+    /unsynced Obim changes/u,
+  );
+  assert.deepEqual(h.events, []);
+  assert.equal(h.files.get(file.relativePath), changed);
+});
+
+test("old deletion baselines without notes keep precise revision protection rather than invent empty notes", async () => {
+  const h = await setup();
+  h.snapshot.reminders[0].notes = "Existing unshared Apple notes\n";
+  const prepared = await prepareRemindersContainerDeletion(h.state, "Research", "to-apple", h.snapshot, h.ports);
+  assert.equal(prepared.pendingContainerDeletion?.expectedReminders[0].notes, "Existing unshared Apple notes\n");
+  assert.equal(prepared.links[ID].base.notes, undefined);
+  assert.equal(h.events.includes("delete-list"), false);
+});
+
 test("new reminders, local-only rich edits and dirty notes block cascade deletion", async () => {
   for (const change of ["new-reminder", "body", "dirty"] as const) {
     const h = await setup();
@@ -244,4 +286,32 @@ test("a late local edit after remote deletion is retained by the hash-guarded Tr
   assert.ok(h.files.get(file.relativePath)?.endsWith("Late edit\n"));
   assert.equal(h.events.includes("remove-project"), false);
   assert.equal(h.saved.at(-1)?.pendingContainerDeletion?.appleDeleted, true);
+});
+
+test("synced section-mode tags participate in confirmed project deletion expectations", async () => {
+  const h = await setup();
+  const tagged = setTaskTags(source, ["work"]);
+  h.files.set(file.relativePath, tagged);
+  h.state.links[ID].sourceHash = await remindersContentHash(tagged);
+  h.state.links[ID].base = taskReminderFields(h.tasks()[0], "list", true);
+  h.snapshot.reminders[0].tags = ["work"];
+  const prepared = await prepareRemindersContainerDeletion(h.state, "Research", "to-apple", h.snapshot, h.ports);
+  assert.deepEqual(prepared.pendingContainerDeletion?.expectedReminders[0].tags, ["work"]);
+  await finishRemindersContainerDeletion(prepared, h.ports);
+  assert.equal(h.files.size, 0);
+});
+
+test("phone-only native tag edits block project deletion even if EventKit revision is unchanged", async () => {
+  const h = await setup();
+  const tagged = setTaskTags(source, ["work"]);
+  h.files.set(file.relativePath, tagged);
+  h.state.links[ID].sourceHash = await remindersContentHash(tagged);
+  h.state.links[ID].base = taskReminderFields(h.tasks()[0], "list", true);
+  h.snapshot.reminders[0].tags = ["work", "phone"];
+  await assert.rejects(
+    prepareRemindersContainerDeletion(h.state, "Research", "to-apple", h.snapshot, h.ports),
+    /unsynced Reminders changes/,
+  );
+  assert.deepEqual(h.events, []);
+  assert.equal(h.files.get(file.relativePath), tagged);
 });

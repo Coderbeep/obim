@@ -7,7 +7,7 @@ import {
   initialAppleRemindersSnapshot,
   type AppleRemindersSyncSnapshot,
 } from "../src/renderer/src/store/appleRemindersStore";
-import { settingsDialogOpenRequestAtom } from "../src/renderer/src/store/appSessionStore";
+import { taskBoardSettingsOpenRequestAtom } from "../src/renderer/src/store/appSessionStore";
 
 const previousConfig = window.config;
 afterEach(() => {
@@ -49,7 +49,7 @@ it("shows configured sync states and opens the existing settings dialog", () => 
   const synced = screen.getByRole("button", { name: "Reminders synced Open Reminders settings" });
   expect(synced.title).toContain("Last synced");
   fireEvent.click(synced);
-  expect(store.get(settingsDialogOpenRequestAtom)).toBe(1);
+  expect(store.get(taskBoardSettingsOpenRequestAtom)).toBe(1);
 });
 
 it("keeps the visible label and button stable while the accessible status changes", () => {

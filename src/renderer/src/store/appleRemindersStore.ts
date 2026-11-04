@@ -18,6 +18,11 @@ export interface AppleRemindersSyncSnapshot {
   workspacePath?: string;
   ownerWorkspacePath?: string;
   pendingReminders?: AppleReminder[];
+  mode?: "legacy" | "sections";
+  availableLists?: AppleReminderList[];
+  rootList?: AppleReminderList;
+  listId?: string;
+  legacyDevelopmentBlocked?: boolean;
 }
 export interface AppleRemindersActions {
   connect(): Promise<void>;
@@ -29,6 +34,9 @@ export interface AppleRemindersActions {
   renameProject?(from: string, to: string | null): Promise<void>;
   deleteProject?(project: string): Promise<boolean>;
   confirmRemoteDeletion?(project: string): Promise<void>;
+  startSections?(): Promise<void>;
+  selectList?(calendarId: string): Promise<void>;
+  createList?(title: string): Promise<void>;
 }
 export const initialAppleRemindersSnapshot = (): AppleRemindersSyncSnapshot => ({
   loaded: false,

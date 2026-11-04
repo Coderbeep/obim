@@ -7,7 +7,7 @@ import { afterEach, beforeEach, test, vi } from "vitest";
 
 const context = vi.hoisted(() => ({ userData: "", workspace: "/notes-a" }));
 vi.mock("electron", () => ({
-  app: { getPath: () => context.userData },
+  app: { getPath: () => context.userData, isPackaged: true },
   shell: { trashItem: vi.fn() },
   ipcMain: { handle: vi.fn(), on: vi.fn() },
 }));

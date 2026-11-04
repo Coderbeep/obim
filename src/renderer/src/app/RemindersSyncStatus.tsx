@@ -1,12 +1,12 @@
 import { IconCheck, IconRefresh, IconWarningOctogonFill } from "@pierre/icons";
 import { useAtomValue, useSetAtom } from "jotai";
 import { appleRemindersSyncAtom } from "@renderer/store/appleRemindersStore";
-import { settingsDialogOpenRequestAtom } from "@renderer/store/appSessionStore";
+import { taskBoardSettingsOpenRequestAtom } from "@renderer/store/appSessionStore";
 import { getWorkspacePath } from "@renderer/config";
 
 export const RemindersSyncStatus = () => {
   const sync = useAtomValue(appleRemindersSyncAtom);
-  const openSettings = useSetAtom(settingsDialogOpenRequestAtom);
+  const openSettings = useSetAtom(taskBoardSettingsOpenRequestAtom);
   if (
     !sync.loaded ||
     (sync.workspacePath &&

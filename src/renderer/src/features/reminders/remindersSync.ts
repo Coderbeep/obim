@@ -1,4 +1,10 @@
-import type { AppleReminder, AppleRemindersRequest, AppleRemindersResponse } from "@shared/apple-reminders";
+import {
+  isAppleRemindersNotes,
+  isAppleRemindersTags,
+  type AppleReminder,
+  type AppleRemindersRequest,
+  type AppleRemindersResponse,
+} from "@shared/apple-reminders";
 import {
   isRemindersSyncId,
   validateRemindersSyncState,
@@ -17,8 +23,10 @@ import {
   setTaskLifecycle,
   setTaskPriority,
   setTaskTitle,
+  setTaskTags,
 } from "@renderer/features/task-board/taskBoardFiles";
 import type { TaskBoardTask } from "@renderer/features/task-board/taskBoardModel";
+import { readReminderNotes, setReminderNotes } from "./remindersNotes";
 
 export const REMINDERS_ID_FIELD = "reminders-id";
 const fields = ["calendarId", "title", "dueDate", "priority", "completed"] as const;
@@ -48,24 +56,80 @@ const formatReminderTitle = (title: string, stage: TaskBoardStage) => {
   return stage === "backlog" ? title : `[${stage === "doing" ? "Doing" : "Review"}] ${title}`;
 };
 
+const tagKey = (tag: string) => tag.toLocaleLowerCase();
+const sortedTags = (tags: readonly string[]) => {
+  if (!isAppleRemindersTags(tags))
+    throw new Error(
+      "Reminders tags must be distinct single words without #. Rename unsupported tags before syncing; no tags were discarded.",
+    );
+  return [...tags].sort((left, right) => (tagKey(left) < tagKey(right) ? -1 : tagKey(left) > tagKey(right) ? 1 : 0));
+};
+
+/** A malformed authored value must never become an intentional empty native tag set. */
+export const assertTaskReminderTags = (source: string) => {
+  const frontmatter = parseFrontmatter(source);
+  if (frontmatter.kind === "invalid") throw new Error("Repair the task’s metadata before syncing reminders.");
+  const value = getFrontmatterProperty(frontmatter, "tags")?.value;
+  if (value === undefined) return;
+  if (value.kind === "string" && !value.multiline) {
+    sortedTags([value.value]);
+    return;
+  }
+  if (value.kind === "list" && value.value.every((tag) => tag.kind === "string" && !tag.multiline)) {
+    sortedTags(value.value.map((tag) => (tag as Extract<typeof tag, { kind: "string" }>).value));
+    return;
+  }
+  throw new Error(
+    "Repair the task’s tags before syncing reminders. Use a single tag or a list of tag names; no tags were discarded.",
+  );
+};
+const sameTags = (left?: readonly string[], right?: readonly string[]) =>
+  left === undefined || right === undefined
+    ? left === right
+    : JSON.stringify(sortedTags(left).map(tagKey)) === JSON.stringify(sortedTags(right).map(tagKey));
+
+const mergeTags = (base: readonly string[] | undefined, local: readonly string[], remote: readonly string[]) => {
+  const b = new Map((base ?? []).map((tag) => [tagKey(tag), tag]));
+  const l = new Map(sortedTags(local).map((tag) => [tagKey(tag), tag]));
+  const r = new Map(sortedTags(remote).map((tag) => [tagKey(tag), tag]));
+  const keys = new Set([...b.keys(), ...l.keys(), ...r.keys()]);
+  const result: string[] = [];
+  for (const key of keys) {
+    const keep = base === undefined ? l.has(key) || r.has(key) : l.has(key) === b.has(key) ? r.has(key) : l.has(key);
+    if (keep) result.push(l.get(key) ?? r.get(key)!);
+  }
+  return sortedTags(result);
+};
+
 export const reminderFields = (reminder: RemindersSyncFields): RemindersSyncFields => ({
   calendarId: reminder.calendarId,
   title: reminder.title,
   ...(reminder.dueDate ? { dueDate: reminder.dueDate } : {}),
   ...(reminder.priority ? { priority: reminder.priority } : {}),
   completed: reminder.completed,
+  ...(reminder.tags !== undefined ? { tags: sortedTags(reminder.tags) } : {}),
+  ...(reminder.notes !== undefined ? { notes: reminder.notes } : {}),
 });
 
-export const taskReminderFields = (task: TaskBoardTask, calendarId: string): RemindersSyncFields =>
+export const taskReminderFields = (
+  task: TaskBoardTask,
+  calendarId: string,
+  syncTags = false,
+  notes?: string,
+): RemindersSyncFields =>
   reminderFields({
     ...task,
     title: formatReminderTitle(task.title, task.stage ?? "backlog"),
     calendarId,
     completed: task.status !== "open",
+    tags: syncTags ? sortedTags(task.tags ?? []) : undefined,
+    notes,
   });
 
 export const sameReminderFields = (left: RemindersSyncFields, right: RemindersSyncFields) =>
-  fields.every((field) => left[field] === right[field]);
+  fields.every((field) => left[field] === right[field]) &&
+  sameTags(left.tags, right.tags) &&
+  left.notes === right.notes;
 
 /** Merge independent edits; neither device wins a conflicting edit by guessing. */
 export const mergeReminderFields = (
@@ -90,6 +154,25 @@ export const mergeReminderFields = (
     const remoteChanged = remoteFields[key] !== baseFields[key];
     if (localChanged && remoteChanged && localFields[key] !== remoteFields[key]) conflicts.push(key);
     else if (remoteChanged) Object.assign(value, { [key]: remoteFields[key] });
+  }
+  if (local.tags !== undefined || remote.tags !== undefined) {
+    if (local.tags === undefined || remote.tags === undefined)
+      throw new Error("Reminders tag metadata is unavailable. Reconnect before syncing; no tags were changed.");
+    value.tags = mergeTags(base.tags, local.tags, remote.tags);
+  }
+  if (local.notes !== undefined || remote.notes !== undefined) {
+    if (local.notes === undefined || remote.notes === undefined)
+      throw new Error("Reminders notes are unavailable. Reconnect before syncing; both copies were preserved.");
+    if (base.notes === undefined) {
+      if (local.notes === remote.notes || remote.notes === "") value.notes = local.notes;
+      else if (local.notes === "") value.notes = remote.notes;
+      else conflicts.push("notes");
+    } else {
+      const localChanged = local.notes !== base.notes;
+      const remoteChanged = remote.notes !== base.notes;
+      if (localChanged && remoteChanged && local.notes !== remote.notes) conflicts.push("notes");
+      else if (remoteChanged) value.notes = remote.notes;
+    }
   }
   return { value: reminderFields({ ...value, title: formatReminderTitle(value.title, value.stage) }), conflicts };
 };
@@ -125,10 +208,19 @@ export const applyReminderFields = (
   const current = parseTaskMarkdown(source, task);
   if (!current || current.metadataIssues.length)
     throw new Error("Repair the task’s metadata before syncing reminders.");
+  if (desired.tags !== undefined || expected?.tags !== undefined) assertTaskReminderTags(source);
   const title = parseReminderTitle(desired.title);
   if (
     expected &&
-    (!sameReminderFields(taskReminderFields(current, expected.calendarId), expected) ||
+    (!sameReminderFields(
+      taskReminderFields(
+        current,
+        expected.calendarId,
+        expected.tags !== undefined,
+        expected.notes !== undefined ? readReminderNotes(source) : undefined,
+      ),
+      expected,
+    ) ||
       taskBoardProjectNameKey(getTaskProject(current.project)) !==
         taskBoardProjectNameKey(getTaskProject(task.project)))
   )
@@ -139,12 +231,16 @@ export const applyReminderFields = (
   next = setTaskBoardProject(next, project);
   next = setTaskDueDate(next, desired.dueDate);
   next = setTaskPriority(next, desired.priority);
+  if (desired.tags !== undefined) next = setTaskTags(next, desired.tags);
   if ((current.status !== "open") !== desired.completed)
     next = setTaskLifecycle(next, desired.completed ? "done" : "open");
+  if (desired.notes !== undefined) next = setReminderNotes(next, desired.notes);
   return next;
 };
 
 export interface RemindersSyncPorts {
+  syncTags?: boolean;
+  syncNotes?: boolean;
   current(): boolean;
   dirty(path: string): boolean;
   read(task: TaskBoardTask): Promise<string>;
@@ -170,7 +266,9 @@ export const syncReminders = async (
     throw new Error(
       "Reminders sync contains invalid or duplicate native reminder pairings. Repair its local settings before syncing.",
     );
-  const state = migrateRemindersSyncState(previous);
+  const state = migrateRemindersSyncState(previous, ports.syncTags === true);
+  const syncedFields = (reminder: RemindersSyncFields) =>
+    reminderFields({ ...reminder, notes: ports.syncNotes ? reminder.notes : undefined });
   const assertCurrent = () => {
     if (!ports.current()) throw new Error("Reminders sync stopped because the workspace changed.");
   };
@@ -199,6 +297,10 @@ export const syncReminders = async (
     await apple({ type: "snapshot", calendarIds: listing.lists.map((list) => list.id), includeReadOnlyLists: true })
   ).snapshot;
   if (!snapshot) throw new Error("Apple Reminders did not return its reminders.");
+  if (ports.syncTags && snapshot.reminders.some((reminder) => reminder.tags === undefined))
+    throw new Error("Reminders tag metadata is unavailable. No task or reminder was changed.");
+  if (ports.syncNotes && snapshot.reminders.some((reminder) => reminder.notes === undefined))
+    throw new Error("Reminders notes are unavailable. No task or reminder was changed.");
   ports.onSnapshot?.(snapshot);
   const activeMappings = state.mappings.filter((mapping) => !mapping.detached);
   const detachedCalendars = new Set(
@@ -212,6 +314,25 @@ export const syncReminders = async (
   const mappedCalendars = new Map(activeMappings.map((mapping) => [mapping.calendarId, mapping.project]));
   const mappedProjects = new Map(
     activeMappings.map((mapping) => [taskBoardProjectNameKey(mapping.project), mapping.calendarId]),
+  );
+  const pendingDeletion = state.pendingContainerDeletion;
+  const missingMapping =
+    pendingDeletion?.direction === "to-obim" &&
+    !pendingDeletion.confirmed &&
+    pendingDeletion.sourceId === state.sourceId &&
+    !snapshot.lists.some((list) => list.id === pendingDeletion.calendarId)
+      ? state.mappings.find(
+          (mapping) =>
+            mapping.detached &&
+            !mapping.deleted &&
+            mapping.calendarId === pendingDeletion.calendarId &&
+            taskBoardProjectNameKey(mapping.project) === taskBoardProjectNameKey(pendingDeletion.project),
+        )
+      : undefined;
+  const recoveryDestinations = new Set(
+    snapshot.lists
+      .filter((list) => list.sourceId === state.sourceId && list.writable !== false && mappedCalendars.has(list.id))
+      .map((list) => list.id),
   );
   if (state.pendingCreate?.direction === "to-apple")
     throw new Error(
@@ -259,15 +380,13 @@ export const syncReminders = async (
     return matches[0];
   };
   // Recover native identifiers before removing metadata written by the previous integration.
-  if (
-    state.legacyCleanup ||
-    snapshot.reminders.some((item) => item.legacySyncId && localById.has(item.legacySyncId.toLowerCase()))
-  ) {
+  if (state.legacyCleanup) {
     const seen = new Set<string>();
     for (const reminder of snapshot.reminders) {
       if (!reminder.legacySyncId) continue;
       const taskId = reminder.legacySyncId.toLowerCase();
       if (!state.links[taskId] && !localById.has(taskId)) continue;
+      if (state.links[taskId]?.base.notes !== undefined) continue;
       if (seen.has(taskId))
         throw new Error("Two reminders share a legacy Obim marker. Resolve the duplicate before migration.");
       seen.add(taskId);
@@ -277,7 +396,7 @@ export const syncReminders = async (
           path: task.relativePath,
           reminderId: reminder.id,
           ...(reminder.externalId ? { externalId: reminder.externalId } : {}),
-          base: reminderFields(reminder),
+          base: syncedFields({ ...reminder, notes: undefined }),
         };
       else
         state.links[taskId] = {
@@ -288,6 +407,8 @@ export const syncReminders = async (
       await checkpoint();
       const cleaned = (await apple({ type: "remove-legacy-marker", id: reminder.id, expected: reminder })).reminder;
       if (!cleaned) throw new Error("Apple did not return the cleaned reminder.");
+      if (ports.syncNotes && cleaned.notes === undefined)
+        throw new Error("Apple did not return the cleaned notes. Review the interrupted migration before retrying.");
       remoteById.set(cleaned.id, cleaned);
       const index = snapshot.reminders.findIndex((item) => item.id === reminder.id);
       snapshot.reminders[index] = cleaned;
@@ -299,14 +420,27 @@ export const syncReminders = async (
     const response = await apple({
       type: "upsert",
       reminder: {
-        ...reminderFields(value),
+        ...syncedFields(value),
         ...(remote ? { id: remote.id, ...(remote.externalId ? { externalId: remote.externalId } : {}) } : {}),
       },
       ...(remote ? { expected: remote } : {}),
     });
     if (!response.reminder) throw new Error("Apple Reminders did not return the saved reminder.");
+    if (value.notes !== undefined && response.reminder.notes !== value.notes)
+      throw new Error("Apple did not confirm the saved notes. Review the interrupted write before retrying.");
     remoteById.set(response.reminder.id, response.reminder);
     return response.reminder;
+  };
+  const createNote = async (fields: RemindersSyncFields, project: string, taskId: string, path: string) => {
+    const task = await ports.create(fields, project, taskId, path);
+    assertCurrent();
+    if (fields.notes !== undefined) {
+      const source = await ports.read(task);
+      assertCurrent();
+      if (ports.dirty(task.path) || readReminderNotes(source) !== fields.notes)
+        throw new Error("The imported notes could not be verified. Both copies were preserved for review.");
+    }
+    return task;
   };
   const saveLink = async (taskId: string, task: TaskBoardTask, remote: AppleReminder, base: RemindersSyncFields) => {
     const old = state.links[taskId];
@@ -347,8 +481,8 @@ export const syncReminders = async (
     assertCurrent();
     if (!task && remote && mappedCalendars.has(remote.calendarId)) {
       parseReminderTitle(remote.title);
-      task = await ports.create(
-        reminderFields(remote),
+      task = await createNote(
+        syncedFields(remote),
         mappedCalendars.get(remote.calendarId)!,
         pending.taskId,
         pending.path,
@@ -356,6 +490,15 @@ export const syncReminders = async (
     }
     assertCurrent();
     if (task) {
+      if (pending.fields.notes !== undefined) {
+        const source = await ports.read(task);
+        assertCurrent();
+        const notes = readReminderNotes(source);
+        if (ports.dirty(task.path) || (notes !== pending.fields.notes && notes !== remote?.notes))
+          throw new Error(
+            "The interrupted import has different notes. Make both copies match before resuming; their content was preserved.",
+          );
+      }
       state.links[pending.taskId] = {
         path: task.relativePath,
         reminderId: remote?.id ?? pending.reminderId!,
@@ -376,12 +519,28 @@ export const syncReminders = async (
     const source = sources.get(task.path)!;
     const currentTask = parseTaskMarkdown(source, task);
     if (!currentTask || currentTask.metadataIssues.length) continue;
-    const calendarId = mappedProjects.get(taskBoardProjectNameKey(getTaskProject(currentTask.project)));
-    if (!calendarId) continue;
     let taskId = readRemindersSyncId(source);
     if (taskId && state.links[taskId]?.detached) continue;
+    const missingListLink = Boolean(
+      missingMapping && taskId && state.links[taskId]?.base.calendarId === missingMapping.calendarId,
+    );
+    const projectKey = taskBoardProjectNameKey(getTaskProject(currentTask.project));
+    const calendarId =
+      mappedProjects.get(projectKey) ??
+      (missingListLink && missingMapping && projectKey === taskBoardProjectNameKey(missingMapping.project)
+        ? missingMapping.calendarId
+        : undefined);
+    if (!calendarId) continue;
     try {
-      const local = taskReminderFields(currentTask, calendarId);
+      if (ports.syncTags) assertTaskReminderTags(source);
+      const local = taskReminderFields(
+        currentTask,
+        calendarId,
+        ports.syncTags === true,
+        ports.syncNotes ? readReminderNotes(source) : undefined,
+      );
+      if (ports.syncNotes && !isAppleRemindersNotes(local.notes))
+        throw new Error("The task’s notes contain unsupported text. Both copies were preserved.");
       if (!taskId) {
         taskId = ports.uuid();
         await ports.mutate(task, (current) => {
@@ -392,8 +551,10 @@ export const syncReminders = async (
         localById.set(taskId, task);
       }
       let link = state.links[taskId];
-      if (link && detachedCalendars.has(link.base.calendarId)) continue;
+      if (link && detachedCalendars.has(link.base.calendarId) && !missingListLink) continue;
       const remote = link ? lookup(link.reminderId, link.externalId) : undefined;
+      // Preserve reminders moved out before list deletion; absent items still await confirmation.
+      if (missingListLink && (!remote || !recoveryDestinations.has(remote.calendarId))) continue;
       if (remote) handled.add(remote.id);
       const reassignedList =
         link && local.calendarId !== link.base.calendarId && remote?.calendarId === link.base.calendarId;
@@ -402,7 +563,7 @@ export const syncReminders = async (
           ...link,
           path: task.relativePath,
           reminderId: remote.id,
-          base: reminderFields(remote),
+          base: syncedFields(remote),
           detached: true,
         };
         await checkpoint();
@@ -428,16 +589,16 @@ export const syncReminders = async (
           reminderId: created.id,
           ...(created.externalId ? { externalId: created.externalId } : {}),
           ...(created.revision ? { revision: created.revision } : {}),
-          base: reminderFields(created),
+          base: syncedFields(created),
         };
         delete state.pendingCreate;
         await checkpoint();
         link = state.links[taskId];
         handled.add(created.id);
-        await saveLink(taskId, task, created, reminderFields(created));
+        await saveLink(taskId, task, created, syncedFields(created));
         continue;
       }
-      const before = reminderFields(remote);
+      const before = syncedFields(remote);
       const merged = mergeReminderFields(link!.base, local, before);
       if (merged.conflicts.length)
         throw new Error(
@@ -451,7 +612,7 @@ export const syncReminders = async (
         assertCurrent();
       }
       const saved = !sameReminderFields(before, merged.value) ? await upsert(merged.value, remote) : remote;
-      await saveLink(taskId, task, saved, reminderFields(saved));
+      await saveLink(taskId, task, saved, syncedFields(saved));
     } catch (error) {
       if (error instanceof CheckpointError || state.pendingCreate) throw error;
       errors.push(error instanceof Error ? error.message : String(error));
@@ -482,8 +643,13 @@ export const syncReminders = async (
           throw new Error(
             `“${remote.title}” has newer or unverified Reminders content. Sync and review it before deleting its Obim note.`,
           );
-        const current = reminderFields(remote);
-        if (!sameReminderFields(current, link.base))
+        const current = syncedFields(remote);
+        if (
+          !sameReminderFields(
+            { ...current, notes: link.base.notes === undefined ? undefined : current.notes },
+            link.base,
+          )
+        )
           throw new Error(
             `“${remote.title}” changed in Reminders after its Obim note was deleted. Restore the Obim note or delete the reminder in Apple Reminders to resolve this conflict.`,
           );
@@ -515,7 +681,7 @@ export const syncReminders = async (
     )
       continue;
     const taskId = ports.uuid();
-    const value = reminderFields(remote);
+    const value = syncedFields(remote);
     parseReminderTitle(value.title);
     const path = await ports.planPath(value, taskId);
     assertCurrent();
@@ -528,7 +694,7 @@ export const syncReminders = async (
       ...(remote.externalId ? { externalId: remote.externalId } : {}),
     };
     await checkpoint();
-    const task = await ports.create(value, project, taskId, path);
+    const task = await createNote(value, project, taskId, path);
     assertCurrent();
     state.links[taskId] = {
       path: task.relativePath,
