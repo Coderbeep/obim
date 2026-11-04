@@ -85,6 +85,24 @@ describe("Task Board presentation config", () => {
     );
   });
 
+  test("loads all reference palette colors while retaining existing project color IDs", () => {
+    const projects = [
+      "rose",
+      "amber",
+      "yellow",
+      "slate",
+      "teal",
+      "blue",
+      "indigo",
+      "pink",
+      "violet",
+      "beige",
+      "gray",
+      "blush",
+    ].map((colorId) => ({ name: colorId, colorId }));
+    assert.deepEqual(parseConfig(JSON.stringify({ projects })).projects, projects);
+  });
+
   test("loads optional hidden projects while keeping malformed values visible", () => {
     assert.deepEqual(
       parseConfig(

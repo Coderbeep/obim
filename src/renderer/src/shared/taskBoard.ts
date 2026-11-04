@@ -58,13 +58,20 @@ export interface TaskBoardConfig {
 
 export const DEFAULT_TASK_BOARD_PROJECT_COLOR = "teal";
 
+// Persisted IDs predate these color names; keep them stable for existing projects.
 export const TASK_BOARD_PROJECT_COLOR_OPTIONS = [
   { id: "rose", label: "Red", accent: "var(--task-project-red)" },
   { id: "amber", label: "Orange", accent: "var(--task-project-orange)" },
+  { id: "yellow", label: "Yellow", accent: "var(--task-project-yellow)" },
   { id: "slate", label: "Green", accent: "var(--task-project-green)" },
-  { id: "teal", label: "Cyan", accent: "var(--task-project-cyan)" },
+  { id: "teal", label: "Light blue", accent: "var(--task-project-light-blue)" },
   { id: "blue", label: "Blue", accent: "var(--task-project-blue)" },
+  { id: "indigo", label: "Indigo", accent: "var(--task-project-indigo)" },
+  { id: "pink", label: "Pink", accent: "var(--task-project-pink)" },
   { id: "violet", label: "Purple", accent: "var(--task-project-purple)" },
+  { id: "beige", label: "Beige", accent: "var(--task-project-beige)" },
+  { id: "gray", label: "Gray", accent: "var(--task-project-gray)" },
+  { id: "blush", label: "Blush", accent: "var(--task-project-blush)" },
 ] as const;
 
 export type TaskBoardProjectColorId = (typeof TASK_BOARD_PROJECT_COLOR_OPTIONS)[number]["id"];

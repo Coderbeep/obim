@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -90,6 +90,37 @@ describe("TaskBoardProjectsPopover", () => {
     await user.click(screen.getByRole("button", { name: "Change color for Research" }));
     await user.click(screen.getByRole("button", { name: "Use Red for Research" }));
     expect(props.onUpdateProject).toHaveBeenCalledWith("Research", { colorId: "rose" });
+  });
+
+  it.each([
+    ["Yellow", "yellow"],
+    ["Light blue", "teal"],
+    ["Indigo", "indigo"],
+    ["Pink", "pink"],
+    ["Beige", "beige"],
+    ["Gray", "gray"],
+    ["Blush", "blush"],
+  ])("offers the reference palette and saves %s", async (label, colorId) => {
+    const { user, props } = setup();
+    await user.click(screen.getByRole("button", { name: "Change color for Research" }));
+    const colors = within(screen.getByRole("group", { name: "Color for Research" }));
+    expect(colors.getAllByRole("button").map((button) => button.title)).toEqual([
+      "Red",
+      "Orange",
+      "Yellow",
+      "Green",
+      "Light blue",
+      "Blue",
+      "Indigo",
+      "Pink",
+      "Purple",
+      "Beige",
+      "Gray",
+      "Blush",
+    ]);
+    expect(colors.getByRole("button", { name: "Use Blue for Research" }).getAttribute("aria-pressed")).toBe("true");
+    await user.click(colors.getByRole("button", { name: `Use ${label} for Research` }));
+    expect(props.onUpdateProject).toHaveBeenCalledWith("Research", { colorId });
   });
 
   it("requires confirmation before deleting a project", async () => {

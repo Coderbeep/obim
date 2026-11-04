@@ -832,6 +832,11 @@
   padding: 8px;
 }
 
+.task-board-project-color-popover .color-swatches {
+  display: grid;
+  grid-template-columns: repeat(6, 24px);
+}
+
 .task-board-project-delete-popover {
   width: min(18rem, calc(100vw - 16px));
   padding: 12px;
