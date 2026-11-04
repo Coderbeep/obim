@@ -22,6 +22,7 @@ import {
 import { switchWorkspaceSafely } from "@renderer/features/files/workspaceTransition";
 import { IconGitBranch } from "@renderer/shared/icons/IconGitBranch";
 import { IconTaskBoard } from "@renderer/shared/icons/IconTaskBoard";
+import { useTaskBoardHideCompletedAfterDays } from "@renderer/features/task-board/useTaskBoardHideCompletedAfterDays";
 import { useAtomValue, useSetAtom, useStore } from "jotai";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { KeyboardShortcutSettings } from "./KeyboardShortcutSettings";
@@ -48,6 +49,7 @@ import { fileTreeAtom } from "@renderer/store/fileExplorerStore";
 import {
   DEFAULT_DAILY_NOTE_CREATION_DIRECTORY,
   DEFAULT_TASK_CREATION_DIRECTORY,
+  type TaskBoardHideCompletedAfterDays,
   type WorkspaceStatus,
 } from "@shared/config";
 import type { FileItem } from "@shared/file-item";
@@ -93,7 +95,7 @@ const NAV_ITEMS = [
     label: "Task Board",
     group: "Workspace",
     icon: IconTaskBoard,
-    terms: "tasks opening reminders apple iphone icloud sync projects lists",
+    terms: "tasks opening reminders apple iphone icloud sync projects lists completed done hide week days",
   },
   { id: "backup", label: "Backup & export", group: "Data", icon: IconFileExport, terms: "archive save copy" },
   { id: "git", label: "Version history", group: "Data", icon: IconGitBranch, terms: "git repository sync remote" },
@@ -356,6 +358,24 @@ export const SettingsDialog = () => {
       setTaskOpenModeError(true);
     } finally {
       setSavingTaskOpenMode(false);
+    }
+  };
+  const hideCompletedAfterDays = useTaskBoardHideCompletedAfterDays();
+  const [completedTaskSaveError, setCompletedTaskSaveError] = useState(false);
+  const [savingCompletedTaskVisibility, setSavingCompletedTaskVisibility] = useState(false);
+  const completedTaskSavePending = useRef(false);
+  const selectCompletedTaskVisibility = async (days: TaskBoardHideCompletedAfterDays) => {
+    if (completedTaskSavePending.current || days === hideCompletedAfterDays) return;
+    completedTaskSavePending.current = true;
+    setSavingCompletedTaskVisibility(true);
+    setCompletedTaskSaveError(false);
+    try {
+      await updateConfig("taskBoardHideCompletedAfterDays", days);
+    } catch {
+      setCompletedTaskSaveError(true);
+    } finally {
+      completedTaskSavePending.current = false;
+      setSavingCompletedTaskVisibility(false);
     }
   };
   const [section, setSection] = useState<SettingsSection>("appearance");
@@ -714,8 +734,8 @@ export const SettingsDialog = () => {
               title="Task Board"
               description={
                 window.config.isMacOS
-                  ? "Choose how task notes open and connect your reminders."
-                  : "Choose how task notes open."
+                  ? "Choose how tasks appear, open, and connect to your reminders."
+                  : "Choose how tasks appear and open."
               }
             >
               <SettingsGroup title="Opening tasks">
@@ -740,6 +760,42 @@ export const SettingsDialog = () => {
                 {taskOpenModeError ? (
                   <p role="alert" className="settings-message settings-message-error">
                     Could not save this setting. Try again.
+                  </p>
+                ) : null}
+              </SettingsGroup>
+              <SettingsGroup title="Completed tasks">
+                <SettingsRow
+                  label="Hide completed tasks after"
+                  description="Hide cards from Done after this many days since completion. Task files are kept."
+                >
+                  <div
+                    className="settings-choice-group"
+                    role="radiogroup"
+                    aria-label="Hide completed tasks after"
+                    aria-busy={savingCompletedTaskVisibility}
+                  >
+                    {(
+                      [
+                        [0, "Never"],
+                        [1, "1 day"],
+                        [7, "1 week"],
+                        [30, "30 days"],
+                      ] as const
+                    ).map(([days, label]) => (
+                      <Choice
+                        key={days}
+                        selected={hideCompletedAfterDays === days}
+                        disabled={savingCompletedTaskVisibility}
+                        onSelect={() => void selectCompletedTaskVisibility(days)}
+                      >
+                        {label}
+                      </Choice>
+                    ))}
+                  </div>
+                </SettingsRow>
+                {completedTaskSaveError ? (
+                  <p role="alert" className="settings-message settings-message-error">
+                    Could not save this setting. Your previous choice is still selected. Try again.
                   </p>
                 ) : null}
               </SettingsGroup>

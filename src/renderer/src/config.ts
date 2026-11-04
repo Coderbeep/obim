@@ -2,8 +2,10 @@ import {
   DEFAULT_DAILY_NOTE_CREATION_DIRECTORY,
   DEFAULT_TASK_CREATION_DIRECTORY,
   normalizeCreationDirectory,
+  isTaskBoardHideCompletedAfterDays,
   type AppConfig,
   type ConfigKey,
+  type TaskBoardHideCompletedAfterDays,
 } from "@shared/config";
 
 export const getConfigValue = <K extends ConfigKey>(key: K) => window.config.getConfigValue(key);
@@ -37,5 +39,14 @@ export const getTaskBoardOpenMode = async (): Promise<"tab" | "hover"> => {
     return (await window.config.getConfigValue?.("taskBoardOpenMode")) === "hover" ? "hover" : "tab";
   } catch {
     return "tab";
+  }
+};
+
+export const getTaskBoardHideCompletedAfterDays = async (): Promise<TaskBoardHideCompletedAfterDays> => {
+  try {
+    const value = await window.config.getConfigValue?.("taskBoardHideCompletedAfterDays");
+    return isTaskBoardHideCompletedAfterDays(value) ? value : 0;
+  } catch {
+    return 0;
   }
 };

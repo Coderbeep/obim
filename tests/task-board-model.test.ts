@@ -24,6 +24,7 @@ import {
   sortTaskBoardTasks,
 } from "../src/renderer/src/features/task-board/taskBoardModel";
 import type { TaskBoardTask } from "../src/renderer/src/features/task-board/taskBoardModel";
+import { toDateInputValue } from "../src/renderer/src/shared/date";
 
 const task = (id: string, project?: string): TaskBoardTask => ({
   id,
@@ -244,6 +245,72 @@ describe("Task Board sorting", () => {
 });
 
 describe("Task Board columns", () => {
+  test.each([1, 7, 30])("hides only completed tasks at least %i calendar days old", (days) => {
+    const today = new Date(2026, 10, 3);
+    const cutoff = new Date(today);
+    cutoff.setDate(cutoff.getDate() - days);
+    const done = (id: string, closedDate?: string): TaskBoardTask => ({
+      ...task(id),
+      status: "done",
+      closedDate,
+    });
+    const tasks = [
+      task("open"),
+      { ...task("open with stale completion"), closedDate: "2020-01-01" },
+      done("old", "2020-01-01"),
+      done("boundary", toDateInputValue(cutoff)),
+      done("recent", toDateInputValue(new Date(cutoff.getFullYear(), cutoff.getMonth(), cutoff.getDate() + 1))),
+      done("future", "2027-01-01"),
+      done("undated"),
+      done("invalid", "2026-02-30"),
+      { ...done("other project", "2027-01-01"), project: "Other" },
+      { ...done("cancelled", "2027-01-01"), status: "cancelled" as const },
+    ];
+    const columns = deriveTaskBoardWorkflowColumns(tasks, "Inbox", days, today);
+    assert.deepEqual(
+      columns[0].tasks.map(({ id }) => id),
+      ["open", "open with stale completion"],
+    );
+    assert.deepEqual(
+      columns[3].tasks.map(({ id }) => id),
+      ["future", "recent", "undated", "invalid"],
+    );
+    assert.deepEqual(
+      deriveTaskBoardWorkflowColumns(tasks, "Inbox", 0, today)[3].tasks.map(({ id }) => id),
+      ["future", "recent", "boundary", "old", "undated", "invalid"],
+    );
+    assert.equal(tasks.length, 10);
+  });
+
+  test("orders Done by completion date, then modification time, ignoring pins and manual order", () => {
+    const done = (id: string, closedDate?: string, modifiedAtMs?: number): TaskBoardTask => ({
+      ...task(id),
+      status: "done",
+      closedDate,
+      modifiedAtMs,
+    });
+    const tasks = [
+      task("second active"),
+      { ...done("older pinned", "2026-11-02", 9999), pinned: true },
+      done("earlier today", "2026-11-03", 100),
+      done("undated", undefined, 99999),
+      done("newest", "2026-11-03", 200),
+      task("first active"),
+      done("same time", "2026-11-03", 200),
+      done("invalid date", "2026-02-30"),
+    ];
+    const columns = deriveTaskBoardWorkflowColumns(tasks, "Inbox");
+    assert.deepEqual(
+      columns[0].tasks.map(({ id }) => id),
+      ["second active", "first active"],
+    );
+    assert.deepEqual(
+      columns[3].tasks.map(({ id }) => id),
+      ["newest", "same time", "earlier today", "older pinned", "undated", "invalid date"],
+    );
+    assert.equal(tasks[1].id, "older pinned");
+  });
+
   test("derives the fixed workflow for one project and excludes cancelled tasks", () => {
     const backlog = task("backlog", "PCSS");
     const doing = { ...task("doing", "PCSS"), stage: "doing" as const };

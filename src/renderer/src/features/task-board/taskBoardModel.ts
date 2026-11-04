@@ -22,7 +22,7 @@ import type {
   WorkspaceSessionTaskBoardPreferences,
   WorkspaceSessionTaskSavedFilter,
 } from "@shared/workspace-session";
-import { formatDueDateRange, toDateInputValue } from "@renderer/shared/date";
+import { formatDueDateRange, parseDueDate, toDateInputValue } from "@renderer/shared/date";
 
 export type { DraftTaskState } from "@renderer/shared/taskBoard";
 
@@ -504,8 +504,16 @@ export const deriveTaskBoardProjects = (
   return projects;
 };
 
-export const deriveTaskBoardWorkflowColumns = (tasks: readonly TaskBoardTask[], project: string): TaskBoardColumn[] => {
+export const deriveTaskBoardWorkflowColumns = (
+  tasks: readonly TaskBoardTask[],
+  project: string,
+  hideCompletedAfterDays = 0,
+  today = new Date(),
+): TaskBoardColumn[] => {
   const projectKey = taskBoardProjectNameKey(project);
+  const cutoff = new Date(today);
+  cutoff.setDate(cutoff.getDate() - hideCompletedAfterDays);
+  const cutoffDate = toDateInputValue(cutoff);
   const columns = TASK_BOARD_WORKFLOW_COLUMNS.map(({ id, label, color }) => ({
     name: label,
     accent: color,
@@ -515,7 +523,25 @@ export const deriveTaskBoardWorkflowColumns = (tasks: readonly TaskBoardTask[], 
   const byStage = new Map(columns.map((column) => [column.stage, column]));
   tasks.forEach((task) => {
     if (task.status === "cancelled" || taskBoardProjectNameKey(getTaskProject(task.project)) !== projectKey) return;
+    if (
+      task.status === "done" &&
+      hideCompletedAfterDays > 0 &&
+      task.closedDate &&
+      parseDueDate(task.closedDate) &&
+      task.closedDate <= cutoffDate
+    )
+      return;
     byStage.get(task.status === "done" ? "done" : (task.stage ?? "backlog"))?.tasks.push(task);
+  });
+  byStage.get("done")?.tasks.sort((left, right) => {
+    const dateOrder = optionalComparison(
+      parseDueDate(left.closedDate) ? left.closedDate : undefined,
+      parseDueDate(right.closedDate) ? right.closedDate : undefined,
+      "descending",
+      compareText,
+    );
+    // shortcut: same-day completions use file mtime; store completion times if edits must preserve tie order.
+    return dateOrder || (right.modifiedAtMs ?? 0) - (left.modifiedAtMs ?? 0);
   });
   return columns;
 };

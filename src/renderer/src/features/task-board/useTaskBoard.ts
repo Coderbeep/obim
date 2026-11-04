@@ -40,6 +40,7 @@ import {
 } from "./taskBoardModel";
 import { useTaskBoardWorkspace } from "./taskBoardWorkspace";
 import { useTaskBoardProjects } from "./useTaskBoardProjects";
+import { useTaskBoardHideCompletedAfterDays } from "./useTaskBoardHideCompletedAfterDays";
 import { useTaskFileMutation, useTaskActions } from "./useTaskActions";
 import { useFileOpen } from "@renderer/features/files/fileActions";
 import { activePaneIdAtom, workspacePanesAtom, editorSubtaskRequestAtom } from "@renderer/store/editorPaneStore";
@@ -257,6 +258,7 @@ export const useTaskBoardView = ({
   today: Date;
 }) => {
   const selectedProject = preferences.selectedProject;
+  const hideCompletedAfterDays = useTaskBoardHideCompletedAfterDays();
   const setSelectedProject = useCallback<Dispatch<SetStateAction<string>>>(
     (next) => {
       setPreferences((current) => {
@@ -285,11 +287,11 @@ export const useTaskBoardView = ({
   const filteredTasks = useMemo(() => filterTaskBoardTasks(tasks, filters, today), [tasks, filters, today]);
   const columns = useMemo(
     () =>
-      deriveTaskBoardWorkflowColumns(filteredTasks, selectedProject).map((column) => ({
+      deriveTaskBoardWorkflowColumns(filteredTasks, selectedProject, hideCompletedAfterDays, today).map((column) => ({
         ...column,
-        tasks: sortTaskBoardTasks(column.tasks, sortRules),
+        tasks: column.stage === "done" ? column.tasks : sortTaskBoardTasks(column.tasks, sortRules),
       })),
-    [filteredTasks, selectedProject, sortRules],
+    [filteredTasks, selectedProject, sortRules, hideCompletedAfterDays, today],
   );
   const availableTags = useMemo(
     () => [...new Set(tasks.flatMap((task) => task.tags ?? []))].sort((left, right) => left.localeCompare(right)),
@@ -420,8 +422,8 @@ export const useTaskBoardDnd = ({
     (path: string, intent: TaskMoveIntent): TaskMoveIntent | null => {
       const task = tasks.find((entry) => entry.path === path);
       if (!task) return null;
-      if (allowReorder) return intent;
       const destinationStage = intent.stage ?? (task.status === "done" ? "done" : (task.stage ?? "backlog"));
+      if (allowReorder && destinationStage !== "done") return intent;
       if (
         taskBoardProjectNameKey(getTaskProject(task.project)) ===
           taskBoardProjectNameKey(getTaskProject(intent.project)) &&

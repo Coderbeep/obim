@@ -195,6 +195,41 @@ it("keeps tag choices as OR and YAML presence exact, including empty-valued keys
   ).toEqual(["Paper"]);
 });
 
+it("keeps Done in newest-completion order when the board sort changes", () => {
+  const tasks = [
+    task("Z active"),
+    task("A older done", { status: "done", closedDate: "2026-11-01", pinned: true }),
+    task("A active"),
+    task("Z newest done", { status: "done", closedDate: "2026-11-03" }),
+  ];
+  const { result, rerender } = renderHook(
+    ({ direction }: { direction: "ascending" | "descending" | null }) => {
+      const [current, setPreferences] = useState(preferences());
+      return useTaskBoardView({
+        preferences: current,
+        setPreferences,
+        hasLoaded: true,
+        tasks,
+        projects: [{ name: "Research", colorId: "blue" }],
+        filters: emptyTaskFilters(),
+        sortRules: direction ? [{ field: "title", direction }] : [],
+        today: new Date(2026, 10, 3),
+      });
+    },
+    { initialProps: { direction: null as "ascending" | "descending" | null } },
+  );
+  const doneTitles = () => result.current.columns[3].tasks.map(({ title }) => title);
+  const activeTitles = () => result.current.columns[0].tasks.map(({ title }) => title);
+  expect(doneTitles()).toEqual(["Z newest done", "A older done"]);
+  expect(activeTitles()).toEqual(["Z active", "A active"]);
+  rerender({ direction: "ascending" });
+  expect(doneTitles()).toEqual(["Z newest done", "A older done"]);
+  expect(activeTitles()).toEqual(["A active", "Z active"]);
+  rerender({ direction: "descending" });
+  expect(doneTitles()).toEqual(["Z newest done", "A older done"]);
+  expect(activeTitles()).toEqual(["Z active", "A active"]);
+});
+
 it("recomputes date views when the local day changes and retains stable sorted ties", () => {
   const tasks = [
     task("Same", { id: "first", dueDate: "2026-09-27" }),

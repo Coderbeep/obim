@@ -2,6 +2,7 @@ import {
   isAppTheme,
   isFocusModeLayout,
   isSidebarPlacement,
+  isTaskBoardHideCompletedAfterDays,
   normalizeCreationDirectory,
   normalizeZoomFactor,
   type ConfigKey,
@@ -13,6 +14,7 @@ const writableKeys = new Set([
   "keyboardShortcuts",
   "focusModeLayout",
   "taskBoardOpenMode",
+  "taskBoardHideCompletedAfterDays",
   "showWindowControls",
   "theme",
   "sidebarPlacement",
@@ -30,19 +32,21 @@ export function validateRendererConfigUpdate(key: unknown, value: unknown): Conf
   const valid =
     key === "taskBoardOpenMode"
       ? value === "tab" || value === "hover"
-      : key === "focusModeLayout"
-        ? isFocusModeLayout(value)
-        : key === "keyboardShortcuts"
-          ? isShortcutOverrides(value)
-          : creationKeys.has(key)
-            ? normalizeCreationDirectory(value) !== null
-            : key === "showWindowControls"
-              ? typeof value === "boolean"
-              : key === "theme"
-                ? isAppTheme(value)
-                : key === "sidebarPlacement"
-                  ? isSidebarPlacement(value)
-                  : normalizeZoomFactor(value) !== null;
+      : key === "taskBoardHideCompletedAfterDays"
+        ? isTaskBoardHideCompletedAfterDays(value)
+        : key === "focusModeLayout"
+          ? isFocusModeLayout(value)
+          : key === "keyboardShortcuts"
+            ? isShortcutOverrides(value)
+            : creationKeys.has(key)
+              ? normalizeCreationDirectory(value) !== null
+              : key === "showWindowControls"
+                ? typeof value === "boolean"
+                : key === "theme"
+                  ? isAppTheme(value)
+                  : key === "sidebarPlacement"
+                    ? isSidebarPlacement(value)
+                    : normalizeZoomFactor(value) !== null;
   if (!valid) throw new TypeError("Invalid setting value.");
   return key as ConfigKey;
 }

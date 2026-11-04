@@ -4,6 +4,7 @@ import { isValidFilename } from "./pathUtils";
 
 export interface AppConfig {
   taskBoardOpenMode?: "tab" | "hover";
+  taskBoardHideCompletedAfterDays?: TaskBoardHideCompletedAfterDays;
   keyboardShortcuts?: ShortcutOverrides;
   focusModeLayout?: FocusModeLayout;
   dailyNoteCreationDirectory: string;
@@ -44,6 +45,11 @@ export const normalizeGitAutoSyncInterval = (value: unknown) =>
     : null;
 
 export type ConfigKey = keyof AppConfig;
+
+export type TaskBoardHideCompletedAfterDays = 0 | 1 | 7 | 30;
+
+export const isTaskBoardHideCompletedAfterDays = (value: unknown): value is TaskBoardHideCompletedAfterDays =>
+  value === 0 || value === 1 || value === 7 || value === 30;
 
 export const DEFAULT_SHOW_WINDOW_CONTROLS = true;
 export const DEFAULT_ZOOM_FACTOR = 1;

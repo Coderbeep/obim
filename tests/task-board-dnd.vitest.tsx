@@ -578,6 +578,45 @@ describe("Task Board native drag and drop", () => {
   });
 });
 
+it("prevents manual reordering in Done while allowing workflow and project moves", () => {
+  const active = task("Active");
+  const done = { ...task("Done"), status: "done" as const };
+  const { result } = renderHook(() => useTaskBoardDnd({ tasks: [active, done], moveTask: vi.fn(async () => true) }));
+  expect(
+    result.current.resolveIntent(done.path, {
+      kind: "board",
+      project: "Research",
+      stage: "done",
+      index: 2,
+    }),
+  ).toBeNull();
+  expect(
+    result.current.resolveIntent(done.path, {
+      kind: "board",
+      project: "Research",
+      index: 2,
+    }),
+  ).toBeNull();
+  expect(
+    result.current.resolveIntent(active.path, {
+      kind: "board",
+      project: "Research",
+      stage: "done",
+      index: 2,
+    }),
+  ).toEqual({ kind: "board", project: "Research", stage: "done", index: 0, projectOnly: true });
+  expect(
+    result.current.resolveIntent(done.path, {
+      kind: "board",
+      project: "Other",
+      stage: "done",
+      index: 2,
+    }),
+  ).toEqual({ kind: "board", project: "Other", stage: "done", index: 0, projectOnly: true });
+  const reopen = { kind: "board" as const, project: "Research", stage: "doing" as const, index: 2 };
+  expect(result.current.resolveIntent(done.path, reopen)).toEqual(reopen);
+});
+
 it("uses stage-only pointer moves when manual order is unavailable", async () => {
   const item = task("Filtered task");
   const moveTask = vi.fn(async () => true);

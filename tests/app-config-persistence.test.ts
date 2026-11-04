@@ -200,3 +200,14 @@ test("focus layout persists on disk and synchronous reads follow the saved choic
   assert.equal(ConfigManager.getFocusModeLayoutSync(), "all-panes");
   assert.equal(JSON.parse(await readFile(configPath, "utf8")).focusModeLayout, "all-panes");
 });
+
+test("completed task visibility persists without changing other configuration", async () => {
+  const { directory, configPath } = await setup();
+  await ConfigManager.updateConfig("taskBoardHideCompletedAfterDays", 7);
+  assert.equal(JSON.parse(await readFile(configPath, "utf8")).taskBoardHideCompletedAfterDays, 7);
+  assert.equal(await ConfigManager.getConfigValue("taskBoardHideCompletedAfterDays"), 7);
+  await ConfigManager.updateConfig("taskBoardHideCompletedAfterDays", 0);
+  const config = JSON.parse(await readFile(configPath, "utf8"));
+  assert.equal(config.taskBoardHideCompletedAfterDays, 0);
+  assert.equal(config.mainDirectory, directory);
+});

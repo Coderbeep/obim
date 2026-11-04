@@ -601,13 +601,13 @@ describe("application sidebars", () => {
     await waitFor(() => expect(setTheme).toHaveBeenCalledWith("dark"));
   });
 
-  it("keeps task opening preferences available without task archive controls", async () => {
+  it("keeps task opening and completed visibility preferences available without task archive controls", async () => {
     render(<LeftSidebar>Explorer</LeftSidebar>);
     fireEvent.click(screen.getByRole("button", { name: "Open settings" }));
     fireEvent.click(screen.getByRole("button", { name: "Task Board" }));
 
     const hoverWindow = await screen.findByRole("radio", { name: "Hover window" });
-    expect(screen.queryByText("Completed tasks")).toBeNull();
+    expect(screen.getByRole("radiogroup", { name: "Hide completed tasks after" })).toBeTruthy();
     expect(screen.queryByText(/archive completed tasks/i)).toBeNull();
     fireEvent.click(hoverWindow);
     await waitFor(() => expect(updateConfig).toHaveBeenCalledWith("taskBoardOpenMode", "hover"));
