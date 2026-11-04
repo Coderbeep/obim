@@ -4,7 +4,7 @@ import { createStore, Provider } from "jotai";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { AppleRemindersRequest, AppleRemindersResponse } from "../src/shared/apple-reminders";
 import type { RemindersSyncState } from "../src/shared/reminders-sync";
-import { emptyRemindersSyncState } from "../src/shared/reminders-sync";
+import { emptyRemindersSyncState, prepareRemindersNotesSyncState } from "../src/shared/reminders-sync";
 import { emptyRemindersSectionSyncState, type RemindersSectionSyncState } from "../src/shared/reminders-section-sync";
 import { sectionCalendarId } from "../src/shared/reminders-sections";
 import type { TaskBoardTask } from "../src/renderer/src/features/task-board/taskBoardModel";
@@ -142,12 +142,15 @@ const mount = async (
     (path: string, next: RemindersSectionSyncState, expectedIntents?: string[]) => Promise<void>
   >(async (path, next) => {
     expect(path).toBe("/notes");
-    persistedSections = structuredClone(next);
+    persistedSections = {
+      ...structuredClone(next),
+      engine: prepareRemindersNotesSyncState(persistedSections!.engine, structuredClone(next.engine)),
+    };
   });
   const write = vi.fn<(path: string, state: RemindersSyncState, expectedIntents?: string[]) => Promise<void>>(
     async (path, next) => {
       expect(path).toBe("/notes");
-      persisted = structuredClone(next);
+      persisted = prepareRemindersNotesSyncState(persisted, structuredClone(next));
     },
   );
   Object.assign(window, {
@@ -861,40 +864,144 @@ test("phone imports plan a distinct filename without saving the open note", asyn
   expect(h.write).toHaveBeenCalledTimes(2);
 });
 
-test("incoming reminder notes remain the exact body even when they begin with YAML fences", async () => {
-  const notes = `---\ntype: private\nreminders-id: ${ID}\n---\n\n# Café\r\n- [ ] Keep this checklist  \r\n`;
-  mocks.create.mockImplementation(async (directory: string, filename: string, source: string) => {
-    mocks.source = source;
-    const created = { ...file, path: `${directory}/${filename}`, relativePath: `Tasks/${filename}`, filename };
-    mocks.tasks = [parseTaskMarkdown(source, created)!];
-    return { success: true, file: created };
-  });
-  const apple = vi.fn<(request: AppleRemindersRequest) => Promise<AppleRemindersResponse>>(async (request) => {
-    if (request.type !== "snapshot") throw new Error("Import must preserve the Apple reminder.");
-    return {
-      success: true,
-      snapshot: {
-        lists,
-        reminders: request.calendarIds.length
-          ? [{ id: "notes-native", calendarId: "a", title: "[Doing] Read paper", completed: false, notes }]
-          : [],
-      },
+test.each([true, false])(
+  "incoming note bodies respect syncNotes=%s even when they begin with YAML fences",
+  async (syncNotes) => {
+    const notes = `---\ntype: private\nreminders-id: ${ID}\n---\n\n# Café\r\n- [ ] Keep this checklist  \r\n`;
+    mocks.create.mockImplementation(async (directory: string, filename: string, source: string) => {
+      mocks.source = source;
+      const created = { ...file, path: `${directory}/${filename}`, relativePath: `Tasks/${filename}`, filename };
+      mocks.tasks = [parseTaskMarkdown(source, created)!];
+      return { success: true, file: created };
+    });
+    const apple = vi.fn<(request: AppleRemindersRequest) => Promise<AppleRemindersResponse>>(async (request) => {
+      if (request.type !== "snapshot") throw new Error("Import must preserve the Apple reminder.");
+      return {
+        success: true,
+        snapshot: {
+          lists,
+          reminders: request.calendarIds.length
+            ? [{ id: "notes-native", calendarId: "a", title: "[Doing] Read paper", completed: false, notes }]
+            : [],
+        },
+      };
+    });
+    const h = await mount({ ...state(), syncNotes }, apple);
+    await act(async () => {
+      await h.actions().syncNow();
+    });
+    expect(h.store.get(appleRemindersSyncAtom).error).toBeNull();
+    expect(mocks.create).toHaveBeenCalledOnce();
+    expect(readReminderNotes(mocks.source)).toBe(syncNotes ? notes : "");
+    expect(parseTaskMarkdown(mocks.source, mocks.tasks[0])).toMatchObject({
+      title: "Read paper",
+      stage: "doing",
+      metadataIssues: [],
+    });
+    expect(readRemindersSyncId(mocks.source)).not.toBe(ID);
+  },
+);
+
+test.each(["legacy", "sections"] as const)(
+  "%s notes can be disabled, kept private and safely re-enabled",
+  async (mode) => {
+    const sectionId = "section-research";
+    const calendarId = mode === "sections" ? sectionCalendarId(sectionRoot.id, sectionId) : "a";
+    if (mode === "sections") mocks.projects.push({ name: "Inbox", colorId: "teal" });
+    mocks.source = setReminderNotes(mocks.source, "Originally shared\n");
+    mocks.tasks = [parseTaskMarkdown(mocks.source, file)!];
+    const saved = state();
+    saved.mappings = [{ project: "Research", calendarId, baseProject: "Research", baseTitle: "Research" }];
+    saved.links[ID] = {
+      path: file.relativePath,
+      reminderId: "notes-native",
+      revision: "1",
+      base: taskReminderFields(mocks.tasks[0], calendarId, mode === "sections", "Originally shared\n"),
     };
-  });
-  const h = await mount(state(), apple);
-  await act(async () => {
-    await h.actions().syncNow();
-  });
-  expect(h.store.get(appleRemindersSyncAtom).error).toBeNull();
-  expect(mocks.create).toHaveBeenCalledOnce();
-  expect(readReminderNotes(mocks.source)).toBe(notes);
-  expect(parseTaskMarkdown(mocks.source, mocks.tasks[0])).toMatchObject({
-    title: "Read paper",
-    stage: "doing",
-    metadataIssues: [],
-  });
-  expect(readRemindersSyncId(mocks.source)).not.toBe(ID);
-});
+    let native = {
+      id: "notes-native",
+      calendarId: mode === "sections" ? sectionRoot.id : "a",
+      sectionId: sectionId as string | null,
+      title: "Read paper",
+      completed: false,
+      notes: "Originally shared\n",
+      tags: [] as string[],
+      revision: "1",
+    };
+    const apple = vi.fn<(request: AppleRemindersRequest) => Promise<AppleRemindersResponse>>(async (request) => {
+      if (request.type === "upsert" || request.type === "section-upsert") {
+        if (request.reminder.notes !== undefined) expect(request.notesSyncRevision).toBe(2);
+        else expect(request.notesSyncRevision).toBeUndefined();
+        native = { ...native, ...request.reminder, revision: String(Number(native.revision) + 1) };
+        if (request.type === "upsert") return { success: true, reminder: { ...native, tags: undefined } };
+        return {
+          success: true,
+          reminder: { ...native },
+          sectionSnapshot: { ...sectionSnapshot(), reminders: [{ ...native }] },
+        };
+      }
+      if (request.type === "section-snapshot")
+        return { success: true, sectionSnapshot: { ...sectionSnapshot(), reminders: [{ ...native }] } };
+      if (request.type === "snapshot")
+        return {
+          success: true,
+          snapshot: { lists, reminders: request.calendarIds.length ? [{ ...native, tags: undefined }] : [] },
+        };
+      throw new Error("Only existing task fields may change.");
+    });
+    const wrapped = mode === "sections" ? { ...sectionState(true), engine: saved } : undefined;
+    const h = await mount(mode === "sections" ? emptyRemindersSyncState() : saved, apple, "/notes", wrapped);
+    await act(async () => {
+      await h.actions().setSyncNotes(false);
+    });
+    expect(h.store.get(appleRemindersSyncAtom).syncNotes).toBe(false);
+    expect(apple).not.toHaveBeenCalled();
+    expect(readReminderNotes(mocks.source)).toBe("Originally shared\n");
+    mocks.source = setTaskTitle(setReminderNotes(mocks.source, "Obim private\r\n"), "Local title");
+    native = { ...native, notes: "Apple private\n", revision: "2" };
+    await act(async () => {
+      await h.actions().syncNow();
+    });
+    expect(h.store.get(appleRemindersSyncAtom).error).toBeNull();
+    expect(native.title).toBe("Local title");
+    expect(native.notes).toBe("Apple private\n");
+    expect(readReminderNotes(mocks.source)).toBe("Obim private\r\n");
+    const readState = async () =>
+      mode === "sections" ? h.sectionState()!.engine : await window.api.readRemindersSyncState("/notes");
+    expect((await readState()).notesSyncRevision).toBe(1);
+    expect((await readState()).links[ID].base.notes).toBeUndefined();
+    await act(async () => {
+      await h.actions().setSyncNotes(true);
+    });
+    expect(h.store.get(appleRemindersSyncAtom).syncNotes).toBe(true);
+    expect((await readState()).notesSyncRevision).toBe(2);
+    await act(async () => {
+      await h.actions().syncNow();
+    });
+    expect(h.store.get(appleRemindersSyncAtom).error).toMatch(/conflicting notes/u);
+    expect(readReminderNotes(mocks.source)).toBe("Obim private\r\n");
+    expect(native.notes).toBe("Apple private\n");
+    mocks.source = setReminderNotes(mocks.source, native.notes);
+    await act(async () => {
+      await h.actions().syncNow();
+    });
+    expect(h.store.get(appleRemindersSyncAtom).error).toBeNull();
+    mocks.source = setReminderNotes(mocks.source, "Shared again\n");
+    await act(async () => {
+      await h.actions().syncNow();
+    });
+    expect(h.store.get(appleRemindersSyncAtom).error).toBeNull();
+    expect(native.notes).toBe("Shared again\n");
+    expect(apple.mock.calls).toContainEqual([
+      expect.objectContaining({
+        type: mode === "sections" ? "section-upsert" : "upsert",
+        notesSyncRevision: 2,
+        reminder: expect.objectContaining({ notes: "Shared again\n" }),
+      }),
+      "/notes",
+    ]);
+  },
+);
 
 test("saved task bodies sync both ways through the runtime and Apple clearing preserves frontmatter", async () => {
   mocks.source = setReminderNotes(mocks.source, "Starting notes\r\n");
@@ -994,7 +1101,7 @@ test.each(["doing", "review"] as const)(
       if (request.type !== "snapshot") throw new Error("Import/reopen must preserve the native reminder.");
       return {
         success: true,
-        snapshot: { lists, reminders: request.calendarIds.length ? [{ ...native }] : [] },
+        snapshot: { lists, reminders: request.calendarIds.length ? [{ ...native, tags: undefined }] : [] },
       };
     });
     const h = await mount(state(), apple);
@@ -1178,6 +1285,52 @@ const sectionState = (enabled = false): RemindersSectionSyncState => ({
   version: 3,
   connection: { sourceId: "icloud", calendarId: sectionRoot.id },
   engine: { ...emptyRemindersSyncState(), enabled, sourceId: "icloud" },
+});
+
+test.each(["select", "create"])("the pre-sync notes choice survives %s list setup", async (method) => {
+  const apple = vi.fn<(request: AppleRemindersRequest) => Promise<AppleRemindersResponse>>(async (request) => {
+    if (request.type === "snapshot")
+      return { success: true, snapshot: { lists: [sectionRoot], reminders: [], defaultSourceId: "icloud" } };
+    if (request.type === "section-snapshot") return { success: true, sectionSnapshot: sectionSnapshot() };
+    if (request.type === "create-section-list") return { success: true, list: sectionRoot };
+    throw new Error("Setup must not synchronize task notes.");
+  });
+  const h = await mount(emptyRemindersSyncState(), apple, "/notes", emptyRemindersSectionSyncState());
+  await act(async () => {
+    await h.actions().connect();
+    await h.actions().setSyncNotes(false);
+  });
+  expect(h.sectionState()?.engine).toMatchObject({ syncNotes: false, notesSyncRevision: 1, enabled: false });
+  await act(async () => {
+    if (method === "select") await h.actions().selectList!(sectionRoot.id);
+    else await h.actions().createList!(sectionRoot.title);
+  });
+  expect(h.store.get(appleRemindersSyncAtom).error).toBeNull();
+  expect(h.sectionState()?.engine).toMatchObject({ syncNotes: false, notesSyncRevision: 1, enabled: false });
+  expect(h.sectionState()?.connection?.calendarId).toBe(sectionRoot.id);
+});
+
+test("new section setup inherits an explicit legacy notes-off choice without changing its old record", async () => {
+  const legacy = { ...state(false), syncNotes: false, notesSyncRevision: 4 };
+  const h = await mount(legacy, undefined, "/notes", emptyRemindersSectionSyncState());
+  await act(async () => {
+    await h.actions().startSections!();
+  });
+  expect(h.store.get(appleRemindersSyncAtom)).toMatchObject({ mode: "sections", syncNotes: false });
+  expect(h.sectionState()?.engine).toMatchObject({ syncNotes: false, notesSyncRevision: 1 });
+  expect(await window.api.readRemindersSyncState("/notes")).toEqual(legacy);
+  expect(h.write).not.toHaveBeenCalled();
+  expect(h.apple).not.toHaveBeenCalled();
+});
+
+test("a saved notes choice is restored when the owning workspace is reopened", async () => {
+  const saved = sectionState(true);
+  saved.engine.syncNotes = false;
+  saved.engine.notesSyncRevision = 5;
+  const h = await mount(emptyRemindersSyncState(), undefined, "/notes", saved);
+  expect(h.store.get(appleRemindersSyncAtom).syncNotes).toBe(false);
+  expect(h.writeSections).not.toHaveBeenCalled();
+  expect(h.apple).not.toHaveBeenCalled();
 });
 
 test("a configured personal legacy connection is never implicitly migrated to sections", async () => {

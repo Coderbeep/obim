@@ -100,7 +100,12 @@ export const useAppleRemindersSync = () => {
     const callNative = async (request: AppleRemindersRequest) => {
       if (!current()) throw new Error("The workspace changed before Reminders could be accessed.");
       if (request.type !== "snapshot") assertLegacyAvailable();
-      const operation = () => window.api.appleReminders(request, workspacePath);
+      const writesNotes =
+        ((request.type === "upsert" || request.type === "section-upsert") && request.reminder.notes !== undefined) ||
+        request.type === "remove-legacy-marker";
+      const scopedRequest =
+        writesNotes && state.notesSyncRevision ? { ...request, notesSyncRevision: state.notesSyncRevision } : request;
+      const operation = () => window.api.appleReminders(scopedRequest, workspacePath);
       const response = await (request.type === "snapshot" || request.type === "section-snapshot"
         ? operation()
         : runWorkspaceMutation(operation));
@@ -123,6 +128,7 @@ export const useAppleRemindersSync = () => {
       publish({
         mode,
         enabled: syncEnabled(),
+        syncNotes: state.syncNotes !== false,
         legacyDevelopmentBlocked: legacyDevelopmentBlocked(),
         mappings: state.mappings,
         sourceId: state.sourceId,
@@ -375,7 +381,7 @@ export const useAppleRemindersSync = () => {
       };
       const result = await syncReminders(state, snapshot.discoveredTasks, {
         syncTags: mode === "sections",
-        syncNotes: true,
+        syncNotes: state.syncNotes !== false,
         current: canContinue,
         dirty,
         read: async (task) => {
@@ -557,7 +563,18 @@ export const useAppleRemindersSync = () => {
             throw new Error("Saved section sync settings are invalid and have been preserved.");
           mode = "sections";
           sectionsState = structuredClone(saved);
-          state = structuredClone(saved.engine);
+          if (
+            !saved.connection &&
+            saved.engine.syncNotes === undefined &&
+            (saved.engine.notesSyncRevision ?? 0) === 0 &&
+            state.syncNotes === false
+          )
+            sectionsState.engine.syncNotes = false;
+          state = structuredClone(sectionsState.engine);
+          if (saved.engine.syncNotes !== state.syncNotes) {
+            await save(state);
+            await reloadState();
+          }
           sectionsAdapter = undefined;
           publish({
             ...initialAppleRemindersSnapshot(),
@@ -591,7 +608,12 @@ export const useAppleRemindersSync = () => {
           if (!selected || selected.writable === false) throw new Error("Choose an available writable Reminders list.");
           const snapshot = await readSetupSnapshot({ sourceId: selected.sourceId, calendarId });
           await save(
-            { ...emptyRemindersSyncState(), sourceId: selected.sourceId },
+            {
+              ...emptyRemindersSyncState(),
+              sourceId: selected.sourceId,
+              syncNotes: state.syncNotes,
+              notesSyncRevision: state.notesSyncRevision,
+            },
             { sourceId: selected.sourceId, calendarId },
           );
           publish({ rootList: snapshot.list, lists: [], ownerWorkspacePath: undefined });
@@ -623,7 +645,15 @@ export const useAppleRemindersSync = () => {
               { cause },
             );
           }
-          await save({ ...emptyRemindersSyncState(), sourceId }, { sourceId, calendarId: response.list.id });
+          await save(
+            {
+              ...emptyRemindersSyncState(),
+              sourceId,
+              syncNotes: state.syncNotes,
+              notesSyncRevision: state.notesSyncRevision,
+            },
+            { sourceId, calendarId: response.list.id },
+          );
           publish({
             rootList: response.list,
             availableLists: [...(store.get(appleRemindersSyncAtom).availableLists ?? []), response.list],
@@ -641,6 +671,20 @@ export const useAppleRemindersSync = () => {
           await save({ ...state, enabled, ...(sourceId ? { sourceId } : {}) });
         });
         if (enabled) schedule();
+      },
+      setSyncNotes: async (enabled) => {
+        await run(async () => {
+          assertLegacyAvailable();
+          await reloadState();
+          if ((state.syncNotes !== false) === enabled) return;
+          if (state.pendingCreate || state.pendingContainerDeletion || state.taskDeletionIntents?.length)
+            throw new Error("Finish the pending Reminders operation before changing note syncing.");
+          const previousError = store.get(appleRemindersSyncAtom).error;
+          await save({ ...state, syncNotes: enabled });
+          await reloadState();
+          return previousError ?? undefined;
+        });
+        if (syncEnabled()) schedule();
       },
       setSource: (sourceId) =>
         run(async () => {

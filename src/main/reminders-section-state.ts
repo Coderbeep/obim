@@ -4,7 +4,7 @@ import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { app } from "electron";
 import { getFrontmatterProperty, parseFrontmatter } from "@shared/frontmatter";
-import { isRemindersSyncId } from "@shared/reminders-sync";
+import { isRemindersSyncId, prepareRemindersNotesSyncState } from "@shared/reminders-sync";
 import {
   emptyRemindersSectionSyncState,
   remindersSectionEngineIsEmpty,
@@ -92,6 +92,7 @@ const commitSectionState = async (
   if (!validateRemindersSectionSyncState(value)) throw new Error("Invalid Reminders section settings.");
   const state = structuredClone(value);
   const before = readRawRemindersSectionSyncState(root);
+  prepareRemindersNotesSyncState(before.engine, state.engine);
   assertConnectionTransition(before, state);
   assertLegacyPaused(root, before, state);
   const expected = expectedIntents ?? before.engine.taskDeletionIntents ?? [];
@@ -103,26 +104,35 @@ const commitSectionState = async (
   await mutateConfiguration<Record<string, unknown>, void>(filePath, (previous) => {
     requireRemindersWorkspace(root);
     const current = readRawRemindersSectionSyncState(root);
+    const next = { ...state, engine: prepareRemindersNotesSyncState(current.engine, state.engine) };
     assertConnectionTransition(current, state);
     assertLegacyPaused(root, current, state);
     if (state.engine.enabled && state.connection)
       assertRemindersListOwner(root, state.connection.sourceId, state.connection.calendarId);
-    assertRemindersDeletionReceipts(root, current.engine, state.engine, expected, Boolean(expectedIntents));
+    assertRemindersDeletionReceipts(root, current.engine, next.engine, expected, Boolean(expectedIntents));
     if (Object.keys(previous).length && !validateRemindersSectionSyncState(previous))
       throw new Error("Saved Reminders section settings are invalid. They have been preserved for recovery.");
     for (const key of Object.keys(previous)) delete previous[key];
-    Object.assign(previous, state);
+    Object.assign(previous, next);
   });
 };
 
-export const writeRemindersSectionSyncState = (
+export const writeRemindersSectionSyncState = async (
   workspacePath: unknown,
   value: unknown,
   expectedTaskDeletionIntents?: readonly string[],
 ): Promise<void> => {
   const state = structuredClone(value);
   const expected = expectedTaskDeletionIntents ? [...expectedTaskDeletionIntents] : undefined;
-  return queueWorkspaceRead(() => commitSectionState(workspacePath, state, expected));
+  const commit = () => queueWorkspaceRead(() => commitSectionState(workspacePath, state, expected));
+  if (
+    validateRemindersSectionSyncState(state) &&
+    (state.engine.syncNotes !== false) !== (readRawRemindersSectionSyncState(workspacePath).engine.syncNotes !== false)
+  ) {
+    const { queueRemindersPreferenceChange } = await import("./apple-reminders");
+    return queueRemindersPreferenceChange(commit);
+  }
+  return commit();
 };
 
 export const recordRemindersSectionTrashIntent = async (workspacePath: unknown, filePath: string): Promise<void> => {
@@ -188,7 +198,11 @@ export const disconnectRemindersList = async (workspacePath: unknown, sourceId: 
       if (!sameConnection(current, state) || current.engine.enabled || !remindersSectionEngineIsEmpty(current.engine))
         throw new Error("The Reminders connection changed before it could be disconnected.");
       for (const key of Object.keys(value)) delete value[key];
-      Object.assign(value, emptyRemindersSectionSyncState());
+      const empty = emptyRemindersSectionSyncState();
+      if (current.engine.syncNotes !== undefined) empty.engine.syncNotes = current.engine.syncNotes;
+      if (current.engine.notesSyncRevision !== undefined)
+        empty.engine.notesSyncRevision = current.engine.notesSyncRevision;
+      Object.assign(value, empty);
     });
   }
 };

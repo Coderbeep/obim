@@ -33,6 +33,10 @@ export interface RemindersSyncLink {
 export interface RemindersSyncState {
   version: 2;
   enabled: boolean;
+  /** Older connections retain their existing two-way notes behavior. */
+  syncNotes?: boolean;
+  /** Reject checkpoints written before a notes preference change. */
+  notesSyncRevision?: number;
   sourceId?: string;
   mappings: RemindersSyncMapping[];
   links: Record<string, RemindersSyncLink>;
@@ -66,6 +70,42 @@ export const emptyRemindersSyncState = (): RemindersSyncState => ({
   mappings: [],
   links: {},
 });
+
+export const prepareRemindersNotesSyncState = (
+  current: RemindersSyncState,
+  next: RemindersSyncState,
+): RemindersSyncState => {
+  const revision = current.notesSyncRevision ?? 0;
+  if ((next.notesSyncRevision ?? 0) !== revision)
+    throw new Error("Notes synchronization settings changed. Refresh before continuing.");
+  // Older checkpoints may omit preferences only before the first preference change.
+  const incoming = { ...next };
+  if (revision === 0) {
+    if (incoming.syncNotes === undefined && current.syncNotes !== undefined) incoming.syncNotes = current.syncNotes;
+    if (incoming.notesSyncRevision === undefined && current.notesSyncRevision !== undefined)
+      incoming.notesSyncRevision = current.notesSyncRevision;
+  }
+  if ((current.syncNotes !== false) === (incoming.syncNotes !== false)) return incoming;
+  if (
+    [current, incoming].some(
+      (state) => state.pendingCreate || state.pendingContainerDeletion || state.taskDeletionIntents?.length,
+    )
+  )
+    throw new Error("Finish the pending Reminders operation before changing note syncing.");
+  if (revision === Number.MAX_SAFE_INTEGER) throw new Error("The notes synchronization revision is exhausted.");
+  return {
+    ...incoming,
+    syncNotes: incoming.syncNotes !== false,
+    notesSyncRevision: revision + 1,
+    links: Object.fromEntries(
+      Object.entries(incoming.links).map(([id, link]) => {
+        const base = { ...link.base };
+        delete base.notes;
+        return [id, { ...link, base }];
+      }),
+    ),
+  };
+};
 
 export const isRemindersSyncId = (value: unknown): value is string =>
   typeof value === "string" &&
@@ -119,6 +159,12 @@ export const validateRemindersSyncState = (value: unknown): value is RemindersSy
   )
     return false;
   if (value.sourceId !== undefined && !text(value.sourceId)) return false;
+  if (value.syncNotes !== undefined && typeof value.syncNotes !== "boolean") return false;
+  if (
+    value.notesSyncRevision !== undefined &&
+    (!Number.isSafeInteger(value.notesSyncRevision) || (value.notesSyncRevision as number) < 0)
+  )
+    return false;
   if (value.legacyCleanup !== undefined && value.legacyCleanup !== true) return false;
   if (
     value.taskDeletionIntents !== undefined &&

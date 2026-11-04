@@ -27,6 +27,7 @@ const setup = () => {
   store.set(appleRemindersActionsAtom, {
     connect: async () => {},
     setEnabled: async () => {},
+    setSyncNotes: async () => {},
     setMapping: async () => {},
     syncNow: async () => {},
     setSource: async () => {},

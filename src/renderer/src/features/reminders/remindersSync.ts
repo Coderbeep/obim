@@ -391,6 +391,8 @@ export const syncReminders = async (
         throw new Error("Two reminders share a legacy Obim marker. Resolve the duplicate before migration.");
       seen.add(taskId);
       const task = localById.get(taskId);
+      if (task && readReminderNotes(sources.get(task.path)!).toLowerCase().includes(`[obim-task:${taskId}]`)) continue;
+      const previousLink = state.links[taskId];
       if (!state.links[taskId] && task)
         state.links[taskId] = {
           path: task.relativePath,
@@ -404,7 +406,13 @@ export const syncReminders = async (
           reminderId: reminder.id,
           ...(reminder.externalId ? { externalId: reminder.externalId } : {}),
         };
-      await checkpoint();
+      if (
+        !previousLink ||
+        previousLink.reminderId !== state.links[taskId].reminderId ||
+        previousLink.externalId !== state.links[taskId].externalId
+      )
+        await checkpoint();
+      if (ports.syncNotes === false) continue;
       const cleaned = (await apple({ type: "remove-legacy-marker", id: reminder.id, expected: reminder })).reminder;
       if (!cleaned) throw new Error("Apple did not return the cleaned reminder.");
       if (ports.syncNotes && cleaned.notes === undefined)
@@ -413,8 +421,10 @@ export const syncReminders = async (
       const index = snapshot.reminders.findIndex((item) => item.id === reminder.id);
       snapshot.reminders[index] = cleaned;
     }
-    delete state.legacyCleanup;
-    await checkpoint();
+    if (ports.syncNotes !== false) {
+      delete state.legacyCleanup;
+      await checkpoint();
+    }
   }
   const upsert = async (value: RemindersSyncFields, remote?: AppleReminder) => {
     const response = await apple({
@@ -490,7 +500,7 @@ export const syncReminders = async (
     }
     assertCurrent();
     if (task) {
-      if (pending.fields.notes !== undefined) {
+      if (ports.syncNotes && pending.fields.notes !== undefined) {
         const source = await ports.read(task);
         assertCurrent();
         const notes = readReminderNotes(source);
@@ -505,7 +515,7 @@ export const syncReminders = async (
         ...((remote?.externalId ?? pending.externalId) ? { externalId: remote?.externalId ?? pending.externalId } : {}),
         ...(remote?.revision ? { revision: remote.revision } : {}),
         sourceHash: await remindersContentHash(await ports.read(task)),
-        base: pending.fields,
+        base: syncedFields(pending.fields),
       };
       localById.set(pending.taskId, task);
       if (remote) handled.add(remote.id);
@@ -599,7 +609,7 @@ export const syncReminders = async (
         continue;
       }
       const before = syncedFields(remote);
-      const merged = mergeReminderFields(link!.base, local, before);
+      const merged = mergeReminderFields(syncedFields(link!.base), local, before);
       if (merged.conflicts.length)
         throw new Error(
           `“${task.title}” has conflicting ${merged.conflicts.join(", ")} edits. Make those fields match in both apps, then sync again.`,
@@ -644,11 +654,9 @@ export const syncReminders = async (
             `“${remote.title}” has newer or unverified Reminders content. Sync and review it before deleting its Obim note.`,
           );
         const current = syncedFields(remote);
+        const baseline = syncedFields(link.base);
         if (
-          !sameReminderFields(
-            { ...current, notes: link.base.notes === undefined ? undefined : current.notes },
-            link.base,
-          )
+          !sameReminderFields({ ...current, notes: baseline.notes === undefined ? undefined : current.notes }, baseline)
         )
           throw new Error(
             `“${remote.title}” changed in Reminders after its Obim note was deleted. Restore the Obim note or delete the reminder in Apple Reminders to resolve this conflict.`,

@@ -18,6 +18,30 @@
   gap: var(--space-4);
 }
 
+.apple-reminders-notes-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-top: var(--space-3);
+}
+
+.apple-reminders-notes-setting strong {
+  font-size: var(--text-ui-control);
+  font-weight: 500;
+}
+
+.apple-reminders-notes-setting p {
+  margin: var(--space-1) 0 0;
+  color: var(--text-tertiary);
+  font-size: var(--text-ui-control);
+  line-height: 1.5;
+}
+
+.apple-reminders-notes-setting .ui-switch {
+  flex-shrink: 0;
+}
+
 .apple-reminders-connect {
   flex-wrap: wrap;
 }

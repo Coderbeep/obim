@@ -16,6 +16,16 @@ const MAX_RESPONSE_BYTES = 16 * 1024 * 1024;
 let pending = Promise.resolve();
 let queued = 0;
 
+/** A preference cutoff must follow begun writes and precede later native requests. */
+export const queueRemindersPreferenceChange = <T>(operation: () => Promise<T>): Promise<T> => {
+  const result = pending.then(operation);
+  pending = result.then(
+    () => undefined,
+    () => undefined,
+  );
+  return result;
+};
+
 const runHelper = (request: AppleRemindersRequest): Promise<AppleRemindersResponse> => {
   const helper = app.isPackaged
     ? path.join(process.resourcesPath, "apple-reminders")

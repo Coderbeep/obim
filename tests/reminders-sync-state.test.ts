@@ -21,7 +21,11 @@ import {
   remindersTaskFileExists,
   writeRemindersSyncState,
 } from "../src/main/reminders-sync-state";
-import { emptyRemindersSyncState } from "../src/shared/reminders-sync";
+import {
+  emptyRemindersSyncState,
+  prepareRemindersNotesSyncState,
+  validateRemindersSyncState,
+} from "../src/shared/reminders-sync";
 
 beforeEach(async () => {
   context.userData = await mkdtemp(path.join(os.tmpdir(), "obim-reminders-state-"));
@@ -66,6 +70,104 @@ test("checkpoints preserve exact note baselines and creation bodies without inve
   assert.deepEqual(readRemindersSyncState("/notes"), state);
   assert.equal(readRemindersSyncState("/notes").links[id].base.notes, notes);
   assert.equal(readRemindersSyncState("/notes").pendingCreate?.fields.notes, "");
+});
+
+test("notes preference defaults remain compatible and malformed preferences are rejected", () => {
+  const state = emptyRemindersSyncState();
+  assert(validateRemindersSyncState(state));
+  assert(validateRemindersSyncState({ ...state, syncNotes: false, notesSyncRevision: 0 }));
+  for (const syncNotes of [null, "false", 0]) assert.equal(validateRemindersSyncState({ ...state, syncNotes }), false);
+  for (const notesSyncRevision of [null, -1, 0.5, "1", Number.MAX_SAFE_INTEGER + 1])
+    assert.equal(validateRemindersSyncState({ ...state, notesSyncRevision }), false);
+  assert.deepEqual(prepareRemindersNotesSyncState({ ...state, syncNotes: false, notesSyncRevision: 0 }, state), {
+    ...state,
+    syncNotes: false,
+    notesSyncRevision: 0,
+  });
+});
+
+test("notes toggles clear only note baselines and reject stale checkpoints across an off/on round trip", async () => {
+  const id = "12345678-1234-4123-8123-123456789abc";
+  const state = emptyRemindersSyncState();
+  state.links[id] = {
+    path: "Task.md",
+    reminderId: "native",
+    revision: "123",
+    sourceHash: "a".repeat(64),
+    base: { calendarId: "list", title: "Task", notes: "Old shared body", completed: false, priority: "high" },
+  };
+  await writeRemindersSyncState("/notes", state);
+  await writeRemindersSyncState("/notes", { ...state, syncNotes: false });
+  const off = readRemindersSyncState("/notes");
+  assert.equal(off.syncNotes, false);
+  assert.equal(off.notesSyncRevision, 1);
+  assert.deepEqual(off.links[id], {
+    ...state.links[id],
+    base: { calendarId: "list", title: "Task", completed: false, priority: "high" },
+  });
+  assert.equal(state.links[id].base.notes, "Old shared body");
+  await assert.rejects(writeRemindersSyncState("/notes", state), /Notes synchronization settings changed/);
+  await writeRemindersSyncState("/notes", { ...off, syncNotes: true });
+  const on = readRemindersSyncState("/notes");
+  assert.equal(on.syncNotes, true);
+  assert.equal(on.notesSyncRevision, 2);
+  assert.equal(on.links[id].base.notes, undefined);
+  await assert.rejects(writeRemindersSyncState("/notes", state), /Notes synchronization settings changed/);
+  await writeRemindersSyncState("/notes", { ...on, legacyCleanup: true });
+  assert.equal(readRemindersSyncState("/notes").notesSyncRevision, 2);
+});
+
+test.each(["current", "next"] as const)("notes preference cannot discard %s recovery while changing", async (side) => {
+  const id = "12345678-1234-4123-8123-123456789abc";
+  const fields = { calendarId: "list", title: "Task", completed: false };
+  const journals = [
+    { pendingCreate: { direction: "to-apple" as const, taskId: id, path: "Task.md", fields } },
+    {
+      pendingContainerDeletion: {
+        project: "Work",
+        calendarId: "list",
+        sourceId: "icloud",
+        expectedTitle: "Work",
+        direction: "to-apple" as const,
+        confirmed: false,
+        tasks: [],
+        expectedReminders: [],
+        trashedPaths: [],
+      },
+    },
+    { taskDeletionIntents: [id] },
+  ];
+  for (const journal of journals) {
+    const base = emptyRemindersSyncState();
+    if (side === "current") {
+      await writeRemindersSyncState("/notes", { ...base, ...journal });
+      await assert.rejects(
+        writeRemindersSyncState("/notes", { ...base, syncNotes: false }),
+        /pending Reminders operation/,
+      );
+      assert.deepEqual(readRemindersSyncState("/notes"), { ...base, ...journal });
+      // Restore a present task before consuming the fixture-only deletion receipt.
+      if ("taskDeletionIntents" in journal) continue;
+      await writeRemindersSyncState("/notes", base);
+    } else {
+      await writeRemindersSyncState("/notes", base);
+      await assert.rejects(
+        writeRemindersSyncState("/notes", { ...base, ...journal, syncNotes: false }),
+        /pending Reminders operation/,
+      );
+      assert.deepEqual(readRemindersSyncState("/notes"), base);
+    }
+  }
+});
+
+test("stale preference writes fail before claiming an account", async () => {
+  const original = emptyRemindersSyncState();
+  await writeRemindersSyncState("/notes", { ...original, syncNotes: false });
+  await assert.rejects(
+    writeRemindersSyncState("/notes", { ...original, enabled: true, sourceId: "unclaimed-account" }),
+    /Notes synchronization settings changed/,
+  );
+  assert.equal((await readdir(path.join(context.userData, "apple-reminders"))).includes("account-owners.json"), false);
 });
 
 test("version-one links migrate locally before old Apple markers are removed", async () => {

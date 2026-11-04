@@ -33,7 +33,11 @@ The bottom bar shows a small, muted **Reminders** indicator. Its icon shows sync
 
 ## What is shared
 
-Task names, workflow stages and completion/reopening sync both ways. The shared extra metadata is **priority, due day and native tags** in section mode. Task bodies synchronize with Apple’s **Notes** field in both connection modes as plain text containing the original Markdown. Obim keeps YAML frontmatter and task identifiers local. Apple keeps URLs, notification settings and recurrence rules.
+Task names, workflow stages and completion/reopening sync both ways. The shared extra metadata is **priority, due day and native tags** in section mode. With **Sync notes** on, task bodies synchronize with Apple’s **Notes** field in both connection modes as plain text containing the original Markdown. Obim keeps YAML frontmatter and task identifiers local. Apple keeps URLs, notification settings and recurrence rules.
+
+After connecting, **Settings → Task Board → Apple Reminders → Sync notes** lets you keep the two note copies separate. Turn it off before enabling task sync if you want Apple notes to stay in Apple Reminders and Obim task bodies to stay in Obim. Other task fields continue syncing. Existing text stays in both apps, including anything copied during earlier syncs. Imported tasks start with an empty Obim body, and new outgoing reminders leave Apple notes empty. This does not change Apple’s own iCloud sync between your Mac and iPhone.
+
+The choice is saved per workspace connection and survives pausing, reloads and reconnects. Existing connections keep notes syncing until you turn it off. Interrupted creation/deletion must finish before the choice can change. Turning it back on establishes a fresh notes baseline: different nonempty notes require review instead of overwriting either copy. Equal notes or an empty side can resume sharing. Run only one Obim instance against the same workspace; older installed builds do not understand this switch.
 
 Stages appear only in Apple reminder titles:
 

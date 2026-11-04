@@ -29,6 +29,7 @@ const setup = (overrides: Partial<ExtractAtomValue<typeof appleRemindersSyncAtom
   const actions = {
     connect: vi.fn(async () => {}),
     setEnabled: vi.fn<(enabled: boolean) => Promise<void>>(async () => {}),
+    setSyncNotes: vi.fn<(enabled: boolean) => Promise<void>>(async () => {}),
     setMapping: vi.fn<(project: string, calendarId: string | null) => Promise<void>>(async () => {}),
     syncNow: vi.fn(async () => {}),
     setSource: vi.fn<(sourceId: string) => Promise<void>>(async () => {}),
@@ -48,6 +49,38 @@ const setup = (overrides: Partial<ExtractAtomValue<typeof appleRemindersSyncAtom
 };
 
 describe("Apple Reminders settings", () => {
+  it("lets users keep notes separate while ordinary sync stays enabled", async () => {
+    const { store, actions, user } = setup({ enabled: true });
+    const notes = screen.getByRole("switch", { name: "Sync notes" });
+    expect(notes.getAttribute("aria-checked")).toBe("true");
+    await user.click(notes);
+    expect(actions.setSyncNotes).toHaveBeenCalledWith(false);
+    expect(actions.setEnabled).not.toHaveBeenCalled();
+    act(() => store.set(appleRemindersSyncAtom, (value) => ({ ...value, syncNotes: false })));
+    expect(notes.getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByText(/Existing text is kept in both apps/u)).toBeTruthy();
+    await user.click(notes);
+    expect(actions.setSyncNotes).toHaveBeenLastCalledWith(true);
+  });
+
+  it("offers the notes choice before selecting a list or enabling synchronization", async () => {
+    const { actions, user } = setup({ mode: "sections", enabled: false, listId: undefined, mappings: [] });
+    const notes = screen.getByRole("switch", { name: "Sync notes" }) as HTMLButtonElement;
+    expect(notes.disabled).toBe(false);
+    await user.click(notes);
+    expect(actions.setSyncNotes).toHaveBeenCalledWith(false);
+    expect(actions.selectList).not.toHaveBeenCalled();
+    expect(actions.setEnabled).not.toHaveBeenCalled();
+  });
+
+  it("shows a failed preference save without changing the displayed choice", async () => {
+    const { actions, user } = setup({ enabled: true });
+    actions.setSyncNotes.mockRejectedValueOnce(new Error("Finish the pending Reminders operation first."));
+    await user.click(screen.getByRole("switch", { name: "Sync notes" }));
+    await waitFor(() => expect(screen.getByText("Finish the pending Reminders operation first.")).toBeTruthy());
+    expect(screen.getByRole("switch", { name: "Sync notes" }).getAttribute("aria-checked")).toBe("true");
+  });
+
   it("shows development legacy sync as paused and offers separate-list setup without personal controls", async () => {
     const { actions, user } = setup({
       mode: "legacy",
@@ -65,6 +98,7 @@ describe("Apple Reminders settings", () => {
     expect(screen.queryByText("Connection settings")).toBeNull();
     expect(screen.queryByRole("button", { name: "Disconnect workspace" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Reconnect" })).toBeNull();
+    expect(screen.queryByRole("switch", { name: "Sync notes" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Use one list with sections…" }));
     await user.click(screen.getByRole("button", { name: "Set up sections" }));
     await waitFor(() => expect(actions.startSections).toHaveBeenCalledOnce());

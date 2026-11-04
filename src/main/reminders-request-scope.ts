@@ -38,6 +38,11 @@ const assertSectionRequestScope = (workspacePath: unknown, request: AppleReminde
   if (connection.sourceId !== request.sourceId || connection.calendarId !== request.calendarId)
     throw new Error("The Reminders request is outside this workspace's selected list.");
   assertRemindersListOwner(root, connection.sourceId, connection.calendarId);
+  if (request.type === "section-upsert" && request.reminder.notes !== undefined) {
+    if (engine.syncNotes === false) throw new Error("Note syncing is off. Apple Reminders notes were preserved.");
+    if ((request.notesSyncRevision ?? 0) !== (engine.notesSyncRevision ?? 0))
+      throw new Error("Notes synchronization settings changed. Refresh before continuing.");
+  }
   if (request.type === "delete-section" && request.id === null)
     throw new Error("Apple's unsectioned Inbox is permanent. Move or delete its tasks instead.");
   if (
@@ -186,6 +191,11 @@ export const assertRemindersRequestScope = (workspacePath: unknown, request: unk
     throw new Error("Development builds use a separate Reminders list. Legacy account writes are disabled here.");
   if (sections.connection) throw new Error("This workspace uses project sections. Its legacy list writes are paused.");
   const state = ownedState(workspacePath);
+  if (request.type === "remove-legacy-marker" || (request.type === "upsert" && request.reminder.notes !== undefined)) {
+    if (state.syncNotes === false) throw new Error("Note syncing is off. Apple Reminders notes were preserved.");
+    if ((request.notesSyncRevision ?? 0) !== (state.notesSyncRevision ?? 0))
+      throw new Error("Notes synchronization settings changed. Refresh before continuing.");
+  }
   if (request.type === "create-list") {
     if (request.sourceId !== state.sourceId) throw new Error("The Reminders list belongs to a different account.");
     return;

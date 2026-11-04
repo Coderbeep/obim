@@ -111,6 +111,140 @@ test("sections use a separate checkpoint and ownership namespace without rewriti
   assert((await readdir(path.dirname(legacyPath))).includes(`${hash(context.workspace)}.sections.json`));
 });
 
+test("section notes preferences reset note baselines and reject stale checkpoints after off/on", async () => {
+  const original = sectionState();
+  original.engine.links[taskId].base.notes = "Previously shared body";
+  await writeRemindersSectionSyncState(context.workspace, original);
+  await writeRemindersSectionSyncState(context.workspace, {
+    ...original,
+    engine: { ...original.engine, syncNotes: false },
+  });
+  const off = readRawRemindersSectionSyncState(context.workspace);
+  assert.equal(off.engine.syncNotes, false);
+  assert.equal(off.engine.notesSyncRevision, 1);
+  assert.equal(off.engine.links[taskId].base.notes, undefined);
+  assert.equal(off.engine.links[taskId].revision, "123");
+  assert.deepEqual(off.engine.links[taskId].base.tags, ["work"]);
+  await assert.rejects(
+    writeRemindersSectionSyncState(context.workspace, original),
+    /Notes synchronization settings changed/,
+  );
+  await writeRemindersSectionSyncState(context.workspace, { ...off, engine: { ...off.engine, syncNotes: true } });
+  const on = readRawRemindersSectionSyncState(context.workspace);
+  assert.equal(on.engine.notesSyncRevision, 2);
+  assert.equal(on.engine.syncNotes, true);
+  await assert.rejects(
+    writeRemindersSectionSyncState(context.workspace, original),
+    /Notes synchronization settings changed/,
+  );
+  assert.deepEqual(readRawRemindersSectionSyncState(context.workspace), on);
+});
+
+test("section notes-off allows metadata-only writes but blocks any note replacement", async () => {
+  const state = sectionState();
+  state.engine.syncNotes = false;
+  await writeRemindersSectionSyncState(context.workspace, state);
+  const reminder = {
+    id: expected.id,
+    calendarId: rootList,
+    sectionId: expected.sectionId,
+    title: "Renamed",
+    completed: false,
+    tags: ["work"],
+  };
+  const request = {
+    type: "section-upsert",
+    ...scope,
+    reminder,
+    expected: { ...expected, notes: "Keep Apple-only text" },
+  };
+  assertRemindersRequestScope(context.workspace, request);
+  for (const notes of ["", "Obim-only text"])
+    assert.throws(
+      () => assertRemindersRequestScope(context.workspace, { ...request, reminder: { ...reminder, notes } }),
+      /Note syncing is off/,
+    );
+});
+
+test("legacy notes-off blocks cleanup and notes writes while preserving full expected-note guards", async () => {
+  const state = emptyRemindersSyncState();
+  state.enabled = true;
+  state.syncNotes = false;
+  state.sourceId = "icloud";
+  state.mappings = [{ project: "Work", calendarId: rootList }];
+  state.links[taskId] = {
+    path: "Task.md",
+    reminderId: expected.id,
+    revision: "123",
+    base: { calendarId: rootList, title: "Task", completed: false },
+  };
+  await writeRemindersSyncState(context.workspace, state);
+  const native = {
+    id: expected.id,
+    calendarId: rootList,
+    title: "Task",
+    completed: false,
+    revision: "123",
+    notes: "Apple notes stay here",
+  };
+  const reminder = { id: expected.id, calendarId: rootList, title: "Renamed", completed: false };
+  assertRemindersRequestScope(context.workspace, { type: "upsert", reminder, expected: native });
+  for (const notes of ["", "Obim-only text"])
+    assert.throws(
+      () =>
+        assertRemindersRequestScope(context.workspace, {
+          type: "upsert",
+          reminder: { ...reminder, notes },
+          expected: native,
+        }),
+      /Note syncing is off/,
+    );
+  assert.throws(
+    () =>
+      assertRemindersRequestScope(context.workspace, { type: "remove-legacy-marker", id: native.id, expected: native }),
+    /Note syncing is off/,
+  );
+});
+
+test("disconnecting an empty section connection retains its notes preference and revision", async () => {
+  const state = {
+    ...emptyRemindersSectionSyncState(),
+    connection: { sourceId: "icloud", calendarId: rootList },
+    engine: { ...emptyRemindersSyncState(), sourceId: "icloud", syncNotes: false },
+  };
+  await writeRemindersSectionSyncState(context.workspace, state);
+  const saved = readRawRemindersSectionSyncState(context.workspace);
+  assert.equal(saved.engine.notesSyncRevision, 1);
+  await disconnectRemindersList(context.workspace, "icloud", rootList);
+  const disconnected = readRawRemindersSectionSyncState(context.workspace);
+  assert.deepEqual(disconnected, {
+    ...emptyRemindersSectionSyncState(),
+    engine: { ...emptyRemindersSyncState(), syncNotes: false, notesSyncRevision: 1 },
+  });
+});
+
+test("section note toggles cannot discard either committed or incoming recovery", async () => {
+  const original = sectionState();
+  original.engine.pendingCreate = {
+    direction: "to-apple",
+    taskId,
+    path: "New.md",
+    fields: { calendarId: virtual, title: "New", completed: false, tags: [] },
+  };
+  await writeRemindersSectionSyncState(context.workspace, original);
+  const cleared = structuredClone(original);
+  delete cleared.engine.pendingCreate;
+  cleared.engine.syncNotes = false;
+  await assert.rejects(writeRemindersSectionSyncState(context.workspace, cleared), /pending Reminders operation/);
+  assert.deepEqual(readRawRemindersSectionSyncState(context.workspace), original);
+  await writeRemindersSectionSyncState(context.workspace, {
+    ...original,
+    engine: { ...cleared.engine, syncNotes: undefined },
+  });
+  const incoming = { ...original, engine: { ...original.engine, syncNotes: false } };
+  await assert.rejects(writeRemindersSectionSyncState(context.workspace, incoming), /pending Reminders operation/);
+});
+
 test("development loads legacy sync as paused without changing personal checkpoints and permits a separate section list", async () => {
   const legacy = {
     ...emptyRemindersSyncState(),

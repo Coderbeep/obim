@@ -5,6 +5,7 @@ import type { RemindersSyncMapping, RemindersSyncState } from "@shared/reminders
 export interface AppleRemindersSyncSnapshot {
   loaded: boolean;
   enabled: boolean;
+  syncNotes?: boolean;
   busy: boolean;
   error: string | null;
   lastSyncedAt: number | null;
@@ -27,6 +28,7 @@ export interface AppleRemindersSyncSnapshot {
 export interface AppleRemindersActions {
   connect(): Promise<void>;
   setEnabled(enabled: boolean): Promise<void>;
+  setSyncNotes(enabled: boolean): Promise<void>;
   setMapping(project: string, calendarId: string | null): Promise<void>;
   syncNow(): Promise<void>;
   setSource(sourceId: string): Promise<void>;
@@ -41,6 +43,7 @@ export interface AppleRemindersActions {
 export const initialAppleRemindersSnapshot = (): AppleRemindersSyncSnapshot => ({
   loaded: false,
   enabled: false,
+  syncNotes: true,
   busy: false,
   error: null,
   lastSyncedAt: null,

@@ -10,6 +10,7 @@ import {
   emptyRemindersSyncState,
   isRemindersSyncId,
   migrateRemindersSyncState,
+  prepareRemindersNotesSyncState,
   validateRemindersSyncState,
   type RemindersSyncState,
 } from "@shared/reminders-sync";
@@ -99,6 +100,7 @@ const commitRemindersSyncState = async (
   // Clone before awaiting so a caller cannot change the validated checkpoint.
   const state: RemindersSyncState = structuredClone(value);
   const before = readRawRemindersSyncState(workspacePath);
+  prepareRemindersNotesSyncState(before, state);
   const expected = expectedIntents ?? before.taskDeletionIntents ?? [];
   if (state.enabled) {
     if (!app.isPackaged)
@@ -114,6 +116,7 @@ const commitRemindersSyncState = async (
   await mutateConfiguration<Record<string, unknown>, void>(filePath, (previous) => {
     statePath(workspacePath);
     const current = readRawRemindersSyncState(workspacePath);
+    const next = prepareRemindersNotesSyncState(current, state);
     if (state.enabled) {
       if (!app.isPackaged)
         throw new Error(
@@ -128,7 +131,7 @@ const commitRemindersSyncState = async (
     assertRemindersDeletionReceipts(
       requireCurrentWorkspace(workspacePath),
       current,
-      state,
+      next,
       expected,
       Boolean(expectedIntents),
     );
@@ -140,7 +143,7 @@ const commitRemindersSyncState = async (
       }
     }
     for (const key of Object.keys(previous)) delete previous[key];
-    Object.assign(previous, state);
+    Object.assign(previous, next);
   });
 };
 
@@ -151,7 +154,15 @@ export const writeRemindersSyncState = async (
 ): Promise<void> => {
   const snapshot: unknown = structuredClone(value);
   const baseline = expectedTaskDeletionIntents ? [...expectedTaskDeletionIntents] : undefined;
-  return queueWorkspaceRead(() => commitRemindersSyncState(workspacePath, snapshot, baseline));
+  const commit = () => queueWorkspaceRead(() => commitRemindersSyncState(workspacePath, snapshot, baseline));
+  if (
+    validateRemindersSyncState(snapshot) &&
+    (snapshot.syncNotes !== false) !== (readRawRemindersSyncState(workspacePath).syncNotes !== false)
+  ) {
+    const { queueRemindersPreferenceChange } = await import("./apple-reminders");
+    return queueRemindersPreferenceChange(commit);
+  }
+  return commit();
 };
 
 /** Only explicit app Trash operations authorize mirrored task deletion. */

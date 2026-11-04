@@ -25,6 +25,7 @@ import {
   setTaskBoardProject,
   setTaskBoardStage,
   setTaskLifecycle,
+  setTaskPriority,
   setTaskTitle,
   setTaskTags,
 } from "../src/renderer/src/features/task-board/taskBoardFiles";
@@ -143,6 +144,7 @@ const setup = (sources: Record<string, string> = { "paper.md": taskSource() }, r
         );
         const result = {
           ...request.reminder,
+          ...(request.reminder.notes === undefined && existing?.notes !== undefined ? { notes: existing.notes } : {}),
           id: existing?.id ?? `r${remote.size + 1}`,
           externalId: existing?.externalId ?? `server-r${remote.size + 1}`,
         };
@@ -1414,4 +1416,154 @@ test("already aligned recovered import bodies resume without replacing either co
   assert.equal(h.files.get("planned.md"), source);
   assert.equal(h.remote.get("r1")!.notes, changed);
   assert.deepEqual(h.writes, []);
+});
+
+test("turning notes off preserves independent bodies while other fields sync and re-enabling detects conflicts", async () => {
+  const original = readReminderNotes(taskSource());
+  const h = setup(undefined, [reminder({ notes: original })]);
+  h.ports.syncNotes = true;
+  let state = (await syncReminders(linkedState(), h.tasks(), h.ports)).state;
+  h.ports.syncNotes = false;
+  h.files.set("paper.md", setTaskPriority(setReminderNotes(h.files.get("paper.md")!, "Private Obim body\r\n"), "high"));
+  h.remote.set("r1", { ...h.remote.get("r1")!, title: "[Review] Phone title", notes: "Private Apple body\n" });
+  const outgoingBefore = h.requests.length;
+  state = (await syncReminders(state, h.tasks(), h.ports)).state;
+  assert.equal(readReminderNotes(h.files.get("paper.md")!), "Private Obim body\r\n");
+  assert.equal(h.remote.get("r1")!.notes, "Private Apple body\n");
+  assert.equal(h.tasks()[0].title, "Phone title");
+  assert.equal(h.tasks()[0].stage, "review");
+  assert.equal(h.remote.get("r1")!.priority, "high");
+  assert.equal(state.links[ID].base.notes, undefined);
+  const request = h.requests.slice(outgoingBefore).find((item) => item.type === "upsert");
+  assert.ok(request?.type === "upsert");
+  assert.equal(request.reminder.notes, undefined);
+  assert.equal(request.expected?.notes, "Private Apple body\n");
+  const source = h.files.get("paper.md");
+  const writes = [...h.writes];
+  h.ports.syncNotes = true;
+  await assert.rejects(syncReminders(state, h.tasks(), h.ports), /conflicting notes/u);
+  assert.equal(h.files.get("paper.md"), source);
+  assert.equal(h.remote.get("r1")!.notes, "Private Apple body\n");
+  assert.deepEqual(h.writes, writes);
+});
+
+test("clearing notes on either side while sharing is off never clears the other side", async () => {
+  const h = setup(undefined, [reminder({ notes: "Apple only" })]);
+  h.ports.syncNotes = false;
+  let state = (await syncReminders(linkedState(), h.tasks(), h.ports)).state;
+  h.files.set("paper.md", setReminderNotes(h.files.get("paper.md")!, ""));
+  state = (await syncReminders(state, h.tasks(), h.ports)).state;
+  assert.equal(h.remote.get("r1")!.notes, "Apple only");
+  h.files.set("paper.md", setReminderNotes(h.files.get("paper.md")!, "Obim only"));
+  h.remote.set("r1", { ...h.remote.get("r1")!, notes: "" });
+  await syncReminders(state, h.tasks(), h.ports);
+  assert.equal(readReminderNotes(h.files.get("paper.md")!), "Obim only");
+  assert.equal(h.remote.get("r1")!.notes, "");
+  assert.deepEqual(h.writes, []);
+});
+
+test("new Obim tasks do not export private notes when notes sharing is off", async () => {
+  const notes = "Obim-only Markdown\n- [ ] Keep local\nNUL is not exported: \0\n";
+  const source = createTaskMarkdown({ taskName: base.title, dueDate: base.dueDate, project: "Research" });
+  const h = setup({ "paper.md": setReminderNotes(source, notes) }, []);
+  h.ports.syncNotes = false;
+  const result = await syncReminders({ ...linkedState(), links: {} }, h.tasks(), h.ports);
+  assert.equal(readReminderNotes(h.files.get("paper.md")!), notes);
+  const request = h.requests.find((item) => item.type === "upsert");
+  assert.ok(request?.type === "upsert");
+  assert.equal(request.reminder.notes, undefined);
+  assert.equal([...h.remote.values()][0].notes ?? "", "");
+  assert.equal(result.state.pendingCreate, undefined);
+  assert.equal(result.state.links[SECOND_ID].base.notes, undefined);
+});
+
+test("new Apple reminders keep their private notes and import an empty Obim body when sharing is off", async () => {
+  const h = setup({}, [reminder({ notes: "Apple-only text\r\n" })]);
+  h.ports.syncNotes = false;
+  const result = await syncReminders({ ...linkedState(), links: {} }, [], h.ports);
+  assert.equal(readReminderNotes([...h.files.values()][0]), "");
+  assert.equal(h.remote.get("r1")!.notes, "Apple-only text\r\n");
+  assert.equal(result.state.links[SECOND_ID].base.notes, undefined);
+  assert.equal(
+    h.requests.some((request) => request.type === "upsert"),
+    false,
+  );
+});
+
+test("notes-off legacy identity recovery defers note cleanup until sharing is enabled", async () => {
+  const notes = readReminderNotes(taskSource());
+  const marked = notes + `[obim-task:${ID}]`;
+  const h = setup(undefined, [reminder({ notes: marked, legacySyncId: ID })]);
+  h.ports.syncNotes = false;
+  let state = migrateRemindersSyncState({ ...linkedState(), version: 1, links: {} });
+  state = (await syncReminders(state, h.tasks(), h.ports)).state;
+  assert.equal(state.links[ID].reminderId, "r1");
+  assert.equal(state.legacyCleanup, true);
+  assert.equal(h.remote.get("r1")!.notes, marked);
+  assert.equal(h.writes.includes("clean-marker"), false);
+  const checkpoints = h.saves.length;
+  state = (await syncReminders(state, h.tasks(), h.ports)).state;
+  assert.equal(h.saves.length, checkpoints);
+  h.ports.syncNotes = true;
+  state = (await syncReminders(state, h.tasks(), h.ports)).state;
+  assert.equal(state.legacyCleanup, undefined);
+  assert.equal(h.remote.get("r1")!.notes, notes);
+  assert.equal(state.links[ID].base.notes, notes);
+});
+
+test("forgetting a notes baseline during an off/on transition cannot reinterpret authored legacy examples", async () => {
+  const notes = `Authored example\n\n[obim-task:${ID}]`;
+  const h = setup({ "paper.md": setReminderNotes(taskSource(), notes) }, [reminder({ notes, legacySyncId: ID })]);
+  let state: RemindersSyncState = { ...linkedState(), legacyCleanup: true };
+  h.ports.syncNotes = false;
+  state = (await syncReminders(state, h.tasks(), h.ports)).state;
+  assert.equal(state.legacyCleanup, true);
+  assert.equal(state.links[ID].base.notes, undefined);
+  h.ports.syncNotes = true;
+  const result = await syncReminders(state, h.tasks(), h.ports);
+  assert.equal(result.state.links[ID].base.notes, notes);
+  assert.equal(h.remote.get("r1")!.notes, notes);
+  assert.equal(readReminderNotes(h.files.get("paper.md")!), notes);
+  assert.equal(h.writes.includes("clean-marker"), false);
+});
+
+test("notes-off recovery ignores old planned note text without changing either current body", async () => {
+  const source = setReminderNotes(taskSource(SECOND_ID), "Private recovered Obim notes\n");
+  const h = setup({ "planned.md": source }, [reminder({ notes: "Private current Apple notes\n" })]);
+  h.ports.syncNotes = false;
+  const state: RemindersSyncState = {
+    ...linkedState(),
+    links: {},
+    pendingCreate: {
+      direction: "to-obim",
+      taskId: SECOND_ID,
+      path: "planned.md",
+      fields: { ...base, notes: "Old shared notes\n" },
+      reminderId: "r1",
+      externalId: "server-r1",
+    },
+  };
+  const result = await syncReminders(state, h.tasks(), h.ports);
+  assert.equal(result.state.pendingCreate, undefined);
+  assert.equal(result.state.links[SECOND_ID].base.notes, undefined);
+  assert.equal(h.files.get("planned.md"), source);
+  assert.equal(h.remote.get("r1")!.notes, "Private current Apple notes\n");
+  assert.deepEqual(h.writes, []);
+});
+
+test("notes-off deletion still uses precise native revisions and full fresh expected notes", async () => {
+  const state = confirmedDeletionState();
+  state.links[ID].base.notes = "Previously shared notes";
+  const changed = setup({}, [reminder({ notes: "New Apple-only notes", revision: "2" })]);
+  changed.ports.syncNotes = false;
+  await assert.rejects(syncReminders(state, [], changed.ports), /newer or unverified/u);
+  assert.equal(changed.remote.get("r1")!.notes, "New Apple-only notes");
+  assert.deepEqual(changed.writes, []);
+  const unchanged = setup({}, [reminder({ notes: "Previously shared notes" })]);
+  unchanged.ports.syncNotes = false;
+  await syncReminders(state, [], unchanged.ports);
+  const request = unchanged.requests.find((item) => item.type === "delete");
+  assert.ok(request?.type === "delete");
+  assert.equal(request.expected.notes, "Previously shared notes");
+  assert.equal(unchanged.remote.size, 0);
 });

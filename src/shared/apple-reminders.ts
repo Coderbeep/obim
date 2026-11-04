@@ -68,38 +68,47 @@ interface AppleRemindersSectionExpectation extends AppleRemindersSectionScope {
   expectedSections: AppleReminderSection[];
 }
 
-export type AppleRemindersSectionRequest =
-  | { type: "create-section-list"; sourceId: string; title: string }
-  | (AppleRemindersSectionScope & { type: "section-snapshot"; requestAccess?: boolean })
-  | (AppleRemindersSectionExpectation & { type: "create-section"; title: string })
-  | (AppleRemindersSectionExpectation & { type: "rename-section"; id: string; title: string; expectedTitle: string })
-  | (AppleRemindersSectionExpectation & {
-      type: "delete-section";
-      id: string | null;
-      expectedTitle: string;
-      expectedReminders: AppleSectionReminder[];
-    })
-  | (AppleRemindersSectionExpectation & {
-      type: "section-upsert";
-      reminder: AppleReminderWrite & { sectionId: string | null; tags: string[] };
-      expected?: AppleSectionReminder;
-    })
-  | (AppleRemindersSectionExpectation & {
-      type: "section-delete";
-      id: string;
-      externalId?: string;
-      expected: AppleSectionReminder;
-    });
+interface AppleRemindersNotesSyncScope {
+  /** Local preference epoch; prevents a queued notes write from crossing an off/on change. */
+  notesSyncRevision?: number;
+}
 
-export type AppleRemindersRequest =
-  | AppleRemindersSectionRequest
-  | { type: "snapshot"; calendarIds: string[]; requestAccess?: boolean; includeReadOnlyLists?: boolean }
-  | { type: "create-list"; title: string; sourceId?: string }
-  | { type: "rename-list"; id: string; title: string; expectedTitle: string }
-  | { type: "delete-list"; id: string; sourceId: string; expectedTitle: string; expectedReminders: AppleReminder[] }
-  | { type: "upsert"; reminder: AppleReminderWrite; expected?: AppleReminder }
-  | { type: "delete"; id: string; externalId?: string; expected: AppleReminder }
-  | { type: "remove-legacy-marker"; id: string; expected: AppleReminder };
+export type AppleRemindersSectionRequest = AppleRemindersNotesSyncScope &
+  (
+    | { type: "create-section-list"; sourceId: string; title: string }
+    | (AppleRemindersSectionScope & { type: "section-snapshot"; requestAccess?: boolean })
+    | (AppleRemindersSectionExpectation & { type: "create-section"; title: string })
+    | (AppleRemindersSectionExpectation & { type: "rename-section"; id: string; title: string; expectedTitle: string })
+    | (AppleRemindersSectionExpectation & {
+        type: "delete-section";
+        id: string | null;
+        expectedTitle: string;
+        expectedReminders: AppleSectionReminder[];
+      })
+    | (AppleRemindersSectionExpectation & {
+        type: "section-upsert";
+        reminder: AppleReminderWrite & { sectionId: string | null; tags: string[] };
+        expected?: AppleSectionReminder;
+      })
+    | (AppleRemindersSectionExpectation & {
+        type: "section-delete";
+        id: string;
+        externalId?: string;
+        expected: AppleSectionReminder;
+      })
+  );
+
+export type AppleRemindersRequest = AppleRemindersNotesSyncScope &
+  (
+    | AppleRemindersSectionRequest
+    | { type: "snapshot"; calendarIds: string[]; requestAccess?: boolean; includeReadOnlyLists?: boolean }
+    | { type: "create-list"; title: string; sourceId?: string }
+    | { type: "rename-list"; id: string; title: string; expectedTitle: string }
+    | { type: "delete-list"; id: string; sourceId: string; expectedTitle: string; expectedReminders: AppleReminder[] }
+    | { type: "upsert"; reminder: AppleReminderWrite; expected?: AppleReminder }
+    | { type: "delete"; id: string; externalId?: string; expected: AppleReminder }
+    | { type: "remove-legacy-marker"; id: string; expected: AppleReminder }
+  );
 
 export type AppleRemindersResponse =
   | {
@@ -177,6 +186,11 @@ const sectionReminder = (value: unknown): value is AppleSectionReminder =>
 /** Validate renderer and helper boundaries before exposing the native reminder store. */
 export const isAppleRemindersRequest = (value: unknown): value is AppleRemindersRequest => {
   if (!record(value)) return false;
+  if (
+    value.notesSyncRevision !== undefined &&
+    (!Number.isSafeInteger(value.notesSyncRevision) || (value.notesSyncRevision as number) < 0)
+  )
+    return false;
   switch (value.type) {
     case "create-section-list":
       return identifier(value.sourceId) && title(value.title);

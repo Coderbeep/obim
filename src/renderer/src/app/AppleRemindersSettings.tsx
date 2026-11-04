@@ -199,9 +199,30 @@ export const AppleRemindersSettings = () => {
               {legacyBlocked
                 ? "Project-list sync is paused in development. Set up a separate list with sections for testing."
                 : sectionMode
-                  ? "Projects pair with sections in this list. Notes and tags sync both ways while Obim is open on this Mac."
-                  : "Projects and lists pair automatically. Notes sync both ways while Obim is open on this Mac."}
+                  ? "Projects pair with sections in this list. Task fields and tags sync while Obim is open on this Mac."
+                  : "Projects and lists pair automatically while Obim is open on this Mac."}
             </p>
+            {!legacyBlocked ? (
+              <div className="apple-reminders-notes-setting">
+                <div>
+                  <strong id="apple-reminders-notes-label">Sync notes</strong>
+                  <p id="apple-reminders-notes-description">
+                    {sync.pendingCreate || pendingDeletion
+                      ? "Finish the pending Reminders operation before changing note syncing."
+                      : sync.syncNotes === false
+                        ? "Obim task bodies and Apple Reminders notes stay separate. Existing text is kept in both apps."
+                        : "Sync task bodies with Apple Reminders notes. Turn off to keep notes separate in each app."}
+                  </p>
+                </div>
+                <Switch
+                  aria-labelledby="apple-reminders-notes-label"
+                  aria-describedby="apple-reminders-notes-description"
+                  aria-checked={sync.syncNotes !== false}
+                  disabled={busy || ownedElsewhere || Boolean(sync.pendingCreate || pendingDeletion)}
+                  onClick={() => actions && void run(() => actions.setSyncNotes(sync.syncNotes === false))}
+                />
+              </div>
+            ) : null}
             {sectionMode && !sync.enabled && !sync.listId && accounts.length > 0 ? (
               <div className="apple-reminders-account-setting">
                 <span>Reminders list</span>
