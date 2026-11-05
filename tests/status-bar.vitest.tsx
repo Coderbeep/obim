@@ -10,7 +10,15 @@ import { fileSaveStatesByPathAtom } from "../src/renderer/src/store/fileSaveStor
 import { focusModeRevealedEdgeAtom, toggleFocusModeAtom } from "../src/renderer/src/store/focusModeStore";
 import { actionRunnerRequestAtom } from "../src/renderer/src/store/actionRunnerStore";
 import { shortcutHelpOpenAtom } from "../src/renderer/src/store/appSessionStore";
-import { createFileWorkspaceItem } from "../src/shared/workspace";
+import { appleRemindersSyncAtom, initialAppleRemindersSnapshot } from "../src/renderer/src/store/appleRemindersStore";
+import { indexedNoteFileTypesAtom } from "../src/renderer/src/store/noteFileTypeStore";
+import {
+  createCalendarWorkspaceItem,
+  createFileHistoryWorkspaceItem,
+  createFileWorkspaceItem,
+  createTaskBoardWorkspaceItem,
+  type WorkspaceItem,
+} from "../src/shared/workspace";
 import type { GitFileStatusSnapshot } from "../src/shared/git";
 const oldApi = window.api;
 const oldConfig = window.config;
@@ -51,8 +59,23 @@ function setup(snapshot: GitFileStatusSnapshot = { status: "not-repository", cha
       <StatusBar />
     </Provider>,
   );
-  return { ...view, store, unsubscribe, changed: () => changed(), getGitFileStatus };
+  return { ...view, store, item, unsubscribe, changed: () => changed(), getGitFileStatus };
 }
+
+const configureReminders = (store: ReturnType<typeof createStore>) => {
+  window.config = { ...window.config, isMacOS: true };
+  store.set(appleRemindersSyncAtom, {
+    ...initialAppleRemindersSnapshot(),
+    loaded: true,
+    enabled: true,
+    lastSyncedAt: 1,
+  });
+};
+const activateItem = (store: ReturnType<typeof createStore>, item: WorkspaceItem) => {
+  const tab = createEditorTab("tab", item.key);
+  store.set(workspaceTabsByIdAtom, { [tab.id]: tab });
+  store.set(openWorkspaceItemsByKeyAtom, { [item.key]: item });
+};
 it("shows live note counts, save state, and functional shortcut hints", async () => {
   const { store } = setup();
   expect(screen.getByText("2 words")).toBeTruthy();
@@ -101,4 +124,72 @@ it("exposes exit and conflict review only in the revealed bottom overlay", () =>
   fireEvent.click(screen.getByRole("button", { name: "Exit focus mode" }));
   expect(screen.queryByRole("button", { name: "Exit focus mode" })).toBeNull();
   expect(container.querySelector(".app-status-bar")!.hasAttribute("inert")).toBe(false);
+});
+
+it("shows configured Reminders on Task Board and hides it in unrelated views, including errors", () => {
+  const { store, item } = setup();
+  act(() => {
+    configureReminders(store);
+    store.set(appleRemindersSyncAtom, (sync) => ({ ...sync, error: "Reminders need reconnection." }));
+  });
+  expect(screen.queryByRole("button", { name: /Open Reminders settings/ })).toBeNull();
+  act(() => activateItem(store, createTaskBoardWorkspaceItem()));
+  expect(screen.getByRole("button", { name: "Reminders need attention Open Reminders settings" })).toBeTruthy();
+  const pdf = createFileWorkspaceItem({
+    id: "pdf",
+    path: "/notes/paper.pdf",
+    relativePath: "paper.pdf",
+    filename: "paper.pdf",
+    isDirectory: false,
+    mimeType: "application/pdf",
+  });
+  for (const other of [item, createCalendarWorkspaceItem(), createFileHistoryWorkspaceItem(item.file), pdf]) {
+    act(() => activateItem(store, other));
+    expect(screen.queryByRole("button", { name: /Open Reminders settings/ })).toBeNull();
+  }
+  act(() => store.set(workspacePanesAtom, []));
+  expect(screen.queryByRole("button", { name: /Open Reminders settings/ })).toBeNull();
+});
+
+it("follows split-pane focus and recognizes an indexed task before its editor buffer loads", () => {
+  const { store, item } = setup();
+  const task = createFileWorkspaceItem({ ...item.file, path: "/notes/task.md", relativePath: "task.md" });
+  const noteTab = createEditorTab("note-tab", item.key);
+  const taskTab = createEditorTab("task-tab", task.key);
+  act(() => {
+    configureReminders(store);
+    store.set(fileBuffersByPathAtom, {});
+    store.set(indexedNoteFileTypesAtom, { [task.file.path]: "task" });
+    store.set(openWorkspaceItemsByKeyAtom, { [item.key]: item, [task.key]: task });
+    store.set(workspaceTabsByIdAtom, { [noteTab.id]: noteTab, [taskTab.id]: taskTab });
+    store.set(workspacePanesAtom, [
+      { id: "note-pane", tabs: [noteTab.id], activeTabId: noteTab.id, size: 0.5 },
+      { id: "task-pane", tabs: [taskTab.id], activeTabId: taskTab.id, size: 0.5 },
+    ]);
+    store.set(activePaneIdAtom, "note-pane");
+  });
+  expect(screen.queryByRole("button", { name: /Open Reminders settings/ })).toBeNull();
+  act(() => store.set(activePaneIdAtom, "task-pane"));
+  expect(screen.getByRole("button", { name: "Reminders synced Open Reminders settings" })).toBeTruthy();
+  act(() => store.set(activePaneIdAtom, "note-pane"));
+  expect(screen.queryByRole("button", { name: /Open Reminders settings/ })).toBeNull();
+});
+
+it("updates task context when the focused note type changes in the editor", () => {
+  const { store, item } = setup();
+  const taskText = "---\ntype: task\n---\nTask body";
+  act(() => {
+    configureReminders(store);
+    store.set(indexedNoteFileTypesAtom, { [item.file.path]: "task" });
+    store.set(fileBuffersByPathAtom, { [item.file.path]: { editorText: taskText, savedText: taskText } });
+  });
+  expect(screen.getByRole("button", { name: /Open Reminders settings/ })).toBeTruthy();
+  act(() =>
+    store.set(fileBuffersByPathAtom, {
+      [item.file.path]: { editorText: "---\ntype: note\n---\nOrdinary note", savedText: taskText },
+    }),
+  );
+  expect(screen.queryByRole("button", { name: /Open Reminders settings/ })).toBeNull();
+  act(() => store.set(fileBuffersByPathAtom, { [item.file.path]: { editorText: taskText, savedText: taskText } }));
+  expect(screen.getByRole("button", { name: /Open Reminders settings/ })).toBeTruthy();
 });

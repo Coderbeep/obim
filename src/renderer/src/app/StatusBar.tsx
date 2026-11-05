@@ -5,12 +5,13 @@ import { actionRunnerRequestAtom } from "@renderer/store/actionRunnerStore";
 import { shortcutHelpOpenAtom } from "@renderer/store/appSessionStore";
 import { fileBuffersByPathAtom } from "@renderer/store/fileBufferStore";
 import { fileSaveStatesByPathAtom } from "@renderer/store/fileSaveStore";
+import { noteFileTypesAtom } from "@renderer/store/noteFileTypeStore";
 import { isVisibleAtom } from "@renderer/store/SearchWindowStore";
 import { currentWorkspaceItemAtom } from "@renderer/store/workspaceResourceStore";
 import type { GitFileStatusSnapshot } from "@shared/git";
 import { isLargeTextFile } from "@shared/large-files";
 import { isMarkdownFile } from "@shared/mime-types";
-import { isFileWorkspaceItem } from "@shared/workspace";
+import { isFileWorkspaceItem, isTaskBoardWorkspaceItem } from "@shared/workspace";
 import { useAtomValue, useSetAtom } from "jotai";
 import { useEffect, useMemo, useState } from "react";
 import { primaryShortcutLabel } from "./ShortcutHelpCard";
@@ -57,6 +58,7 @@ function useGitSummary() {
 export function StatusBar() {
   const { focused, revealed } = useFocusModeBar("bottom");
   const item = useAtomValue(currentWorkspaceItemAtom);
+  const noteTypes = useAtomValue(noteFileTypesAtom);
   const buffers = useAtomValue(fileBuffersByPathAtom);
   const saveStates = useAtomValue(fileSaveStatesByPathAtom);
   const showHelp = useSetAtom(shortcutHelpOpenAtom);
@@ -64,6 +66,7 @@ export function StatusBar() {
   const showSearch = useSetAtom(isVisibleAtom);
   const git = useGitSummary();
   const file = isFileWorkspaceItem(item) ? item.file : null;
+  const showReminders = isTaskBoardWorkspaceItem(item) || (file && noteTypes[file.path] === "task");
   const buffer = file ? buffers[file.path] : undefined;
   const text = buffer?.editorText ?? "";
   const [settled, setSettled] = useState({ path: file?.path, text });
@@ -120,7 +123,7 @@ export function StatusBar() {
           </span>
         )}
         {git?.status === "unavailable" && <span title={git.error}>Git unavailable</span>}
-        <RemindersSyncStatus />
+        {showReminders && <RemindersSyncStatus />}
         {buffer && (
           <span
             className="app-status-save"
