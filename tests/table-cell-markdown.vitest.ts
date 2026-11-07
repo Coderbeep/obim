@@ -92,13 +92,19 @@ test("table cell previews keep raw HTML inert", () => {
 
 test("table cell previews do not invent links or load non-workspace images", () => {
   const html = renderTableCellMarkdown(
-    "https://plain.example ![remote](https://example.com/a.png) ![scheme](//example.com/b.png) ![data](data:image/png;base64,AA)",
+    "https://plain.example ![remote](https://example.com/a.png) ![scheme](//example.com/b.png) ![data](data:image/png;base64,AA) ![local](file:///outside/image.png)",
   );
   const document = new DOMParser().parseFromString(html, "text/html");
 
   assert.equal(document.querySelector("a"), null);
   assert.equal(document.querySelector("img"), null);
-  assert.equal(document.querySelectorAll(".tbl-cell-image-placeholder").length, 3);
+  assert.equal(document.querySelectorAll(".tbl-cell-image-placeholder").length, 4);
+});
+
+test("table links still reject executable URL schemes", () => {
+  const html = renderTableCellMarkdown("[Script](javascript:alert%281%29)");
+  const document = new DOMParser().parseFromString(html, "text/html");
+  assert.equal(document.querySelector("a"), null);
 });
 
 test("the table link extension preserves package-owned HTML and routes explicit links", async () => {
@@ -116,18 +122,19 @@ test("the table link extension preserves package-owned HTML and routes explicit 
   const cell = document.createElement("div");
   cell.className = "tbl-cell-view";
   cell.innerHTML = renderTableCellMarkdown(
-    "[Note](My%20Note.md), [Space](<My Note.md>), [Malformed](bad%escape.md), and [Web](https://example.com)",
+    "[Note](My%20Note.md), [Space](<My Note.md>), [Malformed](bad%escape.md), [Web](https://example.com), and [File](file:///outside/My%20Note.md)",
   );
   view.dom.appendChild(cell);
 
-  await waitFor(() => assert.equal(cell.querySelectorAll("a").length, 4));
+  await waitFor(() => assert.equal(cell.querySelectorAll("a").length, 5));
   const originalHtml = cell.innerHTML;
   fireEvent.click(cell.querySelectorAll("a")[0]);
   fireEvent.click(cell.querySelectorAll("a")[1]);
   fireEvent.click(cell.querySelectorAll("a")[2]);
   fireEvent.click(cell.querySelectorAll("a")[3]);
+  fireEvent.click(cell.querySelectorAll("a")[4]);
 
   assert.deepEqual(openResource.mock.calls, [["My%20Note.md"], ["My Note.md"], ["bad%escape.md"]]);
-  assert.deepEqual(openExternal.mock.calls, [["https://example.com"]]);
+  assert.deepEqual(openExternal.mock.calls, [["https://example.com"], ["file:///outside/My%20Note.md"]]);
   assert.equal(cell.innerHTML, originalHtml);
 });

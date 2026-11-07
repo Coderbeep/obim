@@ -9,6 +9,7 @@ import type { WorkspaceSession } from "@shared/workspace-session";
 import type { WorkspaceFileChange } from "@shared/workspace-change";
 import type { ZoomShortcut } from "@shared/zoom-shortcuts";
 import type { AppleRemindersChangeEvent } from "@shared/apple-reminders";
+import type { AgentTaskEnvelope, AgentTaskResult } from "@shared/agent-tasks";
 
 if (!process.contextIsolated) {
   throw new Error("contextIsolation must be enabled in the BrowserWindow");
@@ -25,6 +26,17 @@ const serializeExternalFiles = (files: readonly File[]) =>
   );
 
 contextBridge.exposeInMainWorld("api", {
+  getAgentTaskAccess: () => ipcRenderer.invoke("get-agent-task-access"),
+  setAgentTaskAccess: (workspace: string, enabled: boolean) =>
+    ipcRenderer.invoke("set-agent-task-access", workspace, enabled),
+  setAgentTaskHandler: (workspace: string, ready: boolean) =>
+    ipcRenderer.invoke("set-agent-task-handler", workspace, ready),
+  onAgentTaskCommand: (callback: (request: AgentTaskEnvelope) => void | Promise<void>) => {
+    const listener = (_event: Electron.IpcRendererEvent, request: AgentTaskEnvelope) => void callback(request);
+    ipcRenderer.on("agent-task-command", listener);
+    return () => ipcRenderer.removeListener("agent-task-command", listener);
+  },
+  respondToAgentTaskCommand: (id: string, result: AgentTaskResult) => ipcRenderer.send("agent-task-result", id, result),
   appleReminders: (request, workspacePath: string) => ipcRenderer.invoke("apple-reminders", request, workspacePath),
   setAppleRemindersWatching: (workspacePath: string, watching: boolean) =>
     ipcRenderer.invoke("set-apple-reminders-watching", workspacePath, watching),

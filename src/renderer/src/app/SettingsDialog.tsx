@@ -27,6 +27,7 @@ import { useAtomValue, useSetAtom, useStore } from "jotai";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { KeyboardShortcutSettings } from "./KeyboardShortcutSettings";
 import { AppleRemindersSettings } from "./AppleRemindersSettings";
+import { AgentTaskSettings } from "./AgentTaskSettings";
 
 import {
   getDailyNoteCreationDirectory,
@@ -99,7 +100,8 @@ const NAV_ITEMS = [
     label: "Task Board",
     group: "Workspace",
     icon: IconTaskBoard,
-    terms: "tasks opening reminders apple iphone icloud sync projects lists completed done hide week days",
+    terms:
+      "tasks opening reminders apple iphone icloud sync projects lists completed done hide week days agent codex mcp",
   },
   { id: "backup", label: "Backup & export", group: "Data", icon: IconFileExport, terms: "archive save copy" },
   { id: "git", label: "Version history", group: "Data", icon: IconGitBranch, terms: "git repository sync remote" },
@@ -812,6 +814,7 @@ export const SettingsDialog = () => {
                   </p>
                 ) : null}
               </SettingsGroup>
+              <AgentTaskSettings />
               {window.config.isMacOS ? <AppleRemindersSettings /> : null}
             </SettingsPage>
           ) : section === "appearance" ? (

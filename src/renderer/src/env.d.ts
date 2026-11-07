@@ -7,6 +7,7 @@ import type {
   MovePdfNotesResult,
 } from "@shared/explorer-pdf-notes";
 import type { FileItem, WorkspaceFileVersion } from "@shared/file-item";
+import type { AgentTaskAccessStatus, AgentTaskEnvelope, AgentTaskResult } from "@shared/agent-tasks";
 import type { LargeTextPreview } from "@shared/large-files";
 import type {
   AppConfig,
@@ -102,6 +103,11 @@ declare global {
         contentHash: string,
       ) => Promise<FileOperationResult>;
       remindersTaskFileExists: (workspacePath: string, relativePath: string) => Promise<boolean>;
+      getAgentTaskAccess: () => Promise<AgentTaskAccessStatus>;
+      setAgentTaskAccess: (workspace: string, enabled: boolean) => Promise<AgentTaskAccessStatus>;
+      setAgentTaskHandler: (workspace: string, ready: boolean) => Promise<void>;
+      onAgentTaskCommand: (callback: (request: AgentTaskEnvelope) => void | Promise<void>) => () => void;
+      respondToAgentTaskCommand: (id: string, result: AgentTaskResult) => void;
       readRemindersSyncState: (workspacePath: string) => Promise<RemindersSyncState>;
       writeRemindersSyncState: (
         workspacePath: string,

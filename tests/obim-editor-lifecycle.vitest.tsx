@@ -36,6 +36,7 @@ const codeMirrorState = vi.hoisted(() => {
     >(() => []),
     createEditorExtensions: vi.fn<
       (parts: {
+        openExternal: (destination: string) => void | Promise<void>;
         openResource: (destination: string) => void | Promise<void>;
         openWikiResource?: (destination: string) => void | Promise<void>;
         canonicalizeWikiResource?: (destination: string) => string;
@@ -155,6 +156,7 @@ const file = (path: string): Extract<FileItem, { isDirectory: false }> => ({
 });
 
 const originalConfig = window.config;
+const originalApi = window.api;
 beforeEach(() => {
   window.config = { ...originalConfig, getMainDirectoryPathSync: () => "/notes" };
   workspaceFileState.readTextFile.mockReset();
@@ -175,10 +177,40 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   window.config = originalConfig;
+  window.api = originalApi;
   vi.useRealTimers();
 });
 
 describe("ObimEditor lifecycle", () => {
+  it.each([false, true])("reports external file opening failures (IPC rejection: %s)", async (reject) => {
+    const destination = "file:///outside/missing.md";
+    const openExternalLink = vi.fn();
+    if (reject) openExternalLink.mockRejectedValue(new Error("File does not exist"));
+    else openExternalLink.mockResolvedValue({ success: false, error: "File does not exist" });
+    window.api = { ...originalApi, openExternalLink };
+    const item = file("/notes/a.md");
+    const store = createStore();
+    store.set(fileBuffersByPathAtom, { [item.path]: { savedText: "body", editorText: "body" } });
+    const views = createWorkspaceItemViews({
+      openWorkspaceItem: vi.fn(),
+      openLinkedFile: vi.fn(),
+      resolveWorkspaceItem: vi.fn(),
+    });
+    render(<Provider store={store}>{views.file.render(createFileWorkspaceItem(item), "pane-1")}</Provider>);
+    await waitFor(() => expect(codeMirrorState.createEditorExtensions).toHaveBeenCalled());
+    await act(async () => {
+      await codeMirrorState.createEditorExtensions.mock.lastCall![0].openExternal(destination);
+    });
+    expect(openExternalLink).toHaveBeenCalledExactlyOnceWith(destination);
+    expect(store.get(notificationsAtom)).toEqual([
+      expect.objectContaining({
+        level: NotificationLevel.ERROR,
+        title: "Could not open link",
+        message: "File does not exist",
+      }),
+    ]);
+  });
+
   it.each([
     ["/notes/Journal/Daily/2026-10-22.md", new Date(2026, 9, 22)],
     ["/notes/2026-10-22.md", undefined],

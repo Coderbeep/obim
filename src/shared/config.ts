@@ -1,8 +1,10 @@
 import type { GitSyncOutcome } from "./git";
 import type { ShortcutOverrides } from "./keyboard-shortcuts";
 import { isValidFilename } from "./pathUtils";
+import type { AgentTaskAccess } from "./agent-tasks";
 
 export interface AppConfig {
+  agentTaskAccess?: AgentTaskAccess;
   taskBoardOpenMode?: "tab" | "hover";
   taskBoardHideCompletedAfterDays?: TaskBoardHideCompletedAfterDays;
   keyboardShortcuts?: ShortcutOverrides;

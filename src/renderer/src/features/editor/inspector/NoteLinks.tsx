@@ -6,6 +6,7 @@ import { Button } from "@renderer/shared/ui/button";
 import { focusActiveEditorLine } from "./DocumentOutline";
 import { EditorView } from "../codemirror-view";
 import { navigateToHeading } from "../headingNavigation";
+import { isExternalLink } from "../extensions/shared/linkActions";
 import type { MarkdownLink } from "./documentInfo";
 
 function WebsiteThumbnail({ url, label }: { url: string; label: string }) {
@@ -74,9 +75,9 @@ export function NoteLinks({ links, sourcePath }: { links: readonly MarkdownLink[
     setError(null);
     const destination = link.destination.startsWith("//") ? `https:${link.destination}` : link.destination;
     try {
-      if (/^(https?:|mailto:|tel:)/i.test(destination)) {
+      if (isExternalLink(destination) || /^(https?:|mailto:|tel:)/i.test(destination)) {
         const result = await window.api.openExternalLink(destination);
-        if (!result.success) setError("Could not open this link.");
+        if (!result.success) setError(result.error || "Could not open this link.");
       } else if (/^[a-z][a-z\d+.-]*:/i.test(destination)) {
         setError("This link type cannot be opened from the sidebar.");
       } else if (destination.startsWith("#")) {

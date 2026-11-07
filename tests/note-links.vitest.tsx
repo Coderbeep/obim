@@ -82,3 +82,34 @@ it("opens relative note links using the source note path", () => {
   expect(openFile).toHaveBeenCalledWith("./b.md", "/notes/folder/a.md");
   expect(jump).not.toHaveBeenCalled();
 });
+
+it.each(["file:///outside/My%20Note.md", "FILE:///outside/code.ts"])(
+  "opens local file URLs externally without a workspace lookup or website preview: %s",
+  async (destination) => {
+    const openExternalLink = vi.fn().mockResolvedValue({ success: true });
+    const getWebsitePreview = vi.fn();
+    window.api = { ...originalApi, openExternalLink, getWebsitePreview };
+    render(<NoteLinks sourcePath="/notes/a.md" links={[{ kind: "external", text: "File", destination, line: 3 }]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Open File" }));
+    await waitFor(() => expect(openExternalLink).toHaveBeenCalledExactlyOnceWith(destination));
+    expect(openFile).not.toHaveBeenCalled();
+    expect(getWebsitePreview).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: /preview/ })).toBeNull();
+  },
+);
+
+it("shows local file opening errors from the operating system", async () => {
+  window.api = {
+    ...originalApi,
+    openExternalLink: vi.fn().mockResolvedValue({ success: false, error: "File does not exist" }),
+  };
+  render(
+    <NoteLinks
+      sourcePath="/notes/a.md"
+      links={[{ kind: "external", text: "Missing", destination: "file:///outside/missing.md", line: 3 }]}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Open Missing" }));
+  expect((await screen.findByRole("alert")).textContent).toBe("File does not exist");
+  expect(openFile).not.toHaveBeenCalled();
+});

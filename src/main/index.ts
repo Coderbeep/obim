@@ -60,6 +60,7 @@ import { registerAppleRemindersIpc } from "./apple-reminders";
 import { registerAppleRemindersWatchIpc } from "./apple-reminders-watch";
 import { recordRemindersTrashIntent, registerRemindersSyncStateIpc } from "./reminders-sync-state";
 import { registerPdfAnnotationsIpc } from "./pdf-annotations-ipc";
+import { registerAgentTaskAccessIpc } from "./agent-task-access";
 
 installMainProcessLoggingGuards();
 
@@ -73,6 +74,7 @@ registerRemindersSyncStateIpc();
 registerNotePdfExportIpc();
 registerExplorerPdfNotesIpc(() => ConfigManager.getConfigValue("mainDirectory"));
 registerPdfAnnotationsIpc(() => ConfigManager.getConfigValue("mainDirectory"));
+registerAgentTaskAccessIpc();
 
 app.whenReady().then(async () => {
   electronApp.setAppUserModelId("io.github.coderbeep.obim");
@@ -565,6 +567,6 @@ ipcMain.handle("open-external-link", async (_, rawUrl: string) => {
     return { success: true };
   } catch (error) {
     console.error("Error opening external link:", error);
-    return { success: false };
+    return { success: false, error: errorMessage(error) };
   }
 });

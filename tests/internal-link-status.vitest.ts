@@ -99,6 +99,16 @@ test("editing a missing link gives the same hover text on label and target", () 
   expect(view.dom.querySelector(".cm-link-missing")).toBeNull();
 });
 
+test("file URLs bypass workspace missing-note feedback in inactive links and active syntax", () => {
+  const doc = "\n[File](file:///outside/My%20Note.md)";
+  const view = editor(doc);
+  expect(view.dom.querySelector("a")?.classList.contains("cm-link-placeholder-external")).toBe(true);
+  expect(view.dom.querySelector(".cm-link-missing")).toBeNull();
+  view.dispatch({ selection: { anchor: doc.indexOf("File") + 1 } });
+  expect(view.dom.querySelector(".cm-link-missing")).toBeNull();
+  expect(port.resolve).not.toHaveBeenCalled();
+});
+
 test("tree changes refresh existing widgets without editing and cleanup cancels pending refresh", async () => {
   const view = editor("\n[[Review]] [Lost](Lost.md)");
   tree = [file("Source.md"), file("A/Review.md"), file("Lost.md")];
@@ -131,7 +141,8 @@ test("inactive table links refresh on DOM and tree changes and preserve author t
   views.push(view);
   const cell = document.createElement("div");
   cell.className = "tbl-cell-view";
-  cell.innerHTML = '<a href="Lost.md" title="Original">Lost</a><a href="https://example.com">Web</a>';
+  cell.innerHTML =
+    '<a href="Lost.md" title="Original">Lost</a><a href="https://example.com">Web</a><a href="file:///outside/code.ts">File</a>';
   view.dom.append(cell);
   await flush();
   const anchor = cell.querySelector("a")!;
@@ -143,6 +154,8 @@ test("inactive table links refresh on DOM and tree changes and preserve author t
   expect(anchor.title).toBe("Original");
   expect(anchor.classList.contains("cm-link-missing")).toBe(false);
   expect(port.resolve).not.toHaveBeenCalledWith("https://example.com", "markdown");
+  expect(port.resolve).not.toHaveBeenCalledWith("file:///outside/code.ts", "markdown");
+  expect(cell.querySelectorAll("a")[2].classList.contains("cm-link-missing")).toBe(false);
 });
 
 test("offscreen table destinations wait until scrolling into view", async () => {

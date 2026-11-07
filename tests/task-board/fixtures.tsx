@@ -13,6 +13,7 @@ export const fixtures = { sources: {} as Record<string, string>, configExists: f
 type Store = ReturnType<typeof createStore>;
 
 const boundaryMocks = vi.hoisted(() => ({
+  createFile: vi.fn(),
   createMarkdownFile: vi.fn(),
   open: vi.fn(),
   readTextFile: vi.fn(),
@@ -31,6 +32,7 @@ const apiMocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@renderer/features/files/workspaceFileService", () => ({
+  createFile: boundaryMocks.createFile,
   readTextFile: boundaryMocks.readTextFile,
   saveFile: boundaryMocks.saveFile,
 }));
@@ -157,6 +159,14 @@ export const resetTaskBoardFixtures = () => {
     return true;
   });
   boundaryMocks.createMarkdownFile.mockResolvedValue(null);
+  boundaryMocks.createFile
+    .mockReset()
+    .mockImplementation(async (directory: string, filename: string, content: string) => {
+      const path = `${directory}/${filename}`;
+      if (path in fixtures.sources) return { success: false, error: "Destination file already exists" };
+      fixtures.sources[path] = content;
+      return { success: true, file: note(path) };
+    });
   boundaryMocks.open.mockResolvedValue(undefined);
   boundaryMocks.remove.mockReset().mockResolvedValue(true);
   boundaryMocks.saveRename.mockReset().mockResolvedValue({ success: false, error: "rename failed" });

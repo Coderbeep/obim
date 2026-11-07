@@ -65,6 +65,21 @@ const taskFileMetadata = (file: TaskFile): TaskFile => ({
 
 export type CreateTaskMarkdownInput = Omit<CreateTaskInput, "taskName"> & { taskName?: string };
 
+const taskBodyEnvelope = (source: string) => {
+  const parsed = parseFrontmatter(source);
+  if (parsed.kind !== "valid") throw new Error("Repair the task's metadata before editing its body.");
+  return parsed.envelope;
+};
+
+export const readTaskBody = (source: string) => source.slice(taskBodyEnvelope(source).range.to);
+
+/** Retain authored metadata even when the Markdown body starts with YAML fences. */
+export const replaceTaskBody = (source: string, body: string) => {
+  const envelope = taskBodyEnvelope(source);
+  const prefix = source.slice(0, envelope.range.to);
+  return prefix + (body && !/[\r\n]$/u.test(prefix) ? envelope.newline : "") + body;
+};
+
 const truncateCharacters = (value: string, limit: number) => Array.from(value).slice(0, limit).join("");
 
 const truncateUtf8Bytes = (value: string, limit: number) => {

@@ -110,6 +110,8 @@ function renderMath(tokens: Parameters<NonNullable<MarkdownIt["renderer"]["rules
 
 function createTableCellMarkdown() {
   const md = new MarkdownIt({ breaks: true, html: false, linkify: false });
+  const validateLink = md.validateLink;
+  md.validateLink = (destination) => isExternalLink(destination) || validateLink(destination);
   md.normalizeLink = (destination) => destination;
   md.normalizeLinkText = (destination) => destination;
   md.inline.ruler.after("escape", "table_math_inline", mathInline);

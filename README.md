@@ -50,6 +50,8 @@ ordinary Markdown file.
 
 - WYSIWYG-style editor with live inline preview: headings, tables, callouts, KaTeX
   equations, checklists, and links render as you write
+- Link to files outside your workspace with `[label](file:///absolute/path/to/file)`
+  and open them in their default application. Encode spaces as `%20` in the URL.
 - Tabs and split panes keep a note, its source PDF, and the board in view at once
 - Command menu, workspace search, bookmarks, and recent files for fast navigation
 - Focus mode hides both sidebars and the bottom toolbar. Choose **Settings → Appearance →
@@ -69,6 +71,28 @@ Keep the path you took.
 - Review changes, browse file history, and return to an earlier version of a note
 - Git history can stay entirely local
 - Connect your own remote when you want to sync, with optional automatic sync
+
+## Connect an agent to tasks
+
+In **Settings → Task Board → Agent access**, enable access for the current
+workspace and select **Copy Codex configuration**. Paste the configuration into
+your local Codex `config.toml`, then reconnect or restart Codex. Obim appears as
+an MCP server with `list_projects`, `list_tasks`, `get_task`, `create_task`, and
+`update_task` tools. Other MCP clients can use the same endpoint and bearer token.
+
+Obim and the connected workspace window must remain open. The endpoint is local
+to your computer, access defaults off, and switching workspaces does not transfer
+access. Disabling access revokes the token; enabling it again generates a new
+one. Keep the copied token private.
+
+Tasks stay Markdown files. Updates preserve unrelated metadata and reject stale
+versions or unsaved edits. Creation retries must reuse the same `requestId` and
+arguments to avoid duplicates. Put context and source links in the task body.
+
+Creation receipts stay in Obim's local app storage, outside note frontmatter.
+They survive restarts on the same device. If a task was moved or removed, retries
+report that change without creating another task. Clearing app storage removes
+these receipts.
 
 ## Download
 

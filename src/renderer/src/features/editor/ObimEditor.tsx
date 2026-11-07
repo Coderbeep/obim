@@ -180,9 +180,23 @@ const ObimEditor = memo((props: ObimEditorProps) => {
     }),
     [closeOverlay, filePath, openOverlay, routeOverlayHotkey],
   );
-  const openExternal = useCallback((url: string) => {
-    void window.api.openExternalLink(url);
-  }, []);
+  const openExternal = useCallback(
+    async (url: string) => {
+      try {
+        const result = await window.api.openExternalLink(url);
+        if (!result.success) throw new Error(result.error || "Could not open this link.");
+      } catch (error) {
+        notify({
+          id: crypto.randomUUID(),
+          level: NotificationLevel.ERROR,
+          title: "Could not open link",
+          message: error instanceof Error ? error.message : "Could not open this link.",
+          timestamp: Date.now(),
+        });
+      }
+    },
+    [notify],
+  );
 
   const activatePane = useCallback(() => {
     activateWorkspacePane(paneId);

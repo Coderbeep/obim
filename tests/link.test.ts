@@ -1,6 +1,7 @@
 import { test } from "vitest";
 
 import assert from "node:assert/strict";
+import { dispatchLinkDestination } from "../src/renderer/src/features/editor/extensions/shared/linkActions";
 
 import {
   buildLinkDecorations,
@@ -17,6 +18,24 @@ import {
 function linkRanges(input: string) {
   return rangesFor(buildLinkDecorations, input);
 }
+
+test("file URLs route externally while absolute and relative workspace links retain their route", () => {
+  const external: string[] = [];
+  const resources: string[] = [];
+  const actions = {
+    openExternal: (url: string) => {
+      external.push(url);
+    },
+    openResource: (path: string) => {
+      resources.push(path);
+    },
+  };
+  const files = ["file:///outside/My%20Note.md", "FILE:///outside/code.ts", "file:///outside/My Note.md"];
+  const workspace = ["/Notes/Example.md", "../Example.md", "/notes/Example.md"];
+  for (const destination of [...files, ...workspace]) dispatchLinkDestination(destination, actions);
+  assert.deepEqual(external, files);
+  assert.deepEqual(resources, workspace);
+});
 
 function linkRangesFromText(text: string, selection: { from: number; to: number }) {
   return rangesForState(buildLinkDecorations, markdownStateFromText(text, selection));

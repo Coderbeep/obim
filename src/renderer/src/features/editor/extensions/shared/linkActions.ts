@@ -6,7 +6,7 @@ export interface LinkActions {
 const ExternalLinkRegex = /^(?:https?:\/\/|www\.)\S+$/i;
 
 export function isExternalLink(destination: string) {
-  return ExternalLinkRegex.test(destination);
+  return /^file:\/\//i.test(destination) || ExternalLinkRegex.test(destination);
 }
 
 export function externalLinkUrl(destination: string) {
