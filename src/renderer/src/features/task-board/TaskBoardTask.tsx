@@ -22,7 +22,7 @@ import { Input } from "@renderer/shared/ui/input";
 import { popoverContentVariants } from "@renderer/shared/ui/popover";
 import { useAppDraggable } from "@renderer/shared/dnd/useAppDraggable";
 import { contextMenuRequestAtom, openContextMenuAtom } from "@renderer/store/contextMenuStore";
-import { setTaskBoardSubtasksCollapsedAtom, taskBoardPreferencesAtom } from "@renderer/store/taskBoardPreferencesStore";
+import { setTaskBoardSubtasksExpandedAtom, taskBoardPreferencesAtom } from "@renderer/store/taskBoardPreferencesStore";
 import { TaskBoardTaskEditor, useTaskEditorDraft } from "./TaskBoardTaskEditor";
 import { taskActionsMenu, TaskBoardQuickMetadata } from "./TaskBoardTaskMenu";
 import {
@@ -331,10 +331,10 @@ type Props = ComponentProps<typeof TaskBoardTask> & {
 export function TaskBoardNoteTask({ searchQuery, ...props }: Props) {
   const { item, taskActions } = props;
   const tasks = item.subtasks ?? [];
-  const collapsed = useAtomValue(taskBoardPreferencesAtom).collapsedSubtaskPaths.includes(item.path);
-  const setCollapsed = useSetAtom(setTaskBoardSubtasksCollapsedAtom);
+  const savedExpanded = useAtomValue(taskBoardPreferencesAtom).expandedSubtaskPaths.includes(item.path);
+  const setExpanded = useSetAtom(setTaskBoardSubtasksExpandedAtom);
   const [searchReveal, setSearchReveal] = useState(() => Boolean(searchQuery?.trim()));
-  const expanded = searchReveal || !collapsed;
+  const expanded = searchReveal || savedExpanded;
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState("");
   const [pending, setPending] = useState(false);
@@ -367,7 +367,7 @@ export function TaskBoardNoteTask({ searchQuery, ...props }: Props) {
       <TaskBoardTask
         {...props}
         onAddSubtask={() => {
-          setCollapsed(item.path, false);
+          setExpanded(item.path, true);
           setSearchReveal(false);
           setAdding(true);
         }}
@@ -383,7 +383,7 @@ export function TaskBoardNoteTask({ searchQuery, ...props }: Props) {
               onClick={(event) => {
                 event.stopPropagation();
                 setSearchReveal(false);
-                setCollapsed(item.path, expanded);
+                setExpanded(item.path, !expanded);
               }}
             >
               <span className="task-board-children-toggle-icon" aria-hidden="true">

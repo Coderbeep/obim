@@ -36,7 +36,7 @@ afterEach(() => {
 
 const preferences = (patch: Partial<TaskBoardPreferences> = {}): TaskBoardPreferences => ({
   ...DEFAULT_TASK_BOARD_PREFERENCES,
-  collapsedSubtaskPaths: ["/notes/Parent.md"],
+  expandedSubtaskPaths: ["/notes/Parent.md"],
   sortRules: [{ field: "title", direction: "ascending" }],
   ...patch,
 });
@@ -75,7 +75,7 @@ it("selects only runtime filter fields and round-trips date, empty, multi-choice
   expect(applied.activeSavedFilterId).toBe("saved");
   expect(applied.lifecycleView).toBe("closed");
   expect(applied.sortRules).toEqual(preferences().sortRules);
-  expect(applied.collapsedSubtaskPaths).toEqual(preferences().collapsedSubtaskPaths);
+  expect(applied.expandedSubtaskPaths).toEqual(preferences().expandedSubtaskPaths);
 });
 
 it("derives counts, row labels and saved summaries from the same active fields", () => {
@@ -133,7 +133,7 @@ it("applies stale control callbacks against the latest unrelated preferences", (
   act(() =>
     result.current.setPreferences((current) => ({
       ...current,
-      collapsedSubtaskPaths: ["/notes/Other.md"],
+      expandedSubtaskPaths: ["/notes/Other.md"],
       savedFilters: [existing],
       sortRules: [{ field: "due", direction: "descending" }],
     })),
@@ -145,10 +145,10 @@ it("applies stale control callbacks against the latest unrelated preferences", (
   expect(result.current.current.priorityFilters).toEqual(["high"]);
   expect(result.current.current.savedFilters.map(({ name }) => name)).toEqual(["Existing", "High"]);
   expect(result.current.current.savedFilters.at(-1)?.priorityFilters).toEqual(["high"]);
-  expect(result.current.current.collapsedSubtaskPaths).toEqual(["/notes/Other.md"]);
+  expect(result.current.current.expandedSubtaskPaths).toEqual(["/notes/Other.md"]);
   expect(result.current.current.sortRules).toEqual([{ field: "due", direction: "descending" }]);
   act(() => original.applySavedFilter(existing));
-  expect(result.current.current.collapsedSubtaskPaths).toEqual(["/notes/Other.md"]);
+  expect(result.current.current.expandedSubtaskPaths).toEqual(["/notes/Other.md"]);
   expect(result.current.current.sortRules).toEqual([{ field: "due", direction: "descending" }]);
   act(() => original.clearFilters());
   expect(selectTaskFilters(result.current.current)).toEqual(emptyTaskFilters());
@@ -174,7 +174,7 @@ it("deletes saved definitions and changes sorting without discarding newer state
   expect(result.current.current.savedFilters).toEqual([second]);
   expect(result.current.current.activeSavedFilterId).toBeNull();
   expect(result.current.current.tagFilters).toEqual(["new"]);
-  expect(result.current.current.collapsedSubtaskPaths).toEqual(["/notes/Parent.md"]);
+  expect(result.current.current.expandedSubtaskPaths).toEqual(["/notes/Parent.md"]);
 });
 
 it("keeps tag choices as OR and YAML presence exact, including empty-valued keys", () => {
@@ -309,7 +309,7 @@ it("reveals a hidden project once, preserving sorts and collapse state and allow
   expect(result.current.current.searchQuery).toBe("");
   expect(result.current.current.lifecycleView).toBe("closed");
   expect(result.current.current.sortRules).toEqual(preferences().sortRules);
-  expect(result.current.current.collapsedSubtaskPaths).toEqual(preferences().collapsedSubtaskPaths);
+  expect(result.current.current.expandedSubtaskPaths).toEqual(preferences().expandedSubtaskPaths);
   act(() => {
     result.current.view.clearRevealedProject();
     result.current.controls.updateFilters({ searchQuery: "later" });

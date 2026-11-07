@@ -13,8 +13,3 @@
 .app-shell .task-board-inspector .daily-notes-widget {
   background: transparent;
 }
-
-/* In dark mode, preserve the column hue without lifting it above its cards. */
-.dark .task-board-column {
-  background: color-mix(in srgb, var(--taskboard-column-accent) 7%, var(--surface-inset));
-}

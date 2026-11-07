@@ -73,7 +73,7 @@ const session = (): WorkspaceSession => ({
   taskBoard: {
     selectedProject: "Research",
     activeSavedFilterId: "saved-weekly",
-    collapsedSubtaskPaths: [note.path],
+    expandedSubtaskPaths: [note.path],
     dueDateEndFilter: "",
     dueDateFilter: "",
     dueFilter: "week",
@@ -101,6 +101,13 @@ const session = (): WorkspaceSession => ({
 });
 
 describe("workspace session", () => {
+  test("ignores the retired board layout field without losing workspace preferences", () => {
+    const current = session();
+    for (const layoutView of ["list", "kanban", undefined, null, "table"]) {
+      assert.deepEqual(parseWorkspaceSession({ ...current, taskBoard: { ...current.taskBoard, layoutView } }), current);
+    }
+  });
+
   test("round-trips the selected project and accepts older sessions without it", () => {
     const current = session();
     assert.equal(parseWorkspaceSession(JSON.parse(JSON.stringify(current)))?.taskBoard.selectedProject, "Research");
@@ -112,21 +119,25 @@ describe("workspace session", () => {
     }
   });
 
-  test("restores bounded collapsed subtask paths and defaults older sessions to expanded", () => {
+  test("restores bounded expanded subtask paths and defaults older sessions to collapsed", () => {
     const current = session();
-    assert.deepEqual(parseWorkspaceSession(current)?.taskBoard.collapsedSubtaskPaths, [note.path]);
+    assert.deepEqual(parseWorkspaceSession(current)?.taskBoard.expandedSubtaskPaths, [note.path]);
     const older = { ...current, taskBoard: { ...current.taskBoard } };
-    delete (older.taskBoard as Partial<WorkspaceSession["taskBoard"]>).collapsedSubtaskPaths;
-    assert.deepEqual(parseWorkspaceSession(older)?.taskBoard.collapsedSubtaskPaths, []);
+    delete (older.taskBoard as Partial<WorkspaceSession["taskBoard"]>).expandedSubtaskPaths;
+    assert.deepEqual(parseWorkspaceSession(older)?.taskBoard.expandedSubtaskPaths, []);
+    assert.deepEqual(
+      parseWorkspaceSession({ ...older, taskBoard: { ...older.taskBoard, collapsedSubtaskPaths: [note.path] } }),
+      { ...current, taskBoard: { ...current.taskBoard, expandedSubtaskPaths: [] } },
+    );
     assert.equal(
       parseWorkspaceSession({
         ...current,
-        taskBoard: { ...current.taskBoard, collapsedSubtaskPaths: Array(501).fill(note.path) },
+        taskBoard: { ...current.taskBoard, expandedSubtaskPaths: Array(501).fill(note.path) },
       }),
       null,
     );
     assert.equal(
-      parseWorkspaceSession({ ...current, taskBoard: { ...current.taskBoard, collapsedSubtaskPaths: [42] } }),
+      parseWorkspaceSession({ ...current, taskBoard: { ...current.taskBoard, expandedSubtaskPaths: [42] } }),
       null,
     );
   });

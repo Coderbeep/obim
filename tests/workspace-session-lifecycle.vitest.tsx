@@ -45,7 +45,7 @@ const session = {
   taskBoard: {
     selectedProject: "Research",
     activeSavedFilterId: null,
-    collapsedSubtaskPaths: [],
+    expandedSubtaskPaths: [],
     dueDateEndFilter: "",
     dueDateFilter: "",
     dueFilter: "all",
@@ -135,6 +135,25 @@ describe("workspace restoration lifetime", () => {
       expect(vi.mocked(window.config.saveWorkspaceSession).mock.lastCall?.[0].taskBoard.selectedProject).toBe(
         "Writing",
       ),
+    );
+  });
+
+  it("saves explicit subtask expansions and restores them into a fresh store", async () => {
+    const first = setup();
+    await waitFor(() => expect(first.store.get(taskBoardPreferencesAtom).selectedProject).toBe("Research"));
+    act(() =>
+      first.store.set(taskBoardPreferencesAtom, (current) => ({ ...current, expandedSubtaskPaths: [note.file.path] })),
+    );
+    await act(async () => first.store.get(flushWorkspaceSessionAtom)!());
+    const saved = vi.mocked(window.config.saveWorkspaceSession).mock.lastCall![0];
+    expect(saved.taskBoard.expandedSubtaskPaths).toEqual([note.file.path]);
+    first.unmount();
+    window.config.readWorkspaceSession = vi
+      .fn()
+      .mockResolvedValue(parseWorkspaceSession(JSON.parse(JSON.stringify(saved))));
+    const second = setup();
+    await waitFor(() =>
+      expect(second.store.get(taskBoardPreferencesAtom).expandedSubtaskPaths).toEqual([note.file.path]),
     );
   });
 

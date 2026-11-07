@@ -1,19 +1,14 @@
 .task-board {
-  --task-board-group-header-background: var(--surface-2);
-
   container-name: task-board;
   container-type: inline-size;
   background: var(--surface-1);
 }
 
-.task-board-column-header {
-  background: var(--task-board-group-header-background);
-}
-
 .task-board-commandbar {
   display: flex;
   justify-content: space-between;
-  overflow-x: auto;
+  flex-wrap: wrap;
+  gap: 6px;
   flex: none;
   align-items: center;
   min-height: 44px;
@@ -25,14 +20,15 @@
 .task-board-toolbar-start {
   display: flex;
   min-width: 0;
-  flex: 1;
+  max-width: 100%;
+  flex: 1 1 320px;
   align-items: center;
   gap: 6px;
 }
 
 .task-board-commandbar > .compact-toolbar-search {
   flex: none;
-  margin-left: 6px;
+  max-width: 100%;
 }
 
 .task-board-filter-empty {
@@ -59,48 +55,26 @@
 }
 
 .task-board-columns {
-  gap: var(--space-3);
-  padding-right: 12px;
+  gap: var(--space-4);
 }
 
 .task-board-column-slot {
-  width: clamp(16.5rem, 24vw, 21rem);
-  max-width: 21rem;
-  flex: 1 0 clamp(16.5rem, 24vw, 21rem);
-  --column-width: clamp(16.5rem, 24vw, 21rem);
+  min-width: 16.5rem;
+  flex: 1 0 16.5rem;
   flex-direction: row;
   align-self: flex-start;
 }
 
 .task-board-column {
   overflow: hidden;
-  background: color-mix(in srgb, var(--taskboard-column-accent) 7%, var(--surface-2));
-  border-color: color-mix(in srgb, var(--taskboard-column-accent) 24%, var(--border-subtle));
 }
 
-.task-board-column > .task-board-column-header {
-  border-bottom-color: color-mix(in srgb, var(--taskboard-column-accent) 20%, var(--border-subtle));
+.task-board-column [data-task-path] {
+  margin-bottom: var(--space-3);
 }
 
-.task-board-header-add {
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--motion-press-duration) ease;
-}
-
-.task-board-column:hover .task-board-header-add,
-.task-board-column:focus-within .task-board-header-add,
-.task-board-header-add[data-empty="true"],
-.task-board-header-add:focus-visible {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-@media (hover: none) {
-  .task-board-header-add {
-    opacity: 1;
-    pointer-events: auto;
-  }
+.task-board-task-insertion {
+  top: calc((var(--space-3) + var(--dnd-insertion-size)) / -2);
 }
 .task-board-column-slot:has(> [data-collapsed="true"]) {
   width: 44px;
@@ -135,15 +109,15 @@
   writing-mode: vertical-rl;
 }
 .task-board-column-slot > .task-board-column {
-  width: var(--column-width);
-  min-width: var(--column-width);
+  width: 100%;
+  min-width: 0;
   flex: none;
   align-self: stretch;
 }
 .task-board-column-slot > .task-board-column[data-collapsed="true"] {
   align-self: flex-start;
 }
-@media (max-width: 760px) {
+@container task-board (max-width: 760px) {
   .task-board-canvas {
     overflow-x: hidden !important;
     overflow-y: auto !important;
@@ -156,6 +130,7 @@
 
   .task-board-column-slot {
     min-height: 13rem;
+    min-width: 0;
     width: 100%;
     max-width: none;
     flex-basis: auto;
@@ -182,9 +157,9 @@
   }
 }
 
-.task-board-column[data-project-task-drop="true"] {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
+.task-board-column[data-project-task-drop="true"] > .task-board-column-header {
+  background: color-mix(in srgb, var(--taskboard-column-accent) 8%, var(--surface-1));
+  border-bottom-color: var(--taskboard-column-accent);
 }
 
 .task-board [data-task-path][data-agenda-highlighted="true"] {
@@ -195,10 +170,12 @@
 
 .task-board-filterbar {
   display: flex;
-  flex-wrap: nowrap;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   min-width: 0;
+  max-width: 100%;
   margin-left: auto;
 }
 
@@ -207,6 +184,9 @@
 }
 
 .task-board-active-filter {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   height: 27px;
   gap: 5px;
   border: 1px solid var(--border-strong);
@@ -641,10 +621,13 @@
 
   position: relative;
   display: flex;
-  flex: none;
+  flex: 1 1 0%;
+  min-width: 0;
+  max-width: 100%;
   align-items: center;
   gap: var(--task-board-project-gap);
-  overflow: visible;
+  overflow-x: auto;
+  overflow-y: hidden;
 }
 
 .task-board-project-tab-slot {

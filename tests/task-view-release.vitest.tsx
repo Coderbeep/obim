@@ -118,6 +118,16 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
+it("shows only Kanban even when a retired List preference is present", () => {
+  const { boardUI } = fixture({ layoutView: "list" });
+  expect(boardUI.queryByRole("group", { name: "Task board view" })).toBeNull();
+  expect(boardUI.queryByRole("button", { name: "List" })).toBeNull();
+  for (const stage of ["Backlog", "Doing", "Review", "Done"]) {
+    expect(boardUI.getByRole("button", { name: `Collapse ${stage}` })).toBeTruthy();
+  }
+  expect(boardUI.getByRole("button", { name: "Open task 2026-09-08" })).toBeTruthy();
+});
+
 it("updates the mounted Today board and inspector at local midnight", () => {
   const { boardUI, inspector } = fixture();
   expect(boardUI.getByRole("button", { name: "Open task 2026-09-08" })).toBeTruthy();

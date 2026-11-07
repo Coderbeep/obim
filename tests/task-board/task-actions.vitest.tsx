@@ -608,6 +608,7 @@ it("reads note checkboxes as subtasks, saves checks in place, and appends UI add
       <TaskBoard />
     </Provider>,
   );
+  fireEvent.click(await screen.findByRole("button", { name: "1 of 2 subtasks completed" }));
   await screen.findByRole("checkbox", { name: "Complete subtask First" });
   expect(screen.queryByRole("button", { name: "Change priority for Parent" })).toBeNull();
   expect(screen.getByText("1/2")).toBeTruthy();
@@ -658,6 +659,7 @@ it("restores the checkbox and count when its note cannot be saved", async () => 
       <TaskBoard />
     </Provider>,
   );
+  fireEvent.click(await screen.findByRole("button", { name: "0 of 1 subtasks completed" }));
   await screen.findByRole("checkbox", { name: "Complete subtask First" });
   boundaryMocks.saveFile.mockResolvedValueOnce({ success: false, error: "Disk unavailable" });
   fireEvent.click(screen.getByRole("checkbox", { name: "Complete subtask First" }));

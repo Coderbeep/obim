@@ -261,10 +261,6 @@ describe("Task Board composition", () => {
     expect(screen.queryByRole("button", { name: "Save to board" })).toBeNull();
     const writingColumn = document.querySelector<HTMLElement>('[data-task-board-column="done"]');
     expect(writingColumn).not.toBeNull();
-    expect(writingColumn?.className).toContain("bg-[var(--surface-2)]");
-    expect(writingColumn?.className).toContain("border-[var(--border-subtle)]");
-    expect(writingColumn?.className).toContain("rounded-[var(--radius-panel)]");
-    expect(writingColumn?.className).not.toContain("elevation-surface");
     expect(screen.getByRole("button", { name: "Manage projects" }).className).toContain(
       "size-[var(--control-height-compact)]",
     );
@@ -776,7 +772,7 @@ it("keeps hidden search matches out of view until their project is shown", async
   expect(JSON.parse(fixtures.configSource).projects[0].hidden).not.toBe(true);
 });
 
-it("remembers each task's collapsed subtasks when the board is reopened", async () => {
+it("starts subtasks collapsed and remembers explicit expansion when the board is reopened", async () => {
   fixtures.sources["/notes/Parent.md"] = taskSource("Parent") + "\n- [ ] First\n";
   fixtures.sources["/notes/Other.md"] = taskSource("Other") + "\n- [ ] Second\n";
   const { result, store } = renderBoard();
@@ -786,21 +782,35 @@ it("remembers each task's collapsed subtasks when the board is reopened", async 
       <TaskBoard />
     </Provider>,
   );
-  await screen.findByRole("checkbox", { name: "Complete subtask First" });
-  fireEvent.click(
-    within(screen.getByRole("button", { name: "Open task Parent" })).getByRole("button", {
-      name: "0 of 1 subtasks completed",
-    }),
-  );
+  const toggle = within(await screen.findByRole("button", { name: "Open task Parent" })).getByRole("button", {
+    name: "0 of 1 subtasks completed",
+  });
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
   expect(screen.queryByRole("checkbox", { name: "Complete subtask First" })).toBeNull();
-  expect(screen.getByRole("checkbox", { name: "Complete subtask Second" })).toBeTruthy();
-  expect(store.get(taskBoardPreferencesAtom).collapsedSubtaskPaths).toEqual(["/notes/Parent.md"]);
+  expect(screen.queryByRole("checkbox", { name: "Complete subtask Second" })).toBeNull();
+  expect(store.get(taskBoardPreferencesAtom).expandedSubtaskPaths).toEqual([]);
+
+  fireEvent.click(toggle);
+  expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  expect(screen.getByRole("checkbox", { name: "Complete subtask First" })).toBeTruthy();
+  expect(screen.queryByRole("checkbox", { name: "Complete subtask Second" })).toBeNull();
+  expect(store.get(taskBoardPreferencesAtom).expandedSubtaskPaths).toEqual(["/notes/Parent.md"]);
+
+  fireEvent.click(toggle);
+  expect(store.get(taskBoardPreferencesAtom).expandedSubtaskPaths).toEqual([]);
 
   act(() => store.set(taskBoardPreferencesAtom, (current) => ({ ...current, searchQuery: "Parent" })));
   expect(screen.getByRole("checkbox", { name: "Complete subtask First" })).toBeTruthy();
-  expect(store.get(taskBoardPreferencesAtom).collapsedSubtaskPaths).toEqual(["/notes/Parent.md"]);
+  expect(store.get(taskBoardPreferencesAtom).expandedSubtaskPaths).toEqual([]);
   act(() => store.set(taskBoardPreferencesAtom, (current) => ({ ...current, searchQuery: "" })));
   expect(screen.queryByRole("checkbox", { name: "Complete subtask First" })).toBeNull();
+
+  fireEvent.click(
+    within(screen.getByRole("button", { name: "Open task Other" })).getByRole("button", {
+      name: "0 of 1 subtasks completed",
+    }),
+  );
+  expect(store.get(taskBoardPreferencesAtom).expandedSubtaskPaths).toEqual(["/notes/Other.md"]);
 
   board.unmount();
   render(

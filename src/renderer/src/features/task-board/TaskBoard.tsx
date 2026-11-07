@@ -166,7 +166,7 @@ export const TaskBoard = () => {
         </div>
       ) : (
         <div className="task-board-canvas min-h-0 w-full flex-1 overflow-x-auto overflow-y-auto" data-task-board-scroll>
-          <div className="task-board-columns flex min-h-full min-w-full w-max flex-row items-stretch">
+          <div className="task-board-columns flex min-h-full min-w-full w-full flex-row items-stretch">
             {view.columns.map((column) => (
               <div
                 key={column.name.toLocaleLowerCase()}
@@ -394,8 +394,10 @@ export const TaskBoardColumn = ({
   });
   const dropTarget = zone.intent?.intent;
   const targetIsColumn = dropTarget?.kind === "board";
-  const preview = (position: number) => targetIsColumn && dropTarget?.index === position && !dropTarget.projectOnly;
-  const placeholder = (position: number) => (preview(position) ? <HorizontalInsertionLine className="-top-1" /> : null);
+  const preview = (position: number) =>
+    targetIsColumn && dropTarget?.index === position && (!dropTarget.projectOnly || column.stage === "done");
+  const placeholder = (position: number) =>
+    preview(position) ? <HorizontalInsertionLine className="task-board-task-insertion" /> : null;
   const openDraft = () => {
     if (!canCreate) return;
     setDraft((current) => current ?? createDraftTaskState(project, column.stage));
@@ -405,13 +407,15 @@ export const TaskBoardColumn = ({
     <Card
       data-task-board-column={column.stage}
       data-collapsed={collapsed ? "true" : undefined}
-      data-project-task-drop={targetIsColumn && dropTarget?.projectOnly ? "true" : undefined}
+      data-project-task-drop={
+        targetIsColumn && dropTarget?.projectOnly && (column.stage !== "done" || collapsed) ? "true" : undefined
+      }
       data-task-board-drop-zone
-      className="task-board-column group/column-card relative flex min-h-[260px] flex-col gap-0 rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[var(--surface-2)] p-0 shadow-none"
+      className="task-board-column group/column-card relative flex min-h-[260px] flex-col gap-0 rounded-none border-0 bg-transparent p-0 shadow-none"
       style={{ "--taskboard-column-accent": column.accent } as CSSProperties}
       {...zone.handlers}
     >
-      <CardHeader className="task-board-column-header flex h-9 flex-row items-center justify-between space-y-0 border-b border-[var(--border-subtle)] pl-4 pr-2 py-0">
+      <CardHeader className="task-board-column-header flex h-9 flex-row items-center justify-between space-y-0 border-b border-[var(--border-subtle)] px-1 py-0">
         <CardTitle className="min-w-0 text-ui-section font-bold text-foreground">
           <button
             type="button"
@@ -445,8 +449,7 @@ export const TaskBoardColumn = ({
               type="button"
               variant="ghost"
               size="icon-sm"
-              className="task-board-header-add rounded-[var(--radius-control)]"
-              data-empty={column.tasks.length === 0 ? "true" : undefined}
+              className="rounded-[var(--radius-control)]"
               onClick={openDraft}
               aria-label={`Add task to ${column.name}`}
               title="Add task"
@@ -461,7 +464,7 @@ export const TaskBoardColumn = ({
         hidden={collapsed}
         className={cn("min-h-0 flex-1 flex-col p-0", collapsed ? "hidden" : "flex")}
       >
-        <div className="min-h-0 flex-1 overflow-y-auto p-1.5" data-task-board-column-scroll>
+        <div className="min-h-0 flex-1 overflow-y-auto px-0 py-3" data-task-board-column-scroll>
           <div ref={draftTop} className="relative rounded-[var(--radius-control)]">
             {canCreate && draft ? (
               <TaskBoardTaskEditor
@@ -477,10 +480,9 @@ export const TaskBoardColumn = ({
             {column.tasks.length === 0 && draft ? placeholder(0) : null}
           </div>
           {column.tasks.length === 0 && !draft ? (
-            <div className="relative flex min-h-28 flex-col items-center justify-center gap-2 rounded-[var(--radius-control)] bg-transparent px-4 text-center text-ui-control text-muted-foreground/80">
+            <div className="relative flex min-h-28 flex-col items-start justify-start gap-2 bg-transparent px-1 py-3 text-left text-ui-control text-muted-foreground/80">
               {placeholder(0)}
               <span>No tasks in {column.name.toLocaleLowerCase()}</span>
-              {draggable ? <span className="text-ui-meta text-muted-foreground/70">or drop tasks here</span> : null}
             </div>
           ) : null}
           {column.tasks.map((task) => {

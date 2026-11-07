@@ -89,7 +89,7 @@ export type WorkspaceSessionViewPosition = WorkspaceSessionEditorPosition | Work
 export interface WorkspaceSessionTaskBoardPreferences {
   selectedProject: string;
   activeSavedFilterId: string | null;
-  collapsedSubtaskPaths: string[];
+  expandedSubtaskPaths: string[];
   dueDateEndFilter: string;
   dueDateFilter: string;
   dueFilter: WorkspaceSessionTaskDueFilter;
@@ -121,7 +121,7 @@ const isBoundedString = (value: unknown, max = 8192): value is string =>
   typeof value === "string" && value.length > 0 && value.length <= max;
 const isStringArray = (value: unknown, max: number): value is string[] =>
   Array.isArray(value) && value.length <= max && value.every((item) => isBoundedString(item));
-export const MAX_TASK_BOARD_COLLAPSED_SUBTASK_PATHS = 500;
+export const MAX_TASK_BOARD_EXPANDED_SUBTASK_PATHS = 500;
 const isOneOf = <T extends string>(value: unknown, options: readonly T[]): value is T =>
   typeof value === "string" && options.includes(value as T);
 const boundedNumber = (value: unknown, min: number, max: number): value is number =>
@@ -414,10 +414,10 @@ export const parseWorkspaceSession = (value: unknown): WorkspaceSession | null =
       (!Array.isArray(taskBoard.savedFilters) ||
         taskBoard.savedFilters.length > 50 ||
         taskBoard.savedFilters.some((filter) => !parseTaskSavedFilter(filter)))) ||
-    (taskBoard.collapsedSubtaskPaths !== undefined &&
-      (!Array.isArray(taskBoard.collapsedSubtaskPaths) ||
-        taskBoard.collapsedSubtaskPaths.length > MAX_TASK_BOARD_COLLAPSED_SUBTASK_PATHS ||
-        taskBoard.collapsedSubtaskPaths.some((path) => !isBoundedString(path))))
+    (taskBoard.expandedSubtaskPaths !== undefined &&
+      (!Array.isArray(taskBoard.expandedSubtaskPaths) ||
+        taskBoard.expandedSubtaskPaths.length > MAX_TASK_BOARD_EXPANDED_SUBTASK_PATHS ||
+        taskBoard.expandedSubtaskPaths.some((path) => !isBoundedString(path))))
   )
     return null;
 
@@ -472,7 +472,7 @@ export const parseWorkspaceSession = (value: unknown): WorkspaceSession | null =
     taskBoard: {
       selectedProject: taskBoard.selectedProject ?? "",
       activeSavedFilterId,
-      collapsedSubtaskPaths: taskBoard.collapsedSubtaskPaths ?? [],
+      expandedSubtaskPaths: taskBoard.expandedSubtaskPaths ?? [],
       dueDateEndFilter: dateRange.dueDateEndFilter,
       dueDateFilter: dateRange.dueDateFilter,
       dueFilter,

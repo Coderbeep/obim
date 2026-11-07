@@ -637,6 +637,69 @@ it("uses stage-only pointer moves when manual order is unavailable", async () =>
   expect(moveTask).toHaveBeenCalledWith(item, intent);
 });
 
+it.each([0, 2])("shows one leading Done insertion line with %i existing completed tasks", async (count) => {
+  const active = task("Active");
+  const completed = Array.from({ length: count }, (_, index) => ({
+    ...task(`Completed ${index}`),
+    status: "done" as const,
+  }));
+  const moveTask = vi.fn(async () => true);
+  const Board = () => {
+    const dnd = useTaskBoardDnd({ tasks: [active, ...completed], moveTask });
+    return (
+      <>
+        {[
+          { name: "Backlog", stage: "backlog" as const, tasks: [active] },
+          { name: "Done", stage: "done" as const, tasks: completed },
+        ].map((column) => (
+          <TaskBoardColumn
+            key={column.stage}
+            column={{ ...column, accent: "var(--task-stage-done)" }}
+            dnd={dnd}
+            addTask={async () => true}
+            taskCardProps={{ taskActions: createTaskActions(), isMoving: false }}
+            onOpenManageProjects={() => {}}
+            projects={[]}
+            project="Research"
+          />
+        ))}
+      </>
+    );
+  };
+  const { container } = render(
+    <AppDndProvider>
+      <Board />
+    </AppDndProvider>,
+  );
+  const destination = container.querySelector<HTMLElement>('[data-task-board-column="done"]')!;
+  const transfer = dataTransfer();
+  fireEvent.dragStart(screen.getByRole("button", { name: "Open task Active" }), { dataTransfer: transfer });
+  const dispatchAt = (type: "dragover" | "drop", y: number) => {
+    const event = new Event(type, { bubbles: true, cancelable: true });
+    Object.defineProperties(event, { clientY: { value: y }, dataTransfer: { value: transfer } });
+    fireEvent(destination, event);
+  };
+  for (const y of [10, 999]) {
+    dispatchAt("dragover", y);
+    const lines = destination.querySelectorAll(".app-dnd-horizontal-insertion-line");
+    expect(lines).toHaveLength(1);
+    if (count) expect(destination.querySelector("[data-task-drop-row]")!.contains(lines[0])).toBe(true);
+    expect(destination.getAttribute("data-project-task-drop")).toBeNull();
+  }
+  dispatchAt("drop", 999);
+  await waitFor(() =>
+    expect(moveTask).toHaveBeenCalledWith(active, {
+      kind: "board",
+      project: "Research",
+      stage: "done",
+      index: 0,
+      beforePath: null,
+      projectOnly: true,
+    }),
+  );
+  expect(destination.querySelector(".app-dnd-horizontal-insertion-line")).toBeNull();
+});
+
 it("resolves Task Board boundaries from the current pointer, including a drop before repaint", async () => {
   const items = [task("A"), task("B"), task("C")];
   const moveTask = vi.fn(async () => true);
