@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createStore, Provider } from "jotai";
 import type { ReactElement } from "react";
@@ -11,8 +11,10 @@ const fileCommands = vi.hoisted(() => ({
   openInDefaultApp: vi.fn(),
   revealInSystemFileManager: vi.fn(),
 }));
+const imageClipboard = vi.hoisted(() => ({ copyRenderedImage: vi.fn() }));
 
 vi.mock("../src/renderer/src/features/files/workspaceFileService", () => fileCommands);
+vi.mock("../src/renderer/src/features/files/imageClipboard", () => imageClipboard);
 
 import { ImageViewer } from "../src/renderer/src/features/files/ImageViewer";
 import { clampZoom, computeFitScale, wheelZoomFactor } from "../src/renderer/src/features/files/imageViewerZoom";
@@ -48,6 +50,7 @@ beforeEach(() => {
   fileCommands.exportWorkspaceFileCopy.mockResolvedValue({ status: "cancelled" });
   fileCommands.openInDefaultApp.mockResolvedValue({ success: true });
   fileCommands.revealInSystemFileManager.mockResolvedValue({ success: true });
+  imageClipboard.copyRenderedImage.mockResolvedValue({ success: true });
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -69,6 +72,90 @@ afterEach(() => {
 });
 
 describe("ImageViewer", () => {
+  it.each(["pane", "full viewer", "remote viewer"])("copies image pixels from the %s right-click actions", async (view) => {
+    const user = userEvent.setup();
+    const shownFile = view === "remote viewer"
+      ? { ...file, path: "https://example.com/map.png", relativePath: "https://example.com/map.png" }
+      : file;
+    render(<ImageViewer file={shownFile} modalOnly={view !== "pane"} />);
+    const image = screen.getByRole("img", { name: "map.png" });
+    Object.defineProperties(image, {
+      complete: { configurable: true, value: true },
+      naturalWidth: { configurable: true, value: 1600 },
+      naturalHeight: { configurable: true, value: 900 },
+    });
+    fireEvent.load(image);
+
+    const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 100, clientY: 100 });
+    fireEvent(image, event);
+    expect(event.defaultPrevented).toBe(true);
+    const actions = await screen.findByRole("dialog", { name: "Image actions" });
+    await user.click(within(actions).getByRole("button", { name: "Copy image" }));
+
+    await waitFor(() => expect(imageClipboard.copyRenderedImage).toHaveBeenCalledWith(image));
+    expect(screen.queryByRole("dialog", { name: "Image actions" })).toBeNull();
+    if (view !== "pane") expect(screen.getByRole("dialog", { name: "Preview map.png" })).toBeTruthy();
+    else expect(screen.queryByRole("dialog", { name: "Preview map.png" })).toBeNull();
+  });
+
+  it("disables copying an unloaded image and local file actions for a remote image", async () => {
+    const remote = { ...file, path: "https://example.com/map.png", relativePath: "https://example.com/map.png" };
+    render(<ImageViewer file={remote} modalOnly />);
+    fireEvent.contextMenu(screen.getByRole("img"));
+    const actions = within(await screen.findByRole("dialog", { name: "Image actions" }));
+
+    for (const name of ["Copy image", "Reveal", "Save a copy"])
+      expect((actions.getByRole("button", { name }) as HTMLButtonElement).disabled).toBe(true);
+    expect((actions.getByRole("button", { name: "Open externally" }) as HTMLButtonElement).disabled).toBe(false);
+    expect(imageClipboard.copyRenderedImage).not.toHaveBeenCalled();
+  });
+
+  it("dismisses image actions with Escape and restores canvas focus without closing the viewer", async () => {
+    const user = userEvent.setup();
+    const canvas = renderFullViewer();
+    canvas.focus();
+    fireEvent.contextMenu(canvas);
+    const actions = await screen.findByRole("dialog", { name: "Image actions" });
+    await waitFor(() => expect(actions.contains(document.activeElement)).toBe(true));
+    await user.keyboard("{Escape}");
+
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Image actions" })).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(canvas));
+    expect(screen.getByRole("dialog", { name: "Preview map.png" })).toBeTruthy();
+  });
+
+  it.each(["failure result", "rejection"])("reports clipboard %s", async (failure) => {
+    const user = userEvent.setup();
+    if (failure === "failure result")
+      imageClipboard.copyRenderedImage.mockResolvedValueOnce({ success: false, error: "Clipboard denied" });
+    else imageClipboard.copyRenderedImage.mockRejectedValueOnce(new Error("Clipboard denied"));
+    const store = createStore();
+    render(<Provider store={store}><ImageViewer file={file} modalOnly /></Provider>);
+    const image = screen.getByRole("img");
+    Object.defineProperties(image, { complete: { value: true }, naturalWidth: { value: 1600 } });
+    fireEvent.contextMenu(image);
+    await user.click(within(await screen.findByRole("dialog", { name: "Image actions" })).getByRole("button", { name: "Copy image" }));
+
+    await waitFor(() => expect(store.get(notificationsAtom).at(-1)?.message).toBe("Clipboard denied"));
+    expect(store.get(notificationsAtom).at(-1)?.title).toBe("Could not copy image");
+  });
+
+  it("reuses the local file actions from the right-click popup", async () => {
+    const user = userEvent.setup();
+    renderFullViewer();
+    for (const [name, command] of [
+      ["Reveal", fileCommands.revealInSystemFileManager],
+      ["Open externally", fileCommands.openInDefaultApp],
+      ["Save a copy", fileCommands.exportWorkspaceFileCopy],
+    ] as const) {
+      fireEvent.contextMenu(screen.getByRole("img"));
+      const actions = within(await screen.findByRole("dialog", { name: "Image actions" }));
+      await user.click(actions.getByRole("button", { name }));
+      await waitFor(() => expect(command).toHaveBeenCalledWith(file.path));
+      expect(screen.queryByRole("dialog", { name: "Image actions" })).toBeNull();
+    }
+  });
+
   it("opens a remote image directly in the full viewer and disables local file actions", () => {
     const remote = { ...file, path: "https://example.com/map.png", relativePath: "https://example.com/map.png" };
     render(<ImageViewer file={remote} modalOnly />);

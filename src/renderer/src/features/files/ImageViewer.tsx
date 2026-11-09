@@ -1,4 +1,4 @@
-import { IconFileExport, IconFolderOpen, IconImage, IconMinus, IconPlus, IconRefresh } from "@pierre/icons";
+import { IconCopy, IconFileExport, IconFolderOpen, IconImage, IconMinus, IconPlus, IconRefresh } from "@pierre/icons";
 import { useSetAtom } from "jotai";
 import {
   useCallback,
@@ -6,14 +6,18 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 
 import { addNotificationAtom, NotificationLevel } from "@renderer/store/NotificationsStore";
 import { Button } from "@renderer/shared/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@renderer/shared/ui/dialog";
+import { MenuOption } from "@renderer/shared/ui/MenuOption";
+import { Popover, PopoverAnchor, PopoverContent } from "@renderer/shared/ui/popover";
 import type { FileItem } from "@shared/file-item";
 import { imageSourceUrl, isRemoteImageSource } from "./imageSource";
+import { copyRenderedImage } from "./imageClipboard";
 import { clampZoom, computeFitScale, wheelZoomFactor } from "./imageViewerZoom";
 
 import { exportWorkspaceFileCopy, openInDefaultApp, revealInSystemFileManager } from "./workspaceFileService";
@@ -42,6 +46,7 @@ export const ImageViewer = ({
   const [viewportNode, setViewportNode] = useState<HTMLDivElement | null>(null);
   const panRef = useRef<{ left: number; top: number; x: number; y: number } | null>(null);
   const [open, setOpen] = useState(modalOnly);
+  const [imageMenu, setImageMenu] = useState<{ image: HTMLImageElement; point: DOMRect } | null>(null);
   const [loadState, setLoadState] = useState<"loading" | "loaded" | "error">("loading");
   const [reloadRevision, setReloadRevision] = useState(0);
   const [mode, setMode] = useState<ViewerMode>("fit");
@@ -89,6 +94,21 @@ export const ImageViewer = ({
         message: result.path,
         timestamp: Date.now(),
       });
+    }
+  };
+  const openImageMenu = (event: ReactMouseEvent<HTMLElement>) => {
+    const image = event.currentTarget.querySelector("img");
+    if (!image) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setImageMenu({ image, point: new DOMRect(event.clientX, event.clientY, 0, 0) });
+  };
+  const copyImage = async (image: HTMLImageElement) => {
+    try {
+      const result = await copyRenderedImage(image);
+      if (!result.success) notifyError("Could not copy image", result.error);
+    } catch (error) {
+      notifyError("Could not copy image", error instanceof Error ? error.message : String(error));
     }
   };
   const applyScaledZoom = useCallback((next: number) => {
@@ -260,6 +280,7 @@ export const ImageViewer = ({
               type="button"
               className="image-preview-trigger"
               onClick={() => setOpen(true)}
+              onContextMenu={openImageMenu}
               aria-label={`Open full image viewer for ${file.filename}`}
             >
               {loadState === "loading" ? (
@@ -348,6 +369,7 @@ export const ImageViewer = ({
             onPointerMove={movePan}
             onPointerUp={stopPan}
             onPointerCancel={stopPan}
+            onContextMenu={openImageMenu}
             onKeyDown={(event) => {
               if (event.key === "+" || event.key === "=") {
                 event.preventDefault();
@@ -404,6 +426,70 @@ export const ImageViewer = ({
           </footer>
         </DialogContent>
       </Dialog>
+      <Popover modal open={imageMenu !== null} onOpenChange={(next) => !next && setImageMenu(null)}>
+        {imageMenu ? (
+          <>
+            <PopoverAnchor virtualRef={{ current: { getBoundingClientRect: () => imageMenu.point } }} />
+            <PopoverContent
+              aria-label="Image actions"
+              align="start"
+              sideOffset={0}
+              size="auto"
+              padding="none"
+              className="p-1"
+              onCloseAutoFocus={(event) => {
+                event.preventDefault();
+                (imageMenu.image.closest("button") ?? viewportRef.current)?.focus({ preventScroll: true });
+              }}
+            >
+              <MenuOption
+                density="compact"
+                disabled={!imageMenu.image.complete || !imageMenu.image.naturalWidth}
+                onClick={() => {
+                  setImageMenu(null);
+                  void copyImage(imageMenu.image);
+                }}
+              >
+                <IconCopy aria-hidden="true" size={14} />
+                Copy image
+              </MenuOption>
+              <MenuOption
+                density="compact"
+                disabled={remote && !/^https?:/i.test(file.relativePath)}
+                onClick={() => {
+                  setImageMenu(null);
+                  void openExternal();
+                }}
+              >
+                <IconImage aria-hidden="true" size={14} />
+                Open externally
+              </MenuOption>
+              <MenuOption
+                density="compact"
+                disabled={remote}
+                onClick={() => {
+                  setImageMenu(null);
+                  void reveal();
+                }}
+              >
+                <IconFolderOpen aria-hidden="true" size={14} />
+                Reveal
+              </MenuOption>
+              <MenuOption
+                density="compact"
+                disabled={remote}
+                onClick={() => {
+                  setImageMenu(null);
+                  void saveCopy();
+                }}
+              >
+                <IconFileExport aria-hidden="true" size={14} />
+                Save a copy
+              </MenuOption>
+            </PopoverContent>
+          </>
+        ) : null}
+      </Popover>
     </>
   );
 };
