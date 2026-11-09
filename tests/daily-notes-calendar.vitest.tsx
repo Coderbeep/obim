@@ -74,7 +74,6 @@ it("marks and opens existing notes, and browses missing dates without creating f
   expect(screen.getByRole("region", { name: "Calendar" })).toBeTruthy();
   const september16 = screen.getByRole("button", { name: /Wednesday, September 16/u });
   await waitFor(() => expect(september16.closest(".rdp-day")?.classList.contains("daily-note-exists")).toBe(true));
-  expect(document.querySelector(".daily-notes-calendar")?.classList.contains("task-calendar")).toBe(true);
   expect(screen.queryByText("Select a day to open or create its note.")).toBeNull();
 
   fireEvent.click(september16);

@@ -71,13 +71,11 @@ describe("DocumentOutline", () => {
   it("supports pointer and arrow-key expansion without a fallback renderer", () => {
     render(<DocumentOutline headings={headings} />);
     const collapsePage = screen.getAllByRole("button", { name: "Collapse Page" })[0];
-    expect(collapsePage.querySelector("svg")?.classList.contains("-rotate-90")).toBe(false);
+    expect(collapsePage.getAttribute("aria-expanded")).toBe("true");
 
     fireEvent.click(collapsePage);
-    expect(screen.queryByRole("button", { name: "Setup" })).toBeNull();
-    expect(
-      screen.getAllByRole("button", { name: "Expand Page" })[0].querySelector("svg")?.classList.contains("-rotate-90"),
-    ).toBe(true);
+    expect(screen.queryByRole("button", { name: /^Setup \d/ })).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Expand Page" })[0].getAttribute("aria-expanded")).toBe("false");
 
     const page = screen.getAllByRole("button", { name: /^Page \d/ })[0];
     fireEvent.keyDown(page, { key: "ArrowRight" });

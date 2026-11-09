@@ -21,7 +21,6 @@ import { createWorkspaceItemViews } from "../../src/renderer/src/app/workspaceIt
 import { ContextMenuHost } from "../../src/renderer/src/features/context-menu/ContextMenuHost";
 import {
   TASK_BOARD_DETAILS_PREVIEW_LIMIT,
-  getTaskBoardProjectColorTheme,
   taskBoardDetailsPreview,
 } from "../../src/renderer/src/features/task-board/taskBoardModel";
 import * as taskBoardHook from "../../src/renderer/src/features/task-board/useTaskBoard";
@@ -166,29 +165,12 @@ describe("Task Board composition", () => {
     );
     expect(within(commandbar).queryByRole("textbox", { name: "Search tasks" })).toBeNull();
     const filterButton = within(commandbar).getByRole("button", { name: /Filter tasks/ });
-    expect(filterButton.textContent).toBe("");
     expect(filterButton.dataset.filtered).toBe("false");
-    const sectionsButton = within(commandbar).getByRole("button", { name: "Manage projects" });
-    expect(sectionsButton.textContent).toBe("");
-    const projectTabs = within(commandbar).getByRole("group", { name: "Projects" });
-    expect(sectionsButton.compareDocumentPosition(projectTabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const sortButton = within(commandbar).getByRole("button", { name: "Sort by" });
-    expect(sortButton.textContent).toBe("");
     expect(sortButton.dataset.sorted).toBe("false");
-    const searchButton = within(commandbar).getByRole("button", { name: "Search tasks" });
-    expect(sectionsButton.compareDocumentPosition(searchButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(sortButton.compareDocumentPosition(filterButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(filterButton.compareDocumentPosition(searchButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(sectionsButton.closest(".task-board-toolbar-start")).toBeTruthy();
-    expect(searchButton.closest(".task-board-toolbar-start")).toBeNull();
-    expect(commandbar.lastElementChild?.classList.contains("compact-toolbar-search")).toBe(true);
     expect(within(commandbar).queryByRole("button", { name: /Sort ascending|Sort descending/ })).toBeNull();
     expect(within(commandbar).queryByRole("button", { name: /Group by:/ })).toBeNull();
     expect(within(commandbar).queryByRole("tab")).toBeNull();
-    expect(commandbar.querySelector(".task-board-filterbar")).toBeTruthy();
-    const boardViewport = document.querySelector<HTMLElement>(".task-board-canvas");
-    expect(boardViewport?.className).toContain("overflow-y-auto");
-    expect(boardViewport?.className).not.toContain("overflow-y-hidden");
     await user.click(screen.getByRole("button", { name: /Filter tasks/ }));
     expect(screen.queryByText("No filters yet")).toBeNull();
     expect(screen.queryByText("Add a filter to narrow your results.")).toBeNull();
@@ -204,7 +186,6 @@ describe("Task Board composition", () => {
     await user.click(screen.getByRole("button", { name: "Filter value 1: Choose value" }));
     const priorityValues = screen.getByRole("group", { name: "Priority values" });
     const highPriority = within(priorityValues).getByRole("button", { name: "High" });
-    expect(highPriority.querySelector("svg")?.classList.contains("task-board-filter-priority-flag")).toBe(true);
     await user.click(highPriority);
     expect(screen.getByRole("button", { name: /Filter tasks/ }).dataset.filtered).toBe("true");
     expect(screen.getByRole("button", { name: "Filter value 1: High" })).toBeTruthy();
@@ -255,15 +236,11 @@ describe("Task Board composition", () => {
     expect(screen.queryByText("Inbox task")).toBeNull();
     expect(screen.getAllByText("Research task")).toHaveLength(1);
     expect(screen.getAllByText("paper")).toHaveLength(1);
-    const dueDate = screen.getByTitle("task-due: 23-07-2026");
-    expect(dueDate.className).toContain("text-muted-foreground");
+    expect(screen.getByTitle("task-due: 23-07-2026")).toBeTruthy();
     expect(screen.queryByText("Not saved in board layout")).toBeNull();
     expect(screen.queryByRole("button", { name: "Save to board" })).toBeNull();
     const writingColumn = document.querySelector<HTMLElement>('[data-task-board-column="done"]');
     expect(writingColumn).not.toBeNull();
-    expect(screen.getByRole("button", { name: "Manage projects" }).className).toContain(
-      "size-[var(--control-height-compact)]",
-    );
     const researchColumn = document.querySelector<HTMLElement>('[data-task-board-column="backlog"]')!;
     const addInResearch = within(researchColumn).getByRole("button", { name: "Add task to Backlog" });
     const existingTask = within(researchColumn).getByRole("button", { name: "Open task Research task" });
@@ -287,8 +264,6 @@ describe("Task Board composition", () => {
     const preview = screen.getByTitle(researchTask.preview);
     expect(preview.textContent).toBe(taskBoardDetailsPreview(researchTask.preview));
     expect(Array.from(preview.textContent ?? "")).toHaveLength(TASK_BOARD_DETAILS_PREVIEW_LIMIT);
-    expect(preview.className).toContain("[overflow-wrap:anywhere]");
-    expect(preview.closest(".group\\/task-card")?.className).toContain("max-w-full");
 
     await user.click(screen.getByRole("button", { name: "Manage projects" }));
     const sectionInput = screen.getByRole("textbox", { name: "Search or create projects" });
@@ -299,10 +274,6 @@ describe("Task Board composition", () => {
     expect(screen.queryByRole("button", { name: "Column actions" })).toBeNull();
     const selectedProject = screen.getByRole("button", { name: "Research", pressed: true });
     expect(selectedProject).toBeTruthy();
-    expect(selectedProject.querySelector(".task-board-project-dot")).toBeNull();
-    expect(selectedProject.style.getPropertyValue("--task-board-project-color")).toBe(
-      getTaskBoardProjectColorTheme("blue").accent,
-    );
     const writingProject = screen.getByRole("button", { name: "Writing" });
     const projectGroup = screen.getByRole("group", { name: "Projects" });
     const projectOrder = () =>
@@ -359,7 +330,6 @@ describe("Task Board composition", () => {
     expect(moveProject).toHaveBeenCalledWith("Research", "Writing");
 
     const taskActions = screen.getByRole("button", { name: "Task actions for Research task" });
-    expect(taskActions.className).toContain("opacity-0");
     await user.click(taskActions);
     const taskMenu = store.get(contextMenuRequestAtom);
     const taskMenuActions = taskMenu?.entries.filter(isContextMenuAction) ?? [];
@@ -369,14 +339,9 @@ describe("Task Board composition", () => {
       "Complete task",
       "Cancel task",
     ]);
-    expect(taskMenuActions.find((entry) => entry.id === "open")?.icon).toBeDefined();
-    expect(taskMenuActions.find((entry) => entry.id === "cancel")?.icon).toBeDefined();
     expect(taskMenuActions.some((entry) => entry.id === "rename")).toBe(false);
     const moveMenu = taskMenuActions.find((entry) => entry.id === "move");
-    expect(moveMenu?.children?.filter(isContextMenuAction).map((entry) => entry.indicatorColor)).toEqual([
-      getTaskBoardProjectColorTheme("blue").accent,
-      getTaskBoardProjectColorTheme("rose").accent,
-    ]);
+    expect(moveMenu?.children?.filter(isContextMenuAction).map((entry) => entry.label)).toEqual(["Research", "Writing"]);
     const stageMenu = taskMenuActions.find((entry) => entry.id === "move-stage");
     expect(stageMenu?.children?.filter(isContextMenuAction).map((entry) => entry.label)).toEqual([
       "Backlog",
@@ -427,27 +392,16 @@ describe("Task Board composition", () => {
     const completion = editCard?.querySelector("[data-task-completion-circle]");
     expect(completion).toBeNull();
     expect(screen.queryByRole("button", { name: "Drag Research task" })).toBeNull();
-    expect(titleInput.className).toContain("h-6");
     expect(screen.queryByRole("textbox", { name: "Task details" })).toBeNull();
     expect(screen.getByRole("button", { name: "Choose date" })).toBeTruthy();
-    const priorityGroup = screen.getByRole("radiogroup", { name: "Choose priority" });
-    expect(priorityGroup.parentElement?.parentElement?.className).toContain("col-start-1");
-    expect(priorityGroup.className).toContain("w-full");
-    expect(screen.getByRole("textbox", { name: "Task date" }).className).toContain("flex-1");
-    expect(screen.getAllByRole("radio").map((radio) => radio.textContent)).toEqual(["High", "Medium", "Low", "None"]);
+    expect(screen.getByRole("radiogroup", { name: "Choose priority" })).toBeTruthy();
+    expect((screen.getByRole("textbox", { name: "Task date" }) as HTMLInputElement).value).toBe("23-07-2026");
     const tagsPicker = screen.getByRole("button", { name: "Choose tags" });
-    expect(tagsPicker.className).toContain("w-full");
     expect(tagsPicker.textContent).toContain("paper");
-    expect(priorityGroup.parentElement?.className).toContain("grid-cols-[minmax(0,1fr)_7.5rem]");
-    expect(screen.getByRole("textbox", { name: "Task date" }).parentElement?.parentElement?.className).toContain(
-      "col-start-2",
-    );
     expect(screen.queryByRole("button", { name: "Choose section" })).toBeNull();
     expect(screen.queryByText(/to cancel/)).toBeNull();
     const saveButton = screen.getByRole("button", { name: "Save changes" });
-    expect(saveButton.className).toContain("h-6");
-    expect(saveButton.textContent).toContain("↵");
-    expect(screen.getByRole("button", { name: "Cancel" }).className).toContain("h-6");
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeTruthy();
     await user.click(saveButton);
     await waitFor(() =>
       expect(updateTask).toHaveBeenCalledWith(
@@ -562,7 +516,7 @@ describe("Task Board composition", () => {
         .getAllByRole("option")
         .every((option) => option.getAttribute("aria-selected") === "false"),
     ).toBe(true);
-    expect(within(sortOptions).getByRole("option", { name: "Due date" }).querySelector("svg")).toBeTruthy();
+    expect(within(sortOptions).getByRole("option", { name: "Due date" })).toBeTruthy();
     await user.type(sortSearch, "nothing matches");
     expect(within(sortOptions).queryAllByRole("option")).toHaveLength(0);
     expect(within(sortOptions).getByText("No matching sort options")).toBeTruthy();
@@ -574,7 +528,6 @@ describe("Task Board composition", () => {
     expect(boardResearchTitles()).toEqual([alpha.path, zebra.path]);
     expect(document.querySelectorAll('[data-task-path][draggable="true"]')).toHaveLength(2);
     const activeSortButton = screen.getByRole("button", { name: "Sort by: Title" });
-    expect(activeSortButton.textContent).toBe("");
     expect(activeSortButton.dataset.sorted).toBe("true");
 
     expect(screen.getByRole("button", { name: "Sort field 1: Title" })).toBeTruthy();

@@ -288,8 +288,6 @@ test("task checkbox widgets toggle source and stop pointer events from reaching 
   const shell = checkbox.closest<HTMLElement>(".cm-task-list-checkbox-shell");
   assert.ok(shell);
   assert.equal(shell.dataset.transition, undefined);
-  assert.ok(checkbox.nextElementSibling?.matches(".cm-task-list-checkbox-visual"));
-  assert.ok(checkbox.nextElementSibling?.querySelector(".cm-task-list-checkbox-check path"));
 
   let bubbled = 0;
   view.dom.addEventListener("mousedown", () => (bubbled += 1));
@@ -1254,13 +1252,7 @@ test("code block controls render their language and copy the complete code", asy
     ["1", "2"],
   );
   assert.equal(container.querySelector(".cm-formatting-codeblock-language")?.textContent, "ts");
-  assert.ok(container.querySelector("svg path"));
   assert.ok(button);
-
-  button.dispatchEvent(new MouseEvent("mouseover"));
-  assert.equal(button.style.backgroundColor, "var(--surface-hover)");
-  button.dispatchEvent(new MouseEvent("mouseout"));
-  assert.equal(button.style.backgroundColor, "transparent");
 
   const initialIcon = button.innerHTML;
   button.click();

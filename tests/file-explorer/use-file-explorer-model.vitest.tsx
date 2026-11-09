@@ -18,7 +18,7 @@ import { openWorkspaceItemsByKeyAtom } from "../../src/renderer/src/store/worksp
 import { createFileWorkspaceItem } from "../../src/shared/workspace";
 import { createEditorTab } from "../../src/renderer/src/store/editorTabStore";
 import { OPEN_FILE_STYLE_ID } from "../../src/renderer/src/features/files/explorer/tree/explorerTreeConfig";
-import { FILE_GLYPH_ICONS, FILE_GLYPH_SIZE } from "../../src/renderer/src/shared/icons/FileGlyphs";
+import { FILE_GLYPH_ICONS } from "../../src/renderer/src/shared/icons/FileGlyphs";
 
 const state = vi.hoisted(() => ({
   saveRename: vi.fn(),
@@ -312,7 +312,7 @@ describe("useFileExplorerModel", () => {
     unmount();
   });
 
-  it("configures Pierre with canonical identity, icons, density, rename, and optional movement", () => {
+  it("configures Pierre with canonical identity, rename, and optional movement", () => {
     const note = file("/notes-root/Folder/note.md");
     const folder = directory("/notes-root/Folder", [note]);
     const modelState = createModel();
@@ -325,48 +325,11 @@ describe("useFileExplorerModel", () => {
       expect.objectContaining({
         flattenEmptyDirectories: false,
         initialExpansion: "closed",
-        itemHeight: 24,
         overscan: 8,
         paths: [],
       }),
     );
     expect(options.icons).toBe(FILE_GLYPH_ICONS);
-    expect(options.unsafeCSS).toContain(`--trees-icon-width-override: ${FILE_GLYPH_SIZE}px`);
-    expect(options.unsafeCSS).toContain("--trees-padding-inline-override: 0px");
-    expect(options.unsafeCSS).toContain("--trees-git-lane-width-override: var(--git-status-marker-width)");
-    expect(options.unsafeCSS).toContain("--trees-git-added-color-override: var(--git-status-added)");
-    expect(options.unsafeCSS).toContain("--trees-git-deleted-color-override: var(--git-status-deleted)");
-    expect(options.unsafeCSS).toContain("--trees-git-modified-color-override: var(--git-status-modified)");
-    expect(options.unsafeCSS).toContain("--trees-git-renamed-color-override: var(--git-status-renamed)");
-    expect(options.unsafeCSS).toContain("--trees-git-untracked-color-override: var(--git-status-untracked)");
-    expect(options.unsafeCSS).toContain(`width: ${FILE_GLYPH_SIZE}px`);
-    expect(options.unsafeCSS).toContain(`height: ${FILE_GLYPH_SIZE}px`);
-    expect(options.unsafeCSS).toContain("[data-item-section='icon']");
-    expect(options.unsafeCSS).toContain("color: var(--muted-foreground) !important");
-    expect(options.unsafeCSS).toContain("[data-item-rename-input]");
-    expect(options.unsafeCSS).toContain("caret-color: var(--editor-caret)");
-    expect(options.unsafeCSS).not.toContain("transition: background-color");
-    expect(options.unsafeCSS).toContain("[data-obim-markdown-file='true']");
-    expect(options.unsafeCSS).toContain("background-color: var(--surface-selected)");
-    expect(options.unsafeCSS).toContain("--trees-focus-ring-width-override: 0px");
-    expect(options.unsafeCSS).not.toContain("box-shadow: inset 0 0 0 1px var(--focus-ring) !important");
-    expect(options.unsafeCSS).toMatch(
-      /\[data-type='item'\]\[data-item-focused='true'\]\s*\{[^}]*box-shadow: none !important;/,
-    );
-    expect(options.unsafeCSS).not.toContain("[data-item-type='folder'][data-item-drag-target='true']");
-    expect(options.unsafeCSS).toContain("[data-type='item'].obim-external-drop-target");
-    expect(options.unsafeCSS).not.toContain(":host(.obim-internal-drop-root)");
-    expect(options.unsafeCSS).toContain("[data-item-focused='true']::before");
-    expect(options.unsafeCSS).toContain("outline: none !important");
-    expect(options.unsafeCSS).toContain("[data-item-type='folder'][data-item-contains-git-change='true']");
-    expect(options.unsafeCSS).toContain("visibility: hidden");
-    expect(options.unsafeCSS).toContain("[data-item-git-status] > [data-item-section='content']");
-    expect(options.unsafeCSS).toContain("[data-item-git-status] > [data-item-section='decoration']");
-    expect(options.unsafeCSS).toContain(":where(:not([data-icon-name='file-tree-icon-chevron']))");
-    expect(options.unsafeCSS).toContain("color: inherit !important");
-    expect(options.unsafeCSS).toContain("font-size: var(--git-status-marker-font-size) !important");
-    expect(options.unsafeCSS).toContain("font-weight: var(--git-status-marker-font-weight) !important");
-    expect(options.unsafeCSS).not.toContain("data-obim-git-status");
     expect(options.dragAndDrop).not.toBe(false);
     if (!options.dragAndDrop) throw new Error("Expected drag-and-drop configuration");
     expect(options.dragAndDrop.openOnDropDelay).toBe(500);

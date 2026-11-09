@@ -6,7 +6,6 @@ import { createStore, Provider, useAtomValue } from "jotai";
 import { useLayoutEffect, useRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
-import { parse } from "postcss";
 import { FocusModeControls } from "../src/renderer/src/app/FocusModeControls";
 import { useFocusModeLayout } from "../src/renderer/src/app/useFocusModeLayout";
 import { useFocusMode } from "../src/renderer/src/app/useFocusMode";
@@ -32,19 +31,6 @@ import { createFileWorkspaceItem, type WorkspaceItem } from "../src/shared/works
 import { installCodeMirrorDomPolyfills } from "./cm-extension-test-utils";
 
 const focusModeStyles = readFileSync("src/renderer/src/app/FocusMode.css", "utf8");
-// Include the real frame cascade; jsdom cannot parse unrelated nested CSS.
-const workspaceFrameStyles = parse(readFileSync("src/renderer/src/styles/workspace.css", "utf8"))
-  .nodes.filter(
-    (node) =>
-      node.type === "rule" &&
-      [".app-shell", ".root-layout", ".content", ".pane-workspace", ".pane-column", ".pane-resize-divider"].includes(
-        node.selector,
-      ),
-  )
-  .map((node) => node.toString())
-  .join("\n");
-const workspacePolishStyles = readFileSync("src/renderer/src/styles/workspace-polish.css", "utf8");
-const workspaceExperimentStyles = readFileSync("src/renderer/src/app/MainWorkspaceExperiment.css", "utf8");
 const editors = new Map<string, EditorView>();
 const destroyed = vi.fn();
 let workspacePath = "/notes";
@@ -79,7 +65,7 @@ const Harness = ({ enabled = true }: { enabled?: boolean }) => {
   const workspace = usePaneWorkspace({ openDroppedFile: vi.fn(), resolveWorkspaceItem: resolve, views });
   return (
     <div
-      className="app-shell workspace-soft-experiment"
+      className="app-shell"
       data-focus-mode={focusedPane ? "true" : undefined}
       data-focus-mode-layout={focusedPane ? layout : undefined}
     >
@@ -147,12 +133,9 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("focus mode", () => {
-  it("keeps normal pane frames in all-pane focus and removes frames/tabs/dividers only in single-pane focus", () => {
+  it("hides chrome during focus and keeps tabs and pane dividers available in all-pane focus", () => {
     const style = document.createElement("style");
-    // Substitute border colors only: jsdom cannot resolve variables in border shorthands.
-    style.textContent = [workspaceFrameStyles, workspacePolishStyles, workspaceExperimentStyles, focusModeStyles]
-      .join("\n")
-      .replace(/var\(--border-[\w-]+\)/g, "currentColor");
+    style.textContent = focusModeStyles;
     document.head.append(style);
     try {
       const store = setup("all-panes");
@@ -161,21 +144,7 @@ describe("focus mode", () => {
           <Harness />
         </Provider>,
       );
-      const frames = () =>
-        Array.from(container.querySelectorAll(".pane-column"), (pane) => {
-          const { borderWidth, borderStyle, borderRadius } = getComputedStyle(pane);
-          return { borderWidth, borderStyle, borderRadius };
-        });
-      const normalFrames = frames();
-      expect(normalFrames).toEqual([
-        { borderWidth: "1px", borderStyle: "solid", borderRadius: "14px" },
-        { borderWidth: "1px", borderStyle: "solid", borderRadius: "14px" },
-      ]);
       act(() => store.set(toggleFocusModeAtom));
-      expect(frames()).toEqual(normalFrames);
-      expect(getComputedStyle(container.querySelector(".content")!).padding).toBe("var(--space-2)");
-      expect(getComputedStyle(container.querySelector(".pane-workspace")!).gap).toBe("6px");
-      expect(getComputedStyle(container.querySelector(".root-layout")!).background).toBe("var(--surface-canvas)");
       for (const selector of [".sidebar-shell", ".right-sidebar-shell", ".app-status-bar"])
         expect(getComputedStyle(container.querySelector(selector)!).visibility, selector).toBe("hidden");
       for (const selector of [".pane-card-header", ".pane-tabs-start", ".pane-tabs-end"])
@@ -183,16 +152,11 @@ describe("focus mode", () => {
       expect(getComputedStyle(container.querySelector(".pane-tabs-container")!).display).not.toBe("none");
       expect(getComputedStyle(container.querySelector(".pane-resize-divider")!).display).not.toBe("none");
       act(() => store.set(focusModeLayoutAtom, "active-pane"));
-      for (const frame of frames()) {
-        expect(frame.borderWidth).toBe("0px");
-        expect(frame.borderRadius).toBe("0");
-      }
-      expect(getComputedStyle(container.querySelector(".content")!).padding).toBe("0px");
-      expect(getComputedStyle(container.querySelector(".root-layout")!).background).toBe("var(--surface-1)");
       expect(getComputedStyle(container.querySelector(".pane-tabs-container")!).display).toBe("none");
       expect(getComputedStyle(container.querySelector(".pane-resize-divider")!).display).toBe("none");
       act(() => store.set(toggleFocusModeAtom));
-      expect(frames()).toEqual(normalFrames);
+      for (const selector of [".sidebar-shell", ".right-sidebar-shell", ".app-status-bar"])
+        expect(getComputedStyle(container.querySelector(selector)!).visibility, selector).not.toBe("hidden");
       expect(getComputedStyle(container.querySelector(".app-status-bar")!).display).not.toBe("none");
       expect(getComputedStyle(container.querySelector(".pane-tabs-container")!).display).not.toBe("none");
     } finally {

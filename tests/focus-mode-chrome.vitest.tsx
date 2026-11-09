@@ -222,21 +222,13 @@ describe("focus mode edge overlays", () => {
     fireEvent.blur(window);
     expect(store.get(focusModeRevealedEdgeAtom)).toBeNull();
   });
-  it("slides from each physical side and respects the reduced-motion override", () => {
+  it("respects reduced motion for the edge overlays", () => {
     const css = readFileSync("src/renderer/src/app/FocusMode.css", "utf8");
     const style = document.createElement("style");
     style.textContent = css;
     document.head.append(style);
     try {
-      const { container, store } = setup();
-      const left = container.querySelector(".sidebar-shell")!;
-      const right = container.querySelector(".right-sidebar-shell")!;
-      expect(getComputedStyle(left).transform).toBe("translateX(calc(-100% - 24px))");
-      expect(getComputedStyle(right).transform).toBe("translateX(calc(100% + 24px))");
-      act(() => store.set(focusModeRevealedEdgeAtom, "left"));
-      expect(getComputedStyle(left).transform).toBe("translate(0, 0)");
-      act(() => store.set(focusModeRevealedEdgeAtom, "right"));
-      expect(getComputedStyle(right).transform).toBe("translate(0, 0)");
+      const { container } = setup();
       // Apply the authored reduced-motion branch directly: jsdom does not evaluate media preferences.
       const reducedRules: string[] = [];
       parse(css).walkAtRules("media", (rule) => {
@@ -251,36 +243,28 @@ describe("focus mode edge overlays", () => {
       style.remove();
     }
   });
-  it("uses out-of-flow bars and no top reservation in the real focus stylesheet", () => {
+  it("floats edge overlays above content and disables interaction while hidden", () => {
     const style = document.createElement("style");
     style.textContent = readFileSync("src/renderer/src/app/FocusMode.css", "utf8");
     document.head.append(style);
     try {
       const { container } = setup();
       expect(getComputedStyle(container.querySelector(".window-title-bar")!).display).toBe("none");
-      expect(getComputedStyle(container.querySelector(".app-content")!).paddingTop).toBe("0px");
       for (const selector of [".sidebar-shell", ".right-sidebar-shell", ".app-status-bar"]) {
-        expect(getComputedStyle(container.querySelector(selector)!).position).toBe("absolute");
         const css = getComputedStyle(container.querySelector(selector)!);
-        expect(css.display).toBe("flex");
+        expect(["absolute", "fixed"]).toContain(css.position);
         expect(css.visibility).toBe("hidden");
-        expect(css.opacity).toBe("0");
         expect(css.pointerEvents).toBe("none");
-        expect(css.transition).toContain("transform");
-        expect(css.transition).toContain("opacity");
-        expect(css.transition).toContain("visibility 0s linear var(--motion-panel-duration)");
       }
       fireEvent.pointerMove(screen.getByRole("textbox"), { clientX: 500, clientY: 699 });
       const footer = container.querySelector(".app-status-bar")!;
       expect(getComputedStyle(footer).visibility).toBe("visible");
-      expect(getComputedStyle(footer).opacity).toBe("1");
-      expect(getComputedStyle(footer).transform).toBe("translate(0, 0)");
-      expect(getComputedStyle(footer).pointerEvents).toBe("auto");
-      expect(getComputedStyle(footer).transitionDelay).toBe("0s");
+      expect(getComputedStyle(footer).pointerEvents).not.toBe("none");
+      expect(footer.hasAttribute("inert")).toBe(false);
       fireEvent.pointerMove(screen.getByRole("textbox"), { clientX: 500, clientY: 350 });
       advance();
-      expect(getComputedStyle(footer).opacity).toBe("0");
-      expect(getComputedStyle(footer).transform).toBe("translateY(calc(100% + 18px))");
+      expect(getComputedStyle(footer).visibility).toBe("hidden");
+      expect(getComputedStyle(footer).pointerEvents).toBe("none");
       expect(footer.hasAttribute("inert")).toBe(true);
     } finally {
       style.remove();

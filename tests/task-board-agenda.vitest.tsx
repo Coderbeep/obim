@@ -104,17 +104,14 @@ it("shows stale-data feedback and retries without removing loaded tasks", async 
   fireEvent.click(screen.getByRole("button", { name: "Retry" }));
   await waitFor(() => expect(actions.refresh).toHaveBeenCalledOnce());
 });
-it("reveals a task from its title and opens its note only from the icon", () => {
+it("reveals a task from its title and opens its note from the note action", () => {
   const current = task("Navigate", { dueDate: date(), priority: "high", project: "Research", stage: "doing" });
   setup([current]);
   expect(screen.queryByRole("button", { name: "Edit Navigate" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Complete Navigate" })).toBeNull();
   expect(screen.queryByText("All open tasks · all sections")).toBeNull();
-  expect(screen.getByText("Research").className).toContain("task-agenda-project");
-  expect(screen.getByText("Research").getAttribute("style")).toContain("--task-agenda-project-color");
-  expect(screen.getByText("Doing").className).toContain("task-agenda-stage");
-  expect(screen.getByText("Doing").getAttribute("style")).toContain("--task-agenda-stage-color");
-  expect(screen.getByText("Doing").querySelector(".task-agenda-stage-dot")).toBeTruthy();
+  expect(screen.getByText("Research")).toBeTruthy();
+  expect(screen.getByText("Doing")).toBeTruthy();
   expect(screen.getByText("High")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Show task on board: Navigate" }));
   expect(store.get(taskBoardRevealRequestAtom)?.task.path).toBe(current.path);

@@ -150,6 +150,34 @@ and the Vitest suite:
 pnpm run verify
 ```
 
+### UI testing scope
+
+Every UI assertion should name a plausible user-visible failure. Keep the visual
+system easy to change by testing behavior, accessibility, and saved data:
+
+- Prefer roles, accessible names, focus, selected/expanded/disabled states, actions,
+  and saved results. Keep keyboard, dismissal, validation, and recovery checks.
+- Avoid assertions on colors, spacing, fonts, borders, shadows, grid columns, icon
+  markup, animation offsets/timing, CSS source strings, and exact component or
+  palette inventories. Avoid appearance snapshots and mandatory screenshot matrices.
+- Test shared control behavior in its owning component. Feature tests should cover
+  their workflows and integration without repeating each control's appearance.
+- Keep visibility and input-blocking checks when hidden content must be inaccessible,
+  plus a focused reduced-motion check for animated controls.
+- Keep functional geometry: resizing, scrolling, zoom, PDF highlights, hit testing,
+  and reachable menus. Prefer bounds or relative movement over incidental gaps.
+  Classes may identify functional state, such as editor decorations, drop targets,
+  theme selection, or overflow ownership; do not assert their cosmetic paint.
+- Before removing an assertion, identify the behavior/accessibility checks that
+  remain. Replace a brittle assertion when it is the only protection for a real
+  interaction; do not remove regression coverage just to make a test pass.
+
+For appearance-only edits, build and visually inspect the affected screen; add no
+unit tests unless interaction changes. For interaction changes, run the owning
+behavior tests and relevant integration tests. Shared visual changes should get a
+representative light/dark and narrow/wide inspection. The full correctness gate
+above remains the pre-commit and CI check.
+
 Tip: `pnpm run design-graph` opens a renderer-only component and state catalog for
 isolated visual inspection.
 

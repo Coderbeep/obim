@@ -110,7 +110,6 @@ describe("WorkspacePaneHeader", () => {
     expect(screen.getByText("Task Board")).toBeTruthy();
     const fileOptions = screen.getByRole("button", { name: "Current file options" }) as HTMLButtonElement;
     expect(fileOptions.disabled).toBe(true);
-    expect(fileOptions.className).toContain("disabled:text-muted-foreground");
 
     rerender(
       <Provider store={store}>

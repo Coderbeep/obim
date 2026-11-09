@@ -132,7 +132,7 @@ describe("context-menu actions", () => {
     expect(store.get(contextMenuRequestAtom)).toBeNull();
   });
 
-  it("uses the shared compact menu style and marks destructive actions", () => {
+  it("marks destructive actions", () => {
     const store = createStore();
     render(
       <Provider store={store}>
@@ -153,18 +153,11 @@ describe("context-menu actions", () => {
 
     const normal = screen.getByRole("menuitem", { name: "Copy" });
     const danger = screen.getByRole("menuitem", { name: "Delete" });
-    expect(screen.getByRole("menu").classList.contains("menu-surface")).toBe(true);
-    expect(screen.getByRole("menu").classList.contains("p-1")).toBe(true);
-    expect(normal.classList.contains("menu-option")).toBe(true);
-    expect(normal.getAttribute("data-density")).toBe("compact");
     expect(normal.hasAttribute("data-danger")).toBe(false);
-    expect(danger.classList.contains("menu-option")).toBe(true);
-    expect(danger.getAttribute("data-density")).toBe("compact");
     expect(danger.getAttribute("data-danger")).toBe("true");
-    expect(danger.querySelector("svg")?.classList.contains("text-destructive")).toBe(false);
   });
 
-  it("sizes to its widest entry up to the shared maximum and truncates long labels", () => {
+  it("preserves the full accessible name of long menu labels", () => {
     const store = createStore();
     const label = "A context-menu label that is deliberately much wider than the maximum";
     render(
@@ -181,13 +174,7 @@ describe("context-menu actions", () => {
       });
     });
 
-    const menu = screen.getByRole("menu");
-    const item = screen.getByRole("menuitem", { name: label });
-    const itemLabel = item.querySelector("span");
-    expect(menu.classList.contains("w-max")).toBe(true);
-    expect(menu.classList.contains("max-w-[min(20rem,calc(100vw-1rem))]")).toBe(true);
-    expect(itemLabel?.classList.contains("truncate")).toBe(true);
-    expect(itemLabel?.title).toBe(label);
+    expect(screen.getByRole("menuitem", { name: label }).textContent).toBe(label);
   });
 
   it("does not execute disabled Paste", async () => {
@@ -246,9 +233,10 @@ describe("context-menu actions", () => {
     });
 
     const menu = screen.getByRole("menu");
-    expect(menu.classList.contains("fixed")).toBe(true);
-    expect(menu.style.left).toBe("592px");
-    expect(menu.style.top).toBe("432px");
+    expect(Number.parseFloat(menu.style.left)).toBeGreaterThanOrEqual(0);
+    expect(Number.parseFloat(menu.style.left) + 200).toBeLessThanOrEqual(window.innerWidth);
+    expect(Number.parseFloat(menu.style.top)).toBeGreaterThanOrEqual(0);
+    expect(Number.parseFloat(menu.style.top) + 160).toBeLessThanOrEqual(window.innerHeight);
     expect(menu.style.visibility).toBe("visible");
   });
 
@@ -299,8 +287,11 @@ describe("context-menu actions", () => {
     await user.hover(copyMenu);
     const submenu = screen.getAllByRole("menu")[1];
     expect(copyMenu.getAttribute("aria-expanded")).toBe("true");
-    expect(submenu.style.left).toBe("522px");
-    expect(submenu.style.top).toBe("472px");
+    expect(Number.parseFloat(submenu.style.left)).toBeGreaterThanOrEqual(0);
+    expect(Number.parseFloat(submenu.style.left)).toBeLessThan(700);
+    expect(Number.parseFloat(submenu.style.left) + 180).toBeLessThanOrEqual(window.innerWidth);
+    expect(Number.parseFloat(submenu.style.top)).toBeGreaterThanOrEqual(0);
+    expect(Number.parseFloat(submenu.style.top) + 120).toBeLessThanOrEqual(window.innerHeight);
     expect(submenu.style.visibility).toBe("visible");
 
     await user.click(screen.getByRole("menuitem", { name: "Copy path" }));

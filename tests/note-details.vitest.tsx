@@ -487,7 +487,7 @@ describe("Note Details", () => {
     await user.click(screen.getByRole("menuitem", { name: "Delete field" }));
 
     await waitFor(() => expect(screen.getByRole("button", { name: "Show note details" })).toBeTruthy());
-    expect(screen.getByRole("group", { name: "Note details" }).classList.contains("note-details-expanded")).toBe(false);
+    expect(screen.getByRole("button", { name: "Show note details" }).getAttribute("aria-expanded")).toBe("false");
   });
 
   it("keeps an empty add row ephemeral when focus leaves the workflow", async () => {

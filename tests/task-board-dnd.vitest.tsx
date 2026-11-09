@@ -178,14 +178,7 @@ describe("Task Board native drag and drop", () => {
     );
     await user.tab();
     await user.keyboard("{F2}");
-    const priority = await screen.findByRole("radiogroup", { name: "Choose priority" });
-    const title = screen.getByRole("textbox", { name: "Task name" });
-    const editor = title.closest("[data-task-editor-layout]");
-    expect(editor?.getAttribute("data-task-editor-layout")).toBe("board");
-    expect(editor?.className).toContain("grid-cols-[minmax(0,1fr)]");
-    expect(title.className).toContain("text-ui-item");
-    expect(priority.className).toContain("col-span-2");
-    expect(priority.parentElement?.className).toContain("grid-cols-[minmax(0,1fr)_7.5rem]");
+    expect(await screen.findByRole("textbox", { name: "Task name" })).toBeTruthy();
     expect(screen.getByRole("radio", { name: "Medium" }).getAttribute("aria-checked")).toBe("true");
     expect(screen.queryByText(/to cancel/)).toBeNull();
     expect(screen.queryByRole("textbox", { name: "Task details" })).toBeNull();
@@ -334,14 +327,9 @@ describe("Task Board native drag and drop", () => {
     fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
 
     const actions = screen.getByRole("button", { name: "Task actions for Actionable" });
-    const card = screen.getByRole("button", { name: "Open task Actionable" });
-    expect(card.className).toContain("border-[var(--border-subtle)]");
     fireEvent.click(actions);
-    expect(screen.getByRole("menu").classList.contains("menu-surface")).toBe(true);
     fireEvent.click(screen.getByRole("menuitem", { name: "Complete task" }));
     expect(screen.queryByRole("button", { name: /completion of Actionable/ })).toBeNull();
-    expect(card.className).toContain("border-[var(--border-subtle)]");
-    expect(card.className).toContain("bg-[var(--surface-3)]");
     expect(screen.queryByText("Undo")).toBeNull();
     await act(() => vi.advanceTimersByTimeAsync(5_000));
     expect(onComplete).toHaveBeenCalledWith(item);
@@ -354,7 +342,7 @@ describe("Task Board native drag and drop", () => {
   });
 
   it.each(["board"] as const)(
-    "shows tag overflow on hover, focus, and click without expanding the %s row",
+    "shows tag overflow on hover, focus, and click in the %s view",
     async () => {
       const user = userEvent.setup();
       const onOpen = vi.fn();
@@ -378,7 +366,6 @@ describe("Task Board native drag and drop", () => {
       await user.hover(trigger);
       expect(await screen.findByRole("tooltip")).toBeTruthy();
       expect(trigger.getAttribute("aria-expanded")).toBe("true");
-      expect(trigger.parentElement?.className).toContain("flex-nowrap");
       await user.unhover(trigger);
       await user.keyboard("{Escape}");
       expect(trigger.getAttribute("aria-expanded")).toBe("false");
@@ -481,7 +468,7 @@ describe("Task Board native drag and drop", () => {
     },
   );
 
-  it("uses a left-rail board handle, compact metadata footer, and inline quick edits", async () => {
+  it("drags the task card while keeping metadata and task actions available", async () => {
     vi.useFakeTimers();
     const item = {
       ...task("Fully visible"),
@@ -510,13 +497,12 @@ describe("Task Board native drag and drop", () => {
       />,
     );
 
-    expect(screen.getByText("machine-learning").className).not.toContain("truncate");
+    expect(screen.getByText("machine-learning")).toBeTruthy();
     expect(screen.getByText("algorithms")).toBeTruthy();
     expect(screen.getByText("optimization")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Show 1 more tags" }).textContent).toBe("+1");
     const tagBadges = [...container.querySelectorAll(".task-board-task-tags [data-task-tag-measure]")];
     expect(tagBadges).toHaveLength(3);
-    expect(tagBadges.every((badge) => badge.className.includes("bg-[var(--chip-category)]"))).toBe(true);
     expect(container.querySelectorAll(".task-board-task-metadata [data-task-tag-measure]")).toHaveLength(3);
     expect(screen.queryByRole("button", { name: "Complete Fully visible" })).toBeNull();
     const card = container.querySelector<HTMLElement>('[data-task-layout="board"]')!;
@@ -525,27 +511,17 @@ describe("Task Board native drag and drop", () => {
     fireEvent.pointerDown(screen.getByText("Fully visible"), { clientX: 10, clientY: 10 });
     fireEvent.dragStart(card, { clientX: 20, clientY: 20, dataTransfer: dataTransfer() });
     expect(startDrag).toHaveBeenCalledOnce();
-    expect(card.className).toContain("border-[var(--border-subtle)]");
-    expect(card.className).toContain("rounded-[var(--radius-card)]");
-    expect(card.className).toContain("shadow-none");
-    expect(card.className).not.toContain("elevation-shadow-raised");
     expect(actions.getAttribute("draggable")).not.toBe("true");
-    expect(actions.querySelector("[data-task-drag-dots]")).toBeNull();
-    expect(actions.parentElement?.className).not.toContain("absolute");
-    expect(actions.parentElement?.parentElement?.className).toContain("grid-cols-[minmax(0,1fr)_24px]");
     expect(screen.queryByRole("button", { name: "Drag Fully visible" })).toBeNull();
-    const title = screen.getByText("Fully visible");
-    expect(title.className).toContain("leading-5");
     fireEvent.dragStart(card);
     expect(startDrag).toHaveBeenCalledWith(expect.anything(), item);
     fireEvent.dragEnd(card);
     expect(clear).toHaveBeenCalledOnce();
-    expect(container.querySelector(".task-board-task-metadata")?.className).toContain("gap-x-3");
     expect(screen.getByRole("button", { name: "Task actions for Fully visible" })).toBe(actions);
     expect(onComplete).not.toHaveBeenCalled();
   });
 
-  it("keeps board tags to one line and reveals overflow tags on demand", async () => {
+  it("reveals overflow tags on demand", async () => {
     const user = userEvent.setup();
     const item = { ...task("Tagged"), tags: ["one", "two", "three", "four", "five"] };
     const { container } = render(
@@ -566,14 +542,11 @@ describe("Task Board native drag and drop", () => {
     );
 
     const tagRow = container.querySelector(".task-board-task-tags")!;
-    expect(tagRow.className).toContain("flex-nowrap");
-    expect(tagRow.className).toContain("overflow-hidden");
     expect(tagRow.querySelector('[data-task-tag-measure][aria-hidden="true"]')?.textContent).toBe("three");
 
     await user.click(screen.getByRole("button", { name: "Show 3 more tags" }));
     expect(screen.getByRole("button", { name: "Show 3 more tags" }).getAttribute("aria-expanded")).toBe("true");
     expect(screen.getByRole("tooltip").textContent).toContain("five");
-    expect(tagRow.className).toContain("flex-nowrap");
     expect(screen.getAllByText("five").some((element) => !element.closest('[aria-hidden="true"]'))).toBe(true);
   });
 });

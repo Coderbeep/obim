@@ -330,7 +330,7 @@ test("pasted complete frontmatter is adopted without rewriting it", async () => 
   assert.ok(view.dom.querySelector("button[aria-label='Show note details']"));
 });
 
-test("the note title leads the object bar and the type selector writes only the task type", async () => {
+test("renames the note title and changes the task type", async () => {
   const user = userEvent.setup();
   const renameTitle = vi.fn(async () => true);
   const view = createView("", createNoteHeaderExtension("Agency meeting", renameTitle));
@@ -359,20 +359,9 @@ test("the note title leads the object bar and the type selector writes only the 
   await user.type(titleInput, "Renamed meeting{Enter}");
   await vi.waitFor(() => assert.deepEqual(renameTitle.mock.calls, [["Renamed meeting"]]));
   assert.equal(screen.queryByRole("textbox", { name: "Rename Agency meeting" }), null);
-  assert.equal(title?.nextElementSibling, selector.closest(".cm-note-header-bar"));
-  assert.ok(selector.closest(".cm-note-header-bar"));
-  assert.ok(view.dom.querySelector(".cm-note-header-details"));
-  assert.ok(selector.classList.contains("h-7"));
-  assert.equal(selector.querySelector(".cm-note-header-type-main")?.textContent, "Note");
-  assert.equal(selector.querySelector(".cm-note-header-type-chevron"), null);
 
   await user.click(selector);
   const taskItem = screen.getByRole("menuitemradio", { name: "Task" });
-  const typeMenu = taskItem.closest<HTMLElement>("[role='menu']");
-  assert.ok(typeMenu?.classList.contains("p-1"));
-  assert.ok(taskItem.classList.contains("py-1.5"));
-  assert.ok(taskItem.classList.contains("px-2"));
-  assert.ok(taskItem.classList.contains("gap-1.5"));
   assert.equal(taskItem.getAttribute("aria-checked"), "false");
   await user.click(taskItem);
   assert.match(view.state.doc.toString(), /type: task/);

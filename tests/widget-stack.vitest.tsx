@@ -129,7 +129,6 @@ describe("RightSidebarWidgetStack", () => {
     expect(tabs.every((tab) => tab.closest("[data-widget-tab]")?.getAttribute("draggable") === null)).toBe(true);
     expect(tabs.map((tab) => tab.getAttribute("aria-label"))).toEqual(["Outline", "Tasks", "Links"]);
     expect(tabs[0].getAttribute("aria-selected")).toBe("true");
-    expect(tabs[1].closest("[data-widget-tab]")?.className).toContain("text-muted-foreground");
     expect(screen.getAllByRole("tabpanel", { hidden: true })).toHaveLength(3);
 
     fireEvent.click(screen.getByRole("tab", { name: "Tasks" }));
@@ -143,7 +142,6 @@ describe("RightSidebarWidgetStack", () => {
       expect(document.activeElement).toBe(tasks);
       expect(tasks.getAttribute("aria-selected")).toBe("true");
     }
-
   });
 
   it("reorders tabs and splits a dragged widget into a new vertical field", () => {
@@ -158,7 +156,7 @@ describe("RightSidebarWidgetStack", () => {
     mockTabBarBounds(tabList);
     fireDragAt(tabList, "dragOver", transfer, { x: 4, y: 14 });
     const farLeftIndicator = tabList.querySelector<HTMLElement>('[data-side="before"][data-active="true"]');
-    expect(farLeftIndicator?.className).toContain("app-dnd-vertical-insertion-line");
+    expect(farLeftIndicator).toBeTruthy();
     expect(screen.getByText("Insert at position 1")).toBeTruthy();
 
     fireDragAt(tabList, "dragOver", transfer, { x: 296, y: 14 });
@@ -185,13 +183,11 @@ describe("RightSidebarWidgetStack", () => {
     fireDragAt(paneContent, "dragOver", splitTransfer, { x: 150, y: 280 });
     expect(screen.getByText("Place field below")).toBeTruthy();
     const outerPlaceholder = container.querySelector<HTMLElement>('[data-widget-field-placeholder="bottom"]');
-    expect(outerPlaceholder?.className).toContain("app-dnd-split-indicator");
     expect(outerPlaceholder?.dataset.splitOrientation).toBe("horizontal");
     fireDragAt(paneContent, "drop", splitTransfer, { x: 150, y: 280 });
 
     expect(screen.getAllByRole("tablist")).toHaveLength(2);
     expect(screen.getAllByRole("tab", { name: "Links" })).toHaveLength(1);
-    expect(screen.getByRole("separator").className).toContain("app-dnd-widget-split-slot");
     expect(screen.getByRole("separator").getAttribute("data-drop-active")).toBeNull();
 
     const fieldTransfer = dataTransfer();
@@ -201,9 +197,7 @@ describe("RightSidebarWidgetStack", () => {
     fireEvent.dragStart(tasksField, { clientX: 20, clientY: 20, dataTransfer: fieldTransfer });
     fireDragAt(separator, "dragOver", fieldTransfer, { x: 150, y: 300 });
     expect(separator.getAttribute("data-drop-active")).toBe("valid");
-    expect(separator.className).not.toContain("transition-");
     const separatorSurface = separator.querySelector<HTMLElement>("[data-widget-field-placeholder-surface]");
-    expect(separatorSurface?.className).toContain("app-dnd-split-indicator");
     expect(separatorSurface?.dataset.splitOrientation).toBe("horizontal");
     expect(separatorSurface?.dataset.splitOverlap).toBeUndefined();
     fireDragAt(separator, "drop", fieldTransfer, { x: 150, y: 300 });
@@ -386,7 +380,6 @@ describe("RightSidebarWidgetStack", () => {
     fireDragAt(secondContent, "dragOver", moveTransfer, { x: 150, y: 590 });
 
     const placeholder = container.querySelector<HTMLElement>('[data-widget-field-placeholder="bottom"]');
-    expect(placeholder?.className).toContain("app-dnd-split-indicator");
     expect(placeholder?.dataset.splitOrientation).toBe("horizontal");
     expect(placeholder?.dataset.splitOverlap).toBeUndefined();
     expect(screen.getByText("Place field below")).toBeTruthy();

@@ -1857,7 +1857,6 @@ describe("PDFViewer", () => {
     expect(screen.getAllByRole("button", { name: "Open note notes/idea.md" })).toHaveLength(1);
     expect(screen.getAllByRole("button", { name: "Open note notes/review.md" })).toHaveLength(1);
     expect(screen.queryByRole("button", { name: "Open note notes/other.md" })).toBeNull();
-    expect(document.querySelectorAll(".pdf-viewer-reference-note-icon svg")).toHaveLength(2);
     expect(screen.getAllByText("notes")).toHaveLength(2);
     fireEvent.click(screen.getByRole("button", { name: "Open note notes/review.md" }));
     await waitFor(() => expect(openNote).toHaveBeenCalledWith(secondNote, { openInNewTab: true, focusEditor: true }));
@@ -2626,8 +2625,8 @@ describe("PDFViewer", () => {
     expect(screen.queryByRole("searchbox", { name: "Search PDF" })).toBeNull();
 
     const viewport = screen.getByLabelText(/PDF pages/);
-    expect(screen.getByRole("button", { name: "Previous page" }).querySelector("svg")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Next page" }).querySelector("svg")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Previous page" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Next page" })).toBeTruthy();
     viewport.focus();
     fireEvent.keyDown(viewport, { key: "f", ctrlKey: true });
     const searchInput = await screen.findByRole("searchbox", { name: "Search PDF" });

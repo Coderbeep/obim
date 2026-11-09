@@ -131,7 +131,6 @@ describe("PaneTabs accessibility and overflow", () => {
     const overflow = screen.getByRole("button", {
       name: "Show all tabs and tab actions",
     });
-    expect(overflow.querySelectorAll("svg")).toHaveLength(1);
     await user.click(overflow);
     expect(screen.getByRole("menuitem", { name: /Alpha.md/ })).toBeTruthy();
     expect(screen.getByRole("menuitem", { name: "Beta.md" })).toBeTruthy();

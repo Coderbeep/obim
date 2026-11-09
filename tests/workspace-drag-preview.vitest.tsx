@@ -184,7 +184,6 @@ describe("workspace tab drag preview", () => {
     const tab = screen.getByRole("tab", { name: "Untitled 1" });
     expect(tab.getAttribute("draggable")).toBe("true");
     expect(tab.closest(".pane-tab")?.getAttribute("draggable")).toBeNull();
-    expect(screen.getByText("Untitled 1").parentElement?.classList.contains("pane-title-with-icon")).toBe(true);
 
     fireEvent.pointerDown(tab, { button: 0 });
     expect(workspace.activateTab).toHaveBeenCalledWith("pane-1", "tab-1");
@@ -258,7 +257,7 @@ describe("workspace tab drag preview", () => {
     fireEvent.dragOver(row, { clientX: 2, clientY: 16, dataTransfer });
 
     const indicator = tab.querySelector<HTMLElement>('[data-side="before"][data-active="true"]');
-    expect(indicator?.classList.contains("app-dnd-vertical-insertion-line")).toBe(true);
+    expect(indicator).toBeTruthy();
     fireEvent.keyDown(window, { key: "Escape" });
     expect(row.querySelector('[data-active="true"]')).toBeNull();
   });

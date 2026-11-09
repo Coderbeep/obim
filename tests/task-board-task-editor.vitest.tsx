@@ -114,21 +114,8 @@ describe("TaskBoardTaskEditor metadata controls", () => {
 
     expect(screen.queryByRole("combobox", { name: "Destination folder" })).toBeNull();
     expect(screen.queryByText(/^Path:/)).toBeNull();
-    expect(screen.getByRole("radio", { name: "Medium" }).className).toContain("px-0");
-    const title = screen.getByRole("textbox", { name: "Task name" });
-    const editor = title.closest("[data-task-editor-layout]");
-    const tags = screen.getByRole("button", { name: "Choose tags" });
-    const date = screen.getByRole("textbox", { name: "Task date" });
-    const priority = screen.getByRole("radiogroup", { name: "Choose priority" });
-    expect(editor?.className).toContain("grid-cols-[minmax(0,1fr)]");
-    expect(editor?.firstElementChild?.className).not.toContain("w-6");
-    expect(title.className).not.toContain("pr-");
     expect(screen.queryByRole("textbox", { name: "Task details" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Choose project" })).toBeNull();
-    expect(priority.parentElement?.className).toContain("grid-cols-[minmax(0,1fr)_7.5rem]");
-    expect(tags.parentElement?.className).toContain("col-start-1");
-    expect(date.parentElement?.parentElement?.className).toContain("col-start-2");
-    expect(priority.className).toContain("row-start-2");
   });
 
   it("submits the selected note date and ordinary tags", async () => {
@@ -139,7 +126,6 @@ describe("TaskBoardTaskEditor metadata controls", () => {
 
     await user.click(screen.getByRole("button", { name: "Choose tags" }));
     const researchTag = await screen.findByRole("option", { name: "Research" });
-    expect(researchTag.querySelector("svg")).toBeTruthy();
     await user.click(researchTag);
     expect(researchTag.getAttribute("aria-selected")).toBe("true");
     await user.keyboard("{Escape}");
@@ -188,9 +174,6 @@ describe("TaskBoardTaskEditor metadata controls", () => {
 
     fireEvent.keyDown(title, { key: "Enter" });
     expect(screen.getByText("Enter a task name.").getAttribute("id")).toBe(title.getAttribute("aria-describedby"));
-    expect(title.className).toContain("focus-visible:ring-0");
-    expect(title.className).toContain("aria-invalid:ring-0");
-    expect(title.className).toContain("aria-invalid:border-none");
 
     fireEvent.change(title, { target: { value: "bad/name" } });
     expect(title.getAttribute("aria-invalid")).toBe("false");
@@ -224,42 +207,26 @@ describe("TaskBoardTaskEditor metadata controls", () => {
     await waitFor(() => expect(addTask).toHaveBeenCalledTimes(1));
   });
 
-  it("uses semantic colors in the priority tabs", async () => {
+  it("selects and clears the task priority", async () => {
     const user = userEvent.setup();
     render(<EditorHarness />);
 
     const high = screen.getByRole("radio", { name: "High" });
-    const medium = screen.getByRole("radio", { name: "Medium" });
     const low = screen.getByRole("radio", { name: "Low" });
     const none = screen.getByRole("radio", { name: "None" });
-    expect(high.className).toContain("[color:var(--task-priority-high)]");
-    expect(medium.className).toContain("[color:var(--status-info)]");
-    expect(low.className).toContain("text-muted-foreground");
-    expect(low.className).toContain("justify-center");
-    expect(high.className).not.toContain("hover:bg-");
-    expect(medium.className).not.toContain("hover:bg-");
-    expect(low.className).not.toContain("hover:bg-");
-    expect(high.querySelector("svg")?.className.baseVal).toContain("fill-current");
-    expect(high.querySelector("path")?.getAttribute("fill-rule")).toBeNull();
-    expect(medium.querySelector("svg")?.className.baseVal).toContain("fill-current");
-    expect(medium.querySelector("svg")?.className.baseVal).toContain("shrink-0");
-    expect(medium.getAttribute("aria-label")).toBe("Medium");
-    expect(medium.querySelector(".task-board-priority-label")?.textContent).toBe("Medium");
-    expect(none.querySelector("svg")).toBeNull();
-    expect(low.querySelector("svg")?.className.baseVal).toContain("fill-current");
-    expect(screen.getAllByRole("radio").map((radio) => radio.textContent)).toEqual(["High", "Medium", "Low", "None"]);
-    const indicator = document.querySelector<HTMLElement>("[data-priority-indicator]");
-    expect(indicator?.style.transform).toBe("translateX(300%)");
-    expect(indicator?.className).toContain("duration-[140ms]");
+    expect(none.getAttribute("aria-checked")).toBe("true");
 
     await user.click(high);
     expect(high.getAttribute("aria-checked")).toBe("true");
     expect(none.getAttribute("aria-checked")).toBe("false");
-    expect(indicator?.style.transform).toBe("translateX(0%)");
 
     await user.click(low);
     expect(low.getAttribute("aria-checked")).toBe("true");
-    expect(indicator?.style.transform).toBe("translateX(200%)");
+    expect(high.getAttribute("aria-checked")).toBe("false");
+
+    await user.click(none);
+    expect(none.getAttribute("aria-checked")).toBe("true");
+    expect(low.getAttribute("aria-checked")).toBe("false");
   });
 
   it("inherits a named project and can select another project", async () => {

@@ -76,14 +76,7 @@ describe("Suggestions", () => {
     const input = screen.getByRole("combobox", { name: "Suggestion input" });
 
     await user.click(input);
-    const alpha = await screen.findByRole("option", { name: "Alpha" });
-    const listbox = screen.getByRole("listbox");
-    expect(listbox.classList.contains("w-max")).toBe(true);
-    expect(listbox.classList.contains("max-w-[min(20rem,calc(100vw-1rem))]")).toBe(true);
-    expect(listbox.classList.contains("max-h-[min(15rem,var(--radix-popover-content-available-height))]")).toBe(true);
-    expect(listbox.classList.contains("overflow-y-auto")).toBe(true);
-    expect(listbox.classList.contains("p-1")).toBe(true);
-    expect(alpha.classList.contains("w-full")).toBe(true);
+    await screen.findByRole("option", { name: "Alpha" });
     await user.keyboard("{ArrowDown}");
 
     expect(document.activeElement).toBe(input);

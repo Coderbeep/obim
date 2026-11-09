@@ -96,7 +96,7 @@ describe("file version history view", () => {
   it("opens historical document content, refreshes deliberately, and restores as a local change", async () => {
     const store = createStore();
     const initialReloadRevision = store.get(reloadRevisionAtom);
-    const { container } = render(
+    render(
       <Provider store={store}>
         <FileHistoryView item={createFileHistoryWorkspaceItem(file)} />
       </Provider>,
@@ -107,13 +107,6 @@ describe("file version history view", () => {
     expect(await screen.findByText("current note")).toBeTruthy();
     expect(screen.getByText("Version history")).toBeTruthy();
     expect(screen.queryByText("Saved version")).toBeNull();
-    expect(container.querySelector(".file-history-toolbar-title svg")).toBeNull();
-    expect(container.querySelector(".file-history-timeline-heading")?.classList).toContain(
-      "file-history-section-toolbar",
-    );
-    expect(container.querySelector(".file-history-inspector-toolbar")?.classList).toContain(
-      "file-history-section-toolbar",
-    );
     expect(getGitFileHistory).toHaveBeenCalledTimes(1);
     expect(getGitFileRevision).toHaveBeenCalledWith({
       filePath: file.path,
