@@ -30,6 +30,8 @@ export default function MarkdownConflictDiff({
       diffIndicators: "classic",
       disableFileHeader: true,
       expandUnchanged: true,
+      unsafeCSS:
+        "[data-column-number], [data-gutter-buffer] { padding-inline: .75ch .25ch; } [data-indicators=classic] [data-line] { padding-inline-start: 1.25ch; }",
     }),
     [dark],
   );
@@ -59,6 +61,7 @@ export default function MarkdownConflictDiff({
             "--diffs-font-family": "var(--font-mono)",
             "--diffs-font-size": "13px",
             "--diffs-line-height": "1.6",
+            "--diffs-min-number-column-width": "1ch",
           } as CSSProperties
         }
       />
