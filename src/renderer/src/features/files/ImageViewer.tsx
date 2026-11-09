@@ -1,19 +1,25 @@
 import { IconFileExport, IconFolderOpen, IconImage, IconMinus, IconPlus, IconRefresh } from "@pierre/icons";
 import { useSetAtom } from "jotai";
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 
 import { addNotificationAtom, NotificationLevel } from "@renderer/store/NotificationsStore";
 import { Button } from "@renderer/shared/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@renderer/shared/ui/dialog";
 import type { FileItem } from "@shared/file-item";
 import { imageSourceUrl, isRemoteImageSource } from "./imageSource";
+import { clampZoom, computeFitScale, wheelZoomFactor } from "./imageViewerZoom";
 
 import { exportWorkspaceFileCopy, openInDefaultApp, revealInSystemFileManager } from "./workspaceFileService";
 
 type ImageFile = Extract<FileItem, { isDirectory: false }>;
 type ViewerMode = "fit" | "scaled";
-
-const clampZoom = (value: number) => Math.max(0.1, Math.min(8, value));
 
 export const ImageViewer = ({
   file,
@@ -26,13 +32,25 @@ export const ImageViewer = ({
 }) => {
   const addNotification = useSetAtom(addNotificationAtom);
   const viewportRef = useRef<HTMLDivElement>(null);
+  const fullImageRef = useRef<HTMLImageElement>(null);
+  const zoomAnchorRef = useRef<{
+    clientX: number;
+    clientY: number;
+    fractionX: number;
+    fractionY: number;
+  } | null>(null);
+  const [viewportNode, setViewportNode] = useState<HTMLDivElement | null>(null);
   const panRef = useRef<{ left: number; top: number; x: number; y: number } | null>(null);
   const [open, setOpen] = useState(modalOnly);
   const [loadState, setLoadState] = useState<"loading" | "loaded" | "error">("loading");
   const [reloadRevision, setReloadRevision] = useState(0);
   const [mode, setMode] = useState<ViewerMode>("fit");
   const [zoom, setZoom] = useState(1);
+  const [fitScale, setFitScale] = useState(1);
   const [naturalSize, setNaturalSize] = useState({ width: 0, height: 0 });
+  const modeRef = useRef<ViewerMode>("fit");
+  const zoomRef = useRef(1);
+  const fitScaleRef = useRef(1);
   const remote = isRemoteImageSource(file.relativePath);
   const source = file.relativePath
     ? `${imageSourceUrl(file.relativePath)}${remote ? "" : `?preview=${reloadRevision}`}`
@@ -73,10 +91,88 @@ export const ImageViewer = ({
       });
     }
   };
-  const changeZoom = (next: number) => {
+  const applyScaledZoom = useCallback((next: number) => {
+    const clamped = clampZoom(next, Math.min(fitScaleRef.current, zoomRef.current));
+    modeRef.current = "scaled";
+    zoomRef.current = clamped;
     setMode("scaled");
-    setZoom(clampZoom(next));
-  };
+    setZoom(clamped);
+  }, []);
+  const selectFit = useCallback(() => {
+    modeRef.current = "fit";
+    zoomRef.current = 1;
+    setMode("fit");
+    setZoom(1);
+  }, []);
+  const changeZoomByStep = useCallback(
+    (delta: number) => {
+      const base = modeRef.current === "fit" ? fitScaleRef.current : zoomRef.current;
+      applyScaledZoom(base + delta);
+    },
+    [applyScaledZoom],
+  );
+  const attachViewport = useCallback((node: HTMLDivElement | null) => {
+    viewportRef.current = node;
+    setViewportNode(node);
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!open || !viewportNode || !naturalSize.width || !naturalSize.height) return;
+    const viewport = viewportNode;
+    const updateFitScale = () => {
+      const next = computeFitScale(naturalSize.width, naturalSize.height, viewport.clientWidth, viewport.clientHeight);
+      if (next === fitScaleRef.current) return;
+      fitScaleRef.current = next;
+      setFitScale(next);
+    };
+    updateFitScale();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(updateFitScale);
+    observer.observe(viewport);
+    return () => observer.disconnect();
+  }, [naturalSize.height, naturalSize.width, open, viewportNode]);
+
+  useEffect(() => {
+    if (!open || !viewportNode) return;
+    const viewport = viewportNode;
+    const handleWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey && !event.metaKey) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const factor = wheelZoomFactor(event.deltaY, event.deltaMode, viewport.clientHeight);
+      if (factor === 1) return;
+      const base = modeRef.current === "fit" ? fitScaleRef.current : zoomRef.current;
+      const next = clampZoom(base * factor, Math.min(fitScaleRef.current, zoomRef.current));
+      if (next === base) return;
+      const rect = fullImageRef.current?.getBoundingClientRect();
+      zoomAnchorRef.current =
+        rect && rect.width > 0 && rect.height > 0
+          ? {
+              clientX: event.clientX,
+              clientY: event.clientY,
+              fractionX: (event.clientX - rect.left) / rect.width,
+              fractionY: (event.clientY - rect.top) / rect.height,
+            }
+          : null;
+      applyScaledZoom(next);
+    };
+    viewport.addEventListener("wheel", handleWheel, { passive: false });
+    return () => viewport.removeEventListener("wheel", handleWheel);
+  }, [applyScaledZoom, open, viewportNode]);
+
+  useLayoutEffect(() => {
+    const anchor = zoomAnchorRef.current;
+    if (!anchor) return;
+    zoomAnchorRef.current = null;
+    const viewport = viewportRef.current;
+    const image = fullImageRef.current;
+    if (!viewport || !image) return;
+    const rect = image.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    viewport.scrollLeft += rect.left - (anchor.clientX - anchor.fractionX * rect.width);
+    viewport.scrollTop += rect.top - (anchor.clientY - anchor.fractionY * rect.height);
+  }, [mode, viewportNode, zoom]);
+
   const retry = () => {
     setLoadState("loading");
     setReloadRevision((revision) => revision + 1);
@@ -103,6 +199,7 @@ export const ImageViewer = ({
   const image = (fullViewer: boolean) => (
     <img
       key={`${source}:${reloadRevision}:${fullViewer ? "full" : "pane"}`}
+      ref={fullViewer ? fullImageRef : undefined}
       src={source}
       alt={file.filename}
       draggable={false}
@@ -191,22 +288,14 @@ export const ImageViewer = ({
               <span>{naturalSize.width ? `${naturalSize.width} × ${naturalSize.height}` : file.relativePath}</span>
             </div>
             <div className="image-viewer-controls" aria-label="Image controls">
-              <Button
-                type="button"
-                variant={mode === "fit" ? "secondary" : "ghost"}
-                size="xs"
-                onClick={() => setMode("fit")}
-              >
+              <Button type="button" variant={mode === "fit" ? "secondary" : "ghost"} size="xs" onClick={selectFit}>
                 Fit
               </Button>
               <Button
                 type="button"
                 variant={mode === "scaled" && zoom === 1 ? "secondary" : "ghost"}
                 size="xs"
-                onClick={() => {
-                  setMode("scaled");
-                  setZoom(1);
-                }}
+                onClick={() => applyScaledZoom(1)}
               >
                 Actual size
               </Button>
@@ -214,19 +303,19 @@ export const ImageViewer = ({
                 type="button"
                 variant="ghost"
                 size="icon-sm"
-                onClick={() => changeZoom(zoom - 0.1)}
+                onClick={() => changeZoomByStep(-0.1)}
                 aria-label="Zoom out"
               >
                 <IconMinus size={14} />
               </Button>
               <span className="image-viewer-zoom" aria-live="polite">
-                {Math.round(zoom * 100)}%
+                {Math.round((mode === "fit" ? fitScale : zoom) * 100)}%
               </span>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon-sm"
-                onClick={() => changeZoom(zoom + 0.1)}
+                onClick={() => changeZoomByStep(0.1)}
                 aria-label="Zoom in"
               >
                 <IconPlus size={14} />
@@ -250,7 +339,7 @@ export const ImageViewer = ({
             </div>
           </header>
           <div
-            ref={viewportRef}
+            ref={attachViewport}
             className="image-viewer-viewport"
             data-pannable={mode === "scaled" ? "true" : undefined}
             tabIndex={0}
@@ -262,14 +351,13 @@ export const ImageViewer = ({
             onKeyDown={(event) => {
               if (event.key === "+" || event.key === "=") {
                 event.preventDefault();
-                changeZoom(zoom + 0.1);
+                changeZoomByStep(0.1);
               } else if (event.key === "-") {
                 event.preventDefault();
-                changeZoom(zoom - 0.1);
+                changeZoomByStep(-0.1);
               } else if (event.key === "0") {
                 event.preventDefault();
-                setMode("fit");
-                setZoom(1);
+                selectFit();
               } else if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) {
                 event.preventDefault();
                 viewportRef.current?.scrollBy({
@@ -277,11 +365,6 @@ export const ImageViewer = ({
                   top: event.key === "ArrowUp" ? -60 : event.key === "ArrowDown" ? 60 : 0,
                 });
               }
-            }}
-            onWheel={(event) => {
-              if (!event.ctrlKey && !event.metaKey) return;
-              event.preventDefault();
-              changeZoom(zoom + (event.deltaY < 0 ? 0.1 : -0.1));
             }}
           >
             {loadState === "error" ? (
@@ -317,7 +400,7 @@ export const ImageViewer = ({
             )}
           </div>
           <footer className="image-viewer-footer">
-            Drag to pan at actual size · Ctrl/⌘ + wheel to zoom · Arrow keys to pan
+            Drag to pan at actual size · Pinch or Ctrl/⌘ + wheel to zoom · Arrow keys to pan
           </footer>
         </DialogContent>
       </Dialog>

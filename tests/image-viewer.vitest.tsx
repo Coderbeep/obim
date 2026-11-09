@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createStore, Provider } from "jotai";
 import type { ReactElement } from "react";
@@ -15,10 +15,13 @@ const fileCommands = vi.hoisted(() => ({
 vi.mock("../src/renderer/src/features/files/workspaceFileService", () => fileCommands);
 
 import { ImageViewer } from "../src/renderer/src/features/files/ImageViewer";
+import { clampZoom, computeFitScale, wheelZoomFactor } from "../src/renderer/src/features/files/imageViewerZoom";
 import { createWorkspaceItemViews } from "../src/renderer/src/app/workspaceItemViews";
 import { notificationsAtom } from "../src/renderer/src/store/NotificationsStore";
 import type { FileItem } from "../src/shared/file-item";
 import { createFileWorkspaceItem, WORKSPACE_ITEM_KINDS } from "../src/shared/workspace";
+
+let resizeObserverCallback: ResizeObserverCallback | null = null;
 
 const file: Extract<FileItem, { isDirectory: false }> = {
   id: "/notes/assets/map.png",
@@ -29,15 +32,40 @@ const file: Extract<FileItem, { isDirectory: false }> = {
   mimeType: "image/png",
 };
 
+const renderFullViewer = (width = 1600, height = 900) => {
+  render(<ImageViewer file={file} modalOnly />);
+  const image = screen.getByRole("img", { name: "map.png" });
+  Object.defineProperties(image, {
+    naturalWidth: { configurable: true, value: width },
+    naturalHeight: { configurable: true, value: height },
+  });
+  fireEvent.load(image);
+  return screen.getByLabelText(/Image canvas/);
+};
+
 beforeEach(() => {
+  resizeObserverCallback = null;
   fileCommands.exportWorkspaceFileCopy.mockResolvedValue({ status: "cancelled" });
   fileCommands.openInDefaultApp.mockResolvedValue({ success: true });
   fileCommands.revealInSystemFileManager.mockResolvedValue({ success: true });
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(callback: ResizeObserverCallback) {
+        resizeObserverCallback = callback;
+      }
+      observe() {}
+      disconnect() {}
+      unobserve() {}
+    },
+  );
 });
 
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe("ImageViewer", () => {
@@ -136,5 +164,173 @@ describe("ImageViewer", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save a copy" }));
     await waitFor(() => expect(store.get(notificationsAtom).at(-1)?.title).toBe("Image copy saved"));
     expect(store.get(notificationsAtom).at(-1)?.message).toBe("/tmp/map.png");
+  });
+
+  it("zooms smoothly with trackpad-sized wheel deltas", () => {
+    const viewport = renderFullViewer();
+
+    fireEvent.wheel(viewport, { ctrlKey: true, deltaY: -4 });
+    expect(screen.getByText("101%")).toBeTruthy();
+
+    for (let index = 0; index < 4; index += 1) {
+      fireEvent.wheel(viewport, { ctrlKey: true, deltaY: -4 });
+    }
+    expect(screen.getByText("105%")).toBeTruthy();
+  });
+
+  it("keeps a mouse wheel notch near ten percent and prevents the default", () => {
+    const viewport = renderFullViewer();
+    const event = new WheelEvent("wheel", { ctrlKey: true, deltaY: -100, bubbles: true, cancelable: true });
+
+    act(() => {
+      viewport.dispatchEvent(event);
+    });
+
+    expect(event.defaultPrevented).toBe(true);
+    expect(screen.getByText("110%")).toBeTruthy();
+  });
+
+  it("ignores wheel gestures without Ctrl or Cmd", () => {
+    const viewport = renderFullViewer();
+
+    fireEvent.wheel(viewport, { deltaY: -100 });
+    expect(screen.getByText("100%")).toBeTruthy();
+
+    fireEvent.wheel(viewport, { metaKey: true, deltaY: -40 });
+    expect(screen.getByText("110%")).toBeTruthy();
+  });
+
+  it("starts wheel zoom from the displayed fit scale", () => {
+    const viewport = renderFullViewer();
+    Object.defineProperties(viewport, {
+      clientWidth: { configurable: true, value: 800 },
+      clientHeight: { configurable: true, value: 450 },
+    });
+
+    act(() => {
+      resizeObserverCallback?.([], {} as ResizeObserver);
+    });
+    expect(screen.getByText("50%")).toBeTruthy();
+
+    fireEvent.wheel(viewport, { ctrlKey: true, deltaY: -40 });
+    expect(screen.getByText("55%")).toBeTruthy();
+  });
+
+  it("uses the fit scale as the base after returning to Fit", () => {
+    const viewport = renderFullViewer();
+
+    fireEvent.wheel(viewport, { ctrlKey: true, deltaY: -40 });
+    expect(screen.getByText("110%")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Fit" }));
+    expect(screen.getByText("100%")).toBeTruthy();
+
+    fireEvent.wheel(viewport, { ctrlKey: true, deltaY: -40 });
+    expect(screen.getByText("110%")).toBeTruthy();
+  });
+
+  it.each(["wheel", "button", "keyboard"])("does not enlarge an image fitted below 10% when zooming out with %s", (input) => {
+    const viewport = renderFullViewer(16000, 9000);
+    Object.defineProperties(viewport, {
+      clientWidth: { configurable: true, value: 800 },
+      clientHeight: { configurable: true, value: 450 },
+    });
+    act(() => {
+      resizeObserverCallback?.([], {} as ResizeObserver);
+    });
+    expect(screen.getByText("5%")).toBeTruthy();
+
+    if (input === "wheel") fireEvent.wheel(viewport, { ctrlKey: true, deltaY: 40 });
+    else if (input === "button") fireEvent.click(screen.getByRole("button", { name: "Zoom out" }));
+    else fireEvent.keyDown(viewport, { key: "-" });
+
+    expect(screen.getByText("5%")).toBeTruthy();
+    fireEvent.wheel(viewport, { ctrlKey: true, deltaY: -40 });
+    expect(screen.getByText("6%")).toBeTruthy();
+    fireEvent.wheel(viewport, { ctrlKey: true, deltaY: 40 });
+    expect(screen.getByText("5%")).toBeTruthy();
+
+    Object.defineProperty(viewport, "clientWidth", { configurable: true, value: 1600 });
+    Object.defineProperty(viewport, "clientHeight", { configurable: true, value: 900 });
+    act(() => {
+      resizeObserverCallback?.([], {} as ResizeObserver);
+    });
+    fireEvent.wheel(viewport, { ctrlKey: true, deltaY: 40 });
+    expect(screen.getByText("5%")).toBeTruthy();
+  });
+
+  it("keeps the point under the cursor fixed while zooming", () => {
+    const viewport = renderFullViewer();
+    fireEvent.click(screen.getByRole("button", { name: "Actual size" }));
+
+    const image = screen.getByRole("img", { name: "map.png" });
+    Object.defineProperty(image, "getBoundingClientRect", {
+      configurable: true,
+      value: () => {
+        const width = Number.parseFloat(image.style.width) || 1600;
+        const height = Number.parseFloat(image.style.height) || 900;
+        return new DOMRect(-viewport.scrollLeft, -viewport.scrollTop, width, height);
+      },
+    });
+    viewport.scrollLeft = 200;
+    viewport.scrollTop = 100;
+
+    fireEvent.wheel(viewport, { ctrlKey: true, deltaY: -40, clientX: 400, clientY: 200 });
+
+    expect(screen.getByText("110%")).toBeTruthy();
+    expect(viewport.scrollLeft).toBeCloseTo(260);
+    expect(viewport.scrollTop).toBeCloseTo(130);
+  });
+
+  it("anchors the first zoom out of Fit on the cursor", () => {
+    const viewport = renderFullViewer();
+    Object.defineProperties(viewport, {
+      clientWidth: { configurable: true, value: 800 },
+      clientHeight: { configurable: true, value: 450 },
+    });
+    act(() => {
+      resizeObserverCallback?.([], {} as ResizeObserver);
+    });
+    expect(screen.getByText("50%")).toBeTruthy();
+
+    vi.spyOn(HTMLImageElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLImageElement) {
+      const scaled = this.classList.contains("image-viewer-image-scaled");
+      const width = scaled ? Number.parseFloat(this.style.width) : 800;
+      const height = scaled ? Number.parseFloat(this.style.height) : 450;
+      return new DOMRect(-viewport.scrollLeft, -viewport.scrollTop, width, height);
+    });
+
+    fireEvent.wheel(viewport, { ctrlKey: true, deltaY: -40, clientX: 400, clientY: 225 });
+
+    expect(screen.getByText("55%")).toBeTruthy();
+    expect(viewport.scrollLeft).toBeCloseTo(40);
+    expect(viewport.scrollTop).toBeCloseTo(22.5);
+  });
+});
+
+describe("imageViewerZoom", () => {
+  it("maps wheel deltas to bounded proportional steps", () => {
+    expect(wheelZoomFactor(-40, 0, 700)).toBeCloseTo(1.1);
+    expect(wheelZoomFactor(-100, 0, 700)).toBeCloseTo(1.1);
+    expect(wheelZoomFactor(40, 0, 700)).toBeCloseTo(1 / 1.1);
+    expect(wheelZoomFactor(-4, 0, 700)).toBeCloseTo(1.1 ** 0.1);
+    expect(wheelZoomFactor(0, 0, 700)).toBe(1);
+  });
+
+  it("normalizes line and page delta modes", () => {
+    expect(wheelZoomFactor(-3, 1, 700)).toBeCloseTo(1.1);
+    expect(wheelZoomFactor(-1, 2, 700)).toBeCloseTo(1.1);
+  });
+
+  it("computes the displayed fit scale without upscaling", () => {
+    expect(computeFitScale(1600, 900, 800, 450)).toBe(0.5);
+    expect(computeFitScale(100, 100, 800, 450)).toBe(1);
+    expect(computeFitScale(1600, 900, 0, 450)).toBe(1);
+  });
+
+  it("clamps zoom to the supported range", () => {
+    expect(clampZoom(0.01)).toBe(0.1);
+    expect(clampZoom(20)).toBe(8);
+    expect(clampZoom(Number.NaN)).toBe(0.1);
   });
 });
