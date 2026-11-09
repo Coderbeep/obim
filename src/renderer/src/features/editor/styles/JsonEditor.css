@@ -147,7 +147,6 @@ button.json-editor-status-label:focus-visible {
 }
 
 .editor-comp.json-editor-comp .cm-gutters {
-  padding-top: 14px;
   border-right: 1px solid var(--border-subtle) !important;
   background: var(--surface-1) !important;
   color: var(--text-tertiary);
