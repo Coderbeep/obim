@@ -80,6 +80,7 @@ export const createAgentTaskHandler = (ports: AgentTaskPorts) => {
     ...summary(task),
     body: readTaskBody(source),
     version: await taskSourceVersion(source),
+    hasUnsavedEdits: ports.dirty(task.path),
   });
   const projectName = (requested?: string) => {
     const name = getTaskProject(requested);
@@ -158,17 +159,16 @@ export const createAgentTaskHandler = (ports: AgentTaskPorts) => {
     if (!currentTask) throw new Error("This file is no longer a task.");
     if (request.tool === "get_task") return { task: await detail(currentTask, source) };
     const { changes, expectedVersion } = request.arguments;
-    if (ports.dirty(task.path)) throw new Error("Save the task's unsaved edits before an agent updates it.");
     if ((await taskSourceVersion(source)) !== expectedVersion)
-      throw new Error("Task changed. Read it again before updating.");
+      throw Object.assign(new Error("Task changed. Read it again before updating."), { code: "stale_version" });
     if (currentTask.metadataIssues.length) throw new Error("Repair the task's metadata before updating it.");
     const fields = { ...changes };
     if (fields.project !== undefined) fields.project = projectName(fields.project);
     let next = source;
     const result = await ports.mutate(task, (latest) => {
       assertCurrent();
-      if (ports.dirty(task.path)) throw new Error("Save the task's unsaved edits before an agent updates it.");
-      if (latest !== source) throw new Error("Task changed. Read it again before updating.");
+      if (latest !== source)
+        throw Object.assign(new Error("Task changed. Read it again before updating."), { code: "stale_version" });
       next = updateTaskMetadata(latest, taskInput(fields), task.filename);
       for (const key of ["obim-agent-request-id", "obim-agent-input-hash"]) {
         if (!getFrontmatterProperty(parseFrontmatter(next), key)) continue;
@@ -180,7 +180,9 @@ export const createAgentTaskHandler = (ports: AgentTaskPorts) => {
       if (fields.body !== undefined) next = replaceTaskBody(next, fields.body);
       return next;
     });
-    if (!result.success) throw new Error(result.error ?? "The task could not be saved.");
+    if (!result.success)
+      throw Object.assign(new Error(result.error ?? "The task could not be saved."), { code: result.errorCode });
+    next = result.source ?? next;
     const savedTask = parseTaskMarkdown(next, task)!;
     let warning: string | undefined;
     if (savedTask.status !== "open") {
@@ -200,7 +202,13 @@ export const createAgentTaskHandler = (ports: AgentTaskPorts) => {
       try {
         return { success: true, data: await execute(parseAgentTaskRequest(input)) };
       } catch (error) {
-        return { success: false, error: error instanceof Error ? error.message : String(error) };
+        return {
+          success: false,
+          error: error instanceof Error ? error.message : String(error),
+          ...(error instanceof Error && "code" in error && error.code === "stale_version"
+            ? { errorCode: "stale_version" as const }
+            : {}),
+        };
       }
     });
     queue = operation.then(() => undefined);

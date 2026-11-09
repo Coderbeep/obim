@@ -1,4 +1,5 @@
 import { taskBoardPreferencesAtom } from "../src/renderer/src/store/taskBoardPreferencesStore";
+import { fileSaveStatesByPathAtom } from "../src/renderer/src/store/fileSaveStore";
 import { fileLoadStatesByPathAtom } from "../src/renderer/src/store/fileLoadStore";
 import { fileBuffersByPathAtom } from "../src/renderer/src/store/fileBufferStore";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
@@ -84,6 +85,37 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("workspace restoration lifetime", () => {
+  it("round-trips conflicted drafts without adopting a newer disk version as their base", async () => {
+    const first = setup();
+    await waitFor(() => expect(first.store.get(flushWorkspaceSessionAtom)).toBeTypeOf("function"));
+    act(() => {
+      first.store.set(fileBuffersByPathAtom, {
+        [note.file.path]: {
+          savedText: "original base",
+          editorText: "unsaved draft",
+          version: { id: "old", mtimeMs: 1, sizeBytes: 13 },
+        },
+      });
+      first.store.set(fileSaveStatesByPathAtom, { [note.file.path]: { phase: "conflict" } });
+    });
+    await act(async () => {
+      await first.store.get(flushWorkspaceSessionAtom)!();
+    });
+    const saved = vi.mocked(window.config.saveWorkspaceSession).mock.lastCall![0];
+    expect(saved.conflictedDrafts?.[0]).toMatchObject({ savedText: "original base", editorText: "unsaved draft" });
+    expect(parseWorkspaceSession(saved)?.conflictedDrafts).toEqual(saved.conflictedDrafts);
+    first.unmount();
+    vi.mocked(window.config.readWorkspaceSession).mockResolvedValue(saved);
+    service.readTextFile.mockResolvedValue({ success: false, error: "ENOENT" });
+    const second = setup();
+    await waitFor(() =>
+      expect(second.store.get(fileBuffersByPathAtom)[note.file.path]?.editorText).toBe("unsaved draft"),
+    );
+    expect(second.store.get(fileBuffersByPathAtom)[note.file.path].savedText).toBe("original base");
+    expect(second.store.get(fileSaveStatesByPathAtom)[note.file.path].phase).toBe("conflict");
+    expect(second.store.get(fileLoadStatesByPathAtom)[note.file.path]).toBeUndefined();
+  });
+
   it("flushes a coherent new-tab and pane snapshot before React effects have caught up", async () => {
     const first = setup();
     await waitFor(() => expect(first.store.get(flushWorkspaceSessionAtom)).toBeTypeOf("function"));

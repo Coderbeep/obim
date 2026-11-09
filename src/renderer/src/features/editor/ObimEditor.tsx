@@ -56,6 +56,7 @@ import { createNoteHeaderExtension, requestNoteTitleEditEffect } from "./extensi
 import { createEditorExtensions, resetEditorHistory } from "./setup";
 import { useEditorImages } from "./useEditorImages";
 import { useMarkdownInsertRequest } from "./useMarkdownInsertRequest";
+import { externalEditorChanges } from "./externalEditorChanges";
 import { useObimEditor } from "./useObimEditor";
 
 const editorBasicSetup = {
@@ -115,7 +116,10 @@ const ObimEditor = memo((props: ObimEditorProps) => {
     [savePosition, tabId, rememberSessionPosition],
   );
   const historyCompartment = useMemo(() => new Compartment(), []);
-  const historyExtension = useMemo(() => historyCompartment.of(history()), [historyCompartment]);
+  const historyExtension = useMemo(
+    () => [historyCompartment.of(history()), externalEditorChanges(() => editorViewRef.current)],
+    [historyCompartment],
+  );
   const instanceId = useId();
   const setFileBuffers = useSetAtom(fileBuffersByPathAtom);
   const setFileSaveStates = useSetAtom(fileSaveStatesByPathAtom);
@@ -130,7 +134,7 @@ const ObimEditor = memo((props: ObimEditorProps) => {
   const openOverlay = useSetAtom(openEditorOverlayAtom);
   const closeOverlay = useSetAtom(closeEditorOverlayAtom);
   const routeOverlayHotkey = useSetAtom(routeEditorOverlayHotkeyAtom);
-  const { queueAutoSave } = useObimEditor();
+  const { queueAutoSave } = useObimEditor(filePath);
   const editorTextAtom = useMemo(() => createEditorTextAtom(filePath), [filePath]);
   const text = useAtomValue(editorTextAtom);
   const pdfLinkEditGate = useAtomValue(pdfLinkEditGateAtom);

@@ -1,7 +1,7 @@
 import type { FileItem, WorkspaceFileVersion } from "./file-item";
 
 export type FileOperationResult<T extends object = object> =
-  ({ success: true } & T) | { success: false; error: string; errorCode?: "conflict" };
+  ({ success: true } & T) | { success: false; error: string; errorCode?: "conflict" | "busy" };
 
 export type CreatedFileResult = FileOperationResult<{ file: FileItem }>;
 export type CreatedDirectoryResult = FileOperationResult<{ directory: FileItem }>;

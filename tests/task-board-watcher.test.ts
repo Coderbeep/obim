@@ -60,3 +60,23 @@ test("reconciles companion directory-only renames and removals while broadcastin
   });
   watcher.close();
 });
+
+test("notifies open buffers to revalidate when native watching degrades", () => {
+  const nativeWatcher = { on: vi.fn(), close: vi.fn() };
+  vi.mocked(watch).mockReturnValue(nativeWatcher as unknown as ReturnType<typeof watch>);
+  const changed = vi.fn();
+  const watcher = new WorkspaceIndexWatcher(
+    "/notes",
+    async () => {},
+    async () => {},
+    changed,
+  );
+  const onError = nativeWatcher.on.mock.calls.find(([event]) => event === "error")![1] as (error: Error) => void;
+  const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
+  onError(new Error("watch limit"));
+  expect(watcher.degraded).toBe(true);
+  expect(nativeWatcher.close).toHaveBeenCalledOnce();
+  expect(changed).toHaveBeenCalledWith([{ kind: "unknown" }]);
+  warning.mockRestore();
+  watcher.close();
+});

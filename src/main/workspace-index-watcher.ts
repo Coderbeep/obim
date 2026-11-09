@@ -68,6 +68,7 @@ export class WorkspaceIndexWatcher {
         this.degraded = true;
         console.warn("Workspace index watcher degraded:", error);
         this.closeWatcher();
+        this.onWorkspaceChanged([{ kind: "unknown" }]);
       });
     } catch (error) {
       this.degraded = true;

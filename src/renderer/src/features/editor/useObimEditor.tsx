@@ -1,24 +1,16 @@
-import { notifyFileSaveFailure, saveFileTracked } from "@renderer/features/files/dirtyFileBuffers";
+import { saveDirtyFileBuffer } from "@renderer/features/files/dirtyFileBuffers";
 import { waitForBackgroundWorkspaceOperation } from "@renderer/store/workspaceTransitionStore";
-import {
-  fileBufferIdentitiesAtom,
-  fileBuffersByPathAtom,
-  hasPdfLinkConflicts,
-  PDF_LINK_CONFLICT_MESSAGE,
-} from "@renderer/store/fileBufferStore";
+import { fileBufferIdentitiesAtom, fileBuffersByPathAtom } from "@renderer/store/fileBufferStore";
 import { fileSaveStatesByPathAtom } from "@renderer/store/fileSaveStore";
-import { useSetAtom, useStore } from "jotai";
+import { useStore } from "jotai";
 import debounce from "lodash/debounce";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 
 const AUTOSAVE_DELAY_MS = 2000;
 const AUTOSAVE_MAX_WAIT_MS = 10000;
 
-export const useObimEditor = () => {
+export const useObimEditor = (filePath?: string) => {
   const store = useStore();
-  const setFileBuffers = useSetAtom(fileBuffersByPathAtom);
-  const lastReportedSaveError = useRef<string | null>(null);
-
   const debouncedSave = useMemo(
     () =>
       debounce(
@@ -33,60 +25,38 @@ export const useObimEditor = () => {
             path = currentPath;
             content = store.get(fileBuffersByPathAtom)[path]?.editorText ?? content;
           }
-          const currentBuffer = store.get(fileBuffersByPathAtom)[path];
-          if (!currentBuffer || currentBuffer.editorText !== content || currentBuffer.savedText === content) return;
-
-          if (hasPdfLinkConflicts(currentBuffer)) {
-            notifyFileSaveFailure(store, path, { success: false, error: PDF_LINK_CONFLICT_MESSAGE });
-            return;
-          }
-
-          store.set(fileSaveStatesByPathAtom, (states) => ({ ...states, [path]: { phase: "saving" } }));
-
-          const result = await saveFileTracked(path, content, currentBuffer.version);
-          if (!result.success) {
-            store.set(fileSaveStatesByPathAtom, (states) => ({
-              ...states,
-              [path]: {
-                phase: result.errorCode === "conflict" ? "conflict" : "error",
-                message: result.error,
-              },
-            }));
-            const errorKey = `${path}\n${result.error}`;
-            if (lastReportedSaveError.current !== errorKey) {
-              lastReportedSaveError.current = errorKey;
-              notifyFileSaveFailure(store, path, result);
-            }
-            return;
-          }
-
-          lastReportedSaveError.current = null;
-
-          setFileBuffers((prev) => {
-            const previousBuffer = prev[path];
-            if (!previousBuffer) return prev;
-
-            return {
-              ...prev,
-              [path]: {
-                ...previousBuffer,
-                savedText: content,
-                ...(result.version ? { version: result.version } : {}),
-              },
-            };
-          });
-          const latest = store.get(fileBuffersByPathAtom)[path];
-          store.set(fileSaveStatesByPathAtom, (states) => ({
-            ...states,
-            [path]:
-              latest && latest.editorText !== content ? { phase: "dirty" } : { phase: "saved", savedAt: Date.now() },
-          }));
+          const buffer = store.get(fileBuffersByPathAtom)[path];
+          if (!buffer || buffer.editorText !== content || buffer.savedText === content) return;
+          await saveDirtyFileBuffer(store, path, content, undefined, true);
         },
         AUTOSAVE_DELAY_MS,
         { maxWait: AUTOSAVE_MAX_WAIT_MS },
       ),
-    [setFileBuffers, store],
+    [store],
   );
+
+  useEffect(() => {
+    if (!filePath) return;
+    const schedule = () => {
+      const buffer = store.get(fileBuffersByPathAtom)[filePath];
+      const phase = store.get(fileSaveStatesByPathAtom)[filePath]?.phase;
+      if (
+        buffer &&
+        buffer.editorText !== buffer.savedText &&
+        phase !== "conflict" &&
+        phase !== "error" &&
+        phase !== "saving"
+      )
+        debouncedSave(filePath, buffer.editorText);
+    };
+    schedule();
+    const unsubscribeBuffer = store.sub(fileBuffersByPathAtom, schedule);
+    const unsubscribeStatus = store.sub(fileSaveStatesByPathAtom, schedule);
+    return () => {
+      unsubscribeBuffer();
+      unsubscribeStatus();
+    };
+  }, [store, filePath, debouncedSave]);
 
   useEffect(
     () => () => {
@@ -96,12 +66,6 @@ export const useObimEditor = () => {
     [debouncedSave],
   );
 
-  const queueAutoSave = useCallback(
-    (path: string, content: string) => {
-      debouncedSave(path, content);
-    },
-    [debouncedSave],
-  );
-
+  const queueAutoSave = useCallback((path: string, content: string) => debouncedSave(path, content), [debouncedSave]);
   return { queueAutoSave };
 };

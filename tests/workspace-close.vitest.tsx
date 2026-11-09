@@ -199,7 +199,7 @@ describe("workspace close action", () => {
 });
 
 describe("save queue versions", () => {
-  it("passes a queued save the version returned by the preceding save", async () => {
+  it("does not bless a stale queued snapshot with the preceding save’s newer version", async () => {
     const nextVersion = { id: "next", mtimeMs: 150, sizeBytes: 6 };
     let finishFirst!: (result: { success: true; version: typeof nextVersion }) => void;
     saveFileMock
@@ -208,7 +208,7 @@ describe("save queue versions", () => {
           finishFirst = resolve;
         }),
       )
-      .mockResolvedValueOnce({ success: true, version: savedVersion });
+      .mockResolvedValueOnce({ success: false, error: "stale version", errorCode: "conflict" });
 
     const first = saveFileTracked("/notes/current.md", "first", openedVersion, saveFileMock);
     const second = saveFileTracked("/notes/current.md", "second", openedVersion, saveFileMock);
@@ -216,10 +216,10 @@ describe("save queue versions", () => {
 
     await expect(Promise.all([first, second])).resolves.toEqual([
       { success: true, version: nextVersion },
-      { success: true, version: savedVersion },
+      { success: false, error: "stale version", errorCode: "conflict" },
     ]);
     expect(saveFileMock).toHaveBeenNthCalledWith(1, "/notes/current.md", "first", openedVersion);
-    expect(saveFileMock).toHaveBeenNthCalledWith(2, "/notes/current.md", "second", nextVersion);
+    expect(saveFileMock).toHaveBeenNthCalledWith(2, "/notes/current.md", "second", openedVersion);
   });
 });
 

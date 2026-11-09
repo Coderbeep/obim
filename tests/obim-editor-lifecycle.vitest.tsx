@@ -90,7 +90,8 @@ vi.mock("@renderer/features/editor/codemirror-view", async (importOriginal) => {
   };
 });
 
-vi.mock("@uiw/react-codemirror", () => ({
+vi.mock("@uiw/react-codemirror", async (importOriginal) => ({
+  ExternalChange: (await importOriginal<typeof import("@uiw/react-codemirror")>()).ExternalChange,
   default: ({
     theme,
     value,
@@ -782,7 +783,7 @@ describe("ObimEditor lifecycle", () => {
     await act(async () => conflict?.action?.onClick());
 
     expect(store.get(fileConflictReviewRequestAtom)).toEqual({ path: item.path });
-    expect(workspaceFileState.readTextFile).not.toHaveBeenCalled();
+    expect(workspaceFileState.readTextFile).toHaveBeenCalledWith(item.path);
     expect(store.get(fileBuffersByPathAtom)[item.path]).toEqual({
       savedText: "saved",
       editorText: "draft",

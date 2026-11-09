@@ -190,7 +190,8 @@ export const stageExternalFileEditAtom = atom(
   (get, set, { path, expectedText, nextText, allowPdfLinkConflictRepair }: ExternalFileEditPayload) => {
     if (isWorkspaceTransitionActive() || get(workspaceTransitionAtom)) return false;
     const buffer = get(fileBuffersByPathAtom)[path];
-    if (!buffer || buffer.editorText !== expectedText) return false;
+    if (!buffer || buffer.editorText !== expectedText || get(fileSaveStatesByPathAtom)[path]?.phase === "conflict")
+      return false;
     if (hasPdfLinkConflicts(buffer) && !allowPdfLinkConflictRepair) return false;
 
     set(fileBuffersByPathAtom, (buffers) => ({
@@ -239,6 +240,8 @@ export const settleExternalFileEditAtom = atom(
       ...buffers,
       [path]: { ...buffer, editorText: expectedText },
     });
-    set(fileSaveStatesByPathAtom, (states) => ({ ...states, [path]: { phase: "dirty" } }));
+    set(fileSaveStatesByPathAtom, (states) =>
+      states[path]?.phase === "conflict" ? states : { ...states, [path]: { phase: "dirty" } },
+    );
   },
 );

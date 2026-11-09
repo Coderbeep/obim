@@ -1,7 +1,11 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import { useStore } from "jotai";
-import { readTextFile, saveFile } from "@renderer/features/files/workspaceFileService";
-import { fileBuffersByPathAtom } from "@renderer/store/fileBufferStore";
+import { readTextFile } from "@renderer/features/files/workspaceFileService";
+import { runFileOperation, persistReconciledFile } from "@renderer/features/files/dirtyFileBuffers";
+import { reconcileFileBuffer } from "@renderer/features/files/fileReconciliation";
+import { fileSaveStatesByPathAtom } from "@renderer/store/fileSaveStore";
+import { waitForEditorCompositions, getWorkspaceTransitionGeneration } from "@renderer/store/workspaceTransitionStore";
+import { fileBufferIdentitiesAtom, fileBuffersByPathAtom } from "@renderer/store/fileBufferStore";
 import { settleExternalFileEditAtom, stageExternalFileEditAtom } from "@renderer/store/fileLifecycleStore";
 import type { WorkspaceFileVersion } from "@shared/file-item";
 import {
@@ -88,62 +92,85 @@ export const useTaskFileMutation = ({
       }: {
         refreshAfter?: boolean;
       } = {},
-    ): Promise<TaskMutationResult> => {
-      const loaded = await readTaskSource(task);
-      if (!loaded.success || loaded.source === undefined) {
-        if (refreshAfter) await refresh();
-        return { success: false, error: loaded.error };
-      }
-      const source = loaded.source;
-      let nextSource: string;
-      try {
-        nextSource = transform(source);
-      } catch (cause) {
-        return { success: false, error: cause instanceof Error ? cause.message : String(cause) };
-      }
-      if (nextSource === source) {
-        publishTaskSource(task, source);
-        return { success: true };
-      }
-      const hasBuffer = Boolean(store.get(fileBuffersByPathAtom)[task.path]);
-      const staged = hasBuffer
-        ? store.set(stageExternalFileEditAtom, {
+    ): Promise<TaskMutationResult> =>
+      runFileOperation(task.path, async () => {
+        const generation = getWorkspaceTransitionGeneration();
+        await waitForEditorCompositions();
+        if (generation !== getWorkspaceTransitionGeneration())
+          return { success: false, error: "The workspace changed before the task update." };
+        if (store.get(fileSaveStatesByPathAtom)[task.path]?.phase === "conflict")
+          return { success: false, error: "Resolve this note’s overlapping changes before updating the task." };
+        const loaded = await readTaskSource(task);
+        if (!loaded.success || loaded.source === undefined) {
+          if (refreshAfter) await refresh();
+          return { success: false, error: loaded.error };
+        }
+        const source = loaded.source;
+        let nextSource: string;
+        try {
+          nextSource = transform(source);
+        } catch (cause) {
+          return {
+            success: false,
+            error: cause instanceof Error ? cause.message : String(cause),
+            ...(cause instanceof Error && "code" in cause && cause.code === "stale_version"
+              ? { errorCode: "stale_version" as const }
+              : {}),
+          };
+        }
+        if (nextSource === source) {
+          publishTaskSource(task, source);
+          return { success: true };
+        }
+        const hasBuffer = Boolean(store.get(fileBuffersByPathAtom)[task.path]);
+        const identity = hasBuffer ? (store.get(fileBufferIdentitiesAtom)[task.path] ?? {}) : undefined;
+        if (identity) store.set(fileBufferIdentitiesAtom, (identities) => ({ ...identities, [task.path]: identity }));
+        const staged = hasBuffer
+          ? store.set(stageExternalFileEditAtom, {
+              path: task.path,
+              expectedText: source,
+              nextText: nextSource,
+            })
+          : false;
+        if (hasBuffer && !staged) {
+          if (refreshAfter) await refresh();
+          return { success: false, error: `Open content changed before ${task.path} could be updated.` };
+        }
+        let saveSucceeded = false;
+        let saveError: string | undefined;
+        let savedVersion: WorkspaceFileVersion | undefined;
+        try {
+          const base = store.get(fileBuffersByPathAtom)[task.path]?.savedText ?? source;
+          const result = await persistReconciledFile(store, task.path, nextSource, base, loaded.version);
+          saveSucceeded = result.success;
+          if (result.success) {
+            nextSource = result.content;
+            savedVersion = result.version;
+            if (!staged && store.get(fileBuffersByPathAtom)[task.path] && result.version)
+              reconcileFileBuffer(store, task.path, { content: nextSource, version: result.version });
+          } else saveError = result.error;
+        } catch (cause) {
+          saveError = cause instanceof Error ? cause.message : String(cause);
+        }
+        if (staged && identity === store.get(fileBufferIdentitiesAtom)[task.path]) {
+          store.set(settleExternalFileEditAtom, {
             path: task.path,
             expectedText: source,
             nextText: nextSource,
-          })
-        : false;
-      if (hasBuffer && !staged) {
-        if (refreshAfter) await refresh();
-        return { success: false, error: `Open content changed before ${task.path} could be updated.` };
-      }
-      let saveSucceeded = false;
-      let saveError: string | undefined;
-      let savedVersion: WorkspaceFileVersion | undefined;
-      try {
-        const result = await saveFile(task.path, nextSource, loaded.version);
-        saveSucceeded = result.success;
-        if (result.success) savedVersion = result.version;
-        else saveError = result.error;
-      } catch (cause) {
-        saveError = cause instanceof Error ? cause.message : String(cause);
-      }
-      if (staged) {
-        store.set(settleExternalFileEditAtom, {
-          path: task.path,
-          expectedText: source,
-          nextText: nextSource,
-          success: saveSucceeded,
-          ...(savedVersion ? { version: savedVersion } : {}),
-        });
-      }
-      if (!saveSucceeded) {
-        if (refreshAfter) await refresh();
-        return { success: false, error: saveError ?? `Could not save ${task.path}` };
-      }
-      publishTaskSource(task, nextSource, Date.now());
-      return { success: true };
-    },
+            success: saveSucceeded,
+            ...(savedVersion ? { version: savedVersion } : {}),
+          });
+        }
+        if (!saveSucceeded) {
+          const remote = store.get(fileSaveStatesByPathAtom)[task.path]?.remote;
+          if (remote && staged && identity === store.get(fileBufferIdentitiesAtom)[task.path])
+            reconcileFileBuffer(store, task.path, remote);
+          if (refreshAfter) await refresh();
+          return { success: false, error: saveError ?? `Could not save ${task.path}` };
+        }
+        publishTaskSource(task, nextSource, Date.now());
+        return { success: true, source: nextSource };
+      }),
     [publishTaskSource, readTaskSource, refresh, store],
   );
   return { mutateTaskFile };

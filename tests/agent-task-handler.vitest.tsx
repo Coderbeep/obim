@@ -105,7 +105,7 @@ test("keeps creation receipts outside notes and reuses them after a handler remo
   second.unmount();
 });
 
-test("does not write unsaved drafts, reports disk conflicts, and rejects requests for another workspace", async () => {
+test("rejects stale draft intent, reports disk failures, and rejects requests for another workspace", async () => {
   const file = note("/notes/Task.md");
   fixtures.sources[file.path] = createTaskMarkdown({ taskName: "Original" });
   const view = mount();
@@ -123,7 +123,11 @@ test("does not write unsaved drafts, reports disk conflicts, and rejects request
       },
     });
   });
-  expect(await call(update)).toMatchObject({ success: false, error: expect.stringContaining("unsaved") });
+  expect(await call(update)).toMatchObject({
+    success: false,
+    errorCode: "stale_version",
+    error: expect.stringContaining("changed"),
+  });
   expect(boundaryMocks.saveFile).not.toHaveBeenCalled();
   act(() => {
     view.store.set(fileBuffersByPathAtom, {});
@@ -134,4 +138,53 @@ test("does not write unsaved drafts, reports disk conflicts, and rejects request
     await command({ id: "wrong-workspace", workspace: "/other", request: update });
   });
   expect(respond).toHaveBeenLastCalledWith("wrong-workspace", { success: false, error: "The workspace changed." });
+});
+
+test("updates a stable unsaved task draft and preserves typing accepted during persistence", async () => {
+  const file = note("/notes/Task.md");
+  const source = createTaskMarkdown({ taskName: "Original" });
+  const draft = source + "My unsaved context\n";
+  fixtures.sources[file.path] = source;
+  const view = mount();
+  act(() =>
+    view.store.set(fileBuffersByPathAtom, {
+      [file.path]: { savedText: source, editorText: draft, version: openedVersion },
+    }),
+  );
+  const task = taskData(await call({ tool: "get_task", arguments: { path: "Task.md" } }));
+  expect(task).toMatchObject({ hasUnsavedEdits: true, body: "My unsaved context\n" });
+  let finish!: () => void;
+  boundaryMocks.saveFile.mockImplementationOnce(async (path: string, content: string) => {
+    await new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    fixtures.sources[path] = content;
+    return { success: true, version: { ...openedVersion, mtimeMs: 200 } };
+  });
+  let saving!: Promise<AgentTaskResult>;
+  act(() => {
+    saving = call({
+      tool: "update_task",
+      arguments: { path: "Task.md", expectedVersion: task.version, changes: { dueDate: "2026-11-12" } },
+    });
+  });
+  await waitFor(() => expect(boundaryMocks.saveFile).toHaveBeenCalled());
+  act(() =>
+    view.store.set(fileBuffersByPathAtom, (buffers) => ({
+      ...buffers,
+      [file.path]: { ...buffers[file.path], editorText: buffers[file.path].editorText + "More typing\n" },
+    })),
+  );
+  await act(async () => {
+    finish();
+    await saving;
+  });
+  expect((await saving).success).toBe(true);
+  expect(fixtures.sources[file.path]).toContain("My unsaved context");
+  expect(fixtures.sources[file.path]).toContain("task-due: 2026-11-12");
+  expect(fixtures.sources[file.path]).not.toContain("More typing");
+  const buffer = view.store.get(fileBuffersByPathAtom)[file.path];
+  expect(buffer.savedText).toBe(fixtures.sources[file.path]);
+  expect(buffer.editorText).toContain("More typing");
+  expect(buffer.editorText).toContain("task-due: 2026-11-12");
 });

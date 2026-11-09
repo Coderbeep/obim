@@ -235,7 +235,7 @@ test("updates metadata and full body in one mutation, preserving authored YAML a
   expect(h.ports.removePin).toHaveBeenCalled();
 });
 
-test("rejects unsaved, stale, and read-to-write racing updates without overwriting content", async () => {
+test("accepts a stable draft but rejects stale and read-to-write racing updates", async () => {
   const source = createTaskMarkdown({ taskName: "Original" });
   const h = setup({ "Task.md": source });
   const update: AgentTaskRequest = {
@@ -243,7 +243,7 @@ test("rejects unsaved, stale, and read-to-write racing updates without overwriti
     arguments: { path: "Task.md", expectedVersion: await taskSourceVersion(source), changes: { title: "Revised" } },
   };
   h.dirty.add("/notes/Task.md");
-  expect(await h.call(update)).toMatchObject({ success: false, error: expect.stringContaining("unsaved") });
+  expect(await h.call(update)).toMatchObject({ success: true });
   h.dirty.clear();
   h.files.set("Task.md", replaceTaskBody(source, "Newer authored content"));
   expect(await h.call(update)).toMatchObject({ success: false, error: expect.stringContaining("changed") });

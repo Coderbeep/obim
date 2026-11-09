@@ -126,7 +126,12 @@ export type TaskNoteSubtaskChange =
   | { kind: "append"; text: string }
   | { kind: "check"; index: number; checked: boolean; expected: readonly TaskNoteSubtask[] };
 
-export type TaskMutationResult = { success: boolean; error?: string };
+export type TaskMutationResult = {
+  success: boolean;
+  error?: string;
+  errorCode?: "stale_version" | "conflict" | "busy";
+  source?: string;
+};
 
 export type TaskFileMutation = (
   task: TaskBoardTask,

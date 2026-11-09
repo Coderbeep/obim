@@ -61,7 +61,8 @@ export type AgentTaskRequest = {
   [K in AgentTaskTool]: { tool: K; arguments: z.infer<(typeof agentTaskSchemas)[K]> };
 }[AgentTaskTool];
 export type AgentTaskFields = z.infer<typeof fields>;
-export type AgentTaskResult = { success: true; data: Record<string, unknown> } | { success: false; error: string };
+export type AgentTaskResult =
+  { success: true; data: Record<string, unknown> } | { success: false; error: string; errorCode?: "stale_version" };
 export interface AgentTaskEnvelope {
   id: string;
   workspace: string;

@@ -14,11 +14,11 @@ import {
 const descriptions: Record<AgentTaskTool, string> = {
   list_projects: "List projects in the connected Obim workspace.",
   list_tasks: "List task summaries, optionally filtered by project or text. Read a task before updating it.",
-  get_task: "Read a task's fields, Markdown body, and version for a subsequent update.",
+  get_task: "Read the current task, including its open draft, hasUnsavedEdits, and source version for updating.",
   create_task:
     "Create a task. Reuse requestId with identical arguments when retrying. Include context and source links in body.",
   update_task:
-    "Update specified task fields/body using the version from get_task. Omitted fields are preserved; null clears dueDate or priority. Unsaved drafts and stale versions are rejected.",
+    "Update specified task fields/body using the version from get_task. Omitted fields are preserved; null clears dueDate or priority. An accepted update saves the existing stable draft too. Stale versions return stale_version; read again before deciding to retry. Overlapping disk edits are preserved for review.",
 };
 
 export const startAgentTaskServer = async ({
@@ -76,7 +76,14 @@ export const startAgentTaskServer = async ({
             const result = await execute(parseAgentTaskRequest({ tool, arguments: args }));
             return {
               content: [
-                { type: "text" as const, text: JSON.stringify(result.success ? result.data : { error: result.error }) },
+                {
+                  type: "text" as const,
+                  text: JSON.stringify(
+                    result.success
+                      ? result.data
+                      : { error: result.error, ...(result.errorCode ? { errorCode: result.errorCode } : {}) },
+                  ),
+                },
               ],
               isError: !result.success,
             };

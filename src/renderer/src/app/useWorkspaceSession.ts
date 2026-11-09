@@ -21,6 +21,9 @@ import { workspaceTabsByIdAtom, type WorkspaceTabState } from "@renderer/store/e
 import { parseWorkspaceSessionViewPositions } from "@shared/workspace-session";
 import { workspaceSessionViewPositionsAtom, flushWorkspaceSessionAtom } from "@renderer/store/workspaceViewStateStore";
 import { captureWorkspaceViewPositions } from "@renderer/features/workspace/useWorkspaceViewPosition";
+import { fileBufferIdentitiesAtom, fileBuffersByPathAtom } from "@renderer/store/fileBufferStore";
+import { fileSaveStatesByPathAtom } from "@renderer/store/fileSaveStore";
+import { recordFileConflict } from "@renderer/features/files/fileReconciliation";
 import { hydrateFileBufferAtom } from "@renderer/store/fileLifecycleStore";
 import {
   expandedDirectoriesAtom,
@@ -56,7 +59,17 @@ const SAVE_DELAY_MS = 350;
 /** Capture one coherent store revision, including changes made before React's next effect. */
 export const createWorkspaceSessionSnapshot = (get: Getter): WorkspaceSession => {
   const positions = get(workspaceSessionViewPositionsAtom);
+  const states = get(fileSaveStatesByPathAtom);
+  const conflictedDrafts = Object.entries(get(fileBuffersByPathAtom))
+    .filter(([path]) => states[path]?.phase === "conflict")
+    .map(([path, { savedText, editorText, version }]) => ({
+      path,
+      savedText,
+      editorText,
+      ...(version ? { version } : {}),
+    }));
   return {
+    ...(conflictedDrafts.length ? { conflictedDrafts } : {}),
     activePaneId: get(activePaneIdAtom),
     expandedDirectories: [...get(expandedDirectoriesAtom)],
     explorerSectionSizes: get(explorerSectionSizesAtom),
@@ -302,6 +315,33 @@ export const useWorkspaceSession = () => {
               restoredBuffers.forEach((buffer) =>
                 store.set(hydrateFileBufferAtom, buffer.path, buffer.content, buffer.version),
               );
+              const restoredPaths = new Set(
+                Object.values(restoredState.itemsByKey)
+                  .filter(isFileWorkspaceItem)
+                  .map((item) => item.file.path),
+              );
+              for (const draft of session.conflictedDrafts ?? []) {
+                if (!isPathWithinBase(draft.path, workspacePath) || !restoredPaths.has(draft.path)) continue;
+                const remote = restoredBuffers.find((buffer) => buffer.path === draft.path);
+                store.set(fileBufferIdentitiesAtom, (identities) => ({ ...identities, [draft.path]: {} }));
+                store.set(fileBuffersByPathAtom, (buffers) => ({
+                  ...buffers,
+                  [draft.path]: {
+                    savedText: draft.savedText,
+                    editorText: draft.editorText,
+                    ...(draft.version ? { version: draft.version } : {}),
+                  },
+                }));
+                recordFileConflict(
+                  store,
+                  draft.path,
+                  "Recovered an unresolved draft. Review it before saving.",
+                  remote?.version ? { content: remote.content, version: remote.version } : undefined,
+                );
+                store.set(fileLoadStatesByPathAtom, (states) =>
+                  Object.fromEntries(Object.entries(states).filter(([path]) => path !== draft.path)),
+                );
+              }
               store.set(openWorkspaceItemsByKeyAtom, restoredState.itemsByKey);
               store.set(workspaceTabsByIdAtom, restoredState.tabsById);
               store.set(workspaceSessionViewPositionsAtom, restoredState.viewPositions);
@@ -359,10 +399,12 @@ export const useWorkspaceSession = () => {
       await persist();
     };
     store.set(flushWorkspaceSessionAtom, () => flush);
-    const unsubscribe = store.sub(workspaceSessionViewPositionsAtom, schedule);
+    const subscriptions = [workspaceSessionViewPositionsAtom, fileBuffersByPathAtom, fileSaveStatesByPathAtom].map(
+      (atom) => store.sub(atom, schedule),
+    );
     schedule();
     return () => {
-      unsubscribe();
+      subscriptions.forEach((unsubscribe) => unsubscribe());
       window.clearTimeout(timer);
       if (store.get(flushWorkspaceSessionAtom) === flush) store.set(flushWorkspaceSessionAtom, null);
     };

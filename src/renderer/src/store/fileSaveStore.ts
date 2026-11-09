@@ -1,9 +1,11 @@
 import { atom } from "jotai";
+import type { WorkspaceTextFile } from "@shared/file-operations";
 
 export type FileSavePhase = "dirty" | "saving" | "saved" | "error" | "conflict";
 
 export interface FileSaveState {
   message?: string;
+  remote?: WorkspaceTextFile;
   phase: FileSavePhase;
   savedAt?: number;
 }

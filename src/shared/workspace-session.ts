@@ -1,3 +1,5 @@
+import type { WorkspaceFileVersion } from "./file-item";
+
 export const WORKSPACE_SESSION_VERSION = 1 as const;
 export const MAX_WORKSPACE_SESSION_FILE_ACCESSES = 2_000;
 export const MAX_WORKSPACE_SESSION_RECENT_FILES = 100;
@@ -102,7 +104,15 @@ export interface WorkspaceSessionTaskBoardPreferences {
   yamlPropertyFilter?: WorkspaceSessionTaskYamlPropertyFilter;
 }
 
+export interface WorkspaceSessionConflictDraft {
+  path: string;
+  savedText: string;
+  editorText: string;
+  version?: WorkspaceFileVersion;
+}
+
 export interface WorkspaceSession {
+  conflictedDrafts?: WorkspaceSessionConflictDraft[];
   activePaneId: string;
   expandedDirectories: string[];
   explorerSectionSizes: WorkspaceSessionExplorerSectionSizes;
@@ -311,6 +321,26 @@ const parseTaskSavedFilter = (value: unknown): WorkspaceSessionTaskSavedFilter |
 
 export const parseWorkspaceSession = (value: unknown): WorkspaceSession | null => {
   if (!isRecord(value) || value.version !== WORKSPACE_SESSION_VERSION) return null;
+  if (
+    value.conflictedDrafts !== undefined &&
+    (!Array.isArray(value.conflictedDrafts) ||
+      value.conflictedDrafts.length > 100 ||
+      !value.conflictedDrafts.every(
+        (draft) =>
+          isRecord(draft) &&
+          isBoundedString(draft.path) &&
+          typeof draft.savedText === "string" &&
+          draft.savedText.length <= 5_000_000 &&
+          typeof draft.editorText === "string" &&
+          draft.editorText.length <= 5_000_000 &&
+          (draft.version === undefined ||
+            (isRecord(draft.version) &&
+              (draft.version.id === undefined || isBoundedString(draft.version.id)) &&
+              boundedNumber(draft.version.mtimeMs, 0, Number.MAX_SAFE_INTEGER) &&
+              boundedNumber(draft.version.sizeBytes, 0, Number.MAX_SAFE_INTEGER))),
+      ))
+  )
+    return null;
   if (!isBoundedString(value.activePaneId) || !Array.isArray(value.panes) || value.panes.length > 8) return null;
   if (!Array.isArray(value.tabs) || value.tabs.length > 100) return null;
   if (
@@ -455,6 +485,16 @@ export const parseWorkspaceSession = (value: unknown): WorkspaceSession | null =
         ];
 
   return {
+    ...(Array.isArray(value.conflictedDrafts) && value.conflictedDrafts.length
+      ? {
+          conflictedDrafts: value.conflictedDrafts.map((draft) => ({
+            path: draft.path,
+            savedText: draft.savedText,
+            editorText: draft.editorText,
+            ...(draft.version ? { version: { ...draft.version } } : {}),
+          })),
+        }
+      : {}),
     activePaneId: value.activePaneId,
     expandedDirectories: value.expandedDirectories,
     explorerSectionSizes: isExplorerSectionSizes(value.explorerSectionSizes)

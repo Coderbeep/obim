@@ -74,3 +74,16 @@ describe("persisted buffer snapshots", () => {
     expect(store.get(fileSaveStatesByPathAtom)[path].phase).toBe("conflict");
   });
 });
+
+it("blocks explicit and grouped saves while a conflict remains unresolved", async () => {
+  const store = seed();
+  store.set(fileSaveStatesByPathAtom, { [path]: { phase: "conflict", message: "Review overlapping edits" } });
+  const save = vi.fn();
+  expect(await saveDirtyFileBuffer(store, path, "draft", save)).toMatchObject({
+    success: false,
+    errorCode: "conflict",
+  });
+  const { saveDirtyFileBuffers } = await import("../src/renderer/src/features/files/dirtyFileBuffers");
+  expect(await saveDirtyFileBuffers(store, () => true, save)).toMatchObject({ success: false, errorCode: "conflict" });
+  expect(save).not.toHaveBeenCalled();
+});
