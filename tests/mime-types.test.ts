@@ -6,6 +6,7 @@ import {
   imageExtensionFromPath,
   imageExtensionFromMimeType,
   isEditableFile,
+  isJsonFile,
   isMarkdownFile,
   isPdfFile,
   isSupportedImagePath,
@@ -17,9 +18,25 @@ test("markdown files use the markdown handling mode", () => {
   assert.equal(isMarkdownFile("text/x-markdown", "notes/plan.txt"), true);
 });
 
-test("known text and source files use the plain-text handling mode", () => {
+test("strict JSON files use the JSON handling mode", () => {
   for (const [mimeType, path] of [
     ["application/json", "data/settings.json"],
+    ["application/ld+json", "data/settings.bin"],
+    ["application/json; charset=utf-8", "data/settings.bin"],
+    ["application/octet-stream", "data/SETTINGS.JSON"],
+  ]) {
+    assert.equal(getFileHandlingMode(mimeType, path), "json", path);
+    assert.equal(isEditableFile(mimeType, path), true, path);
+    assert.equal(isJsonFile(mimeType, path), true, path);
+    assert.equal(isMarkdownFile(mimeType, path), false, path);
+  }
+  assert.equal(getFileHandlingMode("application/octet-stream", "data/settings.jsonc"), "text");
+  assert.equal(getFileHandlingMode("application/octet-stream", "data/settings.json5"), "text");
+  assert.equal(isJsonFile("application/octet-stream", "data/settings.jsonc"), false);
+});
+
+test("known text and source files use the plain-text handling mode", () => {
+  for (const [mimeType, path] of [
     ["application/xml", "data/feed.xml"],
     ["application/toml", "data/config.toml"],
     ["application/octet-stream", "src/main.py"],

@@ -44,12 +44,14 @@ type OpenLinkedFile = (path: string, sourceFilePath?: string) => void | Promise<
 
 const MarkdownFilePane = ({
   file,
+  isJson,
   isMarkdown,
   openLinkedFile,
   paneId,
   tabId,
 }: {
   file: FileWorkspaceItem["file"];
+  isJson: boolean;
   isMarkdown: boolean;
   openLinkedFile: OpenLinkedFile;
   paneId: string;
@@ -64,6 +66,7 @@ const MarkdownFilePane = ({
         paneId={paneId}
         fileId={file.id}
         filePath={file.path}
+        isJson={isJson}
         isMarkdown={isMarkdown}
         openResource={openResource}
       />
@@ -135,7 +138,7 @@ export const createWorkspaceItemViews = ({
         if (!isFileWorkspaceItem(item)) return false;
         if (isLargeTextFile(item.file)) return false;
         const handlingMode = getFileHandlingMode(item.file.mimeType, item.file.path);
-        return handlingMode === "markdown" || handlingMode === "text";
+        return handlingMode === "markdown" || handlingMode === "json" || handlingMode === "text";
       },
       managesOwnOverflow: (item) =>
         isFileWorkspaceItem(item) &&
@@ -147,7 +150,7 @@ export const createWorkspaceItemViews = ({
         if (!isFileWorkspaceItem(item)) return null;
         const handlingMode = getFileHandlingMode(item.file.mimeType, item.file.path);
         if (isLargeTextFile(item.file)) return <LargeFilePreview key={item.file.path} file={item.file} />;
-        if (handlingMode === "markdown" || handlingMode === "text") {
+        if (handlingMode === "markdown" || handlingMode === "json" || handlingMode === "text") {
           return (
             <Suspense
               fallback={
@@ -155,7 +158,7 @@ export const createWorkspaceItemViews = ({
                   className="flex h-full items-center justify-center text-ui-control text-muted-foreground"
                   role="status"
                 >
-                  Opening note…
+                  Opening file…
                 </div>
               }
             >
@@ -164,6 +167,7 @@ export const createWorkspaceItemViews = ({
                 file={item.file}
                 paneId={paneId}
                 tabId={tabId}
+                isJson={handlingMode === "json"}
                 isMarkdown={handlingMode === "markdown"}
                 openLinkedFile={openLinkedFile}
               />

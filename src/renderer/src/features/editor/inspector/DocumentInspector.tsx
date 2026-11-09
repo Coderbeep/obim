@@ -1,4 +1,4 @@
-import { IconCalendar, IconCheckbox, IconLink, IconListCheck, IconTag } from "@pierre/icons";
+import { IconBraces, IconCalendar, IconCheckbox, IconLink, IconListCheck, IconTag } from "@pierre/icons";
 import { useAtomValue } from "jotai";
 import { useEffect, useMemo, useState } from "react";
 
@@ -8,7 +8,7 @@ import { IconFileQuestion } from "@renderer/shared/icons/IconFileQuestion";
 import { fileBuffersByPathAtom } from "@renderer/store/fileBufferStore";
 import { currentWorkspaceItemAtom } from "@renderer/store/workspaceResourceStore";
 import { isLargeTextFile } from "@shared/large-files";
-import { isMarkdownFile } from "@shared/mime-types";
+import { isJsonFile, isMarkdownFile } from "@shared/mime-types";
 import {
   isFileHistoryWorkspaceItem,
   isFileWorkspaceItem,
@@ -16,6 +16,8 @@ import {
   isDailyNoteDayWorkspaceItem,
   WORKSPACE_ITEM_KINDS,
 } from "@shared/workspace";
+import { buildJsonStructure } from "../json/jsonDocument";
+import { JsonStructure, JsonStructureActions, useJsonStructure } from "../json/JsonStructure";
 import { getMarkdownSidebarInfo } from "./documentInfo";
 import { DocumentOutline, DocumentOutlineActions, useDocumentOutline } from "./DocumentOutline";
 import { RightSidebarWidget, RightSidebarWidgetStack } from "@renderer/features/workspace/WidgetStack";
@@ -88,12 +90,42 @@ const MarkdownInspector = ({ text, sourcePath }: { text: string; sourcePath: str
   );
 };
 
+const JsonInspector = ({ text, sourcePath }: { text: string; sourcePath: string }) => {
+  const [settled, setSettled] = useState({ sourcePath, text });
+  if (settled.sourcePath !== sourcePath) setSettled({ sourcePath, text });
+  const settledText = settled.sourcePath === sourcePath ? settled.text : text;
+  useEffect(() => {
+    if (text === settledText) return;
+    const timeout = window.setTimeout(() => setSettled({ sourcePath, text }), INSPECTOR_UPDATE_DELAY_MS);
+    return () => window.clearTimeout(timeout);
+  }, [settledText, sourcePath, text]);
+
+  const structure = useMemo(() => buildJsonStructure(settledText), [settledText]);
+  const outline = useJsonStructure(structure, sourcePath);
+
+  return (
+    <RightSidebarWidgetStack autoSaveId="json-right-sidebar-widget-stack">
+      <RightSidebarWidget
+        id="json-structure"
+        title="JSON structure"
+        icon={IconBraces}
+        actions={outline.hasBranches ? <JsonStructureActions outline={outline} /> : undefined}
+        contentClassName="px-1.5 pb-2 [scrollbar-gutter:stable]"
+      >
+        <JsonStructure structure={structure} outline={outline} />
+      </RightSidebarWidget>
+      {calendarWidget}
+    </RightSidebarWidgetStack>
+  );
+};
+
 export function DocumentInspector() {
   const currentItem = useAtomValue(currentWorkspaceItemAtom);
   const buffers = useAtomValue(fileBuffersByPathAtom);
   const file = currentItem ? (isFileWorkspaceItem(currentItem) ? currentItem.file : null) : null;
   const text = file ? (buffers[file.path]?.editorText ?? "") : "";
   const markdown = Boolean(file && isMarkdownFile(file.mimeType, file.path));
+  const json = Boolean(file && isJsonFile(file.mimeType, file.path));
   const title = currentItem
     ? isFileWorkspaceItem(currentItem)
       ? currentItem.file.filename
@@ -130,6 +162,8 @@ export function DocumentInspector() {
         </RightSidebarWidgetStack>
       ) : markdown && file && !isLargeTextFile(file) ? (
         <MarkdownInspector text={text} sourcePath={file.path} />
+      ) : json && file && !isLargeTextFile(file) ? (
+        <JsonInspector text={text} sourcePath={file.path} />
       ) : (
         <RightSidebarWidgetStack autoSaveId="default-right-sidebar-widget-stack">
           <RightSidebarWidget id="info" title="File information" icon={IconFileQuestion}>

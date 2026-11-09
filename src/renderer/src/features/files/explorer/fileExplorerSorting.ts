@@ -68,7 +68,7 @@ const fileKind = (entry: FileTreeSortEntry, files: ReadonlyMap<string, FileItem>
   if (handlingMode === "pdf") return "PDFs";
   if (mimeType.startsWith("audio/") || AUDIO_EXTENSIONS.has(extension)) return "Audio";
   if (mimeType.startsWith("video/") || VIDEO_EXTENSIONS.has(extension)) return "Videos";
-  if (handlingMode === "text") return "Text";
+  if (handlingMode === "json" || handlingMode === "text") return "Text";
   return "Other";
 };
 

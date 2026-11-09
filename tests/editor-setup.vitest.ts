@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { beginWorkspaceTransition } from "../src/renderer/src/store/workspaceTransitionStore";
 
 import { deleteCharBackward, toggleComment } from "@codemirror/commands";
+import { language } from "@codemirror/language";
 import { EditorSelection, EditorState, type Extension } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { searchPanelOpen, getSearchQuery } from "@codemirror/search";
@@ -81,6 +82,31 @@ test("plain-text editor composition contains input normalization, theme, wrappin
     "visualLineNavigation",
     "indent",
   ]);
+});
+
+test("JSON editor composition installs the JSON language, linting and format keymap", () => {
+  vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+  const extensions = createEditorExtensions({
+    isMarkdown: false,
+    isJson: true,
+    owner: "json",
+    overlay: { open() {}, close() {}, hotkey() {} },
+    notify() {},
+    openResource() {},
+    openExternal() {},
+    noteHeader: [],
+  });
+  const state = EditorState.create({ doc: '{"answer":42}', extensions });
+  assert.equal(state.facet(language)?.name, "json");
+  const bindings = state.facet(keymap).flat();
+  assert.equal(
+    bindings.some((binding) => binding.key === "Shift-Alt-f"),
+    true,
+  );
+  assert.equal(
+    bindings.some((binding) => binding.key === "Shift-Alt-m"),
+    true,
+  );
 });
 
 test("editor keymaps leave the app comment shortcut free while preserving editing keys", () => {

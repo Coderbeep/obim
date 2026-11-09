@@ -10,9 +10,10 @@ import { dispatchPdfReferenceHover } from "@renderer/shared/pdfReferenceHover";
 import { resolveTaskNoteSubtask } from "@renderer/shared/taskNoteSubtasks";
 import { editorSubtaskRequestAtom } from "@renderer/store/editorPaneStore";
 import { canLinkToSections, SECTION_LINK_FILENAME_MESSAGE } from "@shared/section-links";
+import { forEachDiagnostic, forceLinting, setDiagnosticsEffect } from "@codemirror/lint";
 import CodeMirror from "@uiw/react-codemirror";
 import { useAtomValue, useSetAtom, useStore } from "jotai";
-import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef } from "react";
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { EditorSelection } from "@codemirror/state";
 import {
   useWorkspaceViewPosition,
@@ -23,6 +24,8 @@ import type { ViewUpdate } from "@codemirror/view";
 import { createFileWorkspaceItemKey } from "@shared/workspace";
 import { focusEditorLine } from "./editorNavigation";
 import { navigateToHeading } from "./headingNavigation";
+import { JsonEditorToolbar, type JsonEditorStatus } from "./json/JsonEditorToolbar";
+import { foldAllJson, formatJsonDocument, minifyJsonDocument, unfoldAllJson } from "./json/jsonCommands";
 
 import { Compartment } from "@renderer/features/editor/codemirror-state";
 import { EditorView } from "@renderer/features/editor/codemirror-view";
@@ -72,16 +75,27 @@ export interface ObimEditorProps {
   filePath: string;
   paneId: string;
   isMarkdown: boolean;
+  isJson?: boolean;
   dailyNoteNavigation?: boolean;
   openResource(path: string): void | Promise<void>;
 }
 
 const ObimEditor = memo((props: ObimEditorProps) => {
-  const { fileId, filePath, paneId, tabId, isMarkdown, dailyNoteNavigation = true, openResource } = props;
+  const {
+    fileId,
+    filePath,
+    paneId,
+    tabId,
+    isMarkdown,
+    isJson = false,
+    dailyNoteNavigation = true,
+    openResource,
+  } = props;
   const { imageActions, imageViewer } = useEditorImages(filePath);
   const store = useStore();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const editorViewRef = useRef<EditorView | null>(null);
+  const [jsonStatus, setJsonStatus] = useState<JsonEditorStatus>({ state: "checking", count: 0 });
   const consumeMarkdownInsert = useMarkdownInsertRequest(filePath, paneId, isMarkdown, editorViewRef);
   const { initialPosition, initialSessionPosition, savePosition, saveSessionPosition } = useWorkspaceViewPosition(
     tabId,
@@ -96,9 +110,57 @@ const ObimEditor = memo((props: ObimEditorProps) => {
   const handleViewUpdate = useCallback(
     (update: ViewUpdate) => {
       if (update.docChanged || update.selectionSet || update.viewportChanged) schedulePositionCapture();
+      if (!isJson) return;
+
+      const lintResult = update.transactions.some((transaction) =>
+        transaction.effects.some((effect) => effect.is(setDiagnosticsEffect)),
+      );
+      if (lintResult) {
+        const diagnostics: Array<{ message: string; from: number }> = [];
+        forEachDiagnostic(update.state, (diagnostic, from) => {
+          diagnostics.push({ message: diagnostic.message, from });
+        });
+        const first = diagnostics[0];
+        setJsonStatus(
+          first
+            ? {
+                state: "invalid",
+                count: diagnostics.length,
+                message: first.message,
+                line: update.state.doc.lineAt(first.from).number,
+              }
+            : { state: "valid", count: 0 },
+        );
+      } else if (update.docChanged) {
+        setJsonStatus((current) => (current.state === "checking" ? current : { state: "checking", count: 0 }));
+      }
     },
-    [schedulePositionCapture],
+    [isJson, schedulePositionCapture],
   );
+  useEffect(() => {
+    if (!isJson) return;
+    setJsonStatus({ state: "checking", count: 0 });
+  }, [filePath, isJson]);
+  const formatJson = useCallback(() => {
+    const view = editorViewRef.current;
+    if (view) formatJsonDocument(view);
+  }, []);
+  const minifyJson = useCallback(() => {
+    const view = editorViewRef.current;
+    if (view) minifyJsonDocument(view);
+  }, []);
+  const foldJson = useCallback(() => {
+    const view = editorViewRef.current;
+    if (view) foldAllJson(view);
+  }, []);
+  const unfoldJson = useCallback(() => {
+    const view = editorViewRef.current;
+    if (view) unfoldAllJson(view);
+  }, []);
+  const goToJsonError = useCallback((line: number) => {
+    const view = editorViewRef.current;
+    if (view) focusEditorLine(view, line);
+  }, []);
   useLayoutEffect(
     () => () => {
       if (!tabId) return;
@@ -286,6 +348,7 @@ const ObimEditor = memo((props: ObimEditorProps) => {
     () =>
       createEditorExtensions({
         isMarkdown,
+        isJson,
         owner,
         overlay,
         notify,
@@ -302,6 +365,7 @@ const ObimEditor = memo((props: ObimEditorProps) => {
     [
       imageActions,
       filePath,
+      isJson,
       isMarkdown,
       noteHeader,
       notify,
@@ -416,6 +480,10 @@ const ObimEditor = memo((props: ObimEditorProps) => {
       dispatchPendingHeadingRequest(view);
       dispatchPendingSubtaskRequest(view);
       consumeMarkdownInsert(view);
+      if (isJson) {
+        setJsonStatus({ state: "checking", count: 0 });
+        forceLinting(view);
+      }
     },
     [
       initialPosition,
@@ -424,6 +492,7 @@ const ObimEditor = memo((props: ObimEditorProps) => {
       dispatchPendingHeadingRequest,
       dispatchPendingTitleEditRequest,
       dispatchPendingSubtaskRequest,
+      isJson,
     ],
   );
 
@@ -505,19 +574,31 @@ const ObimEditor = memo((props: ObimEditorProps) => {
         <DailyNoteFileNavigation date={dailyNoteDate} directory={dailyNoteDirectory} paneId={paneId} tabId={tabId} />
       )}
       {imageViewer}
-      <div className="cm-window" style={{ width: "100%", height: "100%" }}>
-        <CodeMirror
-          value={text}
-          editable={!pdfLinkEditGate}
-          readOnly={pdfLinkEditGate}
-          onChange={handleChange}
-          onCreateEditor={handleCreateEditor}
-          onUpdate={handleViewUpdate}
-          basicSetup={editorBasicSetup}
-          extensions={configuredExtensions}
-          theme="none"
-          className="editor-comp"
-        />
+      <div className="editor-pane-shell">
+        {isJson ? (
+          <JsonEditorToolbar
+            status={jsonStatus}
+            onFormat={formatJson}
+            onMinify={minifyJson}
+            onFoldAll={foldJson}
+            onUnfoldAll={unfoldJson}
+            onGoToError={goToJsonError}
+          />
+        ) : null}
+        <div className={isJson ? "cm-window json-editor-window" : "cm-window"} style={{ width: "100%" }}>
+          <CodeMirror
+            value={text}
+            editable={!pdfLinkEditGate}
+            readOnly={pdfLinkEditGate}
+            onChange={handleChange}
+            onCreateEditor={handleCreateEditor}
+            onUpdate={handleViewUpdate}
+            basicSetup={editorBasicSetup}
+            extensions={configuredExtensions}
+            theme="none"
+            className={isJson ? "editor-comp json-editor-comp" : "editor-comp"}
+          />
+        </div>
       </div>
     </div>
   );

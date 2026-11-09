@@ -23,13 +23,20 @@ export const imageExtensionFromPath = (path: string) => {
 };
 export const isSupportedImagePath = (path: string) => imageExtensionFromPath(path) !== null;
 
-export type FileHandlingMode = "markdown" | "text" | "image" | "pdf" | "external";
+export type FileHandlingMode = "markdown" | "json" | "text" | "image" | "pdf" | "external";
 
 export const isPdfFile = (mimeType: string | null | undefined, path: string) =>
   mimeType === "application/pdf" || fileExtension(path) === "pdf";
 
+const mimeTypeEssence = (mimeType: string | null | undefined) =>
+  mimeType?.split(";", 1)[0]?.trim().toLowerCase() ?? "";
+
+export const isJsonFile = (mimeType: string | null | undefined, path: string) => {
+  const essence = mimeTypeEssence(mimeType);
+  return fileExtension(path) === "json" || essence === "application/json" || essence.endsWith("+json");
+};
+
 const EXPLICIT_TEXT_FILE_EXTENSIONS = new Set([
-  "json",
   "jsonc",
   "json5",
   "xml",
@@ -55,7 +62,6 @@ const EXPLICIT_TEXT_FILE_EXTENSIONS = new Set([
 ]);
 const EXPLICIT_TEXT_MIME_TYPES = new Set([
   "application/javascript",
-  "application/json",
   "application/sql",
   "application/toml",
   "application/x-sh",
@@ -71,11 +77,11 @@ export const getFileHandlingMode = (mimeType: string | null | undefined, path: s
   if (isMarkdownFile(mimeType, path)) return "markdown";
   if (SUPPORTED_IMAGE_MIME_TYPES.includes(mimeType ?? "")) return "image";
   if (isPdfFile(mimeType, path)) return "pdf";
+  if (isJsonFile(mimeType, path)) return "json";
 
   if (
     mimeType?.startsWith("text/") ||
     EXPLICIT_TEXT_MIME_TYPES.has(mimeType ?? "") ||
-    mimeType?.endsWith("+json") ||
     mimeType?.endsWith("+xml") ||
     EXPLICIT_TEXT_FILE_EXTENSIONS.has(fileExtension(path))
   ) {
@@ -87,5 +93,5 @@ export const getFileHandlingMode = (mimeType: string | null | undefined, path: s
 
 export const isEditableFile = (mimeType: string | null | undefined, path: string) => {
   const handlingMode = getFileHandlingMode(mimeType, path);
-  return handlingMode === "markdown" || handlingMode === "text";
+  return handlingMode === "markdown" || handlingMode === "json" || handlingMode === "text";
 };

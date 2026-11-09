@@ -20,6 +20,7 @@
 @import "../features/actions/ActionRunner.css";
 @import "../features/editor/styles/markdown.css";
 @import "../features/editor/styles/Editor.css";
+@import "../features/editor/styles/JsonEditor.css";
 @import "../features/files/explorer/FileExplorer.css";
 @import "../features/editor/note-details/NoteDetails.css";
 @import "../features/editor/inspector/DocumentOutline.css";

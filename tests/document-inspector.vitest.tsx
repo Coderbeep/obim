@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createStore, Provider } from "jotai";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -102,6 +102,28 @@ afterEach(() => {
 });
 
 describe("DocumentInspector", () => {
+  it("inspects JSON buffers, recovers after invalid edits, and resets the structure for another file", async () => {
+    const path = "/notes/settings.json";
+    const { store } = renderInspector(file(path, "application/json"), '{"answer":42}');
+    expect(screen.getByRole("tab", { name: "JSON structure" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "answer line 1, number" })).toBeTruthy();
+    expect(analyzeMarkdown).not.toHaveBeenCalled();
+    updateText(store, path, '{"answer":}');
+    await screen.findByText("No JSON structure");
+    updateText(store, path, '{"answer":43}');
+    await screen.findByRole("button", { name: "answer line 1, number" });
+    fireEvent.click(screen.getByRole("button", { name: "Collapse root" }));
+    const next = file("/notes/other.json", "application/json");
+    const item = createFileWorkspaceItem(next);
+    act(() => {
+      store.set(fileBuffersByPathAtom, { [next.path]: { savedText: '{"other":true}', editorText: '{"other":true}' } });
+      store.set(openWorkspaceItemsByKeyAtom, { [item.key]: item });
+      store.set(workspaceTabsByIdAtom, { "tab-1": createEditorTab("tab-1", item.key) });
+    });
+    await waitFor(() => expect(screen.getByRole("button", { name: "other line 1, boolean" })).toBeTruthy());
+    expect(screen.queryByRole("button", { name: "answer line 1, number" })).toBeNull();
+  });
+
   it("shows the selected date calendar without inventing file metadata for an empty day", () => {
     const store = createStore();
     const item = createDailyNoteDayWorkspaceItem("Journal/2026-10-23.md")!;
@@ -164,8 +186,11 @@ describe("DocumentInspector", () => {
     expect(screen.getByText("No markdown outline")).toBeTruthy();
   });
 
-  it("does not analyze oversized Markdown previews", () => {
-    renderInspector({ ...file("/notes/large.md", "text/markdown"), sizeBytes: MAX_FULL_TEXT_EDITOR_BYTES + 1 }, "");
+  it.each([
+    ["/notes/large.md", "text/markdown"],
+    ["/notes/large.json", "application/json"],
+  ])("does not analyze oversized previews (%s)", (path, mimeType) => {
+    renderInspector({ ...file(path, mimeType), sizeBytes: MAX_FULL_TEXT_EDITOR_BYTES + 1 }, "");
 
     expect(analyzeMarkdown).not.toHaveBeenCalled();
     expect(screen.getByText("Large-file preview")).toBeTruthy();

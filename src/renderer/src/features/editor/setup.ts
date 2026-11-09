@@ -1,7 +1,9 @@
 import type { LinkStatusPort } from "./extensions/shared/linkStatus";
 import { defaultKeymap, history, toggleComment } from "@codemirror/commands";
+import { json } from "@codemirror/lang-json";
 import { indentUnit } from "@codemirror/language";
 import { languages } from "@codemirror/language-data";
+import { lintGutter, linter } from "@codemirror/lint";
 import { openSearchPanel, search, searchKeymap } from "@codemirror/search";
 import {
   Compartment,
@@ -35,6 +37,8 @@ import { createPasteExtension } from "./extensions/PasteExtension";
 import { tableExtensions } from "./extensions/TableExtension";
 import { insertNewlineContinueMarkup } from "./extensions/shared/commands";
 import { visualLineNavigationKeymap } from "./extensions/shared/lineNavigation";
+import { jsonEditorKeymap } from "./json/jsonCommands";
+import { validateJsonText } from "./json/jsonDocument";
 import { obimMarkdown } from "./language";
 import { basicLight } from "./styles/basic-light";
 
@@ -56,6 +60,7 @@ const markdownLanguage = obimMarkdown(languages);
 const tabNormalization = normalizeTabsOnPaste(4);
 const shiftEnterKeymap = Prec.highest(keymap.of([{ key: "Shift-Enter", run: insertNewlineContinueMarkup }]));
 const indentWithSpaces = indentUnit.of("    ");
+const jsonIndent = indentUnit.of("  ");
 const editorDefaultKeymap = keymap.of(defaultKeymap.filter((binding) => binding.run !== toggleComment));
 const searchAtTop = [
   search({ top: true, createPanel: createEditorFindPanel }),
@@ -130,6 +135,7 @@ export function composeEditorExtensions({ isMarkdown, parts }: { isMarkdown: boo
 
 export function createEditorExtensions({
   isMarkdown,
+  isJson = false,
   owner,
   overlay,
   notify,
@@ -144,6 +150,7 @@ export function createEditorExtensions({
   imageActions,
 }: {
   isMarkdown: boolean;
+  isJson?: boolean;
   owner: string;
   overlay: EditorOverlayPort;
   notify(notification: Notification): void;
@@ -172,6 +179,36 @@ export function createEditorExtensions({
       }
     },
   );
+  if (isJson) {
+    return [
+      compositionTracking,
+      ...coreEditorExtensions,
+      json(),
+      linter(
+        (view) => {
+          const result = validateJsonText(view.state.doc.toString());
+          return result.valid
+            ? []
+            : [
+                {
+                  from: result.error.offset,
+                  to: Math.min(view.state.doc.length, result.error.offset + result.error.length),
+                  severity: "error",
+                  message: result.error.message,
+                },
+              ];
+        },
+        { delay: 300 },
+      ),
+      lintGutter(),
+      basicLight,
+      EditorView.lineWrapping,
+      visualLineNavigationKeymap,
+      jsonIndent,
+      jsonEditorKeymap,
+    ];
+  }
+
   if (!isMarkdown) {
     return [
       compositionTracking,

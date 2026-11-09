@@ -114,18 +114,24 @@ describe("LargeFilePreview", () => {
     expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("second file");
   });
 
-  it("routes oversized text outside editor save handling", () => {
-    const views = createWorkspaceItemViews({
-      openWorkspaceItem: vi.fn(),
-      openLinkedFile: vi.fn(),
-      resolveWorkspaceItem: vi.fn(),
-    });
-    const item = createFileWorkspaceItem(file());
+  it.each(["/notes/large.md", "/notes/large.json"])(
+    "routes oversized text outside editor save handling (%s)",
+    (path) => {
+      const views = createWorkspaceItemViews({
+        openWorkspaceItem: vi.fn(),
+        openLinkedFile: vi.fn(),
+        resolveWorkspaceItem: vi.fn(),
+      });
+      const item = createFileWorkspaceItem({
+        ...file(path),
+        mimeType: path.endsWith(".json") ? "application/json" : "text/markdown",
+      });
 
-    expect(views.file.isEditorContent?.(item)).toBe(false);
-    expect("saveBeforeClose" in views.file).toBe(false);
-    expect(commandMocks.saveFile).not.toHaveBeenCalled();
-  });
+      expect(views.file.isEditorContent?.(item)).toBe(false);
+      expect("saveBeforeClose" in views.file).toBe(false);
+      expect(commandMocks.saveFile).not.toHaveBeenCalled();
+    },
+  );
 
   it("reveals an unsupported file in the native file manager", () => {
     const views = createWorkspaceItemViews({

@@ -10,7 +10,7 @@ import { isVisibleAtom } from "@renderer/store/SearchWindowStore";
 import { currentWorkspaceItemAtom } from "@renderer/store/workspaceResourceStore";
 import type { GitFileStatusSnapshot } from "@shared/git";
 import { isLargeTextFile } from "@shared/large-files";
-import { isMarkdownFile } from "@shared/mime-types";
+import { isJsonFile, isMarkdownFile } from "@shared/mime-types";
 import { isFileWorkspaceItem, isTaskBoardWorkspaceItem } from "@shared/workspace";
 import { useAtomValue, useSetAtom } from "jotai";
 import { useEffect, useMemo, useState } from "react";
@@ -75,6 +75,7 @@ export function StatusBar() {
   }, [file?.path, text]);
   const canCount = file && buffer && !isLargeTextFile(file);
   const markdown = file && isMarkdownFile(file.mimeType, file.path);
+  const json = file && isJsonFile(file.mimeType, file.path);
   const counts = useMemo(() => {
     if (!canCount || settled.path !== file.path) return null;
     if (markdown) return getMarkdownSidebarInfo(settled.text).stats;
@@ -143,7 +144,7 @@ export function StatusBar() {
             <span className="app-status-extra">{counts.lines.toLocaleString()} lines</span>
           </>
         )}
-        {canCount && <span className="app-status-extra">{markdown ? "Markdown" : "Plain text"}</span>}
+        {canCount && <span className="app-status-extra">{markdown ? "Markdown" : json ? "JSON" : "Plain text"}</span>}
         <button
           className="app-status-commands"
           onClick={() => {
