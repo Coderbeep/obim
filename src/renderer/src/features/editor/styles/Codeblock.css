@@ -97,6 +97,44 @@
   text-indent: 0;
 }
 
+.cm-formatting-codeblock-language-container {
+  display: flex;
+  align-items: center;
+  float: right;
+  padding-top: 0;
+}
+
+.cm-formatting-codeblock-language-icon {
+  margin-right: 4px;
+}
+
+.cm-formatting-codeblock-language {
+  margin-right: 8px;
+  color: var(--muted-foreground);
+  font-size: var(--text-ui-control);
+  user-select: none;
+}
+
+/* Keep the embedded formatting header's quiet icon treatment. */
+.cm-code-copy {
+  width: 20px;
+  height: 20px;
+  margin: 0 4px;
+  padding: 2px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted-foreground);
+}
+
+.cm-code-copy:hover {
+  background: var(--surface-hover);
+}
+
+.cm-code-copy:focus-visible {
+  outline-offset: -1px;
+}
+
 .editor-comp .cm-line[data-code-line-number] {
   position: relative;
 

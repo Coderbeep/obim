@@ -4,10 +4,13 @@
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
+  gap: 8px;
   min-height: 0;
   overflow: hidden;
   color: var(--text-secondary);
-  background: var(--surface-1);
+  background: transparent;
+  border-radius: 0;
+  box-shadow: none;
 }
 
 .source-control-header {
@@ -15,9 +18,11 @@
   flex: none;
   align-items: center;
   justify-content: space-between;
-  height: 32px;
-  border-bottom: 1px solid var(--border-default);
-  background: var(--surface-2);
+  height: 34px;
+  padding: 3px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--surface-panel);
 }
 
 .source-control-title {
@@ -25,17 +30,16 @@
   align-items: center;
   gap: 7px;
   min-width: 0;
-  padding: 0 10px;
+  padding: 0 6px;
   color: var(--text-primary);
   font-size: var(--text-ui-control);
-  font-weight: 650;
+  font-weight: 600;
 }
 
 .source-control-refresh {
-  width: 31px;
-  height: 31px;
-  border-left: 1px solid var(--border-subtle);
-  border-radius: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
 }
 
 .source-control-refresh[data-refreshing="true"] svg {
@@ -58,7 +62,9 @@
 }
 
 .source-control-notice {
-  border-bottom: 1px solid var(--border-subtle);
+  border: 0;
+  border-radius: 12px;
+  background: var(--surface-panel);
   color: var(--status-warning);
 }
 
@@ -69,8 +75,9 @@
   align-items: center;
   gap: 10px;
   padding: 7px 8px 7px 10px;
-  border-bottom: 1px solid var(--border-default);
-  background: var(--surface-2);
+  border: 0;
+  border-radius: 12px;
+  background: var(--surface-panel);
 }
 
 .source-control-reconciliation > div {
@@ -99,8 +106,9 @@
 
 .source-control-feedback {
   flex: none;
-  border-top: 1px solid var(--border-subtle);
-  background: var(--surface-2);
+  border: 0;
+  border-radius: 12px;
+  background: var(--surface-panel);
 }
 
 .source-control-feedback[data-kind="error"] {
@@ -117,6 +125,9 @@
   align-items: center;
   gap: 7px;
   padding: 28px 18px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--surface-panel);
   color: var(--text-tertiary);
   font-size: var(--text-ui-meta);
   text-align: center;
@@ -129,25 +140,25 @@
 
 .source-control-section-count {
   margin-left: auto;
-  color: var(--muted-foreground);
-  font-family: var(--font-mono);
-  font-size: 0.625rem;
-  font-variant-numeric: tabular-nums;
 }
 
 .source-control-commit-box {
   display: grid;
   flex: none;
-  gap: 6px;
-  padding: var(--space-2);
-  border-bottom: 1px solid var(--border-subtle);
+  gap: 8px;
+  padding: 10px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--surface-panel);
 }
 
 .source-control-conflicts {
   display: grid;
   gap: var(--space-1);
   padding: 10px;
-  border-bottom: 1px solid var(--border-subtle);
+  border: 0;
+  border-radius: 12px;
+  background: var(--surface-panel);
   color: var(--status-warning);
   font-size: var(--text-ui-meta);
 }
@@ -169,10 +180,11 @@
 .source-control-remote {
   display: grid;
   flex: none;
-  gap: 6px;
-  padding: 9px;
-  border-bottom: 1px solid var(--border-subtle);
-  background: var(--surface-2);
+  gap: 8px;
+  padding: 10px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--surface-panel);
   font-size: var(--text-ui-meta);
 }
 
@@ -213,6 +225,7 @@
 
 .source-control-remote-actions > button {
   min-width: 0;
+  border-radius: 8px;
   padding-inline: 8px;
 }
 
@@ -221,7 +234,8 @@
   min-height: 0;
   flex: 1 1 auto;
   flex-direction: column;
-  border-bottom: 1px solid var(--border-subtle);
+  gap: 8px;
+  border: 0;
 }
 
 .source-control-controls > .source-control-sections {
@@ -229,25 +243,28 @@
 }
 
 .source-control-commit-input {
-  width: 100%;
-  height: 30px;
   min-width: 0;
   padding: 0 9px;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-control);
-  outline: none;
-  background: var(--surface-3);
-  color: var(--text-primary);
-  font-size: var(--text-ui-control);
+  border-color: var(--border-subtle);
+  border-radius: 8px;
+  background: var(--surface-content);
+  line-height: inherit;
 }
 
-.source-control-commit-input:hover {
-  border-color: var(--border-strong);
+.source-control-commit-input:focus-visible {
+  border-color: var(--focus-ring);
 }
-
 
 .source-control-commit-button {
   width: 100%;
+  border-radius: 8px;
+}
+
+.source-control .source-control-commit-button:disabled {
+  background: var(--surface-inset);
+  color: var(--text-tertiary);
+  box-shadow: none;
+  font-weight: 500;
 }
 
 .source-control-sections {
@@ -257,35 +274,43 @@
 }
 
 .source-control-section {
-  border-bottom: 1px solid var(--border-subtle);
+  margin-bottom: 8px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 12px;
+  background: var(--surface-panel);
+}
+
+.source-control-section:last-child {
+  margin-bottom: 0;
 }
 
 .source-control-section-heading {
   display: flex;
   align-items: center;
-  height: 27px;
-  padding-left: 10px;
-  border-bottom: 1px solid var(--border-subtle);
-  background: var(--surface-2);
+  height: 32px;
+  gap: 6px;
+  padding-inline: 9px 4px;
+  border: 0;
+  background: transparent;
   color: var(--text-secondary);
-  font-family: var(--font-mono);
-  font-size: 0.625rem;
-  font-weight: 650;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-family: var(--font-sans);
+  font-size: var(--text-ui-control);
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 .source-control-heading-action {
-  width: 27px;
-  height: 27px;
-  margin-left: 4px;
-  border-left: 1px solid var(--border-subtle);
-  border-radius: 0;
+  width: 26px;
+  height: 26px;
+  margin-left: 0;
+  border-radius: 7px;
 }
 
 .source-control-section-heading-without-action .source-control-section-count {
   display: inline-flex;
-  width: var(--git-status-marker-width);
+  width: auto;
   flex: 0 0 var(--git-status-marker-width);
   align-items: center;
   justify-content: center;
@@ -293,14 +318,15 @@
 }
 
 .source-control-change-list {
-  padding: 2px 0 4px;
+  padding: 2px 5px 5px;
 }
 
 .source-control-change {
   display: flex;
   align-items: stretch;
   min-width: 0;
-  height: 27px;
+  height: 24px;
+  border-radius: 7px;
 }
 
 .source-control-change:hover,
@@ -316,10 +342,15 @@
   min-width: 0;
   padding: 0 4px 0 9px;
   border: 0;
+  border-radius: 7px;
   outline: none;
   background: transparent;
   color: var(--text-secondary);
   text-align: left;
+}
+
+button.source-control-change-open:not(:disabled) {
+  cursor: pointer;
 }
 
 .source-control-change-open > svg {
@@ -333,7 +364,8 @@
 }
 
 .source-control-change-open:focus-visible {
-  box-shadow: inset 0 0 0 1px var(--focus-ring);
+  outline: 1px solid var(--focus-ring);
+  outline-offset: -1px;
 }
 
 .source-control-change-label {
@@ -403,16 +435,16 @@
 .source-control-application-change {
   min-height: 38px;
   height: 38px;
-  margin: 2px 6px;
+  margin: 3px 0;
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-control);
-  background: color-mix(in srgb, var(--surface-3) 78%, var(--accent) 4%);
+  border-radius: 7px;
+  background: var(--surface-card);
 }
 
 .source-control-application-change:hover,
 .source-control-application-change:focus-within {
   border-color: var(--border-default);
-  background: var(--surface-hover);
+  background: var(--surface-card);
 }
 
 .source-control-application-change .source-control-change-action {
@@ -468,11 +500,16 @@
 }
 
 .source-control-change-action {
-  flex: 0 0 27px;
-  width: 27px;
-  height: 27px;
-  border-radius: 0;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  cursor: pointer;
   opacity: 0;
+}
+
+.source-control-change-action:disabled {
+  cursor: default;
 }
 
 .source-control-revert-action:hover,

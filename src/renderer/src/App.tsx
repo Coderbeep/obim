@@ -1,6 +1,4 @@
 import { PdfLinkTargetDialog } from "./features/files/PdfLinkTargetDialog";
-import "./app/MainWorkspaceExperiment.css";
-import "./app/FocusMode.css";
 import { FocusModeChrome } from "./app/FocusModeChrome";
 import { useFocusMode } from "./app/useFocusMode";
 import { useFocusModeLayout } from "./app/useFocusModeLayout";
@@ -86,7 +84,7 @@ function App() {
 
   return (
     <div
-      className="app-shell workspace-soft-experiment"
+      className="app-shell"
       data-focus-mode={focusPaneId ? "true" : undefined}
       data-focus-mode-layout={focusPaneId ? focusModeLayout : undefined}
     >

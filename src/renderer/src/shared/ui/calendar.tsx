@@ -1,8 +1,6 @@
 import * as React from "react";
 import { DayPicker } from "react-day-picker";
 import { IconChevronSm } from "@pierre/icons";
-import "react-day-picker/style.css";
-import "./calendar.css";
 import { cn } from "../classNames";
 
 export type CalendarProps = React.ComponentProps<typeof DayPicker>;

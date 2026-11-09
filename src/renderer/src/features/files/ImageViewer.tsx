@@ -9,7 +9,6 @@ import type { FileItem } from "@shared/file-item";
 import { imageSourceUrl, isRemoteImageSource } from "./imageSource";
 
 import { exportWorkspaceFileCopy, openInDefaultApp, revealInSystemFileManager } from "./workspaceFileService";
-import "./ImageViewer.css";
 
 type ImageFile = Extract<FileItem, { isDirectory: false }>;
 type ViewerMode = "fit" | "scaled";

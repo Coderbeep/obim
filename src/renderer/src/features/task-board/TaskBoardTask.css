@@ -184,7 +184,7 @@ button.task-completion-control:not(:disabled):active .task-completion-bubble {
     opacity 180ms ease-out;
 }
 
-.dark .task-board-task-title:not([data-completed="true"]) {
+.dark .task-board-task-title:not([data-completed="true"]):not([data-checked="true"]) {
   color: color-mix(in srgb, var(--foreground) 70%, white);
 }
 
@@ -207,7 +207,7 @@ button.task-completion-control:not(:disabled):active .task-completion-bubble {
 
 .task-board-tags-trigger:focus-visible {
   outline: 1px solid var(--focus-ring);
-  outline-offset: 2px;
+  outline-offset: 0;
 }
 
 .task-board-children-toggle {
@@ -226,7 +226,7 @@ button.task-completion-control:not(:disabled):active .task-completion-bubble {
   background: var(--surface-hover);
 }
 .task-board-children-toggle:focus-visible {
-  outline: 2px solid var(--focus-ring);
+  outline: 1px solid var(--focus-ring);
 }
 .task-board-children-toggle-icon {
   position: relative;
@@ -296,10 +296,6 @@ button.task-completion-control:not(:disabled):active .task-completion-bubble {
   background: color-mix(in srgb, var(--text-primary) 9%, var(--surface-3));
   border-color: var(--border-default);
 }
-.task-board-note-subtask:focus-within,
-.dark .task-board-note-subtask:focus-within {
-  border-color: var(--focus-ring);
-}
 .task-board-note-subtask-title {
   text-align: left;
   overflow-wrap: anywhere;
@@ -327,10 +323,6 @@ button.task-completion-control:not(:disabled):active .task-completion-bubble {
   [data-priority-indicator] {
     transition: none !important;
   }
-}
-:root input.task-board-name-input:focus-visible,
-:root input.task-board-date-input:focus-visible {
-  outline: none;
 }
 [data-task-editor-mode="create"] .task-board-composer-metadata {
   margin-top: 10px;
@@ -393,6 +385,16 @@ button.task-completion-control:not(:disabled):active .task-completion-bubble {
 }
 
 .task-note-window-resize-handle:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
+  outline: 1px solid var(--focus-ring);
+  outline-offset: -1px;
+}
+
+.task-board-project-trigger {
+  border: 1px solid var(--border-default);
+}
+
+.task-board-project-chevron,
+.task-board-date-picker-icon {
+  width: 12px;
+  height: 12px;
 }

@@ -2,7 +2,7 @@ import * as React from "react";
 
 import { cn } from "../classNames";
 
-type SegmentedControlItem<T extends string> = {
+type SegmentedControlItem<T extends string | number> = {
   value: T;
   label?: React.ReactNode;
   icon?: React.ReactNode;
@@ -12,10 +12,11 @@ type SegmentedControlItem<T extends string> = {
   onClick?: () => void;
 };
 
-type SegmentedControlProps<T extends string> = {
+type SegmentedControlProps<T extends string | number> = {
   role?: "tablist" | "radiogroup";
   "aria-labelledby"?: string;
   "aria-describedby"?: string;
+  "aria-busy"?: React.AriaAttributes["aria-busy"];
   value: T;
   items: SegmentedControlItem<T>[];
   onValueChange: (value: T) => void;
@@ -23,10 +24,11 @@ type SegmentedControlProps<T extends string> = {
   className?: string;
 };
 
-export function SegmentedControl<T extends string>({
+export function SegmentedControl<T extends string | number>({
   role = "tablist",
   "aria-labelledby": labelledBy,
   "aria-describedby": describedBy,
+  "aria-busy": busy,
   value,
   items,
   onValueChange,
@@ -41,21 +43,13 @@ export function SegmentedControl<T extends string>({
 
   return (
     <div
-      className={cn("ui-segmented-control relative inline-grid rounded-md bg-[var(--switcher-track)] p-0.5", className)}
-      style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}
+      className={cn("ui-segmented-control", className)}
       role={role}
       aria-labelledby={labelledBy}
       aria-describedby={describedBy}
+      aria-busy={busy}
       aria-label={ariaLabel}
     >
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute top-0.5 bottom-0.5 left-0.5 rounded-md border border-[var(--border-subtle)] bg-[var(--switcher-selected)] transition-transform duration-200 ease-out"
-        style={{
-          width: `calc((100% - 4px) / ${items.length})`,
-          transform: `translateX(${activeIndex * 100}%)`,
-        }}
-      />
       {items.map((item, index) => {
         const isActive = item.value === value;
 
@@ -81,9 +75,11 @@ export function SegmentedControl<T extends string>({
               let next: number;
               switch (event.key) {
                 case "ArrowRight":
+                case "ArrowDown":
                   next = enabled[(current + 1) % enabled.length];
                   break;
                 case "ArrowLeft":
+                case "ArrowUp":
                   next = enabled[(current - 1 + enabled.length) % enabled.length];
                   break;
                 case "Home":
@@ -102,6 +98,7 @@ export function SegmentedControl<T extends string>({
             role={role === "radiogroup" ? "radio" : "tab"}
             aria-selected={role === "tablist" ? isActive : undefined}
             aria-checked={role === "radiogroup" ? isActive : undefined}
+            data-selected={isActive ? "true" : undefined}
             aria-label={item["aria-label"]}
             title={item.title}
             disabled={item.disabled}
@@ -109,12 +106,7 @@ export function SegmentedControl<T extends string>({
               item.onClick?.();
               onValueChange(item.value);
             }}
-            className={cn(
-              "relative z-10 inline-flex h-7 min-w-7 items-center justify-center gap-1.5 rounded-md px-2 text-ui-control font-medium text-muted-foreground transition-colors hover:bg-[var(--surface-hover)] hover:text-foreground disabled:pointer-events-none disabled:text-[var(--text-disabled)]",
-              isActive && "text-foreground",
-            )}
           >
-            <span className="ui-segmented-marker" aria-hidden="true">{isActive ? "✓" : ""}</span>
             {item.icon}
             {item.label}
           </button>

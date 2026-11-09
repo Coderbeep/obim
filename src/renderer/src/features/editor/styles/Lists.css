@@ -120,8 +120,8 @@
 }
 
 .cm-task-list-checkbox:focus-visible + .cm-task-list-checkbox-visual {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
+  outline: 1px solid var(--focus-ring);
+  outline-offset: 0;
   border-radius: 0.34em;
 }
 

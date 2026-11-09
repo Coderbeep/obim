@@ -411,7 +411,7 @@ describe("application sidebars", () => {
     expect(screen.getByTestId("navigation-sidebar").style.width).toBe("calc(380px + var(--sidebar-action-rail-width))");
   });
 
-  it("collapses the explorer from the final dragged width and restores its prior width", () => {
+  it("collapses the explorer from the final dragged width and restores its prior width", async () => {
     const { container } = render(
       <LeftSidebar data-testid="explorer" className="custom-explorer">
         <input aria-label="Explorer filter" defaultValue="draft" />
@@ -427,6 +427,7 @@ describe("application sidebars", () => {
       pointerId: 1,
     });
     fireEvent.pointerMove(window, { clientX: 400, pointerId: 1 });
+    await waitFor(() => expect(screen.getByRole("separator").getAttribute("aria-valuenow")).toBe("400"));
     fireEvent.pointerMove(window, { clientX: 150, pointerId: 1 });
     fireEvent.pointerUp(window, { pointerId: 1 });
 
@@ -544,7 +545,7 @@ describe("application sidebars", () => {
     expect(screen.getByTestId("responsive-inspector").dataset.collapsed).toBeUndefined();
   });
 
-  it("keeps a manually opened inspector open while resizing within a narrow window", () => {
+  it("keeps a manually opened inspector open while resizing within a narrow window", async () => {
     Object.defineProperty(window, "innerWidth", { configurable: true, value: 900, writable: true });
     const { container } = render(
       <InspectorSidebarProvider>
@@ -556,7 +557,7 @@ describe("application sidebars", () => {
     const handle = container.querySelector(".sidebar-resize-handle")!;
     fireEvent.pointerDown(handle, { button: 0, clientX: 500, pointerId: 42 });
     fireEvent.pointerMove(window, { clientX: 470, pointerId: 42 });
-    expect(screen.getByTestId("responsive-inspector").style.width).toBe("350px");
+    await waitFor(() => expect(screen.getByTestId("responsive-inspector").style.width).toBe("350px"));
     fireEvent.pointerUp(window, { pointerId: 42 });
     Object.defineProperty(window, "innerWidth", { configurable: true, value: 880, writable: true });
     fireEvent(window, new Event("resize"));
@@ -622,8 +623,10 @@ describe("application sidebars", () => {
 
     expect(screen.getByRole("region", { name: "Appearance" })).toBeTruthy();
     expect(screen.getByText("Zoom")).toBeTruthy();
-    expect(screen.getByText("Panel layout")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Reset layout" })).toBeTruthy();
+    expect(screen.queryByText("Panel layout")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Display", level: 3 })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Layout", level: 3 })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Reset layout" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Editor" })).toBeNull();
   });
 
@@ -641,19 +644,47 @@ describe("application sidebars", () => {
   });
 
   it("keeps task opening and completed visibility preferences available without task archive controls", async () => {
+    const user = userEvent.setup();
     render(<LeftSidebar>Explorer</LeftSidebar>);
     fireEvent.click(screen.getByRole("button", { name: "Open settings" }));
     fireEvent.click(screen.getByRole("button", { name: "Task Board" }));
 
-    const hoverWindow = await screen.findByRole("radio", { name: "Hover window" });
-    expect(screen.getByRole("radiogroup", { name: "Hide completed tasks after" })).toBeTruthy();
+    const opening = screen.getByRole("button", { name: "Open tasks in" });
+    expect(screen.getByRole("button", { name: "Hide completed tasks after" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Behavior", level: 3 })).toBeTruthy();
+    const integrations = screen.getByRole("heading", { name: "Integrations", level: 3 }).closest("section")!;
+    expect(integrations.querySelector('[aria-labelledby="agent-task-heading"]')).toBeNull();
+    expect(integrations.querySelector('[aria-labelledby="apple-reminders-heading"]')).toBeTruthy();
+    expect(screen.queryByText("Changes save automatically")).toBeNull();
     expect(screen.queryByText(/archive completed tasks/i)).toBeNull();
-    fireEvent.click(hoverWindow);
+    await user.click(opening);
+    await user.click(screen.getByRole("menuitemradio", { name: "Hover window" }));
     await waitFor(() => expect(updateConfig).toHaveBeenCalledWith("taskBoardOpenMode", "hover"));
-    await waitFor(() => expect(hoverWindow.getAttribute("aria-checked")).toBe("true"));
+    await waitFor(() => expect(opening.textContent).toBe("Hover window"));
 
-    fireEvent.click(screen.getByRole("radio", { name: "New tab" }));
+    await user.click(opening);
+    await user.click(screen.getByRole("menuitemradio", { name: "New tab" }));
     await waitFor(() => expect(updateConfig).toHaveBeenCalledWith("taskBoardOpenMode", "tab"));
+  });
+
+  it("keeps MCP access on its own searchable workspace settings page", () => {
+    render(<LeftSidebar>Explorer</LeftSidebar>);
+    fireEvent.click(screen.getByRole("button", { name: "Open settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Task Board" }));
+    expect(screen.queryByRole("switch", { name: "Allow agents to manage tasks" })).toBeNull();
+
+    const search = screen.getByRole("searchbox", { name: "Search settings" });
+    for (const term of ["mcp", "codex", "agent"]) {
+      fireEvent.change(search, { target: { value: term } });
+      expect(screen.getByRole("button", { name: "Obim MCP" })).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Task Board" })).toBeNull();
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Obim MCP" }));
+    expect(screen.getByRole("region", { name: "Obim MCP" })).toBeTruthy();
+    expect(screen.getByRole("switch", { name: "Allow agents to manage tasks" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Copy Codex configuration" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Apple Reminders" })).toBeNull();
+    expect((search as HTMLInputElement).value).toBe("");
   });
 
   it("selects existing workspace folders for daily notes and new tasks without clipping settings", async () => {
@@ -704,16 +735,19 @@ describe("application sidebars", () => {
 
     expect(clippedNoteFolder).toBeNull();
     await user.click(dailyNoteFolder);
-    await user.click(screen.getByRole("menuitemradio", { name: /Planning.*Workspace root/u }));
+    const planningFolder = screen.getByRole("menuitemradio", { name: "Planning" });
+    expect(planningFolder.querySelector("small")).toBeNull();
+    expect(screen.getByRole("menuitemradio", { name: "PDF clips Notes" })).toBeTruthy();
+    await user.click(planningFolder);
 
     await user.click(taskFolder);
     const taskSearch = await screen.findByRole("searchbox", {
       name: "Search folders for default folder for new tasks",
     });
-    expect(screen.getByRole("menuitemradio", { name: /Workspace root.*Top level/u })).toBeTruthy();
+    expect(screen.getByRole("menuitemradio", { name: "Workspace root" }).querySelector("small")).toBeNull();
     await user.type(taskSearch, "plan");
     expect(screen.queryByRole("menuitemradio", { name: /PDF clips/u })).toBeNull();
-    await user.click(screen.getByRole("menuitemradio", { name: /Planning.*Workspace root/u }));
+    await user.click(screen.getByRole("menuitemradio", { name: "Planning" }));
 
     await waitFor(() => {
       expect(updateConfig).toHaveBeenCalledWith("dailyNoteCreationDirectory", "Planning");
@@ -733,6 +767,65 @@ describe("application sidebars", () => {
     await waitFor(() => expect(removeRecentWorkspace).toHaveBeenCalledWith("/archive"));
     expect(screen.queryByText("/archive")).toBeNull();
     expect(screen.getByText(/Its files remain on disk/u)).toBeTruthy();
+  });
+
+  it("identifies PDF note folders and their children without hiding valid destinations", async () => {
+    const store = createStore();
+    const user = userEvent.setup();
+    store.set(fileTreeAtom, [
+      {
+        id: "pdf",
+        filename: "Paper",
+        path: "/notes/Paper.pdf",
+        relativePath: "Paper.pdf",
+        isDirectory: false,
+        mimeType: "application/pdf",
+      },
+      {
+        id: "companion",
+        filename: "Paper.pdf.notes",
+        path: "/notes/Paper.pdf.notes",
+        relativePath: "Paper.pdf.notes",
+        isDirectory: true,
+        mimeType: null,
+        children: [
+          {
+            id: "nested",
+            filename: "Research",
+            path: "/notes/Paper.pdf.notes/Research",
+            relativePath: "Paper.pdf.notes/Research",
+            isDirectory: true,
+            mimeType: null,
+            children: [],
+          },
+        ],
+      },
+      {
+        id: "ordinary",
+        filename: "Notes",
+        path: "/notes/Notes",
+        relativePath: "Notes",
+        isDirectory: true,
+        mimeType: null,
+        children: [],
+      },
+    ]);
+    render(
+      <Provider store={store}>
+        <LeftSidebar>Explorer</LeftSidebar>
+      </Provider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Open settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Workspace" }));
+    const picker = await screen.findByRole("button", { name: "Default folder for new tasks" });
+    await user.click(picker);
+    const search = screen.getByRole("searchbox", { name: "Search folders for default folder for new tasks" });
+    await user.type(search, "PDF notes");
+    expect(screen.getAllByRole("menuitemradio")).toHaveLength(2);
+    expect(screen.getByRole("menuitemradio", { name: /Paper\.pdf\.notes PDF notes · Paper\.pdf/ })).toBeTruthy();
+    await user.click(screen.getByRole("menuitemradio", { name: /Research PDF notes · Paper\.pdf/ }));
+    await waitFor(() => expect(updateConfig).toHaveBeenCalledWith("taskCreationDirectory", "Paper.pdf.notes/Research"));
+    expect(picker.textContent).toBe("Paper.pdf.notes/Research (PDF notes)");
   });
 
   it("shows a clear warning if the selected theme cannot be saved", async () => {
@@ -813,12 +906,13 @@ describe("application sidebars", () => {
 
     expect(screen.getByRole("banner", { name: "Window title bar" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Open settings" }));
-    expect(screen.getByRole("radio", { name: "Integrated" }).getAttribute("aria-checked")).toBe("true");
+    const controls = screen.getByRole("switch", { name: "macOS window controls" });
+    expect(controls.getAttribute("aria-checked")).toBe("true");
 
-    fireEvent.click(screen.getByRole("radio", { name: "Hidden" }));
+    fireEvent.click(controls);
 
     await waitFor(() => expect(setShowWindowControls).toHaveBeenCalledWith(false));
-    expect(screen.getByRole("radio", { name: "Hidden" }).getAttribute("aria-checked")).toBe("true");
+    expect(controls.getAttribute("aria-checked")).toBe("false");
     expect(screen.queryByRole("banner", { name: "Window title bar" })).toBeNull();
   });
 
@@ -835,6 +929,43 @@ describe("application sidebars", () => {
 
     await waitFor(() => expect(exportWorkspaceBackup).toHaveBeenCalledOnce());
     expect(screen.getByText("Backup created at /backups/Obim Backup")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Workspace" }));
+    expect(screen.queryByText("Backup created at /backups/Obim Backup")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "About & help" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText("Backup created at /backups/Obim Backup")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Backup & export" }));
+    expect(screen.getByRole("status").textContent).toBe("Backup created at /backups/Obim Backup");
+  });
+
+  it("keeps workspace and help messages on their own pages", async () => {
+    window.api.openExternalLink = vi.fn(async () => ({ success: false, error: "Unavailable" }));
+    render(<LeftSidebar>Explorer</LeftSidebar>);
+    fireEvent.click(screen.getByRole("button", { name: "Open settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Workspace" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove archive from recent workspaces" }));
+    const removed = "archive was removed from recent workspaces. Its files remain on disk.";
+    await screen.findByText(removed);
+    fireEvent.click(screen.getByRole("button", { name: "Backup & export" }));
+    expect(screen.queryByText(removed)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "About & help" }));
+    expect(screen.queryByText(removed)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Open guide" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("The help page could not be opened.");
+    fireEvent.click(screen.getByRole("button", { name: "Workspace" }));
+    expect(screen.getByText(removed)).toBeTruthy();
+    expect(screen.queryByText("The help page could not be opened.")).toBeNull();
+  });
+
+  it("reports a backup rejection as an error only on the backup page", async () => {
+    exportWorkspaceBackup.mockRejectedValueOnce(new Error("Backup disk is full."));
+    render(<LeftSidebar>Explorer</LeftSidebar>);
+    fireEvent.click(screen.getByRole("button", { name: "Open settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Backup & export" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create backup" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Backup disk is full.");
+    fireEvent.click(screen.getByRole("button", { name: "About & help" }));
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("filters settings pages and opens a search result", () => {
@@ -856,6 +987,21 @@ describe("application sidebars", () => {
     expect(screen.getByRole("button", { name: "Appearance" })).toBeTruthy();
   });
 
+  it("hides unavailable workspace preferences and explains why backup is unavailable", () => {
+    vi.spyOn(window.config, "getWorkspaceStatusSync").mockReturnValue({ status: "unconfigured" });
+    vi.spyOn(window.config, "getRecentWorkspacesSync").mockReturnValue([]);
+    render(<LeftSidebar>Explorer</LeftSidebar>);
+    fireEvent.click(screen.getByRole("button", { name: "Open settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Workspace" }));
+    expect(screen.getByText("No workspace selected")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Folder for daily notes" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Recent workspaces" })).toBeNull();
+    expect((screen.getByRole("button", { name: "Switch folder" }) as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Backup & export" }));
+    expect((screen.getByRole("button", { name: "Create backup" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText("Choose an available workspace in Settings → Workspace to create a backup.")).toBeTruthy();
+  });
+
   it("reports Git status and initializes repository metadata from Git settings", async () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     render(<LeftSidebar>Explorer</LeftSidebar>);
@@ -863,9 +1009,7 @@ describe("application sidebars", () => {
     fireEvent.click(screen.getByRole("button", { name: "Open settings" }));
     fireEvent.click(screen.getByRole("button", { name: "Version history" }));
 
-    const versionHistoryPage = screen.getByRole("region", { name: "Version history" });
-    expect(versionHistoryPage.classList.contains("settings-page")).toBe(true);
-    expect(versionHistoryPage.querySelector(".settings-group-card")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Version history" })).toBeTruthy();
     expect(await screen.findByText("Off")).toBeTruthy();
     expect(getGitFileStatus).toHaveBeenCalledOnce();
     let finishRefresh!: (snapshot: { status: "not-repository"; changes: [] }) => void;
@@ -943,21 +1087,91 @@ describe("application sidebars", () => {
     fireEvent.click(screen.getByRole("button", { name: "Version history" }));
 
     await screen.findByText("On for this workspace");
+    const ignoredFiles = screen.getByText("Ignored files").closest("details")!;
+    expect(ignoredFiles.open).toBe(false);
+    fireEvent.click(screen.getByText("Ignored files"));
+    expect(ignoredFiles.open).toBe(true);
     const patterns = await screen.findByRole("textbox", { name: ".gitignore patterns" });
     fireEvent.change(patterns, { target: { value: "Private/\n*.tmp" } });
+    updateGitIgnoreSettings.mockResolvedValueOnce({ status: "failed", error: "Could not save patterns." });
+    fireEvent.click(screen.getByRole("button", { name: "Save patterns" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("Could not save patterns.");
+    expect(ignoredFiles.open).toBe(true);
+    expect((patterns as HTMLTextAreaElement).value).toBe("Private/\n*.tmp");
     fireEvent.click(screen.getByRole("button", { name: "Save patterns" }));
     await waitFor(() => expect(updateGitIgnoreSettings).toHaveBeenCalledWith("Private/\n*.tmp"));
 
-    fireEvent.click(screen.getByRole("switch", { name: "Auto-sync" }));
+    const autoSync = screen.getByRole("switch", { name: "Auto-sync" });
+    expect(screen.queryByRole("spinbutton", { name: "Interval" })).toBeNull();
+    expect(screen.queryByRole("radio", { name: /Use Remote Changes/u })).toBeNull();
+    fireEvent.click(autoSync);
     fireEvent.change(screen.getByRole("spinbutton", { name: "Interval" }), { target: { value: "30" } });
     fireEvent.click(screen.getByRole("radio", { name: /Use Remote Changes/u }));
-    fireEvent.click(screen.getByRole("button", { name: "Save auto-sync" }));
+    fireEvent.click(autoSync);
+    expect(screen.queryByRole("spinbutton", { name: "Interval" })).toBeNull();
+    fireEvent.click(autoSync);
+    expect((screen.getByRole("spinbutton", { name: "Interval" }) as HTMLInputElement).value).toBe("30");
+    expect((screen.getByRole("radio", { name: /Use Remote Changes/u }) as HTMLInputElement).checked).toBe(true);
+    expect(setGitAutoSyncSettings).not.toHaveBeenCalled();
+    expect(screen.getByText("Not enabled yet. Save to start syncing.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Enable auto-sync" }));
     await waitFor(() =>
       expect(setGitAutoSyncSettings).toHaveBeenCalledWith({
         conflictResolution: "use-remote",
         intervalMinutes: 30,
       }),
     );
+    await waitFor(() =>
+      expect((screen.getByRole("button", { name: "Save changes" }) as HTMLButtonElement).disabled).toBe(true),
+    );
+    fireEvent.click(autoSync);
+    await waitFor(() =>
+      expect(setGitAutoSyncSettings).toHaveBeenLastCalledWith({ conflictResolution: "use-remote", intervalMinutes: 0 }),
+    );
+    await waitFor(() => expect(autoSync.getAttribute("aria-checked")).toBe("false"));
+    expect(screen.queryByRole("spinbutton", { name: "Interval" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
+  });
+
+  it("keeps active auto-sync on while disabling is pending or fails, then retries immediately", async () => {
+    getGitFileStatus.mockResolvedValue({ status: "ready", branch: "main", changes: [], repositoryScope: "workspace" });
+    getGitRemoteConfiguration.mockResolvedValue({
+      status: "ready",
+      repositoryScope: "workspace",
+      remote: { fetchUrl: "https://github.com/example/notes.git", name: "origin" },
+    });
+    getGitAutoSyncSettings.mockResolvedValue({ intervalMinutes: 30, conflictResolution: "keep-local" });
+    setGitAutoSyncSettings.mockImplementation(async (settings) => {
+      getGitAutoSyncSettings.mockResolvedValue(settings);
+      return settings;
+    });
+    let rejectDisable!: (error: Error) => void;
+    setGitAutoSyncSettings.mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectDisable = reject;
+        }),
+    );
+    render(<LeftSidebar>Explorer</LeftSidebar>);
+    fireEvent.click(screen.getByRole("button", { name: "Open settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Version history" }));
+    const toggle = await screen.findByRole("switch", { name: "Auto-sync" });
+    await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("true"));
+    fireEvent.click(toggle);
+    expect(setGitAutoSyncSettings).toHaveBeenCalledWith({ intervalMinutes: 0, conflictResolution: "keep-local" });
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    expect((toggle as HTMLButtonElement).disabled).toBe(true);
+    await act(async () => rejectDisable(new Error("Settings could not be saved.")));
+    expect((await screen.findByRole("alert")).textContent).toBe("Settings could not be saved.");
+    expect(toggle.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(toggle);
+    await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("false"));
+    expect(setGitAutoSyncSettings).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByRole("button", { name: "Appearance" }));
+    fireEvent.click(screen.getByRole("button", { name: "Version history" }));
+    await waitFor(() => expect(getGitAutoSyncSettings).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole("switch", { name: "Auto-sync" }).getAttribute("aria-checked")).toBe("false");
+    expect(setGitAutoSyncSettings).toHaveBeenCalledTimes(2);
   });
 
   it("explains when an origin URL is saved but authentication fails", async () => {
@@ -1166,11 +1380,7 @@ describe("application sidebars", () => {
     expect(screen.getByText("Changes")).toBeTruthy();
 
     expect(screen.getByRole("button", { name: "View history for modified.md" })).toBeTruthy();
-    const revertButton = screen.getByRole("button", { name: "Revert changes to modified.md" });
-    const changeRow = revertButton.closest(".source-control-change");
-    expect(revertButton.className).toContain("hover:bg-[var(--surface-hover)]");
-    expect(revertButton.className).not.toContain("hover:bg-[var(--chip-danger)]");
-    expect(changeRow?.lastElementChild).toBe(changeRow?.querySelector(".source-control-change-status"));
+    expect(screen.getByRole("button", { name: "Revert changes to modified.md" })).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Stage modified.md" }));
     await waitFor(() => expect(stageGitPaths).toHaveBeenCalledWith(["modified.md"]));
@@ -1739,10 +1949,10 @@ describe("application sidebars", () => {
     render(<LeftSidebar>Explorer</LeftSidebar>);
 
     fireEvent.click(screen.getByRole("button", { name: "Open settings" }));
-    fireEvent.click(screen.getByRole("radio", { name: "Hidden" }));
+    fireEvent.click(screen.getByRole("switch", { name: "macOS window controls" }));
 
     await waitFor(() =>
-      expect(screen.getByRole("radio", { name: "Integrated" }).getAttribute("aria-checked")).toBe("true"),
+      expect(screen.getByRole("switch", { name: "macOS window controls" }).getAttribute("aria-checked")).toBe("true"),
     );
     expect(errorSpy).toHaveBeenCalled();
     errorSpy.mockRestore();
@@ -1756,12 +1966,12 @@ describe("application sidebars", () => {
     render(<LeftSidebar>Explorer</LeftSidebar>);
 
     fireEvent.click(screen.getByRole("button", { name: "Open settings" }));
-    expect(screen.queryByRole("radiogroup", { name: "Window controls" })).toBeNull();
+    expect(screen.queryByRole("switch", { name: "macOS window controls" })).toBeNull();
   });
 });
 
 describe("SidebarResizer", () => {
-  it("reports bounded pointer widths, receives focus, and cleans up every terminal path", () => {
+  it("reports bounded pointer widths, receives focus, and cleans up every terminal path", async () => {
     const onWidthChange = vi.fn();
     const onResizeEnd = vi.fn();
     const { container, unmount } = render(
@@ -1779,7 +1989,7 @@ describe("SidebarResizer", () => {
     fireEvent.pointerDown(handle, { button: 0, clientX: 300, pointerId: 3 });
     expect(document.activeElement).toBe(separator);
     fireEvent.pointerMove(window, { clientX: 1_000, pointerId: 3 });
-    expect(onWidthChange).toHaveBeenLastCalledWith(600);
+    await waitFor(() => expect(onWidthChange).toHaveBeenLastCalledWith(600));
     fireEvent.pointerMove(window, { clientX: 425, pointerId: 3 });
     expect(document.body.classList.contains("pane-resizing")).toBe(true);
 

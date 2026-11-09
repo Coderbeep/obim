@@ -1,4 +1,3 @@
-import "./color-swatches.css";
 
 export const ColorSwatches = <T extends string>({
   label,

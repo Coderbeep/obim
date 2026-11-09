@@ -1,12 +1,9 @@
-import "./TaskBoard.css";
 import { IconCalendar, IconFlagFill, IconPlus, IconTag, IconX } from "@pierre/icons";
 import { useCallback, useEffect, useId, useRef, useState, type ComponentProps, type CSSProperties } from "react";
 import { cn } from "@renderer/shared/classNames";
 import { taskBoardProjectNameKey, type TaskBoardProject } from "@renderer/shared/taskBoard";
 import { useLocalDay } from "@renderer/shared/useLocalDay";
-import { Badge } from "@renderer/shared/ui/badge";
 import { Button } from "@renderer/shared/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@renderer/shared/ui/card";
 import { CompactToolbarSearch } from "@renderer/shared/ui/CompactToolbarSearch";
 import { RecoveryState } from "@renderer/shared/ui/RecoveryState";
 import { HorizontalInsertionLine } from "@renderer/shared/dnd/DropIndicator";
@@ -165,12 +162,12 @@ export const TaskBoard = () => {
           </Button>
         </div>
       ) : (
-        <div className="task-board-canvas min-h-0 w-full flex-1 overflow-x-auto overflow-y-auto" data-task-board-scroll>
-          <div className="task-board-columns flex min-h-full min-w-full w-full flex-row items-stretch">
+        <div className="task-board-canvas" data-task-board-scroll>
+          <div className="task-board-columns">
             {view.columns.map((column) => (
               <div
                 key={column.name.toLocaleLowerCase()}
-                className="task-board-column-slot box-border flex min-h-0 flex-col self-stretch"
+                className="task-board-column-slot"
               >
                 <TaskBoardColumn
                   addTask={board.taskActions.createTask}
@@ -404,19 +401,19 @@ export const TaskBoardColumn = ({
   };
 
   return (
-    <Card
+    <div
       data-task-board-column={column.stage}
       data-collapsed={collapsed ? "true" : undefined}
       data-project-task-drop={
         targetIsColumn && dropTarget?.projectOnly && (column.stage !== "done" || collapsed) ? "true" : undefined
       }
       data-task-board-drop-zone
-      className="task-board-column group/column-card relative flex min-h-[260px] flex-col gap-0 rounded-none border-0 bg-transparent p-0 shadow-none"
+      className="task-board-column group/column-card"
       style={{ "--taskboard-column-accent": column.accent } as CSSProperties}
       {...zone.handlers}
     >
-      <CardHeader className="task-board-column-header flex h-9 flex-row items-center justify-between space-y-0 border-b border-[var(--border-subtle)] px-1 py-0">
-        <CardTitle className="min-w-0 text-ui-section font-bold text-foreground">
+      <div className="task-board-column-header flex h-9 flex-row items-center justify-between space-y-0 border-b border-[var(--border-subtle)] px-1 py-0">
+        <h3 className="min-w-0 text-ui-section font-bold leading-none tracking-tight text-foreground">
           <button
             type="button"
             aria-label={`${collapsed ? "Expand" : "Collapse"} ${column.name}`}
@@ -430,14 +427,11 @@ export const TaskBoardColumn = ({
               className="h-2 w-2 shrink-0 rounded-full [background:var(--taskboard-column-accent)]"
             />
             <span className="task-board-column-name truncate">{column.name}</span>
-            <Badge
-              variant="compact"
-              className="task-board-column-count flex h-5 w-5 shrink-0 items-center justify-center rounded-[var(--radius-control)] bg-transparent px-0 py-0 font-mono text-ui-meta font-semibold tabular-nums text-muted-foreground"
-            >
+            <span className="task-board-column-count ui-count flex shrink-0 items-center justify-center">
               {column.tasks.length}
-            </Badge>
+            </span>
           </button>
-        </CardTitle>
+        </h3>
         <div
           className={cn(
             "flex items-center gap-0.5 opacity-60 transition-opacity duration-200 ease-out group-hover/column-card:opacity-100 group-focus-within/column-card:opacity-100",
@@ -458,8 +452,8 @@ export const TaskBoardColumn = ({
             </Button>
           ) : null}
         </div>
-      </CardHeader>
-      <CardContent
+      </div>
+      <div
         id={contentId}
         hidden={collapsed}
         className={cn("min-h-0 flex-1 flex-col p-0", collapsed ? "hidden" : "flex")}
@@ -501,7 +495,7 @@ export const TaskBoardColumn = ({
           })}
           {column.tasks.length > 0 ? <div className="relative">{placeholder(dropTaskCount)}</div> : null}
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </div>
   );
 };

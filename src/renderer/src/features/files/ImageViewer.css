@@ -50,8 +50,8 @@
 }
 
 .image-preview-trigger:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -3px;
+  outline: 1px solid var(--focus-ring);
+  outline-offset: -1px;
 }
 
 .image-preview-trigger-error {
@@ -180,7 +180,7 @@
 }
 
 .image-viewer-viewport:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--focus-ring);
+  box-shadow: inset 0 0 0 1px var(--focus-ring);
 }
 
 .image-viewer-viewport[data-pannable="true"] {

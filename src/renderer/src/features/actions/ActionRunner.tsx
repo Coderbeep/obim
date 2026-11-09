@@ -25,7 +25,9 @@ import { useFileHistoryOpen } from "@renderer/features/git/useFileHistoryOpen";
 import { Notifications } from "@renderer/features/notifications/notifications";
 import { SearchHighlightedText, SearchKeyHint } from "@renderer/features/search/SearchUi";
 import { useListKeyboardNavigation } from "@renderer/features/search/useListKeyboardNavigation";
+import { Button } from "@renderer/shared/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@renderer/shared/ui/dialog";
+import { Input } from "@renderer/shared/ui/input";
 import { actionRunnerRequestAtom } from "@renderer/store/actionRunnerStore";
 import {
   settingsDialogOpenRequestAtom,
@@ -729,7 +731,8 @@ const ActionRunner = () => {
   const renderCommand = (command: ActionCommand, index: number) => {
     const Icon = command.icon;
     return (
-      <button
+      <Button
+        variant="ghost"
         key={command.id}
         id={`action-runner-result-${index}`}
         ref={(element) => {
@@ -760,7 +763,7 @@ const ActionRunner = () => {
           </span>
         </span>
         {command.shortcut ? <kbd className="action-runner-shortcut">{command.shortcut}</kbd> : null}
-      </button>
+      </Button>
     );
   };
 
@@ -768,6 +771,7 @@ const ActionRunner = () => {
     <Dialog open onOpenChange={(open) => !open && close()}>
       <DialogContent
         className="search-panel action-runner translate-y-0"
+        showCloseButton={false}
         aria-describedby={undefined}
         onCloseAutoFocus={(event) => {
           if (insertingRef.current) event.preventDefault();
@@ -777,7 +781,7 @@ const ActionRunner = () => {
           <DialogTitle>{isMoveView ? "Move to folder" : "Action menu"}</DialogTitle>
         </DialogHeader>
 
-        <div className="search-panel-query-row">
+        <div className="search-panel-query-row ui-field">
           {isPickerView ? (
             <IconSearch className="search-panel-search-icon" aria-hidden="true" />
           ) : (
@@ -787,14 +791,16 @@ const ActionRunner = () => {
             {isPickerView ? (
               <>
                 {request.returnToCommands ? (
-                  <button
+                  <Button
+                    variant="ghost"
+                    size="xsm"
                     type="button"
-                    className="action-runner-back"
+                    className="search-panel-icon-button action-runner-back p-0"
                     onClick={goBackOrClose}
                     aria-label="Back to actions"
                   >
                     <IconArrowLeftBar aria-hidden="true" />
-                  </button>
+                  </Button>
                 ) : null}
                 <span>Move</span>
                 {isMoveView ? (
@@ -810,7 +816,8 @@ const ActionRunner = () => {
               </>
             )}
           </span>
-          <input
+          <Input
+            appearance="embedded"
             ref={inputRef}
             className="search-panel-input"
             value={query}
@@ -837,9 +844,11 @@ const ActionRunner = () => {
               {isMoveView ? "Moving…" : "Linking…"}
             </span>
           ) : query ? (
-            <button
+            <Button
+              variant="ghost"
+              size="xsm"
               type="button"
-              className="search-panel-clear"
+              className="search-panel-icon-button p-0"
               onClick={() => {
                 setQuery("");
                 setCurrentlySelected(0);
@@ -848,7 +857,7 @@ const ActionRunner = () => {
               aria-label="Clear search"
             >
               <IconX aria-hidden="true" />
-            </button>
+            </Button>
           ) : (
             <SearchKeyHint>{isMoveView ? "Move" : shortcutText("action-menu")}</SearchKeyHint>
           )}
@@ -865,7 +874,8 @@ const ActionRunner = () => {
               <div className="search-panel-results" id="action-runner-results" role="listbox">
                 {isMoveView
                   ? destinationResults.map((directory, index) => (
-                      <button
+                      <Button
+                        variant="ghost"
                         key={directory.path}
                         id={`action-runner-result-${index}`}
                         ref={(element) => {
@@ -894,7 +904,7 @@ const ActionRunner = () => {
                             <SearchHighlightedText query={query} text={destinationParent(directory)} />
                           </span>
                         </span>
-                      </button>
+                      </Button>
                     ))
                   : showCommandGroups
                     ? commandGroups.map(({ commands: groupedCommands, purpose }) => {

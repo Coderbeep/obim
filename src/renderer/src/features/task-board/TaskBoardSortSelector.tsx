@@ -1,4 +1,3 @@
-import "./TaskBoard.css";
 import {
   IconBraces,
   IconCalendar,
@@ -20,6 +19,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@renderer/shared/ui/button";
 import { Input } from "@renderer/shared/ui/input";
+import { MenuOption } from "@renderer/shared/ui/MenuOption";
 import { focusListboxOption } from "@renderer/shared/ui/menu-navigation";
 import { Popover, PopoverContent, PopoverTrigger } from "@renderer/shared/ui/popover";
 import type { TaskBoardSort, TaskBoardSortDirection, TaskBoardSortRule } from "./taskBoardModel";
@@ -99,13 +99,14 @@ export const TaskPropertyPicker = ({
         aria-label={optionsLabel ?? `${ariaLabel} options`}
       >
         {visibleOptions.map((option) => (
-          <button
+          <MenuOption
             key={option.key}
             type="button"
             role="option"
             aria-selected={option.key === selected}
-            className="menu-option task-tag-selector-option"
-            data-selected={option.key === selected ? "true" : "false"}
+            className="task-tag-selector-option"
+            selected={option.key === selected}
+            selection="filled"
             onClick={() => onSelect(option.key)}
             onKeyDown={(event) => {
               if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
@@ -118,7 +119,7 @@ export const TaskPropertyPicker = ({
             {option.key === selected ? (
               <IconCheck size={14} aria-hidden="true" className="task-tag-selector-check" />
             ) : null}
-          </button>
+          </MenuOption>
         ))}
         {!visibleOptions.length ? <div className="menu-empty">{emptyLabel}</div> : null}
       </div>
@@ -300,12 +301,12 @@ export const TaskBoardSortSelector = ({
                       >
                         <div role="group" aria-label={`Sort direction ${index + 1}`}>
                           {(["ascending", "descending"] as const).map((direction) => (
-                            <Button
+                            <MenuOption
                               key={direction}
                               type="button"
-                              variant="ghost"
-                              size="xs"
-                              className="menu-option task-board-sort-direction-option"
+                              className="task-board-sort-direction-option transition-colors [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0"
+                              selected={rule.direction === direction}
+                              selection="subtle"
                               aria-pressed={rule.direction === direction}
                               autoFocus={rule.direction === direction}
                               onClick={() => {
@@ -322,7 +323,7 @@ export const TaskBoardSortSelector = ({
                               {rule.direction === direction ? (
                                 <IconCheck size={14} aria-hidden="true" className="task-board-sort-direction-check" />
                               ) : null}
-                            </Button>
+                            </MenuOption>
                           ))}
                         </div>
                       </PopoverContent>

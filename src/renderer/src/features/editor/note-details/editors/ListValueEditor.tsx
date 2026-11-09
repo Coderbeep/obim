@@ -1,3 +1,4 @@
+import { Input } from "@renderer/shared/ui/input";
 import { IconX } from "@pierre/icons";
 import { useRef, useState } from "react";
 
@@ -121,7 +122,9 @@ export const ListValueEditor = ({
 
   const renderInput = (key: string) => {
     const input = (
-      <input
+      <Input
+        density="compact"
+        appearance="embedded"
         ref={inputRef}
         {...suggestions.inputProps}
         data-note-details-primary
@@ -134,11 +137,7 @@ export const ListValueEditor = ({
         autoCorrect="off"
         spellCheck={false}
         placeholder={
-          editingIndex === null && items.length === 0
-            ? property.key === TAGS_FIELD_KEY
-              ? "Add tags"
-              : "Add item"
-            : ""
+          editingIndex === null && items.length === 0 ? (property.key === TAGS_FIELD_KEY ? "Add tags" : "Add item") : ""
         }
         value={draft}
         onFocus={suggestions.openSuggestions}

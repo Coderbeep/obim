@@ -1,33 +1,37 @@
 import {
+  IconArchived,
   IconBook,
-  IconChevron,
+  IconBug,
+  IconCalendar,
   IconDesktop,
   IconEye,
-  IconEyeSlash,
+  IconExpand,
   IconFileExport,
   IconFolder,
-  IconFolderOpen,
   IconFolders,
   IconGear,
+  IconInfo,
   IconKey,
   IconMinus,
-  IconMoon,
   IconPlus,
   IconSearch,
   IconSidebarLeft,
-  IconSun,
+  IconTerminal,
   IconThemes,
   IconTrash,
 } from "@pierre/icons";
 import { switchWorkspaceSafely } from "@renderer/features/files/workspaceTransition";
+import { flattenDirectories } from "@renderer/features/actions/moveToFolder";
 import { IconGitBranch } from "@renderer/shared/icons/IconGitBranch";
 import { IconTaskBoard } from "@renderer/shared/icons/IconTaskBoard";
 import { useTaskBoardHideCompletedAfterDays } from "@renderer/features/task-board/useTaskBoardHideCompletedAfterDays";
 import { useAtomValue, useSetAtom, useStore } from "jotai";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { KeyboardShortcutSettings } from "./KeyboardShortcutSettings";
 import { AppleRemindersSettings } from "./AppleRemindersSettings";
 import { AgentTaskSettings } from "./AgentTaskSettings";
+import { SettingsDropdownButton } from "./SettingsDropdownButton";
+import { SettingsGroup, SettingsPage, SettingsRow } from "./SettingsPrimitives";
 
 import {
   getDailyNoteCreationDirectory,
@@ -37,6 +41,9 @@ import {
 } from "@renderer/config";
 import { saveDirtyFileBuffers } from "@renderer/features/files/dirtyFileBuffers";
 import { Button } from "@renderer/shared/ui/button";
+import { Input } from "@renderer/shared/ui/input";
+import { Switch } from "@renderer/shared/ui/switch";
+import { SegmentedControl } from "@renderer/shared/ui/segmented-control";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@renderer/shared/ui/dialog";
 import {
   DropdownMenu,
@@ -58,11 +65,10 @@ import {
   type WorkspaceStatus,
 } from "@shared/config";
 import type { FileItem } from "@shared/file-item";
-import { basename, getPathWithoutFilename } from "@shared/pathUtils";
+import { getPdfNotesGroups } from "@shared/explorer-pdf-notes";
+import { basename, getPathWithoutFilename, isPathWithinBase } from "@shared/pathUtils";
 
 import { GitSettings } from "./GitSettings";
-import { resetAppLayout } from "./layoutPreferences";
-import "./SettingsDialog.css";
 import {
   applySidebarPlacement,
   persistSidebarPlacement,
@@ -76,7 +82,7 @@ import { focusPaneContent } from "./useFocusMode";
 import { focusModeLayoutAtom, focusModePaneIdAtom } from "@renderer/store/focusModeStore";
 import type { FocusModeLayout } from "@shared/config";
 
-type SettingsSection = "task-board" | "about" | "appearance" | "backup" | "git" | "keyboard" | "workspace";
+type SettingsSection = "task-board" | "mcp" | "about" | "appearance" | "backup" | "git" | "keyboard" | "workspace";
 
 const NAV_GROUPS = ["Preferences", "Workspace", "Data", "Help"] as const;
 const NAV_ITEMS = [
@@ -100,8 +106,14 @@ const NAV_ITEMS = [
     label: "Task Board",
     group: "Workspace",
     icon: IconTaskBoard,
-    terms:
-      "tasks opening reminders apple iphone icloud sync projects lists completed done hide week days agent codex mcp",
+    terms: "tasks opening reminders apple iphone icloud sync projects lists completed done hide week days",
+  },
+  {
+    id: "mcp",
+    label: "Obim MCP",
+    group: "Workspace",
+    icon: IconTerminal,
+    terms: "agents agent codex mcp server tools tasks access configuration",
   },
   { id: "backup", label: "Backup & export", group: "Data", icon: IconFileExport, terms: "archive save copy" },
   { id: "git", label: "Version history", group: "Data", icon: IconGitBranch, terms: "git repository sync remote" },
@@ -137,88 +149,20 @@ const SettingsNavButton = ({
   </button>
 );
 
-const SettingsPage = ({
-  children,
-  title,
-  description,
-}: {
-  children: ReactNode;
-  title: string;
-  description: string;
-}) => (
-  <section className="settings-page" aria-label={title}>
-    <header className="settings-page-heading">
-      <h2>{title}</h2>
-      <p>{description}</p>
-    </header>
-    <div className="settings-groups">{children}</div>
-  </section>
-);
-
-const SettingsGroup = ({ children, title }: { children: ReactNode; title: string }) => (
-  <section className="settings-group">
-    <h3>{title}</h3>
-    <div className="settings-group-card">{children}</div>
-  </section>
-);
-
-const SettingsRow = ({ children, description, label }: { children: ReactNode; description: string; label: string }) => (
-  <div className="settings-row">
-    <div className="settings-row-copy">
-      <strong>{label}</strong>
-      <span>{description}</span>
-    </div>
-    <div className="settings-row-control">{children}</div>
-  </div>
-);
-
-const Choice = ({
-  children,
-  selected,
-  onSelect,
-  disabled = false,
-}: {
-  children: ReactNode;
-  selected: boolean;
-  onSelect(): void;
-  disabled?: boolean;
-}) => (
-  <button
-    type="button"
-    role="radio"
-    disabled={disabled}
-    aria-checked={selected}
-    tabIndex={selected ? 0 : -1}
-    data-selected={selected ? "true" : undefined}
-    onKeyDown={(event) => {
-      if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) return;
-      const options = Array.from(
-        event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('button[role="radio"]:not(:disabled)') ??
-          [],
-      );
-      if (!options.length) return;
-      const index = options.indexOf(event.currentTarget);
-      const next =
-        event.key === "Home"
-          ? 0
-          : event.key === "End"
-            ? options.length - 1
-            : (index + (["ArrowLeft", "ArrowUp"].includes(event.key) ? -1 : 1) + options.length) % options.length;
-      event.preventDefault();
-      options[next].focus();
-      options[next].click();
-    }}
-    onClick={onSelect}
-  >
-    {children}
-  </button>
-);
-
-const workspaceDirectoryOptions = (items: readonly FileItem[]): FileItem[] =>
-  items
-    .flatMap((item): FileItem[] => (item.isDirectory ? [item, ...workspaceDirectoryOptions(item.children ?? [])] : []))
-    .map((directory) => ({ ...directory, relativePath: directory.relativePath.replaceAll("\\", "/") }))
+type CreationDirectory = FileItem & { pdfTitle?: string };
+const workspaceDirectoryOptions = (items: readonly FileItem[]): CreationDirectory[] => {
+  const pdfGroups = getPdfNotesGroups(items);
+  return flattenDirectories(items)
+    .map((directory) => {
+      const pdf = pdfGroups.find((group) => isPathWithinBase(directory.path, group.notesDirectoryPath));
+      return {
+        ...directory,
+        relativePath: directory.relativePath.replaceAll("\\", "/"),
+        pdfTitle: pdf ? basename(pdf.pdfPath) : undefined,
+      };
+    })
     .sort((left, right) => left.relativePath.localeCompare(right.relativePath));
+};
 
 const CreationFolderPicker = ({
   disabled = false,
@@ -229,7 +173,7 @@ const CreationFolderPicker = ({
 }: {
   disabled?: boolean;
   label: string;
-  options: readonly FileItem[];
+  options: readonly CreationDirectory[];
   value: string;
   onChange(value: string): void;
 }) => {
@@ -238,15 +182,17 @@ const CreationFolderPicker = ({
   const searchInputRef = useRef<HTMLInputElement>(null);
   const queryTokens = query.toLocaleLowerCase().trim().split(/\s+/u).filter(Boolean);
   const visibleOptions = options.filter((directory) => {
-    const searchable = `${directory.filename} ${directory.relativePath}`.toLocaleLowerCase();
+    const searchable =
+      `${directory.filename} ${directory.relativePath} ${directory.pdfTitle ? `PDF notes ${directory.pdfTitle}` : ""}`.toLocaleLowerCase();
     return queryTokens.every((token) => searchable.includes(token));
   });
   const rootSearchable = "workspace root top level";
   const rootVisible = queryTokens.every((token) => rootSearchable.includes(token));
+  const selectedDirectory = options.find((directory) => directory.relativePath === value);
   const selectedPath = !value
     ? "Workspace root"
-    : options.some((directory) => directory.relativePath === value)
-      ? value
+    : selectedDirectory
+      ? `${value}${selectedDirectory.pdfTitle ? " (PDF notes)" : ""}`
       : `${value} (folder unavailable)`;
 
   useEffect(() => {
@@ -264,70 +210,79 @@ const CreationFolderPicker = ({
       }}
     >
       <DropdownMenuTrigger asChild>
-        <button
+        <SettingsDropdownButton
           type="button"
           className="settings-folder-picker"
           aria-label={label}
           title={selectedPath}
           disabled={disabled}
         >
-          <IconFolder size={14} aria-hidden="true" />
-          <span>{selectedPath}</span>
-          <IconChevron className="settings-folder-picker-chevron" size={12} aria-hidden="true" />
-        </button>
+          {selectedPath}
+        </SettingsDropdownButton>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="settings-folder-picker-menu">
-        <div className="settings-folder-picker-search">
-          <IconSearch size={14} aria-hidden="true" />
-          <input
-            ref={searchInputRef}
-            type="search"
-            aria-label={`Search folders for ${label.toLocaleLowerCase()}`}
-            placeholder="Search folders…"
-            value={query}
-            autoComplete="off"
-            spellCheck={false}
-            onChange={(event) => setQuery(event.currentTarget.value)}
-            onKeyDown={(event) => {
-              if (!["ArrowDown", "ArrowUp", "Escape", "Tab"].includes(event.key)) event.stopPropagation();
-            }}
-          />
+        <div className="settings-folder-picker-header">
+          <div className="ui-search-field settings-folder-picker-search">
+            <IconSearch size={14} aria-hidden="true" />
+            <Input
+              density="compact"
+              inset="leadingIcon"
+              className="hover:border-[var(--border-default)]"
+              ref={searchInputRef}
+              type="search"
+              aria-label={`Search folders for ${label.toLocaleLowerCase()}`}
+              placeholder="Search folders…"
+              value={query}
+              autoComplete="off"
+              spellCheck={false}
+              onChange={(event) => setQuery(event.currentTarget.value)}
+              onKeyDown={(event) => {
+                if (!["ArrowDown", "ArrowUp", "Escape", "Tab"].includes(event.key)) event.stopPropagation();
+              }}
+            />
+          </div>
         </div>
-        {rootVisible || visibleOptions.length ? (
-          <DropdownMenuRadioGroup
-            value={value}
-            onValueChange={(directory) => {
-              setQuery("");
-              onChange(directory);
-            }}
-          >
-            {rootVisible ? (
-              <DropdownMenuRadioItem value="" className="settings-folder-picker-option">
-                <IconFolder aria-hidden="true" />
-                <span>
-                  <strong>Workspace root</strong>
-                  <small>Top level of this workspace</small>
-                </span>
-              </DropdownMenuRadioItem>
-            ) : null}
-            {visibleOptions.map((directory) => (
-              <DropdownMenuRadioItem
-                key={directory.path}
-                value={directory.relativePath}
-                className="settings-folder-picker-option"
-                title={directory.relativePath}
-              >
-                <IconFolder aria-hidden="true" />
-                <span>
-                  <strong>{directory.filename}</strong>
-                  <small>{getPathWithoutFilename(directory.relativePath) || "Workspace root"}</small>
-                </span>
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-        ) : (
-          <p className="settings-folder-picker-empty">No matching folders</p>
-        )}
+        <div className="settings-folder-picker-list">
+          {rootVisible || visibleOptions.length ? (
+            <DropdownMenuRadioGroup
+              value={value}
+              onValueChange={(directory) => {
+                setQuery("");
+                onChange(directory);
+              }}
+            >
+              {rootVisible ? (
+                <DropdownMenuRadioItem value="" className="settings-folder-picker-option">
+                  <IconFolder aria-hidden="true" />
+                  <span>
+                    <strong>Workspace root</strong>
+                  </span>
+                </DropdownMenuRadioItem>
+              ) : null}
+              {visibleOptions.map((directory) => {
+                const detail = directory.pdfTitle
+                  ? `PDF notes · ${directory.pdfTitle}`
+                  : getPathWithoutFilename(directory.relativePath);
+                return (
+                  <DropdownMenuRadioItem
+                    key={directory.path}
+                    value={directory.relativePath}
+                    className="settings-folder-picker-option"
+                    title={directory.relativePath}
+                  >
+                    <IconFolder aria-hidden="true" />
+                    <span>
+                      <strong>{directory.filename}</strong>
+                      {detail ? <small>{detail}</small> : null}
+                    </span>
+                  </DropdownMenuRadioItem>
+                );
+              })}
+            </DropdownMenuRadioGroup>
+          ) : (
+            <p className="settings-folder-picker-empty">No matching folders</p>
+          )}
+        </div>
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -420,6 +375,8 @@ export const SettingsDialog = () => {
     () => window.config.getRecentWorkspacesSync?.() ?? [],
   );
   const [workspaceMessage, setWorkspaceMessage] = useState<string | null>(null);
+  const [backupMessage, setBackupMessage] = useState<{ kind: "error" | "success"; text: string } | null>(null);
+  const [helpMessage, setHelpMessage] = useState<string | null>(null);
   const [workspaceBusyAction, setWorkspaceBusyAction] = useState<"backup" | "switch" | null>(null);
   const [removingWorkspacePath, setRemovingWorkspacePath] = useState<string | null>(null);
   const [taskCreationDirectory, setTaskCreationDirectory] = useState(DEFAULT_TASK_CREATION_DIRECTORY);
@@ -545,18 +502,27 @@ export const SettingsDialog = () => {
     }
   };
   const exportBackup = async () => {
-    setWorkspaceMessage(null);
+    setBackupMessage(null);
     const saved = await saveDirtyFileBuffers(store);
     if (!saved.success) {
-      setWorkspaceMessage("The backup was not created because one or more notes could not be saved.");
+      setBackupMessage({
+        kind: "error",
+        text: "The backup was not created because one or more notes could not be saved.",
+      });
       return;
     }
     setWorkspaceBusyAction("backup");
     try {
       const result = await window.config.exportWorkspaceBackup();
-      if (result.status === "created") setWorkspaceMessage(`Backup created at ${result.path}`);
-      else if (result.status === "cancelled") setWorkspaceMessage("Backup cancelled. No files were changed.");
-      else setWorkspaceMessage(result.error);
+      if (result.status === "created") setBackupMessage({ kind: "success", text: `Backup created at ${result.path}` });
+      else if (result.status === "cancelled")
+        setBackupMessage({ kind: "success", text: "Backup cancelled. No files were changed." });
+      else setBackupMessage({ kind: "error", text: result.error });
+    } catch (error) {
+      setBackupMessage({
+        kind: "error",
+        text: error instanceof Error ? error.message : "The backup could not be created.",
+      });
     } finally {
       setWorkspaceBusyAction(null);
     }
@@ -566,8 +532,13 @@ export const SettingsDialog = () => {
     if (!result.success) setWorkspaceMessage(result.error);
   };
   const openHelpLink = async (url: string) => {
-    const result = await window.api.openExternalLink(url);
-    if (!result.success) setWorkspaceMessage("The help page could not be opened.");
+    setHelpMessage(null);
+    try {
+      const result = await window.api.openExternalLink(url);
+      if (!result.success) setHelpMessage("The help page could not be opened.");
+    } catch {
+      setHelpMessage("The help page could not be opened.");
+    }
   };
   const availableRecentWorkspaces = recentWorkspaces.filter(
     (workspacePath) => workspaceStatus.status !== "ready" || workspacePath !== workspaceStatus.path,
@@ -610,9 +581,11 @@ export const SettingsDialog = () => {
         </DialogHeader>
         <div className="settings-shell">
           <nav className="settings-nav" aria-label="Settings sections">
-            <label className="settings-nav-search">
+            <label className="ui-search-field settings-nav-search">
               <IconSearch size={15} aria-hidden="true" />
-              <input
+              <Input
+                inset="leadingIcon"
+                className="hover:border-[var(--border-default)]"
                 type="search"
                 aria-label="Search settings"
                 placeholder="Search settings"
@@ -644,13 +617,13 @@ export const SettingsDialog = () => {
               })}
               {!visibleNavItems.length ? <p className="settings-nav-empty">No matching settings pages</p> : null}
             </div>
-            <span className="settings-nav-version">Obim {appVersion}</span>
           </nav>
 
           {section === "workspace" ? (
             <SettingsPage title="Workspace" description="Choose where Obim keeps and creates your files.">
               <SettingsGroup title="Current workspace">
                 <SettingsRow
+                  icon={IconFolder}
                   label={workspaceStatus.status === "ready" ? basename(workspaceStatus.path) : "No workspace selected"}
                   description={
                     workspaceStatus.status === "unconfigured" ? "Choose a folder to begin." : workspaceStatus.path
@@ -658,13 +631,18 @@ export const SettingsDialog = () => {
                 >
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="ghost"
                     onClick={() => void revealWorkspace()}
                     disabled={workspaceStatus.status !== "ready"}
                   >
-                    <IconFolderOpen size={14} /> Reveal
+                    Reveal
                   </Button>
-                  <Button type="button" onClick={() => void chooseWorkspace()} disabled={workspaceBusyAction !== null}>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => void chooseWorkspace()}
+                    disabled={workspaceBusyAction !== null}
+                  >
                     {workspaceBusyAction === "switch" ? "Choosing…" : "Switch folder"}
                   </Button>
                 </SettingsRow>
@@ -674,70 +652,73 @@ export const SettingsDialog = () => {
                   </p>
                 ) : null}
               </SettingsGroup>
-              <SettingsGroup title="Creation locations">
-                <SettingsRow
-                  label="Daily notes"
-                  description="Select the workspace directory used for date-based notes opened from the calendar."
-                >
-                  <CreationFolderPicker
-                    label="Folder for daily notes"
-                    options={directoryOptions}
-                    value={dailyNoteCreationDirectory}
-                    onChange={(value) => saveCreationDirectory("dailyNote", value)}
-                  />
-                </SettingsRow>
-                <SettingsRow
-                  label="New tasks"
-                  description="Select the existing workspace directory used when Task Board creates a task."
-                >
-                  <CreationFolderPicker
-                    label="Default folder for new tasks"
-                    options={directoryOptions}
-                    value={taskCreationDirectory}
-                    onChange={(value) => saveCreationDirectory("task", value)}
-                  />
-                </SettingsRow>
-                {creationDirectoryMessage ? (
-                  <p className="settings-message settings-message-error" role="alert">
-                    {creationDirectoryMessage}
-                  </p>
-                ) : null}
-              </SettingsGroup>
-              <SettingsGroup title="Recent workspaces">
-                {availableRecentWorkspaces.length ? (
-                  <div className="settings-workspace-list">
-                    {availableRecentWorkspaces.map((workspacePath) => (
-                      <div className="settings-workspace-item" key={workspacePath}>
-                        <button
-                          className="settings-workspace-open"
-                          type="button"
-                          disabled={workspaceBusyAction !== null || removingWorkspacePath !== null}
-                          onClick={() => void selectRecentWorkspace(workspacePath)}
-                        >
-                          <span>
-                            <strong>{basename(workspacePath)}</strong>
-                            <small>{workspacePath}</small>
-                          </span>
-                          <span>Open</span>
-                        </button>
-                        <Button
-                          type="button"
-                          variant="ghost-destructive"
-                          size="icon-sm"
-                          aria-label={`Remove ${basename(workspacePath)} from recent workspaces`}
-                          title="Remove from recent workspaces"
-                          disabled={workspaceBusyAction !== null || removingWorkspacePath !== null}
-                          onClick={() => void removeRecentWorkspace(workspacePath)}
-                        >
-                          <IconTrash size={14} aria-hidden="true" />
-                        </Button>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="settings-empty">Other workspaces will appear here after you open them.</p>
-                )}
-              </SettingsGroup>
+              {workspaceStatus.status === "ready" ? (
+                <SettingsGroup title="Creation locations">
+                  <SettingsRow
+                    icon={IconCalendar}
+                    label="Daily notes"
+                    description="Folder for date-based notes opened from the calendar."
+                  >
+                    <CreationFolderPicker
+                      label="Folder for daily notes"
+                      options={directoryOptions}
+                      value={dailyNoteCreationDirectory}
+                      onChange={(value) => saveCreationDirectory("dailyNote", value)}
+                    />
+                  </SettingsRow>
+                  <SettingsRow
+                    icon={IconTaskBoard}
+                    label="New tasks"
+                    description="Folder for tasks created from Task Board."
+                  >
+                    <CreationFolderPicker
+                      label="Default folder for new tasks"
+                      options={directoryOptions}
+                      value={taskCreationDirectory}
+                      onChange={(value) => saveCreationDirectory("task", value)}
+                    />
+                  </SettingsRow>
+                  {creationDirectoryMessage ? (
+                    <p className="settings-message settings-message-error" role="alert">
+                      {creationDirectoryMessage}
+                    </p>
+                  ) : null}
+                </SettingsGroup>
+              ) : null}
+              {availableRecentWorkspaces.length ? (
+                <SettingsGroup title="Recent workspaces">
+                  {availableRecentWorkspaces.map((workspacePath) => (
+                    <SettingsRow
+                      key={workspacePath}
+                      icon={IconFolder}
+                      label={basename(workspacePath)}
+                      description={workspacePath}
+                    >
+                      <Button
+                        type="button"
+                        variant="outline"
+                        aria-label={`Open ${basename(workspacePath)} workspace`}
+                        title={workspacePath}
+                        disabled={workspaceBusyAction !== null || removingWorkspacePath !== null}
+                        onClick={() => void selectRecentWorkspace(workspacePath)}
+                      >
+                        Open
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost-destructive"
+                        size="icon-sm"
+                        aria-label={`Remove ${basename(workspacePath)} from recent workspaces`}
+                        title="Remove from recent workspaces"
+                        disabled={workspaceBusyAction !== null || removingWorkspacePath !== null}
+                        onClick={() => void removeRecentWorkspace(workspacePath)}
+                      >
+                        <IconTrash size={14} aria-hidden="true" />
+                      </Button>
+                    </SettingsRow>
+                  ))}
+                </SettingsGroup>
+              ) : null}
               {workspaceMessage ? (
                 <p className="settings-message" role="status">
                   {workspaceMessage}
@@ -748,65 +729,80 @@ export const SettingsDialog = () => {
             <SettingsPage
               title="Task Board"
               description={
-                window.config.isMacOS
-                  ? "Choose how tasks appear, open, and connect to your reminders."
-                  : "Choose how tasks appear and open."
+                window.config.isMacOS ? "Task behavior and Apple Reminders." : "Choose how tasks appear and open."
               }
             >
-              <SettingsGroup title="Opening tasks">
-                <SettingsRow
-                  label="Open tasks in"
-                  description="Choose where a task note opens when you click its card or press Return."
-                >
-                  <div
-                    className="settings-choice-group"
-                    role="radiogroup"
-                    aria-label="Open tasks in"
-                    aria-busy={savingTaskOpenMode}
-                  >
-                    <Choice selected={taskOpenMode === "tab"} onSelect={() => void selectTaskOpenMode("tab")}>
-                      New tab
-                    </Choice>
-                    <Choice selected={taskOpenMode === "hover"} onSelect={() => void selectTaskOpenMode("hover")}>
-                      Hover window
-                    </Choice>
-                  </div>
+              <SettingsGroup title="Behavior">
+                <SettingsRow icon={IconDesktop} label="Open tasks in" description="Click a card or press Return.">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <SettingsDropdownButton
+                        aria-label="Open tasks in"
+                        aria-busy={savingTaskOpenMode}
+                        disabled={savingTaskOpenMode}
+                      >
+                        {taskOpenMode === "tab" ? "New tab" : "Hover window"}
+                      </SettingsDropdownButton>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="settings-dropdown-menu">
+                      <DropdownMenuRadioGroup
+                        value={taskOpenMode}
+                        onValueChange={(value) => void selectTaskOpenMode(value as "tab" | "hover")}
+                      >
+                        <DropdownMenuRadioItem value="tab">New tab</DropdownMenuRadioItem>
+                        <DropdownMenuRadioItem value="hover">Hover window</DropdownMenuRadioItem>
+                      </DropdownMenuRadioGroup>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </SettingsRow>
                 {taskOpenModeError ? (
                   <p role="alert" className="settings-message settings-message-error">
                     Could not save this setting. Try again.
                   </p>
                 ) : null}
-              </SettingsGroup>
-              <SettingsGroup title="Completed tasks">
                 <SettingsRow
+                  icon={IconArchived}
                   label="Hide completed tasks after"
-                  description="Hide cards from Done after this many days since completion. Task files are kept."
+                  description="Cards leave Done. Task files are kept."
                 >
-                  <div
-                    className="settings-choice-group"
-                    role="radiogroup"
-                    aria-label="Hide completed tasks after"
-                    aria-busy={savingCompletedTaskVisibility}
-                  >
-                    {(
-                      [
-                        [0, "Never"],
-                        [1, "1 day"],
-                        [7, "1 week"],
-                        [30, "30 days"],
-                      ] as const
-                    ).map(([days, label]) => (
-                      <Choice
-                        key={days}
-                        selected={hideCompletedAfterDays === days}
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <SettingsDropdownButton
+                        aria-label="Hide completed tasks after"
+                        aria-busy={savingCompletedTaskVisibility}
                         disabled={savingCompletedTaskVisibility}
-                        onSelect={() => void selectCompletedTaskVisibility(days)}
                       >
-                        {label}
-                      </Choice>
-                    ))}
-                  </div>
+                        {hideCompletedAfterDays === 0
+                          ? "Never"
+                          : hideCompletedAfterDays === 1
+                            ? "1 day"
+                            : hideCompletedAfterDays === 7
+                              ? "1 week"
+                              : "30 days"}
+                      </SettingsDropdownButton>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="settings-dropdown-menu">
+                      <DropdownMenuRadioGroup
+                        value={String(hideCompletedAfterDays)}
+                        onValueChange={(value) =>
+                          void selectCompletedTaskVisibility(Number(value) as TaskBoardHideCompletedAfterDays)
+                        }
+                      >
+                        {(
+                          [
+                            [0, "Never"],
+                            [1, "1 day"],
+                            [7, "1 week"],
+                            [30, "30 days"],
+                          ] as const
+                        ).map(([days, label]) => (
+                          <DropdownMenuRadioItem key={days} value={String(days)}>
+                            {label}
+                          </DropdownMenuRadioItem>
+                        ))}
+                      </DropdownMenuRadioGroup>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </SettingsRow>
                 {completedTaskSaveError ? (
                   <p role="alert" className="settings-message settings-message-error">
@@ -814,39 +810,45 @@ export const SettingsDialog = () => {
                   </p>
                 ) : null}
               </SettingsGroup>
+              {window.config.isMacOS ? (
+                <SettingsGroup title="Integrations">
+                  <AppleRemindersSettings />
+                </SettingsGroup>
+              ) : null}
+            </SettingsPage>
+          ) : section === "mcp" ? (
+            <SettingsPage
+              title="Obim MCP"
+              description="Let agents read, create, and update tasks in this workspace through MCP."
+            >
               <AgentTaskSettings />
-              {window.config.isMacOS ? <AppleRemindersSettings /> : null}
             </SettingsPage>
           ) : section === "appearance" ? (
             <SettingsPage title="Appearance" description="Choose how Obim looks and arranges your workspace.">
-              <SettingsGroup title="Theme">
+              <SettingsGroup title="Display">
                 <SettingsRow
+                  icon={IconThemes}
                   label="Color theme"
-                  description="System follows the operating system and updates while Obim is open."
+                  description={theme === "system" ? "Follows your system appearance." : undefined}
                 >
-                  <div className="settings-choice-group" role="radiogroup" aria-label="Color theme">
-                    <Choice selected={theme === "system"} onSelect={() => selectTheme("system")}>
-                      <IconDesktop size={15} />
-                      System
-                    </Choice>
-                    <Choice selected={theme === "light"} onSelect={() => selectTheme("light")}>
-                      <IconSun size={15} />
-                      Light
-                    </Choice>
-                    <Choice selected={theme === "dark"} onSelect={() => selectTheme("dark")}>
-                      <IconMoon size={15} />
-                      Dark
-                    </Choice>
-                  </div>
+                  <SegmentedControl
+                    role="radiogroup"
+                    aria-label="Color theme"
+                    value={theme}
+                    onValueChange={selectTheme}
+                    items={[
+                      { value: "system", label: "System" },
+                      { value: "light", label: "Light" },
+                      { value: "dark", label: "Dark" },
+                    ]}
+                  />
                 </SettingsRow>
                 {themeSaveError ? (
                   <p className="settings-message settings-message-error" role="alert">
                     The theme changed for this session but couldn't be saved.
                   </p>
                 ) : null}
-              </SettingsGroup>
-              <SettingsGroup title="Interface scale">
-                <SettingsRow label="Zoom" description="Changes the entire Obim interface and is saved on this device.">
+                <SettingsRow icon={IconExpand} label="Zoom">
                   <div className="settings-stepper">
                     <Button
                       type="button"
@@ -880,43 +882,31 @@ export const SettingsDialog = () => {
                   </p>
                 ) : null}
               </SettingsGroup>
-              <SettingsGroup title="Window layout">
+              <SettingsGroup title="Layout">
                 <SettingsRow
+                  icon={IconSidebarLeft}
                   label="Sidebar placement"
                   description="Explorer and widgets stay on opposite sides of the editor."
                 >
-                  <div className="settings-choice-group" role="radiogroup" aria-label="Sidebar placement">
-                    <Choice
-                      selected={sidebarPlacement === "explorer-left"}
-                      onSelect={() => selectSidebarPlacement("explorer-left")}
-                    >
-                      <IconSidebarLeft size={15} />
-                      Sidebar left
-                    </Choice>
-                    <Choice
-                      selected={sidebarPlacement === "explorer-right"}
-                      onSelect={() => selectSidebarPlacement("explorer-right")}
-                    >
-                      <IconSidebarLeft className="-scale-x-100" size={15} />
-                      Sidebar right
-                    </Choice>
-                  </div>
+                  <SegmentedControl
+                    role="radiogroup"
+                    aria-label="Sidebar placement"
+                    value={sidebarPlacement}
+                    onValueChange={selectSidebarPlacement}
+                    items={[
+                      { value: "explorer-left", label: "Sidebar left" },
+                      { value: "explorer-right", label: "Sidebar right" },
+                    ]}
+                  />
                 </SettingsRow>
                 {windowControls.isMacOS ? (
-                  <SettingsRow
-                    label="macOS window controls"
-                    description="Keep the native traffic-light controls visible in Obim's title bar."
-                  >
-                    <div className="settings-choice-group" role="radiogroup" aria-label="Window controls">
-                      <Choice selected={windowControls.visible} onSelect={() => selectWindowControlsVisibility(true)}>
-                        <IconEye size={15} />
-                        Integrated
-                      </Choice>
-                      <Choice selected={!windowControls.visible} onSelect={() => selectWindowControlsVisibility(false)}>
-                        <IconEyeSlash size={15} />
-                        Hidden
-                      </Choice>
-                    </div>
+                  <SettingsRow icon={IconDesktop} label="macOS window controls">
+                    <Switch
+                      density="compact"
+                      aria-label="macOS window controls"
+                      aria-checked={windowControls.visible}
+                      onClick={() => selectWindowControlsVisibility(!windowControls.visible)}
+                    />
                   </SettingsRow>
                 ) : null}
                 {sidebarPlacementSaveError ? (
@@ -924,33 +914,26 @@ export const SettingsDialog = () => {
                     The sidebars moved for this session but their placement could not be saved.
                   </p>
                 ) : null}
-              </SettingsGroup>
-              <SettingsGroup title="Focus mode">
                 <SettingsRow
+                  icon={IconEye}
                   label="Focus layout"
-                  description="Both layouts hide the sidebars and bottom toolbar. All panes keeps every pane and its tabs; Active pane shows only the current view, without tabs."
+                  description={
+                    focusModeLayout === "all-panes"
+                      ? "Keeps tabs and all panes visible in focus mode."
+                      : "Shows only the active pane, without tabs, in focus mode."
+                  }
                 >
-                  <div
-                    className="settings-choice-group"
+                  <SegmentedControl
                     role="radiogroup"
                     aria-label="Focus mode layout"
                     aria-busy={savingFocusModeLayout}
-                  >
-                    <Choice
-                      selected={focusModeLayout === "all-panes"}
-                      onSelect={() => void selectFocusModeLayout("all-panes")}
-                      disabled={savingFocusModeLayout}
-                    >
-                      All panes
-                    </Choice>
-                    <Choice
-                      selected={focusModeLayout === "active-pane"}
-                      onSelect={() => void selectFocusModeLayout("active-pane")}
-                      disabled={savingFocusModeLayout}
-                    >
-                      Active pane
-                    </Choice>
-                  </div>
+                    value={focusModeLayout}
+                    onValueChange={(value) => void selectFocusModeLayout(value)}
+                    items={[
+                      { value: "all-panes", label: "All panes", disabled: savingFocusModeLayout },
+                      { value: "active-pane", label: "Active pane", disabled: savingFocusModeLayout },
+                    ]}
+                  />
                 </SettingsRow>
                 {focusModeLayoutSaveError ? (
                   <p role="alert" className="settings-message settings-message-error">
@@ -958,67 +941,65 @@ export const SettingsDialog = () => {
                   </p>
                 ) : null}
               </SettingsGroup>
-              <SettingsGroup title="Panels">
-                <SettingsRow
-                  label="Panel layout"
-                  description="Restore the Explorer and inspector to their default sizes and widget arrangement."
-                >
-                  <Button type="button" variant="outline" onClick={resetAppLayout}>
-                    Reset layout
-                  </Button>
-                </SettingsRow>
-              </SettingsGroup>
             </SettingsPage>
           ) : section === "keyboard" ? (
             <SettingsPage title="Keyboard shortcuts" description="Find and change the keys you use across Obim.">
               <KeyboardShortcutSettings />
-              <Button
-                type="button"
-                onClick={() => {
-                  setOpen(false);
-                  setShortcutHelpOpen(true);
-                }}
-              >
-                Show noninvasive shortcut card
-              </Button>
-            </SettingsPage>
-          ) : section === "backup" ? (
-            <SettingsPage title="Backup & export" description="Create a separate copy of your workspace files.">
-              <SettingsGroup title="Workspace backup">
+              <SettingsGroup title="Quick reference">
                 <SettingsRow
-                  label="Export backup"
-                  description="Saves notes and workspace files as an independent timestamped copy. Git history is not included."
+                  icon={IconKey}
+                  label="Shortcut card"
+                  description="Keep a shortcut reference visible while you work."
                 >
                   <Button
                     type="button"
-                    onClick={() => void exportBackup()}
-                    disabled={workspaceStatus.status !== "ready" || workspaceBusyAction !== null}
+                    onClick={() => {
+                      setOpen(false);
+                      setShortcutHelpOpen(true);
+                    }}
                   >
-                    <IconFileExport size={14} />
-                    {workspaceBusyAction === "backup" ? "Creating…" : "Create backup"}
+                    Show shortcut card
                   </Button>
                 </SettingsRow>
-                {workspaceMessage ? (
-                  <p className="settings-message" role="status">
-                    {workspaceMessage}
-                  </p>
-                ) : null}
               </SettingsGroup>
+            </SettingsPage>
+          ) : section === "backup" ? (
+            <SettingsPage title="Backup & export">
+              <SettingsRow
+                icon={IconFileExport}
+                label="Workspace backup"
+                description={
+                  workspaceStatus.status === "ready"
+                    ? "Copy notes and workspace files. Git history is not included."
+                    : "Choose an available workspace in Settings → Workspace to create a backup."
+                }
+              >
+                <Button
+                  type="button"
+                  onClick={() => void exportBackup()}
+                  disabled={workspaceStatus.status !== "ready" || workspaceBusyAction !== null}
+                >
+                  {workspaceBusyAction === "backup" ? "Creating…" : "Create backup"}
+                </Button>
+              </SettingsRow>
+              {backupMessage ? (
+                <p
+                  className={`settings-message${backupMessage.kind === "error" ? " settings-message-error" : ""}`}
+                  role={backupMessage.kind === "error" ? "alert" : "status"}
+                >
+                  {backupMessage.text}
+                </p>
+              ) : null}
             </SettingsPage>
           ) : section === "git" ? (
             <GitSettings />
           ) : (
-            <SettingsPage title="About & help" description="Find the app version, documentation, and support links.">
+            <SettingsPage title="About & help">
               <SettingsGroup title="Obim">
-                <SettingsRow
-                  label={`Version ${appVersion}`}
-                  description="Markdown WYSIWYG editor with workspace-local notes and tasks."
-                >
-                  <span className="settings-version-badge">Desktop</span>
-                </SettingsRow>
+                <SettingsRow icon={IconInfo} label={`Version ${appVersion}`} />
               </SettingsGroup>
               <SettingsGroup title="Help">
-                <SettingsRow label="Documentation" description="Open the project guide and current setup notes.">
+                <SettingsRow icon={IconBook} label="Documentation">
                   <Button
                     type="button"
                     variant="outline"
@@ -1028,6 +1009,7 @@ export const SettingsDialog = () => {
                   </Button>
                 </SettingsRow>
                 <SettingsRow
+                  icon={IconBug}
                   label="Report a problem"
                   description="Include your operating system and the steps that reproduced the issue."
                 >
@@ -1040,9 +1022,9 @@ export const SettingsDialog = () => {
                   </Button>
                 </SettingsRow>
               </SettingsGroup>
-              {workspaceMessage ? (
+              {helpMessage ? (
                 <p className="settings-message settings-message-error" role="alert">
-                  {workspaceMessage}
+                  {helpMessage}
                 </p>
               ) : null}
             </SettingsPage>

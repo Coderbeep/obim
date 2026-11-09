@@ -1,3 +1,4 @@
+import { Input } from "@renderer/shared/ui/input";
 import { IconParagraph, IconX } from "@pierre/icons";
 import { useEffect, useRef, useState } from "react";
 
@@ -107,7 +108,9 @@ export const NewPropertyForm = ({
         />
         <Popover open={suggestions.expanded} onOpenChange={suggestions.onOpenChange}>
           <PopoverAnchor asChild>
-            <input
+            <Input
+              density="compact"
+              appearance="embedded"
               {...suggestions.inputProps}
               ref={keyRef}
               type="text"

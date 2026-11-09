@@ -1,4 +1,5 @@
-import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { createStore, Provider } from "jotai";
 import { useState } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -38,38 +39,43 @@ const openSettings = () => {
   );
   fireEvent.click(screen.getByRole("button", { name: "Open settings" }));
   fireEvent.click(screen.getByRole("button", { name: "Task Board" }));
-  return within(screen.getByRole("radiogroup", { name: "Hide completed tasks after" }));
+  return screen.getByRole("button", { name: "Hide completed tasks after" }) as HTMLButtonElement;
+};
+
+const chooseDuration = async (name: string) => {
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Hide completed tasks after" }));
+  await user.click(screen.getByRole("menuitemradio", { name }));
 };
 
 it("defaults to Never, saves a keyboard choice, and restores it after remount", async () => {
-  const choices = openSettings();
-  const never = choices.getByRole("radio", { name: "Never" });
-  expect(never.getAttribute("aria-checked")).toBe("true");
-  fireEvent.keyDown(never, { key: "ArrowRight" });
-  await waitFor(() => expect(choices.getByRole("radio", { name: "1 day" }).getAttribute("aria-checked")).toBe("true"));
-  fireEvent.click(choices.getByRole("radio", { name: "1 week" }));
-  await waitFor(() => expect(choices.getByRole("radio", { name: "1 week" }).getAttribute("aria-checked")).toBe("true"));
+  const control = openSettings();
+  expect(control.textContent).toBe("Never");
+  const user = userEvent.setup();
+  control.focus();
+  await user.keyboard("{ArrowDown}");
+  expect(screen.getByRole("menuitemradio", { name: "Never" }).getAttribute("aria-checked")).toBe("true");
+  await user.keyboard("{ArrowDown}{Enter}");
+  await waitFor(() => expect(control.textContent).toBe("1 day"));
+  await chooseDuration("1 week");
+  await waitFor(() => expect(control.textContent).toBe("1 week"));
   expect(saveConfig).toHaveBeenLastCalledWith("taskBoardHideCompletedAfterDays", 7);
   cleanup();
   const restored = openSettings();
-  await waitFor(() =>
-    expect(restored.getByRole("radio", { name: "1 week" }).getAttribute("aria-checked")).toBe("true"),
-  );
+  await waitFor(() => expect(restored.textContent).toBe("1 week"));
 });
 
 it("retains the saved choice on failure and allows retry", async () => {
   savedDays = 7;
-  const choices = openSettings();
-  await waitFor(() => expect(choices.getByRole("radio", { name: "1 week" }).getAttribute("aria-checked")).toBe("true"));
+  const control = openSettings();
+  await waitFor(() => expect(control.textContent).toBe("1 week"));
   saveConfig.mockRejectedValueOnce(new Error("Disk full"));
-  fireEvent.click(choices.getByRole("radio", { name: "30 days" }));
+  await chooseDuration("30 days");
   expect((await screen.findByRole("alert")).textContent).toContain("previous choice is still selected");
-  expect(choices.getByRole("radio", { name: "1 week" }).getAttribute("aria-checked")).toBe("true");
+  expect(control.textContent).toBe("1 week");
   expect(savedDays).toBe(7);
-  fireEvent.click(choices.getByRole("radio", { name: "30 days" }));
-  await waitFor(() =>
-    expect(choices.getByRole("radio", { name: "30 days" }).getAttribute("aria-checked")).toBe("true"),
-  );
+  await chooseDuration("30 days");
+  await waitFor(() => expect(control.textContent).toBe("30 days"));
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
@@ -84,14 +90,14 @@ it("disables choices while saving and publishes only a successful save", async (
         };
       }),
   );
-  const choices = openSettings();
-  fireEvent.click(choices.getByRole("radio", { name: "1 week" }));
-  for (const choice of choices.getAllByRole("radio")) expect((choice as HTMLButtonElement).disabled).toBe(true);
-  expect(choices.getByRole("radio", { name: "Never" }).getAttribute("aria-checked")).toBe("true");
+  const control = openSettings();
+  await chooseDuration("1 week");
+  expect(control.disabled).toBe(true);
+  expect(control.textContent).toBe("Never");
   expect(saveConfig).toHaveBeenCalledTimes(1);
   await act(async () => finishSave());
-  expect(choices.getByRole("radio", { name: "1 week" }).getAttribute("aria-checked")).toBe("true");
-  for (const choice of choices.getAllByRole("radio")) expect((choice as HTMLButtonElement).disabled).toBe(false);
+  expect(control.textContent).toBe("1 week");
+  expect(control.disabled).toBe(false);
 });
 
 it.each([undefined, null, "7", 14, -1])("safely defaults invalid saved duration %s to Never", async (value) => {
@@ -131,12 +137,12 @@ it("applies settings to an open board, recomputes on day changes, and restores h
     { initialProps: { today: new Date(2026, 10, 3) } },
   );
   await waitFor(() => expect(result.current.columns[3].tasks).toHaveLength(2));
-  const choices = openSettings();
-  fireEvent.click(choices.getByRole("radio", { name: "1 week" }));
+  openSettings();
+  await chooseDuration("1 week");
   await waitFor(() => expect(result.current.columns[3].tasks.map(({ id }) => id)).toEqual(["2026-10-28"]));
   rerender({ today: new Date(2026, 10, 4) });
   expect(result.current.columns[3].tasks).toEqual([]);
-  fireEvent.click(choices.getByRole("radio", { name: "Never" }));
+  await chooseDuration("Never");
   await waitFor(() => expect(result.current.columns[3].tasks).toHaveLength(2));
 });
 

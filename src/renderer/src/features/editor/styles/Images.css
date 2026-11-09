@@ -64,16 +64,9 @@
   position: absolute;
   top: 0.5rem;
   right: 0.5rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.75rem;
-  height: 1.75rem;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
+  border-color: var(--border-default);
   background: var(--surface-raised);
   color: var(--text-secondary);
-  cursor: pointer;
   opacity: 0;
   transition:
     opacity 140ms ease,
@@ -86,10 +79,6 @@
 .cm-image-source:hover {
   background: var(--surface-hover);
   color: var(--text-primary);
-}
-.cm-image-source:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
 }
 @media (prefers-reduced-motion: reduce) {
   .cm-image-source {

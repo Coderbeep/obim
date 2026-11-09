@@ -19,9 +19,12 @@ import { saveDirtyFileBuffers } from "@renderer/features/files/dirtyFileBuffers"
 import { findItemNode } from "@renderer/features/files/fileTreeUtils";
 import { reloadGitChangedFiles } from "@renderer/features/git/reloadGitChangedFiles";
 import { useFileHistoryOpen } from "@renderer/features/git/useFileHistoryOpen";
+import { cn } from "@renderer/shared/classNames";
 import { getFileGlyph } from "@renderer/shared/icons/FileGlyphs";
 import { IconGitBranch } from "@renderer/shared/icons/IconGitBranch";
 import { Button } from "@renderer/shared/ui/button";
+import { IconButton } from "@renderer/shared/ui/IconButton";
+import { Input } from "@renderer/shared/ui/input";
 import { fileBuffersByPathAtom } from "@renderer/store/fileBufferStore";
 import { fileTreeAtom } from "@renderer/store/fileExplorerStore";
 import { fileSaveStatesByPathAtom } from "@renderer/store/fileSaveStore";
@@ -38,11 +41,11 @@ import { isApplicationGitPath, isGitChangeRevertible } from "@shared/git";
 import { basename, getPathWithoutFilename, getRelativePathFromPath, joinFsPath } from "@shared/pathUtils";
 import { createGitConflictWorkspaceItem } from "@shared/workspace";
 
-import "./SourceControlView.css";
-import "./SourceControlSurfaces.css";
 
 const isStaged = (change: GitFileChange) => change.staged;
 const isWorkingTreeChange = (change: GitFileChange) => change.workingTreeChanged && !change.conflicted;
+// Preserve Git hover fill on devices that synthesize :hover.
+const gitIconButtonStyle = "[&:hover]:bg-[var(--surface-hover)] disabled:text-[var(--text-disabled)] disabled:opacity-100";
 
 const STATUS_LABELS = {
   added: "A",
@@ -104,19 +107,16 @@ const ChangeSection = ({
     <section className="source-control-section" aria-label={title}>
       <div className="source-control-section-heading">
         <span>{title}</span>
-        <span className="source-control-section-count">{changes.length}</span>
-        <Button
-          type="button"
+        <span className="source-control-section-count ui-count">{changes.length}</span>
+        <IconButton
+          icon={ActionIcon}
           variant="ghost"
-          size="icon-sm"
-          className="source-control-heading-action"
-          aria-label={`${actionLabel} all ${title.toLowerCase()}`}
+          className={cn("source-control-heading-action", gitIconButtonStyle)}
+          label={`${actionLabel} all ${title.toLowerCase()}`}
           title={`${actionLabel} all`}
           disabled={busy || changes.length === 0}
           onClick={() => onAction(changes.map((change) => change.path))}
-        >
-          <ActionIcon size={14} />
-        </Button>
+        />
       </div>
       <div className="source-control-change-list">
         {applicationChanges.length > 0 ? (
@@ -135,30 +135,24 @@ const ChangeSection = ({
                 App
               </span>
             </div>
-            <Button
-              type="button"
+            <IconButton
+              icon={IconReply}
               variant="ghost"
-              size="icon-sm"
-              className="source-control-change-action source-control-revert-action"
-              aria-label="Revert application configuration changes"
+              className={cn("source-control-change-action source-control-revert-action", gitIconButtonStyle)}
+              label="Revert application configuration changes"
               title={applicationRevertBlockReason ?? "Revert changes"}
               disabled={busy || Boolean(applicationRevertBlockReason)}
               onClick={() => onRevert(applicationChanges, "the application configuration")}
-            >
-              <IconReply size={14} />
-            </Button>
-            <Button
-              type="button"
+            />
+            <IconButton
+              icon={ActionIcon}
               variant="ghost"
-              size="icon-sm"
-              className="source-control-change-action"
-              aria-label={`${actionLabel} application configuration`}
+              className={cn("source-control-change-action", gitIconButtonStyle)}
+              label={`${actionLabel} application configuration`}
               title={actionLabel}
               disabled={busy}
               onClick={() => onAction(applicationChanges.map((change) => change.path))}
-            >
-              <ActionIcon size={14} />
-            </Button>
+            />
           </div>
         ) : null}
         {visibleChanges.map((change) => {
@@ -181,30 +175,24 @@ const ChangeSection = ({
                   {directory ? <span className="source-control-change-directory">{directory}</span> : null}
                 </span>
               </button>
-              <Button
-                type="button"
+              <IconButton
+                icon={IconReply}
                 variant="ghost"
-                size="icon-sm"
-                className="source-control-change-action source-control-revert-action"
-                aria-label={`Revert changes to ${change.path}`}
+                className={cn("source-control-change-action source-control-revert-action", gitIconButtonStyle)}
+                label={`Revert changes to ${change.path}`}
                 title={changeRevertBlockReason ?? "Revert changes"}
                 disabled={busy || Boolean(changeRevertBlockReason)}
                 onClick={() => onRevert([change], change.path)}
-              >
-                <IconReply size={14} />
-              </Button>
-              <Button
-                type="button"
+              />
+              <IconButton
+                icon={ActionIcon}
                 variant="ghost"
-                size="icon-sm"
-                className="source-control-change-action"
-                aria-label={`${actionLabel} ${change.path}`}
+                className={cn("source-control-change-action", gitIconButtonStyle)}
+                label={`${actionLabel} ${change.path}`}
                 title={actionLabel}
                 disabled={busy}
                 onClick={() => onAction([change.path])}
-              >
-                <ActionIcon size={14} />
-              </Button>
+              />
               <span className="source-control-change-status" aria-label={change.kind}>
                 {STATUS_LABELS[change.kind]}
               </span>
@@ -234,7 +222,7 @@ const ConflictSection = ({
   <section className="source-control-section" aria-label="Conflicts">
     <div className="source-control-section-heading source-control-section-heading-without-action">
       <span>Conflicts</span>
-      <span className="source-control-section-count">{changes.length}</span>
+      <span className="source-control-section-count ui-count">{changes.length}</span>
     </div>
     <div className="source-control-change-list">
       {changes.map((change) => {
@@ -789,20 +777,17 @@ export const SourceControlView = () => {
           <IconGitBranch size={15} />
           <span>Version History</span>
         </div>
-        <Button
-          type="button"
+        <IconButton
+          icon={IconRefresh}
           variant="ghost"
-          size="icon-sm"
-          className="source-control-refresh"
-          aria-label="Refresh Version History"
+          className={cn("source-control-refresh", gitIconButtonStyle)}
+          label="Refresh Version History"
           aria-busy={refreshIndicatorActive}
           data-refreshing={refreshIndicatorActive ? "true" : undefined}
           title={readySnapshot?.mergeInProgress ? "Finish or cancel reconciliation before refreshing" : "Refresh"}
           disabled={busy || Boolean(readySnapshot?.mergeInProgress)}
           onClick={() => void manuallyRefresh()}
-        >
-          <IconRefresh size={14} />
-        </Button>
+        />
       </header>
       <GitSyncOutcomeStatus />
 
@@ -902,9 +887,13 @@ export const SourceControlView = () => {
             <div className="source-control-controls">
               {!remoteReconciliationInProgress || conflictedChanges.length === 0 ? (
                 <div className="source-control-commit-box">
-                  <input
+                  {/* Retain native text-entry defaults instead of the shared field defaults. */}
+                  <Input
                     type="text"
-                    className="source-control-commit-input"
+                    className="source-control-commit-input disabled:cursor-auto disabled:text-foreground"
+                    spellCheck={undefined}
+                    autoCorrect={undefined}
+                    autoCapitalize={undefined}
                     value={commitMessage}
                     maxLength={10_000}
                     placeholder="Commit message"

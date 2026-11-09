@@ -161,7 +161,7 @@ const ExplorerSection = ({
         >
           <IconChevron className="file-explorer-section-chevron" size={12} aria-hidden="true" />
           <span>{title}</span>
-          <span className="file-explorer-section-count">{count}</span>
+          <span className="file-explorer-section-count ui-count">{count}</span>
         </button>
         {actions}
       </div>

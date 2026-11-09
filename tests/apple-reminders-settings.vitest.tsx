@@ -63,14 +63,17 @@ describe("Apple Reminders settings", () => {
     expect(actions.setSyncNotes).toHaveBeenLastCalledWith(true);
   });
 
-  it("offers the notes choice before selecting a list or enabling synchronization", async () => {
-    const { actions, user } = setup({ mode: "sections", enabled: false, listId: undefined, mappings: [] });
-    const notes = screen.getByRole("switch", { name: "Sync notes" }) as HTMLButtonElement;
-    expect(notes.disabled).toBe(false);
-    await user.click(notes);
-    expect(actions.setSyncNotes).toHaveBeenCalledWith(false);
-    expect(actions.selectList).not.toHaveBeenCalled();
-    expect(actions.setEnabled).not.toHaveBeenCalled();
+  it("reveals notes only while sync is enabled and preserves the preference when paused", () => {
+    const { store, actions } = setup({ enabled: false, syncNotes: false });
+    expect(screen.queryByRole("switch", { name: "Sync notes" })).toBeNull();
+    expect(screen.getByRole("switch", { name: "Apple Reminders sync" })).toBeTruthy();
+    act(() => store.set(appleRemindersSyncAtom, (value) => ({ ...value, enabled: true })));
+    expect(screen.getByRole("switch", { name: "Sync notes" }).getAttribute("aria-checked")).toBe("false");
+    act(() => store.set(appleRemindersSyncAtom, (value) => ({ ...value, enabled: false })));
+    expect(screen.queryByRole("switch", { name: "Sync notes" })).toBeNull();
+    act(() => store.set(appleRemindersSyncAtom, (value) => ({ ...value, enabled: true })));
+    expect(screen.getByRole("switch", { name: "Sync notes" }).getAttribute("aria-checked")).toBe("false");
+    expect(actions.setSyncNotes).not.toHaveBeenCalled();
   });
 
   it("shows a failed preference save without changing the displayed choice", async () => {
@@ -99,11 +102,44 @@ describe("Apple Reminders settings", () => {
     expect(screen.queryByRole("button", { name: "Disconnect workspace" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Reconnect" })).toBeNull();
     expect(screen.queryByRole("switch", { name: "Sync notes" })).toBeNull();
+    const details = screen.getByText("Connection details").closest("details")!;
+    expect(details.open).toBe(false);
+    await user.click(screen.getByText("Connection details"));
     await user.click(screen.getByRole("button", { name: "Use one list with sections…" }));
     await user.click(screen.getByRole("button", { name: "Set up sections" }));
     await waitFor(() => expect(actions.startSections).toHaveBeenCalledOnce());
     expect(actions.setEnabled).not.toHaveBeenCalled();
     expect(actions.connect).not.toHaveBeenCalled();
+  });
+  it("keeps blocked deletion recovery visible while hiding unavailable migration and deletion actions", async () => {
+    const { user, actions } = setup({
+      mode: "legacy",
+      enabled: false,
+      legacyDevelopmentBlocked: true,
+      lists: [],
+      pendingContainerDeletion: {
+        project: "Research",
+        calendarId: "research",
+        sourceId: "cloud",
+        expectedTitle: "Research",
+        direction: "to-obim",
+        confirmed: false,
+        tasks: [],
+        expectedReminders: [],
+        trashedPaths: [],
+      },
+    });
+    expect(screen.getByRole("group", { name: "Project deletion recovery" }).textContent).toContain(
+      "temporarily unavailable",
+    );
+    expect(screen.getByText("Review this saved deletion in the installed app.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Confirm list deletion…" })).toBeNull();
+    expect(screen.queryByLabelText("Reminders account: Reminders account")).toBeNull();
+    expect(screen.getByText("Connection details").closest("details")!.open).toBe(false);
+    await user.click(screen.getByText("Connection details"));
+    expect(screen.queryByRole("button", { name: "Use one list with sections…" })).toBeNull();
+    expect(actions.startSections).not.toHaveBeenCalled();
+    expect(actions.confirmRemoteDeletion).not.toHaveBeenCalled();
   });
   it("requires an explicit single-list choice before section sync can be enabled", async () => {
     const { actions, user } = setup({
@@ -203,17 +239,17 @@ describe("Apple Reminders settings", () => {
     });
     await user.click(screen.getByRole("button", { name: "Connect Reminders" }));
     expect(screen.getByRole("switch", { name: "Apple Reminders sync" }).getAttribute("aria-checked")).toBe("false");
-    expect(screen.getByRole("status").textContent).toBe("Ready to sync");
+    expect(screen.queryByRole("status")).toBeNull();
     expect(screen.queryByRole("button", { name: "Connect Reminders" })).toBeNull();
     expect(actions.setEnabled).not.toHaveBeenCalled();
   });
 
   it("shows a compact account and workspace summary without unnecessary controls", async () => {
-    const { actions, user } = setup();
-    expect(screen.getByLabelText("Reminders account: iCloud")).toBeTruthy();
-    expect(screen.getByLabelText("Workspace to connect: notes")).toBeTruthy();
+    const { actions, store, user } = setup();
+    expect(screen.queryByLabelText("Reminders account: iCloud")).toBeNull();
+    expect(screen.queryByLabelText("Workspace to connect: notes")).toBeNull();
     expect(screen.queryByRole("button", { name: "Reminders account" })).toBeNull();
-    expect(screen.getByRole("status").textContent).toBe("Ready to sync");
+    expect(screen.queryByRole("status")).toBeNull();
     expect(screen.queryByText("Research")).toBeNull();
     expect(screen.queryByText("Writing")).toBeNull();
     expect(screen.queryByRole("button", { name: /Create.*list|Sync now|Refresh lists/ })).toBeNull();
@@ -222,6 +258,9 @@ describe("Apple Reminders settings", () => {
     expect(actions.setMapping).not.toHaveBeenCalled();
     await user.click(screen.getByRole("switch", { name: "Apple Reminders sync" }));
     await waitFor(() => expect(actions.setEnabled).toHaveBeenCalledWith(true));
+    act(() => store.set(appleRemindersSyncAtom, (value) => ({ ...value, enabled: true })));
+    expect(screen.getByLabelText("Reminders account: iCloud")).toBeTruthy();
+    expect(screen.getByLabelText("Workspace to connect: notes")).toBeTruthy();
     expect(actions.setMapping).not.toHaveBeenCalled();
   });
 
@@ -378,7 +417,7 @@ describe("Apple Reminders settings", () => {
     await user.click(screen.getByRole("button", { name: "Reminders account" }));
     await user.click(screen.getByRole("menuitemradio", { name: "Work account" }));
     await waitFor(() => expect(actions.setSource).toHaveBeenCalledWith("exchange"));
-    expect(screen.getByText(/Projects and lists pair automatically/)).toBeTruthy();
+    expect(screen.queryByRole("switch", { name: "Sync notes" })).toBeNull();
   });
 
   it("offers the only available account when the saved account no longer exists", async () => {

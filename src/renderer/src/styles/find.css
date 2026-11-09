@@ -29,6 +29,9 @@
   padding: 3px 8px 3px 12px;
   background: var(--surface-raised);
 }
+.document-find-input-row.ui-field {
+  outline-offset: -1px;
+}
 .document-find-bar input {
   width: 100%;
   min-width: 0;
@@ -43,10 +46,6 @@
   appearance: none;
   color: var(--foreground);
   font: inherit;
-  outline: none;
-}
-.document-find-bar input:focus-visible {
-  outline: none;
 }
 .document-find-bar input::-webkit-search-cancel-button {
   display: none;
@@ -56,26 +55,18 @@
 }
 .document-find-bar button {
   flex: 0 0 28px;
-  display: inline-flex;
-  justify-content: center;
-  align-items: center;
   width: 28px;
   height: 24px;
   margin: 0;
-  padding: 0;
-  border: 0;
   border-radius: var(--radius-control);
   background: transparent;
   color: var(--text-secondary);
   font-size: 17px;
-  cursor: pointer;
+  outline-offset: -1px;
+  transition: none;
 }
 .document-find-bar button:hover {
   background: var(--surface-hover);
-}
-.document-find-bar button:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
 }
 .document-find-bar button:disabled {
   opacity: 0.4;

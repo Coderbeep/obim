@@ -2,63 +2,12 @@
   width: 100%;
 }
 
-.settings-group.apple-reminders-settings > h3 {
-  margin-bottom: var(--space-3);
-  padding-bottom: 0;
-  border-bottom: 0;
-}
-
-.apple-reminders-connect,
-.apple-reminders-summary,
 .apple-reminders-status-row,
 .apple-reminders-account-setting {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
-}
-
-.apple-reminders-notes-setting {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  margin-top: var(--space-3);
-  margin-inline-start: var(--space-4);
-}
-
-.apple-reminders-notes-setting strong {
-  font-size: var(--text-ui-control);
-  font-weight: 500;
-}
-
-.apple-reminders-notes-setting p {
-  margin: var(--space-1) 0 0;
-  color: var(--text-tertiary);
-  font-size: var(--text-ui-control);
-  line-height: 1.5;
-}
-
-.apple-reminders-notes-setting .ui-switch {
-  flex-shrink: 0;
-}
-
-.apple-reminders-connect {
-  flex-wrap: wrap;
-}
-
-.apple-reminders-connect p,
-.apple-reminders-summary-copy strong {
-  margin: 0;
-  color: var(--text-primary);
-  font-size: var(--text-ui-body);
-  font-weight: 500;
-}
-
-.apple-reminders-summary-copy {
-  display: grid;
-  min-width: 0;
-  gap: var(--space-1);
 }
 
 .apple-reminders-identity {
@@ -68,15 +17,12 @@
   color: var(--text-secondary);
   font-size: var(--text-ui-control);
   overflow-wrap: anywhere;
-}
-
-.apple-reminders-summary .ui-switch {
-  flex-shrink: 0;
+  margin-inline-start: 22px;
 }
 
 .apple-reminders-description,
 .apple-reminders-connection-settings p {
-  margin: var(--space-3) 0 0;
+  margin: 6px 0 0;
   color: var(--text-tertiary);
   font-size: var(--text-ui-control);
   line-height: 1.5;
@@ -84,7 +30,7 @@
 }
 
 .apple-reminders-status-row {
-  margin-top: var(--space-3);
+  margin-top: 6px;
 }
 
 .apple-reminders-status {
@@ -115,9 +61,8 @@
 
 .apple-reminders-connection-settings {
   display: block;
-  margin-top: var(--space-3);
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--border-subtle);
+  margin-top: 4px;
+  margin-inline-start: 22px;
   color: var(--text-secondary);
   font-size: var(--text-ui-control);
 }
@@ -149,10 +94,6 @@
   border-top: 1px solid var(--border-subtle);
 }
 
-.apple-reminders-panel .settings-row {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
-}
-
 .apple-reminders-project-control {
   flex-direction: column;
   align-items: stretch;
@@ -161,10 +102,4 @@
 .apple-reminders-list-picker {
   width: 100%;
   justify-content: space-between;
-}
-
-.apple-reminders-list-picker > span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }

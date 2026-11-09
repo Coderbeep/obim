@@ -212,6 +212,8 @@ const tableMenuIcons = ViewPlugin.fromClass(
 
       for (const item of this.pendingItems) {
         if (!this.view.dom.contains(item)) continue;
+        setTableAttribute(item, "data-density", "compact");
+        setTableAttribute(item, "data-menu-adapter", "table");
         const label = item.querySelector<HTMLElement>(".tbl-menu-item-text")?.textContent?.trim();
         if (label?.toLowerCase() === "align none") {
           item.remove();
@@ -425,9 +427,9 @@ const tableHandleTheme = EditorView.theme({
   '&[data-tbl-handle-position="outside"] .tbl-handle[data-type="header"]:focus-visible': {
     "--tbl-handle-opacity": "1",
   },
-  '.tbl-handle[data-type="header"]:focus-visible, .tbl-menu-item:focus-visible': {
-    outline: "2px solid var(--editor-accent)",
-    "outline-offset": "-2px",
+  '.tbl-handle[data-type="header"]:focus-visible': {
+    outline: "1px solid var(--focus-ring)",
+    "outline-offset": "-1px",
   },
   // The package's data-hover also follows the focused cell, even with the pointer elsewhere.
   '&[data-tbl-handle-position="outside"] .tbl-handle[data-type="header"]:hover': {

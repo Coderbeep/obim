@@ -21,8 +21,8 @@
 }
 
 .color-swatch-option:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 1px;
+  outline: 1px solid var(--focus-ring);
+  outline-offset: 0;
 }
 
 .color-swatch-option:disabled {

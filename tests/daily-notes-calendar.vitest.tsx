@@ -67,7 +67,7 @@ it("marks and opens existing notes, and browses missing dates without creating f
 
   render(
     <Provider store={store}>
-      <DailyNotesCalendar initialMonth={new Date(2026, 8, 2)} />
+      <DailyNotesCalendar context="sidebar" initialMonth={new Date(2026, 8, 2)} />
     </Provider>,
   );
 
@@ -105,7 +105,7 @@ it("activates an existing daily-note tab before opening the file again", async (
 
   render(
     <Provider store={store}>
-      <DailyNotesCalendar initialMonth={new Date(2026, 8, 2)} />
+      <DailyNotesCalendar context="sidebar" initialMonth={new Date(2026, 8, 2)} />
     </Provider>,
   );
 
@@ -130,7 +130,7 @@ it("coalesces repeated clicks while a daily note is opening", async () => {
 
   render(
     <Provider store={store}>
-      <DailyNotesCalendar initialMonth={new Date(2026, 8, 2)} />
+      <DailyNotesCalendar context="sidebar" initialMonth={new Date(2026, 8, 2)} />
     </Provider>,
   );
 
@@ -149,7 +149,7 @@ it("does not create or announce a note when opening an empty day fails", async (
   const store = createStore();
   render(
     <Provider store={store}>
-      <DailyNotesCalendar initialMonth={new Date(2026, 8, 2)} />
+      <DailyNotesCalendar context="sidebar" initialMonth={new Date(2026, 8, 2)} />
     </Provider>,
   );
   const day = screen.getByRole("button", { name: /Thursday, September 17/u });
@@ -179,7 +179,7 @@ it("shows live due-task counts and opens tasks independently of daily notes", as
   store.set(fileTreeAtom, [dailyNote]);
   const view = render(
     <Provider store={store}>
-      <DailyNotesCalendar initialMonth={new Date(2026, 8, 2)} />
+      <DailyNotesCalendar context="sidebar" initialMonth={new Date(2026, 8, 2)} />
     </Provider>,
   );
   const day = await screen.findByRole("button", { name: /Wednesday, September 16.*1 open task due/u });
@@ -192,7 +192,7 @@ it("shows live due-task counts and opens tasks independently of daily notes", as
   workspace.discoveredTasks = [{ ...task, dueDate: "2026-09-17" }];
   view.rerender(
     <Provider store={store}>
-      <DailyNotesCalendar initialMonth={new Date(2026, 8, 2)} />
+      <DailyNotesCalendar context="sidebar" initialMonth={new Date(2026, 8, 2)} />
     </Provider>,
   );
   expect(day.querySelector(".daily-note-task-count")).toBeNull();

@@ -5,6 +5,7 @@ import {
   getTaskProject,
   taskBoardProjectNameKey,
   TASK_BOARD_WORKFLOW_COLUMNS,
+  TASK_PRIORITIES,
   normalizeTaskBoardProjectName,
   type TaskMetadataSnapshot,
   type TaskPriority,
@@ -203,9 +204,11 @@ export const PRIORITY_OPTIONS: ReadonlyArray<{
   label: string;
   value: WorkspaceSessionTaskPriorityChoice;
 }> = [
-  { flagClassName: "[color:var(--task-priority-high)]", label: "High", value: "high" },
-  { flagClassName: "[color:var(--status-info)]", label: "Medium", value: "medium" },
-  { flagClassName: "text-muted-foreground", label: "Low", value: "low" },
+  ...TASK_PRIORITIES.map((value) => ({
+    flagClassName: TASK_PRIORITY_PRESENTATION[value].className,
+    label: TASK_PRIORITY_PRESENTATION[value].label,
+    value,
+  })),
   { flagClassName: "text-muted-foreground opacity-50", label: "None", value: "none" },
 ];
 

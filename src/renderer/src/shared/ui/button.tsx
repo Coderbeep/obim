@@ -26,6 +26,7 @@ const buttonVariants = cva(
           "rounded-md border border-transparent bg-[var(--chip-neutral)] px-2 py-0 text-secondary-foreground hover:bg-[var(--chip-neutral-hover)] active:bg-[var(--surface-pressed)] data-[state=open]:border-[var(--border-selected)] data-[state=open]:bg-[var(--chip-selected)]",
       },
       size: {
+        // Retain the legacy default alias for callers that request the standard height.
         default: "h-[var(--control-height)] px-3",
         sm: "h-[var(--control-height)] px-3",
         xs: "h-7 px-2",
@@ -39,13 +40,6 @@ const buttonVariants = cva(
       variant: "default",
       size: "xs",
     },
-    compoundVariants: [
-      {
-        variant: "ghost",
-        size: ["icon", "icon-sm"],
-        className: "bg-transparent",
-      },
-    ],
   },
 );
 

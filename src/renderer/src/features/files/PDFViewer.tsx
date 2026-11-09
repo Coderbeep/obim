@@ -65,6 +65,7 @@ import {
 import { ColorSwatches } from "@renderer/shared/ui/color-swatches";
 import { Popover, PopoverAnchor, PopoverContent } from "@renderer/shared/ui/popover";
 import { Button } from "@renderer/shared/ui/button";
+import { Input } from "@renderer/shared/ui/input";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -90,7 +91,6 @@ import {
   type PdfPageTextIndex,
   type PdfTextItem,
 } from "./pdfSearch";
-import "./PDFViewer.css";
 import { openInDefaultApp, readBinaryFile } from "./workspaceFileService";
 import { usePdfReferences } from "./usePdfReferences";
 import { useFileOpen } from "./fileActions";
@@ -2674,8 +2674,8 @@ export const PDFViewer = ({
         >
           <IconChevron size={14} className="rotate-90" aria-hidden="true" />
         </Button>
-        <input
-          className="pdf-viewer-page-input"
+        <Input
+          className="pdf-viewer-page-input p-0"
           aria-label="Page number"
           inputMode="numeric"
           value={pageField}
@@ -2794,7 +2794,8 @@ export const PDFViewer = ({
         {passwordRequest === "incorrect" ? "That password was not accepted" : "This PDF is password protected"}
       </strong>
       <span>Enter the document password to continue.</span>
-      <input
+      <Input
+        className="pdf-viewer-password-input"
         type="password"
         value={password}
         onChange={(event) => setPassword(event.target.value)}
@@ -2928,7 +2929,8 @@ export const PDFViewer = ({
           </div>
           {activeAnnotation && referencingNotes.length > 0 ? (
             <div className="pdf-viewer-reference-notes">
-              <button
+              <Button
+                variant="ghost"
                 type="button"
                 className="pdf-viewer-reference-notes-toggle"
                 aria-expanded={notesExpanded}
@@ -2939,12 +2941,13 @@ export const PDFViewer = ({
                 <span>Referenced in</span>
                 <span className="pdf-viewer-reference-notes-count">{referencingNotes.length}</span>
                 <IconChevron size={14} className={notesExpanded ? "" : "-rotate-90"} aria-hidden="true" />
-              </button>
+              </Button>
               {notesExpanded ? (
                 <ul id={notesListId}>
                   {referencingNotes.map(({ note, path }) => (
                     <li key={note.path}>
-                      <button
+                      <Button
+                        variant="ghost"
                         type="button"
                         className="pdf-viewer-reference-note"
                         title={path}
@@ -2964,7 +2967,7 @@ export const PDFViewer = ({
                           <small>{path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "Workspace root"}</small>
                         </span>
                         <IconArrowUpRight size={14} aria-hidden="true" />
-                      </button>
+                      </Button>
                     </li>
                   ))}
                 </ul>
@@ -3051,16 +3054,18 @@ export const PDFViewer = ({
             </header>
             <nav>
               {outline.map((entry, index) => (
-                <button
+                <Button
+                  variant="ghost"
                   key={`${entry.depth}:${entry.title}:${index}`}
                   type="button"
+                  className="p-0 font-normal"
                   disabled={!entry.dest}
                   style={{ paddingInlineStart: `${10 + Math.min(entry.depth, 5) * 12}px` }}
                   onClick={() => activateOutlineEntry(entry)}
                   title={entry.title}
                 >
                   {entry.title}
-                </button>
+                </Button>
               ))}
             </nav>
           </aside>

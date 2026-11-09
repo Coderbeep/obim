@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { parseDueDate, toDateInputValue } from "@renderer/shared/date";
 import { Button } from "@renderer/shared/ui/button";
+import { Input } from "@renderer/shared/ui/input";
 import { Calendar } from "@renderer/shared/ui/calendar";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@renderer/shared/ui/popover";
 import { frontmatterValueToText, type FrontmatterProperty } from "@shared/frontmatter";
@@ -113,14 +114,16 @@ const DateValueEditor = ({
   const acceptance = useValueAcceptance(commit, onAccepted);
 
   return (
-    <span className="flex min-w-0 items-center">
-      <span className="note-details-date-pill text-ui-meta inline-flex h-6 items-center overflow-hidden rounded-[var(--radius-control)] border border-transparent bg-secondary font-medium text-secondary-foreground">
-        <input
+    <span className="note-details-date-field">
+      <span className="note-details-date-pill ui-field">
+        <Input
+          density="compact"
+          appearance="embedded"
           ref={inputRef}
           data-note-details-primary
           type="text"
           inputMode="numeric"
-          className="note-details-date-input h-full w-[6.75rem] min-w-0 border-0 bg-transparent px-2 font-medium text-inherit tabular-nums outline-none focus-visible:bg-secondary-foreground/15 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+          className="note-details-date-input"
           aria-label={`Edit ${property.key} value`}
           autoComplete="off"
           placeholder="YYYY-MM-DD"
@@ -146,7 +149,7 @@ const DateValueEditor = ({
             }
           }}
         />
-        <span aria-hidden="true" className="note-details-date-divider h-3.5 w-px shrink-0 bg-secondary-foreground/20" />
+        <span aria-hidden="true" className="note-details-date-divider" />
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger asChild>
             <Button
@@ -155,7 +158,7 @@ const DateValueEditor = ({
               size="xsm"
               variant="ghost"
               aria-label={`Open ${property.key} calendar`}
-              className="note-details-date-trigger h-full w-6 rounded-none px-0 text-inherit hover:bg-[var(--surface-hover)] hover:text-inherit focus-visible:bg-secondary-foreground/15 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-0"
+              className="note-details-date-trigger"
               onKeyDown={(event) => {
                 if (event.key !== "ArrowLeft") return;
                 event.preventDefault();
@@ -164,7 +167,7 @@ const DateValueEditor = ({
                 input?.setSelectionRange(input.value.length, input.value.length);
               }}
             >
-              <IconCalendar className="size-3!" />
+              <IconCalendar />
             </Button>
           </PopoverTrigger>
           <PopoverContent size="auto" padding="none" align="start">
@@ -216,7 +219,9 @@ const NumberValueEditor = ({
   const acceptance = useValueAcceptance(commit, onAccepted);
 
   return (
-    <input
+    <Input
+      density="compact"
+      appearance="embedded"
       data-note-details-primary
       type="number"
       step="any"
@@ -305,14 +310,16 @@ const DatetimeValueEditor = ({
   };
 
   return (
-    <span className="flex min-w-0 items-center">
-      <span className="note-details-date-pill text-ui-meta inline-flex h-6 items-center overflow-hidden rounded-[var(--radius-control)] border border-transparent bg-secondary font-medium text-secondary-foreground">
-        <input
+    <span className="note-details-date-field">
+      <span className="note-details-date-pill ui-field">
+        <Input
+          density="compact"
+          appearance="embedded"
           ref={inputRef}
           data-note-details-primary
           type="text"
           inputMode="numeric"
-          className="note-details-date-input h-full w-[11.75rem] min-w-0 border-0 bg-transparent px-2 font-medium text-inherit tabular-nums outline-none focus-visible:bg-secondary-foreground/15 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
+          className="note-details-date-input note-details-datetime-input"
           aria-label={`Edit ${property.key} value`}
           autoComplete="off"
           placeholder="YYYY-MM-DDTHH:mm:ss"
@@ -338,7 +345,7 @@ const DatetimeValueEditor = ({
             }
           }}
         />
-        <span aria-hidden="true" className="note-details-date-divider h-3.5 w-px shrink-0 bg-secondary-foreground/20" />
+        <span aria-hidden="true" className="note-details-date-divider" />
         <Popover open={open} onOpenChange={setPickerOpen}>
           <PopoverTrigger asChild>
             <Button
@@ -347,7 +354,7 @@ const DatetimeValueEditor = ({
               size="xsm"
               variant="ghost"
               aria-label={`Open ${property.key} calendar`}
-              className="note-details-date-trigger h-full w-6 rounded-none px-0 text-inherit hover:bg-[var(--surface-hover)] hover:text-inherit focus-visible:bg-secondary-foreground/15 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-0"
+              className="note-details-date-trigger"
               onKeyDown={(event) => {
                 if (event.key !== "ArrowLeft") return;
                 event.preventDefault();
@@ -356,7 +363,7 @@ const DatetimeValueEditor = ({
                 input?.setSelectionRange(input.value.length, input.value.length);
               }}
             >
-              <IconCalendar className="size-3!" />
+              <IconCalendar />
             </Button>
           </PopoverTrigger>
           <PopoverContent size="auto" padding="none" align="start">
@@ -368,10 +375,11 @@ const DatetimeValueEditor = ({
               defaultMonth={pickerDate}
               onSelect={setPickerDate}
             />
-            <div className="flex items-center gap-2 border-t border-[var(--border-subtle)] bg-[var(--surface-2)] p-2">
-              <label className="flex min-w-0 flex-1 items-center gap-2 text-ui-meta font-medium text-muted-foreground">
+            <div className="note-details-time-controls">
+              <label className="note-details-time-label">
                 <span>Time</span>
-                <input
+                <Input
+                  density="compact"
                   type="text"
                   inputMode="numeric"
                   aria-label={`Edit ${property.key} time`}
@@ -387,7 +395,7 @@ const DatetimeValueEditor = ({
                     setDraft(pickerValue);
                     if (commit(pickerValue)) setOpen(false);
                   }}
-                  className="h-7 w-[5.75rem] rounded-[var(--radius-control)] border border-[var(--border-default)] bg-[var(--surface-1)] px-2 text-center text-ui-control font-medium text-foreground tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                  className="note-details-time-input hover:border-[var(--border-default)] focus-visible:outline-offset-[-1px]"
                 />
               </label>
               <Button
@@ -464,7 +472,9 @@ const TextValueEditor = ({
   useEffect(() => setDraft(initialValue), [initialValue]);
 
   const input = (
-    <input
+    <Input
+      density="compact"
+      appearance="embedded"
       ref={inputRef}
       {...suggestions.inputProps}
       data-note-details-primary

@@ -164,7 +164,7 @@ function Preview() {
         <Specimen
           number="01"
           title="Segmented controls"
-          description="Rectangular tabs → pill selector with an explicit checkmark and larger hit areas."
+          description="Production rectangular choices with shared selection, keyboard navigation, and disabled states."
         >
           <SegmentedControl
             role="radiogroup"

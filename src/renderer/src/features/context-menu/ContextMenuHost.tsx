@@ -70,7 +70,7 @@ export const ContextMenuHost = ({ id = "context-menu" }: { id?: string }) => {
       onKeyDown={(event) => {
         if (event.key === "Escape") close();
       }}
-      className="menu-surface fixed z-[60] w-max max-w-[min(20rem,calc(100vw-1rem))] overflow-x-hidden overflow-y-auto p-1 text-ui-control focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      className="menu-surface fixed z-[60] w-max max-w-[min(20rem,calc(100vw-1rem))] overflow-x-hidden overflow-y-auto p-1 text-ui-control focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
       style={{
         left: request.position.x,
         maxHeight: `calc(100vh - ${VIEWPORT_PADDING * 2}px)`,

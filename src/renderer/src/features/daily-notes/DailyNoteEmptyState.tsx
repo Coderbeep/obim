@@ -2,7 +2,6 @@ import { IconCalendar, IconPlus } from "@pierre/icons";
 
 import { Button } from "@renderer/shared/ui/button";
 import { DailyNoteHeading } from "./DailyNoteHeading";
-import "./DailyNoteEmptyState.css";
 
 /** Browsing a date is separate from choosing to create its note. */
 export function DailyNoteEmptyState({

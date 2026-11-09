@@ -1,0 +1,148 @@
+/* Shared workspace dock chrome for every inspector context. */
+.widget-stack-layout {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  padding: 4px 6px 2px;
+}
+
+.widget-pane {
+  border: 0;
+  border-radius: 14px;
+  background: var(--surface-panel);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border-default) 55%, transparent);
+}
+
+.widget-pane-header {
+  height: 42px;
+  padding: 7px 9px 3px;
+  border-bottom: 0;
+  background: transparent;
+}
+
+.widget-tab-list {
+  height: 30px;
+  gap: 4px;
+  padding-inline-end: 2px;
+}
+
+.widget-tab {
+  width: auto;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted-foreground);
+}
+
+.widget-tab:has([aria-selected="true"]) {
+  background: color-mix(in srgb, var(--text-primary) 5%, transparent);
+  color: var(--foreground);
+}
+
+.widget-tab:hover {
+  background: var(--surface-hover);
+}
+
+:root:not([data-app-drag-kind]):not([data-app-drag-just-ended]) .widget-tab:hover {
+  color: var(--foreground);
+}
+
+.widget-tab-trigger {
+  gap: 0;
+  padding-inline: 8px;
+  border-radius: 8px;
+  color: var(--text-secondary);
+  transition: gap 180ms ease;
+}
+
+.widget-tab-trigger[aria-selected="true"] {
+  gap: 7px;
+  color: var(--text-primary);
+}
+
+/* Keep the real label mounted so opening and closing interpolate naturally. */
+.widget-tab-label {
+  display: inline-block;
+  interpolate-size: allow-keywords;
+  width: 0;
+  max-width: 160px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  opacity: 0;
+  transform: translateX(-3px);
+  transition:
+    width 180ms ease,
+    opacity 140ms ease,
+    transform 180ms ease;
+}
+
+.widget-tab-trigger[aria-selected="true"] > .widget-tab-label {
+  width: auto;
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.widget-field-separator {
+  flex-basis: 12px;
+  height: 12px;
+  background: transparent;
+}
+
+.widget-field-separator[data-drop-active="valid"],
+.widget-field-separator:has(> .app-dnd-split-indicator) {
+  flex-basis: var(--dnd-split-size);
+  height: var(--dnd-split-size);
+}
+
+.widget-field-separator:not([data-drop-active="valid"])::before {
+  left: calc(50% - 14px);
+  right: auto;
+  width: 28px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--border-subtle);
+}
+
+.widget-field-separator:hover::before,
+.widget-field-separator:focus-visible::before {
+  background: var(--border-strong);
+}
+
+.widget-stack-outer-drop-slot {
+  position: relative;
+  flex: 0 0 0;
+  min-height: 0;
+}
+
+.widget-stack-layout[data-widget-dragging="true"] > .widget-stack-outer-drop-slot::before {
+  content: "";
+  position: absolute;
+  z-index: 30;
+  inset-inline: 0;
+  height: 12px;
+}
+
+.widget-stack-outer-drop-slot[data-widget-outer-drop-edge="top"]::before {
+  top: 0;
+}
+
+.widget-stack-outer-drop-slot[data-widget-outer-drop-edge="bottom"]::before {
+  bottom: 0;
+}
+
+.widget-stack-layout > .widget-stack-outer-drop-slot[data-drop-active="valid"] {
+  flex-basis: calc(var(--dnd-split-size) + 8px);
+  padding-block: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .widget-tab-label,
+  .widget-tab-trigger {
+    transition: none;
+  }
+}

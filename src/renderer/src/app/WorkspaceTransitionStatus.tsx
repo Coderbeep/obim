@@ -9,7 +9,8 @@ export const WorkspaceTransitionStatus = () => {
   return (
     <Dialog open={Boolean(transition && (!transition.background || pdfEditGate))}>
       <DialogContent
-        className="max-w-sm [&>button]:hidden"
+        className="max-w-sm"
+        showCloseButton={false}
         onEscapeKeyDown={(event) => {
           event.preventDefault();
           transition?.cancel();
@@ -22,7 +23,12 @@ export const WorkspaceTransitionStatus = () => {
             ? "Finishing pending operations and saving your edits. Editing will resume when this operation finishes."
             : "Finishing the workspace operation. If a folder chooser is open, you can cancel there."}
         </DialogDescription>
-        {transition?.phase === "preparing" ? <Button onClick={transition.cancel}>Cancel</Button> : null}
+        {/* Preserve the existing hidden Cancel; exposing it is a separate behavior change. */}
+        {transition?.phase === "preparing" ? (
+          <Button className="hidden" onClick={transition.cancel}>
+            Cancel
+          </Button>
+        ) : null}
       </DialogContent>
     </Dialog>
   );

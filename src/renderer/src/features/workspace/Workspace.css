@@ -1,123 +1,63 @@
 @reference "tailwindcss";
 
-.app-shell {
-  display: flex;
-  height: 100vh;
-  min-height: 0;
-  flex-direction: column;
-  overflow: hidden;
-  background: var(--surface-canvas);
-}
-
-.window-title-bar {
-  position: relative;
-  display: flex;
-  height: 36px;
-  flex: 0 0 36px;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  border-bottom: 1px solid var(--border-default);
-  background: var(--surface-2);
-  color: var(--muted-foreground);
-  font-size: var(--text-ui-control);
-  font-weight: 600;
-  -webkit-app-region: drag;
-}
-
-.app-content {
-  min-height: 0;
-  flex: 1;
-}
-
-.root-layout {
-  display: flex;
-  height: 100%;
-  overflow: hidden;
-  margin: 0;
-  background: var(--surface-canvas);
-
-  padding: 0;
-  box-sizing: border-box;
-  gap: var(--space-panel-gap);
-}
-
-.content {
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  overflow: hidden;
-}
-
-.content-stack {
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
 .pane-tabs-container {
   flex-shrink: 0;
   min-width: 0;
   padding-inline: 0;
 }
 
-.content-body {
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-}
-
 .pane-tabs-group {
+  --pane-tab-height: 28px;
+  --pdf-tab-duration: 100ms;
+  --pdf-tab-ease: cubic-bezier(0.2, 0, 0.2, 1);
+
   position: relative;
   display: flex;
   align-items: center;
-  gap: 0;
+  gap: 4px;
   flex: 0 0 auto;
   min-width: 0;
   width: 100%;
-  height: 32px;
-  padding: 0;
-  border-bottom: 1px solid var(--border-default);
-  background: var(--surface-2);
+  height: 34px;
+  padding: 2px 3px 3px;
+  border-bottom: 1px solid transparent;
+  background: var(--surface-panel);
   z-index: 21;
 }
 
 .pane-tabs-tablist {
   display: flex;
   align-items: center;
-  gap: 0;
+  gap: 4px;
   flex: 1;
   min-width: 0;
-  height: 31px;
+  height: 28px;
 }
 
 .pane-tabs-apps {
   display: flex;
-  height: 31px;
+  height: 28px;
   flex: 0 0 auto;
   align-items: center;
-  border-right: 1px solid var(--border-default);
-  background: var(--surface-2);
+  gap: 3px;
+  padding-right: 4px;
+  border-right: 1px solid var(--border-subtle);
+  background: transparent;
 }
 
 .pane-tabs-row {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 0;
+  gap: 3px;
   flex: 1;
   min-width: 0;
-  height: 31px;
+  height: 28px;
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
-  border-radius: 0;
+  border-radius: 8px;
   background: transparent;
   transition: box-shadow var(--motion-press-duration) ease;
 }
@@ -128,22 +68,24 @@
 
 .pane-tabs-overflow {
   display: inline-flex;
-  height: 31px;
-  width: 30px;
-  flex: 0 0 30px;
+  height: 28px;
+  width: 28px;
+  flex: 0 0 28px;
   align-items: center;
   justify-content: center;
   gap: 0;
   border: 0;
-  border-left: 1px solid var(--border-subtle);
-  border-radius: 0;
-  background: var(--surface-2);
+  border-radius: 8px;
+  background: transparent;
   color: var(--muted-foreground);
+}
+
+.pane-tabs-overflow:hover {
+  background: var(--surface-hover);
 }
 
 .pane-tabs-overflow:hover,
 .pane-tabs-overflow[data-state="open"] {
-  background: var(--surface-hover);
   color: var(--foreground);
 }
 
@@ -173,12 +115,10 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  height: 31px;
+  height: 28px;
   width: auto;
   border: 0;
-  border-right: 1px solid var(--border-subtle);
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
+  border-radius: 8px;
   background: transparent;
   min-width: 8rem;
   max-width: 180px;
@@ -215,7 +155,6 @@
 
 .pane-tab-active {
   z-index: 3;
-  border-bottom-color: var(--accent);
   background: var(--surface-1);
 }
 
@@ -224,15 +163,10 @@
 }
 
 .pane-tab-app {
-  width: 34px;
-  min-width: 34px;
-  max-width: 34px;
-  flex: 0 0 34px;
-  border-right: 1px solid var(--border-subtle);
-}
-
-.pane-tab-app:last-child {
-  border-right: 0;
+  width: 28px;
+  min-width: 28px;
+  max-width: 28px;
+  flex: 0 0 28px;
 }
 
 .pane-tab-app .pane-tab-label {
@@ -254,8 +188,9 @@
   min-width: 0;
   min-height: 100%;
   text-align: left;
-  padding: 5px 28px 5px 9px;
+  padding: 0 28px 0 9px;
   font-size: var(--text-ui-control);
+  font-weight: 600;
   line-height: 1;
   color: var(--muted-foreground);
   cursor: pointer;
@@ -309,13 +244,16 @@
 
 .pane-tab-label:focus-visible,
 .pane-tab-close:focus-visible {
-  outline: none;
+  outline: 1px solid var(--focus-ring);
+  outline-offset: -1px;
 }
 
-.pane-tab:hover .pane-tab-label,
-.pane-tab-active .pane-tab-label,
-.pane-tab:focus-within .pane-tab-label {
+.pane-tab:not(.pane-tab-active):is(:hover, :focus-within) .pane-tab-label {
   color: var(--foreground);
+}
+
+.pane-tab-active .pane-tab-label {
+  color: var(--text-primary);
 }
 
 .pane-tab-close {
@@ -327,7 +265,7 @@
   background: transparent;
   width: 18px;
   height: 18px;
-  border-radius: 0;
+  border-radius: 5px;
   color: var(--muted-foreground);
   display: inline-flex;
   align-items: center;
@@ -370,19 +308,18 @@
   gap: 6px;
   overflow-x: hidden;
   overflow-y: hidden;
-  padding: 0 0 2px;
+  padding: 0;
 }
 
 .pane-column {
   --pane-card-background: var(--surface-1);
-  --pane-card-border: var(--border-subtle);
   min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 0;
-  border: 1px solid var(--border-panel);
-  border-radius: 0;
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
   background: var(--pane-card-background);
   overflow: hidden;
 }
@@ -484,35 +421,9 @@
 }
 
 .pane-resize-handle {
-  position: absolute;
   top: 0;
   left: -6px;
-  width: 12px;
   height: 100%;
-  cursor: col-resize;
-  z-index: 3;
-
-  &::before {
-    content: "";
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: 2px;
-    height: 46px;
-    border-radius: 0;
-    transform: translate(-50%, -50%);
-    background: var(--border-default);
-    transition: background-color var(--motion-press-duration) ease;
-  }
-
-  &:hover::before {
-    background: color-mix(in oklch, var(--focus-ring) 58%, transparent);
-  }
-}
-
-body.pane-resizing {
-  cursor: col-resize;
-  user-select: none;
 }
 
 .pane-card {
@@ -563,15 +474,18 @@ body.pane-resizing {
   z-index: 5;
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: 8px;
   min-height: 34px;
-  padding: 0 2px 0 8px;
-  background: var(--surface-2);
+  padding: 2px 6px;
+  background: var(--surface-content);
   border-bottom: 1px solid var(--border-subtle);
 }
 
-.pane-card-header button {
-  border-radius: 0;
+.pane-card-header-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 2px;
 }
 
 .pane-card-title-wrap {
@@ -591,8 +505,8 @@ body.pane-resizing {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.92rem;
-  font-weight: 600;
+  font-size: var(--text-ui-control);
+  font-weight: 500;
   color: var(--foreground);
 }
 
@@ -686,11 +600,11 @@ button.file-save-status:hover {
 .pane-card-breadcrumb-part {
   max-width: 12rem;
   border: 0;
-  border-radius: 0;
+  border-radius: 6px;
   background: transparent;
   color: var(--muted-foreground);
   cursor: pointer;
-  font-size: 0.78rem;
+  font-size: var(--text-ui-control);
   font-weight: 500;
   padding: 2px 5px;
   transition:
@@ -707,7 +621,8 @@ button.file-save-status:hover {
 
 .pane-card-breadcrumb-part:focus-visible,
 .pane-card-breadcrumb-current:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--focus-ring);
+  outline: none;
+  box-shadow: inset 0 0 0 1px var(--focus-ring);
 }
 
 .pane-card-breadcrumb-separator {
@@ -729,11 +644,11 @@ button.file-save-status:hover {
 .pane-card-breadcrumb-current {
   flex: 0 1 auto;
   border: 0;
-  border-radius: 0;
+  border-radius: 6px;
   background: transparent;
   color: var(--foreground);
   cursor: text;
-  font-size: 0.78rem;
+  font-size: var(--text-ui-control);
   font-weight: 500;
   padding: 2px 5px;
   transition: background-color var(--motion-press-duration) ease;
@@ -791,23 +706,28 @@ button.file-save-status:hover {
   display: flex;
   flex: none;
   align-items: center;
-  height: 31px;
-  border-left: 1px solid var(--border-subtle);
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
 }
 
 .pane-tabs-start {
   display: flex;
   flex: none;
   align-items: center;
-  height: 31px;
-  border-right: 1px solid var(--border-subtle);
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
 }
 
 .pane-tabs-end button,
 .pane-tabs-start button {
-  width: 31px;
-  height: 31px;
-  border-radius: 0;
+  width: 28px;
+  flex-basis: 28px;
+  height: 28px;
+  border-radius: 8px;
 }
 
 .pane-placeholder {
@@ -896,11 +816,6 @@ button.file-save-status:hover {
 }
 
 /* The overlay follows the source tab while the strip keeps its normal height. */
-.pane-tabs-group {
-  --pane-tab-height: 31px;
-  --pdf-tab-duration: 100ms;
-  --pdf-tab-ease: cubic-bezier(0.2, 0, 0.2, 1);
-}
 .pane-tab-main {
   position: relative;
   display: flex;
@@ -930,13 +845,6 @@ button.file-save-status:hover {
   border-bottom-left-radius: 0;
   border-bottom-right-radius: 0;
 }
-.workspace-soft-experiment .pane-tabs-group {
-  --pane-tab-height: 30px;
-}
-.workspace-soft-experiment .pane-tab.pane-tab-pdf-note {
-  height: auto;
-}
-
 .pane-tab-pdf-preview {
   --pane-tab-height: 28px;
   --pdf-tab-duration: 100ms;
@@ -998,8 +906,8 @@ button.file-save-status:hover {
   height: 14px;
 }
 .pane-tab-pdf-parent:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
+  outline: 1px solid var(--focus-ring);
+  outline-offset: -1px;
 }
 @media (prefers-reduced-motion: reduce) {
   .pane-tab-pdf-preview,

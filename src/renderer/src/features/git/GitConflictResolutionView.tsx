@@ -11,7 +11,6 @@ import { fileTreeAtom } from "@renderer/store/fileExplorerStore";
 import type { GitConflictPreviewResult, GitConflictResolution, GitConflictVersionPreview } from "@shared/git";
 import type { GitConflictWorkspaceItem } from "@shared/workspace";
 
-import "./GitConflictResolutionView.css";
 
 type ConflictViewState =
   | { status: "loading" }

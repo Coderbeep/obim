@@ -1,7 +1,6 @@
 import { createTaskSpecimenActions } from "./taskSpecimenActions";
 import {
   IconBan,
-  IconBoard,
   IconBookmark,
   IconCheck,
   IconCheckbox,
@@ -14,7 +13,6 @@ import {
   IconFolderOpen,
   IconFolderPlus,
   IconInbox,
-  IconListCheck,
   IconListUnordered,
   IconMoon,
   IconPencil,
@@ -477,36 +475,6 @@ const TaskLifecycleTabs = ({ initialValue }: { initialValue: "active" | "closed"
   );
 };
 
-const TaskLayoutTabs = ({
-  disabled,
-  initialValue,
-}: {
-  disabled?: "board" | "list";
-  initialValue: "board" | "list";
-}) => {
-  const [value, setValue] = useState(initialValue);
-
-  return (
-    <Tabs value={value} onValueChange={(nextValue) => setValue(nextValue as typeof value)}>
-      <TabsList className="task-board-view-tabs task-board-layout-tabs" aria-label="Task board view mode">
-        <span
-          aria-hidden="true"
-          className="task-board-view-tab-indicator"
-          style={{ transform: `translateX(${value === "board" ? 0 : 100}%)` }}
-        />
-        <TabsTrigger value="board" className="task-board-view-tab-trigger" disabled={disabled === "board"}>
-          <IconBoard size={16} aria-hidden="true" />
-          Board
-        </TabsTrigger>
-        <TabsTrigger value="list" className="task-board-view-tab-trigger" disabled={disabled === "list"}>
-          <IconListCheck size={16} aria-hidden="true" />
-          List
-        </TabsTrigger>
-      </TabsList>
-    </Tabs>
-  );
-};
-
 const NavigationSpecimens = () => (
   <div className="design-graph-state-grid design-graph-state-grid-wide">
     <StateNode component="navigation" state="file-explorer-explorer" label="File sidebar · Files expanded">
@@ -523,18 +491,6 @@ const NavigationSpecimens = () => (
     </StateNode>
     <StateNode component="navigation" state="task-lifecycle-closed" label="Task lifecycle · Closed">
       <TaskLifecycleTabs initialValue="closed" />
-    </StateNode>
-    <StateNode component="navigation" state="task-layout-board" label="Task layout · Board">
-      <TaskLayoutTabs initialValue="board" />
-    </StateNode>
-    <StateNode component="navigation" state="task-layout-list" label="Task layout · List">
-      <TaskLayoutTabs initialValue="list" />
-    </StateNode>
-    <StateNode component="navigation" state="task-layout-board-disabled" label="Task layout · Board unavailable">
-      <TaskLayoutTabs initialValue="list" disabled="board" />
-    </StateNode>
-    <StateNode component="navigation" state="task-layout-list-disabled" label="Task layout · List unavailable">
-      <TaskLayoutTabs initialValue="board" disabled="list" />
     </StateNode>
   </div>
 );
@@ -614,11 +570,6 @@ const DragDropSpecimens = () => (
     <StateNode component="drag-drop" state="task-board-slot">
       <div className="design-graph-task-drop-zone">
         <div className="task-board-drop-placeholder task-board-drop-placeholder-board" />
-      </div>
-    </StateNode>
-    <StateNode component="drag-drop" state="task-list-slot">
-      <div className="design-graph-task-drop-zone">
-        <div className="task-board-drop-placeholder task-board-drop-placeholder-list" />
       </div>
     </StateNode>
     <StateNode component="drag-drop" state="note-tab-slot">
@@ -762,7 +713,7 @@ const sectionRenderers: Record<string, { description: string; render: () => Reac
     render: SurfaceSpecimens,
   },
   button: {
-    description: "Only variant, size, and disabled combinations instantiated by production application code.",
+    description: "Shared production Button and IconButton primitives with fixed example props and disabled states.",
     render: ButtonSpecimens,
   },
   input: {
@@ -774,15 +725,15 @@ const sectionRenderers: Record<string, { description: string; render: () => Reac
     render: BadgeSpecimens,
   },
   navigation: {
-    description: "Production File Explorer, task lifecycle, and task layout tabs with live sliding indicators.",
+    description: "Copied navigation markup and tab studies, not a production layout or interaction baseline.",
     render: NavigationSpecimens,
   },
   "context-menu": {
-    description: "Production file, directory, workspace, note-tab, and task menus plus unavailable actions.",
+    description: "Production menu renderer with illustrative file, directory, workspace, note-tab, and task entries.",
     render: MenuSpecimens,
   },
   "drag-drop": {
-    description: "Production pointer previews, dragged sources, insertion slots, and pane split targets.",
+    description: "Shared production drag components alongside copied tab and drop-target markup for inspection.",
     render: DragDropSpecimens,
   },
   "task-card": {
@@ -873,8 +824,8 @@ export default function DesignGraph() {
             <div>
               <h2>Production states & design proposals</h2>
               <p>
-                Props and data states are fixed; hover, pressed, focus-visible, menus, and controls remain live for
-                interaction inspection.
+                Each section identifies production components, copied markup, or proposals. Example props are fixed;
+                hover, focus, menus, and controls remain live. Verify application layouts in the production app.
               </p>
             </div>
             <code>data-design-component · data-design-state</code>

@@ -1,4 +1,3 @@
-import "./TaskBoardTask.css";
 import { LazyObimEditor as ObimEditor } from "@renderer/features/editor/editorLoader";
 import { normalizeFileItemPath } from "@shared/pathUtils";
 import { IconArrowUpRight, IconEllipsisSm, IconX } from "@pierre/icons";

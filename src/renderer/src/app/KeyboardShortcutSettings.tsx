@@ -1,9 +1,10 @@
-import { IconPencil, IconSearch, IconTrash } from "@pierre/icons";
+import { IconPlus, IconSearch, IconX } from "@pierre/icons";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@renderer/shared/ui/button";
 import { Input } from "@renderer/shared/ui/input";
 import { saveKeyboardShortcuts, useKeyboardShortcuts } from "@renderer/shared/keyboardShortcuts";
 import {
+  MAX_SHORTCUT_BINDINGS,
   SHORTCUT_COMMANDS,
   shortcutBindings,
   shortcutBindingError,
@@ -12,9 +13,15 @@ import {
   type ShortcutCommandId,
   type ShortcutOverrides,
 } from "@shared/keyboard-shortcuts";
-import "./KeyboardShortcutSettings.css";
+import { SettingsGroup } from "./SettingsPrimitives";
 
-type Recording = { id: ShortcutCommandId; index: number | null };
+type Recording = { id: ShortcutCommandId; index: number | null; adding?: boolean };
+const COMMAND_DETAILS: Partial<Record<ShortcutCommandId, string>> = {
+  "search-files": "File names and note contents.",
+  "close-current-tab": "Unsaved work is preserved.",
+  "focus-mode": "Press Escape twice to exit.",
+  "zoom-in": "Zoom shortcuts also apply to the focused PDF.",
+};
 export const KeyboardShortcutSettings = () => {
   const overrides = useKeyboardShortcuts();
   const [query, setQuery] = useState("");
@@ -40,7 +47,7 @@ export const KeyboardShortcutSettings = () => {
 
   useEffect(() => {
     if (!recording) return;
-    const { id, index } = recording;
+    const { id, index, adding } = recording;
     let committed = false;
     window.config.setShortcutRecording?.(true);
     captureRef.current?.focus();
@@ -53,7 +60,7 @@ export const KeyboardShortcutSettings = () => {
       event.preventDefault();
       event.stopImmediatePropagation();
       if (event.key === "Escape") {
-        returnFocusRef.current = `${id}:${index ?? "unassigned"}`;
+        returnFocusRef.current = `${id}:${adding ? "add" : (index ?? "unassigned")}`;
         setRecording(null);
         setError(null);
         return;
@@ -81,7 +88,7 @@ export const KeyboardShortcutSettings = () => {
       if (index === null) bindings.push(nextBinding);
       else bindings[index] = nextBinding;
       committed = true;
-      returnFocusRef.current = `${id}:${index ?? 0}`;
+      returnFocusRef.current = `${id}:${adding ? "add" : (index ?? 0)}`;
       setRecording(null);
       void persist({ ...overrides, [id]: bindings });
     };
@@ -115,9 +122,12 @@ export const KeyboardShortcutSettings = () => {
   return (
     <div className="shortcut-settings">
       <div className="shortcut-settings-controls">
-        <label className="shortcut-settings-search">
-          <IconSearch size={18} aria-hidden="true" />
+        <label className="ui-search-field ui-field shortcut-settings-search">
+          <IconSearch size={14} aria-hidden="true" />
           <Input
+            density="compact"
+            appearance="embedded"
+            inset="leadingIcon"
             aria-label="Search shortcuts"
             placeholder="Search shortcuts"
             value={query}
@@ -127,7 +137,6 @@ export const KeyboardShortcutSettings = () => {
         </label>
       </div>
       <div className="shortcut-settings-toolbar">
-        <p className="shortcut-settings-hint">Select a shortcut to edit it. Changes save automatically.</p>
         <Button
           variant="ghost"
           size="sm"
@@ -142,28 +151,40 @@ export const KeyboardShortcutSettings = () => {
           {error}
         </p>
       ) : null}
-      {["Application", "Workspace", "Editor"].map((group) => {
+      {(["Application", "Workspace", "Editor"] as const).map((group) => {
         const commands = filtered.filter((command) => command.group === group);
         if (!commands.length) return null;
         return (
-          <section className="shortcut-settings-group" key={group} aria-labelledby={`shortcut-group-${group}`}>
-            <h3 id={`shortcut-group-${group}`}>{group}</h3>
+          <SettingsGroup
+            className="shortcut-settings-group"
+            key={group}
+            title={group}
+            headingId={`shortcut-group-${group}`}
+            aria-labelledby={`shortcut-group-${group}`}
+          >
             <div className="shortcut-settings-list">
               {commands.map((command) => {
                 const bindings = shortcutBindings(command.id, overrides);
-                const displayBindings: readonly (string | null)[] = bindings.length ? bindings : [null];
+                const displayBindings: readonly (string | null)[] = [...bindings, null];
                 return (
                   <section className="shortcut-settings-row" key={command.id} aria-label={command.label}>
                     <div className="shortcut-settings-identity">
                       <strong>{command.label}</strong>
-                      <p>{command.description}</p>
+                      {COMMAND_DETAILS[command.id] ? <p>{COMMAND_DETAILS[command.id]}</p> : null}
                     </div>
                     <div className="shortcut-settings-bindings">
                       {displayBindings.map((binding, index) => {
                         const bindingIndex = binding === null ? null : index;
                         const isRecording = recording?.id === command.id && recording.index === bindingIndex;
+                        const collapsed = binding === null && bindings.length > 0 && !isRecording;
                         return (
-                          <div className="shortcut-settings-binding" data-recording={isRecording} key={index}>
+                          <div
+                            className={`shortcut-settings-binding${binding === null && bindings.length ? " shortcut-settings-new-binding" : ""}`}
+                            data-recording={isRecording}
+                            aria-hidden={collapsed || undefined}
+                            inert={collapsed}
+                            key={index}
+                          >
                             <Button
                               ref={isRecording ? captureRef : undefined}
                               variant="ghost"
@@ -190,7 +211,6 @@ export const KeyboardShortcutSettings = () => {
                                 ) : (
                                   <kbd>{shortcutLabel(binding, isMac)}</kbd>
                                 )}
-                                <IconPencil size={14} aria-hidden="true" />
                               </span>
                               <span className="shortcut-settings-prompt" aria-hidden={!isRecording}>
                                 Press shortcut
@@ -209,7 +229,7 @@ export const KeyboardShortcutSettings = () => {
                                   void persist({ ...overrides, [command.id]: bindings.filter((_, i) => i !== index) })
                                 }
                               >
-                                <IconTrash size={14} aria-hidden="true" />
+                                <IconX size={12} aria-hidden="true" />
                               </Button>
                             ) : null}
                             <Button
@@ -220,33 +240,50 @@ export const KeyboardShortcutSettings = () => {
                               aria-hidden={!isRecording}
                               tabIndex={isRecording ? 0 : -1}
                               onClick={() => {
-                                returnFocusRef.current = `${command.id}:${bindingIndex ?? "unassigned"}`;
+                                returnFocusRef.current = `${command.id}:${recording?.adding ? "add" : (bindingIndex ?? "unassigned")}`;
                                 setRecording(null);
                                 setError(null);
                               }}
                             >
                               Cancel
                             </Button>
-                            {isRecording && error ? (
-                              <span className="shortcut-settings-error" role="alert">
-                                {error}
-                              </span>
-                            ) : null}
                           </div>
                         );
                       })}
+                      {recording?.id === command.id && error ? (
+                        <span className="shortcut-settings-error" role="alert">
+                          {error}
+                        </span>
+                      ) : null}
                     </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      className="shortcut-settings-add"
+                      aria-label={`Add shortcut for ${command.label}`}
+                      title={
+                        bindings.length >= MAX_SHORTCUT_BINDINGS
+                          ? `Up to ${MAX_SHORTCUT_BINDINGS} shortcuts per command`
+                          : "Add shortcut"
+                      }
+                      data-shortcut-edit={`${command.id}:add`}
+                      disabled={saving || !!recording || bindings.length >= MAX_SHORTCUT_BINDINGS}
+                      onClick={() => {
+                        setError(null);
+                        setRecording({ id: command.id, index: null, adding: true });
+                      }}
+                    >
+                      <IconPlus size={16} aria-hidden="true" />
+                    </Button>
                   </section>
                 );
               })}
             </div>
-          </section>
+          </SettingsGroup>
         );
       })}
       {!filtered.length ? <p className="shortcut-settings-empty">No shortcuts match “{query}”.</p> : null}
-      <p className="shortcut-settings-hint">
-        Standard text editing and arrow-key navigation keep their built-in behavior.
-      </p>
     </div>
   );
 };

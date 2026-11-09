@@ -1,4 +1,3 @@
-import "./TaskBoard.css";
 import {
   IconBookmark,
   IconCalendar,
@@ -16,6 +15,7 @@ import { parseDueDate, toDateInputValue } from "@renderer/shared/date";
 import { Button } from "@renderer/shared/ui/button";
 import { Calendar } from "@renderer/shared/ui/calendar";
 import { Input } from "@renderer/shared/ui/input";
+import { MenuOption } from "@renderer/shared/ui/MenuOption";
 import { Popover, PopoverContent, PopoverTrigger } from "@renderer/shared/ui/popover";
 import type { WorkspaceSessionTaskSavedFilter } from "@shared/workspace-session";
 import {
@@ -41,7 +41,7 @@ const FilterOption = ({
   children,
   selected,
   onSelect,
-  className = "menu-option",
+  className,
   showCheck = true,
 }: {
   children: ReactNode;
@@ -50,10 +50,10 @@ const FilterOption = ({
   className?: string;
   showCheck?: boolean;
 }) => (
-  <button type="button" className={className} aria-pressed={selected} onClick={onSelect}>
+  <MenuOption className={className} selected={selected} aria-pressed={selected} onClick={onSelect}>
     {children}
     {showCheck && selected ? <IconCheck size={14} aria-hidden="true" /> : null}
-  </button>
+  </MenuOption>
 );
 type TaskBoardFiltersProps = {
   availableTags: readonly string[];
@@ -576,7 +576,7 @@ export const TaskBoardFilters = ({
                                   Custom date range...
                                 </FilterOption>
                                 <FilterOption
-                                  className="menu-option task-board-filter-menu-divider"
+                                  className="task-board-filter-menu-divider"
                                   selected={filters.dueFilter === "no-date"}
                                   showCheck={false}
                                   onSelect={() => applyValue(row, { dueFilter: "no-date" })}

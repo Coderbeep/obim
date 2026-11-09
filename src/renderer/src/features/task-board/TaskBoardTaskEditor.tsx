@@ -1,5 +1,3 @@
-import "./TaskBoardTask.css";
-import "./TaskBoard.css";
 import { IconCalendar, IconChevron, IconFlagFill, IconGear, IconCheck, IconPlus, IconTag } from "@pierre/icons";
 import {
   useEffect,
@@ -32,6 +30,7 @@ import {
   DropdownMenuTrigger,
 } from "@renderer/shared/ui/dropdown-menu";
 import { Input } from "@renderer/shared/ui/input";
+import { MenuOption } from "@renderer/shared/ui/MenuOption";
 import { Popover, PopoverContent, PopoverTrigger } from "@renderer/shared/ui/popover";
 import {
   TASK_PRIORITIES,
@@ -181,6 +180,7 @@ export const TaskBoardTaskEditor = ({
     >
       <div className="col-start-1 flex min-w-0 flex-1 flex-col gap-1">
         <Input
+          appearance="embedded"
           ref={titleInputRef}
           value={draft.taskName}
           onChange={(event) => updateTaskName(event.target.value)}
@@ -199,7 +199,7 @@ export const TaskBoardTaskEditor = ({
           aria-invalid={Boolean(titleError)}
           aria-describedby={titleError ? titleErrorId : undefined}
           className={cn(
-            "task-board-name-input border-none bg-transparent px-0 py-0 font-semibold text-foreground shadow-none placeholder:text-muted-foreground focus-visible:border-none focus-visible:ring-0 aria-invalid:border-none aria-invalid:ring-0",
+            "task-board-name-input bg-transparent font-semibold text-foreground placeholder:text-muted-foreground",
             "h-6 text-ui-item leading-6",
           )}
         />
@@ -213,7 +213,7 @@ export const TaskBoardTaskEditor = ({
                   aria-label="Choose project"
                   title={getTaskProject(draft.project)}
                   className={cn(
-                    "text-ui-meta h-6 cursor-pointer gap-0 overflow-hidden rounded-[var(--radius-control)] border! border-solid! border-[var(--border-default)]! bg-[var(--surface-2)] p-0 font-medium text-foreground tabular-nums hover:bg-[var(--surface-hover)] hover:text-foreground data-[state=open]:bg-[var(--surface-selected)]",
+                    "task-board-project-trigger text-ui-meta h-6 cursor-pointer gap-0 overflow-hidden rounded-[var(--radius-control)] bg-[var(--surface-2)] p-0 font-medium text-foreground tabular-nums hover:bg-[var(--surface-hover)] hover:text-foreground data-[state=open]:bg-[var(--surface-selected)]",
                     creating && "col-span-full row-start-3 w-full",
                   )}
                 >
@@ -231,7 +231,7 @@ export const TaskBoardTaskEditor = ({
                   </span>
                   <span aria-hidden="true" className="h-3.5 w-px shrink-0 bg-secondary-foreground/20" />
                   <span aria-hidden="true" className="grid h-full w-6 shrink-0 place-items-center">
-                    <IconChevron className="size-3!" />
+                    <IconChevron className="task-board-project-chevron" />
                   </span>
                 </Button>
               </DropdownMenuTrigger>
@@ -293,11 +293,12 @@ export const TaskBoardTaskEditor = ({
           <div className={cn("flex flex-wrap items-center gap-1", "col-start-2 row-start-1 w-full")}>
             <span
               className={cn(
-                "text-ui-meta inline-flex h-6 items-center overflow-hidden rounded-[var(--radius-control)] border border-[var(--border-default)] bg-[var(--surface-2)] font-medium text-foreground",
+                "ui-field text-ui-meta inline-flex h-6 items-center overflow-hidden rounded-[var(--radius-control)] border border-[var(--border-default)] bg-[var(--surface-2)] font-medium text-foreground",
                 "w-full",
               )}
             >
-              <input
+              <Input
+                appearance="embedded"
                 type="text"
                 inputMode="numeric"
                 ref={dateInputRef}
@@ -323,7 +324,7 @@ export const TaskBoardTaskEditor = ({
                   updateDraft({ dueDate: dateInputToStorage(next.value) });
                 }}
                 className={cn(
-                  "task-board-date-input h-full min-w-0 border-0 bg-transparent px-2 font-medium text-inherit tabular-nums outline-none",
+                  "task-board-date-input h-full min-w-0 rounded-none bg-transparent px-2 text-ui-meta font-medium leading-[inherit] text-inherit tabular-nums",
                   "flex-1",
                 )}
               />
@@ -335,9 +336,9 @@ export const TaskBoardTaskEditor = ({
                     size="xsm"
                     variant="ghost"
                     aria-label="Choose date"
-                    className="h-full w-6 rounded-[var(--radius-control)] px-0 text-inherit hover:bg-[var(--surface-hover)] hover:text-inherit focus-visible:bg-secondary-foreground/15 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-0"
+                    className="task-board-date-picker h-full w-6 rounded-[var(--radius-control)] px-0 text-inherit hover:bg-[var(--surface-hover)] hover:text-inherit focus-visible:bg-secondary-foreground/15 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-0"
                   >
-                    <IconCalendar className="size-3!" />
+                    <IconCalendar className="task-board-date-picker-icon" />
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent size="auto" padding="none" align="start">
@@ -389,7 +390,7 @@ export const TaskBoardTaskEditor = ({
                     TASK_PRIORITY_PRESENTATION[priority].className,
                   )}
                 >
-                  <IconFlagFill className="size-3! shrink-0 fill-current" aria-hidden="true" />
+                  <IconFlagFill className="size-3 shrink-0 fill-current" aria-hidden="true" />
                   <span className="task-board-priority-label">{TASK_PRIORITY_PRESENTATION[priority].label}</span>
                 </button>
               );
@@ -587,28 +588,29 @@ export const TaskTagSelector = ({
           {visibleTags.map((tag) => {
             const isSelected = selectedTags.some((value) => taskTagKey(value) === taskTagKey(tag));
             return (
-              <button
+              <MenuOption
                 key={taskTagKey(tag)}
                 type="button"
                 role="option"
                 aria-selected={isSelected}
-                className="menu-option task-tag-selector-option"
-                data-selected={isSelected ? "true" : "false"}
+                className="task-tag-selector-option"
+                selected={isSelected}
+                selection="filled"
                 onClick={() => toggleTag(tag)}
                 onKeyDown={optionKeyDown}
               >
                 <IconTag size={13} aria-hidden="true" />
                 <span>{tag}</span>
                 {isSelected ? <IconCheck size={14} aria-hidden="true" className="task-tag-selector-check" /> : null}
-              </button>
+              </MenuOption>
             );
           })}
           {canCreate ? (
-            <button
+            <MenuOption
               type="button"
               role="option"
               aria-selected="false"
-              className="menu-option task-tag-selector-option task-tag-selector-create"
+              className="task-tag-selector-option task-tag-selector-create"
               onClick={createTag}
               onKeyDown={optionKeyDown}
             >
@@ -616,7 +618,7 @@ export const TaskTagSelector = ({
               <span>
                 Create <strong>{normalizedSearch}</strong>
               </span>
-            </button>
+            </MenuOption>
           ) : null}
           {!visibleTags.length && !canCreate ? <div className="menu-empty">No matching tags</div> : null}
         </div>

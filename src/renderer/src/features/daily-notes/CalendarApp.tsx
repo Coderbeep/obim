@@ -37,7 +37,6 @@ import { DailyNotesCalendar } from "./DailyNotesCalendar";
 import { DailyNoteNavigation } from "./DailyNoteNavigation";
 import { dailyNoteDateFromPath, dailyNoteFilename, dailyNoteInitialContent, dailyNoteRelativePath } from "./dailyNotes";
 import { useDailyNoteDirectory } from "./useDailyNoteDirectory";
-import "./CalendarApp.css";
 
 const calendarKey = createCalendarWorkspaceItem().key;
 
@@ -280,6 +279,7 @@ export function CalendarApp({
               <span>{format(date, "yyyy")}</span>
             </div>
             <DailyNotesCalendar
+              context="sidebar"
               initialMonth={date}
               selectedDate={date}
               onSelectDate={(next) => void selectDate(next)}

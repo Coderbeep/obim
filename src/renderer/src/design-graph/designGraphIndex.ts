@@ -88,7 +88,7 @@ export const DESIGN_GRAPH_INDEX = [
   },
   {
     id: "navigation",
-    label: "Tabs",
+    label: "Navigation · markup study",
     group: "Primitives",
     states: [
       "file-explorer-explorer",
@@ -96,10 +96,6 @@ export const DESIGN_GRAPH_INDEX = [
       "file-explorer-recent",
       "task-lifecycle-active",
       "task-lifecycle-closed",
-      "task-layout-board",
-      "task-layout-list",
-      "task-layout-board-disabled",
-      "task-layout-list-disabled",
     ],
   },
   {
@@ -128,7 +124,6 @@ export const DESIGN_GRAPH_INDEX = [
       "task-preview-target",
       "task-source",
       "task-board-slot",
-      "task-list-slot",
       "note-tab-slot",
       "pane-split-slot",
     ],

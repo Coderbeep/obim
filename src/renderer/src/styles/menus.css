@@ -52,7 +52,8 @@
   padding: 4px;
 }
 
-.menu-option {
+/* Native entries and Radix entries share this recipe. DOM adapters can @apply it. */
+@utility ui-menu-item {
   display: flex;
   width: 100%;
   min-height: 34px;
@@ -67,44 +68,96 @@
   font-size: var(--text-ui-control);
   text-align: left;
   cursor: pointer;
+
+  &:where([data-density="compact"]) {
+    min-height: var(--control-height-compact);
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: var(--radius-xs);
+    color: var(--popover-foreground);
+    line-height: var(--text-ui-control--line-height);
+  }
+
+  &:where(:is(:hover, :focus-visible):not(:disabled, [aria-disabled="true"], [data-disabled])),
+  &:where(:is([data-menu-adapter="radix"], [data-menu-adapter="table"])[data-density="compact"]:focus:not([data-disabled])) {
+    background: var(--surface-hover);
+  }
+
+  &:where([data-density="compact"]:is(:hover, :focus-visible):not(:disabled, [aria-disabled="true"], [data-disabled])),
+  &:where(:is([data-menu-adapter="radix"], [data-menu-adapter="table"])[data-density="compact"]:focus:not([data-disabled])) {
+    color: var(--foreground);
+  }
+
+  &:where([data-menu-adapter="table"]:active) {
+    background: var(--surface-pressed);
+  }
+
+  &:where(:disabled, [aria-disabled="true"]) {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+
+  &:where([data-menu-adapter="radix"]) {
+    position: relative;
+    user-select: none;
+    outline: none;
+    @apply transition-colors;
+  }
+
+  &:where([data-menu-adapter="radix"][data-density="compact"]) {
+    cursor: default;
+  }
+
+  &:where([data-menu-adapter="radix"][data-density="compact"]):where([data-state="checked"], [data-state="open"]) {
+    background: var(--surface-pressed);
+  }
+
+  &:where([data-menu-adapter="radix"][data-disabled]) {
+    pointer-events: none;
+  }
+
+  &:where([data-menu-adapter="radix"][data-density="compact"][data-disabled]) {
+    color: var(--text-disabled);
+    cursor: default;
+    opacity: 1;
+  }
+
+  &:where([data-density="compact"][data-menu-item="radio"]) {
+    gap: 6px;
+  }
+
+  &:where([data-density="compact"][data-menu-item="checkbox"]) {
+    gap: 0;
+    padding: 2px 8px 2px 32px;
+  }
+
+  &:where([data-menu-inset="true"]) {
+    padding-left: 32px;
+  }
+
+  &:where([data-danger="true"]) {
+    color: var(--destructive);
+  }
+
+  &:where([data-danger="true"]:is(:hover, :focus-visible):not(:disabled, [aria-disabled="true"], [data-disabled])),
+  &:where([data-menu-adapter="table"][data-danger="true"]:focus) {
+    background: var(--chip-danger);
+    color: var(--destructive);
+  }
 }
 
-.menu-option:hover,
-.menu-option:focus-visible {
-  background: var(--surface-hover);
+.menu-option {
+  @apply ui-menu-item;
 }
 
-.menu-option[aria-disabled="true"] {
-  cursor: not-allowed;
-  opacity: 0.6;
+.menu-option[data-selected="true"][data-selection="filled"] {
+  background: var(--surface-selected);
+  font-weight: 600;
 }
 
-.menu-option[data-density="compact"] {
-  min-height: var(--control-height-compact);
-  gap: 8px;
-  padding: 6px 8px;
-  border-radius: var(--radius-xs);
-  color: var(--popover-foreground);
-}
-
-.menu-option[data-density="compact"]:hover:not([aria-disabled="true"]),
-.menu-option[data-density="compact"]:focus-visible:not([aria-disabled="true"]) {
-  color: var(--foreground);
-}
-
-.menu-option[data-danger="true"] {
-  color: var(--destructive);
-}
-
-.menu-option[data-danger="true"]:hover:not([aria-disabled="true"]),
-.menu-option[data-danger="true"]:focus-visible:not([aria-disabled="true"]) {
-  background: var(--chip-danger);
-  color: var(--destructive);
-}
-
-.menu-option[aria-disabled="true"]:hover,
-.menu-option[aria-disabled="true"]:focus-visible {
-  background: transparent;
+.menu-option[data-selected="true"][data-selection="subtle"] {
+  background: var(--surface-selected-subtle);
+  color: var(--text-primary);
 }
 
 .menu-empty {

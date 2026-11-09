@@ -15,7 +15,6 @@ import { isFileWorkspaceItem } from "@shared/workspace";
 
 import { dailyNoteDateFromPath, dailyNoteFilename } from "./dailyNotes";
 import { useDailyNoteOpen } from "./useDailyNoteOpen";
-import "./DailyNotesCalendar.css";
 
 const CalendarTasksContext = createContext<ReadonlyMap<string, TaskBoardTask[]>>(new Map());
 
@@ -39,11 +38,13 @@ function TaskDayButton(props: DayButtonProps) {
 }
 
 export const DailyNotesCalendar = ({
+  context,
   initialMonth,
   selectedDate: controlledDate,
   onSelectDate,
   disabled = false,
 }: {
+  context: "sidebar" | "inspector";
   initialMonth?: Date;
   selectedDate?: Date;
   onSelectDate?: (date: Date) => void;
@@ -129,7 +130,7 @@ export const DailyNotesCalendar = ({
   );
 
   return (
-    <section className="daily-notes-widget" aria-label="Calendar">
+    <section className={`daily-notes-widget daily-notes-widget-${context}`} aria-label="Calendar">
       <div className="daily-notes-calendar-shell" aria-busy={openingDateKey !== null}>
         <CalendarTasksContext.Provider value={tasksByDate}>
           <Calendar

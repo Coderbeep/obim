@@ -1,0 +1,59 @@
+@reference "tailwindcss";
+
+.app-shell {
+  display: flex;
+  height: 100vh;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--surface-canvas);
+}
+
+.window-title-bar {
+  position: relative;
+  display: flex;
+  height: 36px;
+  flex: 0 0 36px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-bottom: 1px solid transparent;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: var(--text-ui-control);
+  font-weight: 600;
+  -webkit-app-region: drag;
+}
+
+.app-content {
+  min-height: 0;
+  flex: 1;
+}
+
+.root-layout {
+  display: flex;
+  height: 100%;
+  overflow: hidden;
+  margin: 0;
+  background: var(--surface-canvas);
+
+  padding: 0;
+  box-sizing: border-box;
+  gap: var(--space-panel-gap);
+}
+
+.content {
+  flex: 1;
+  padding: 4px 0 2px;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+
+.content-body {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}

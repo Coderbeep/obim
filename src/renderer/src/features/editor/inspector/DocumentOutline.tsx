@@ -7,7 +7,6 @@ import { cn } from "@renderer/shared/classNames";
 import { Button } from "@renderer/shared/ui/button";
 import { OUTLINE_ACTIVE_LINE_EVENT, type OutlineActiveLineDetail } from "../extensions/OutlineNavigationExtension";
 import type { MarkdownHeading } from "./documentInfo";
-import "./DocumentOutline.css";
 
 interface OutlineNode {
   heading: MarkdownHeading;

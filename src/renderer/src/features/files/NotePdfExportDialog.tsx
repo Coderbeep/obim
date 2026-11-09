@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from "@renderer/shared/ui/dialog";
 import { Switch } from "@renderer/shared/ui/switch";
+import { SegmentedControl } from "@renderer/shared/ui/segmented-control";
 import { fileBuffersByPathAtom } from "@renderer/store/fileBufferStore";
 import { addNotificationAtom, NotificationLevel } from "@renderer/store/NotificationsStore";
 import { notePdfExportRequestAtom } from "@renderer/store/notePdfExportStore";
@@ -21,54 +22,11 @@ import type { NotePdfColumnCount, NotePdfExportOptions } from "@shared/note-pdf-
 import { readNotePdfExportOptions, writeNotePdfExportOptions } from "./notePdfPreferences";
 import { renderNotePdfMarkdown } from "./notePdfMarkdown";
 import { readFile } from "./workspaceFileService";
-import "./NotePdfExportDialog.css";
 
 const numberValue = (value: string, fallback: number) => {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : fallback;
 };
-
-const ExportChoice = ({
-  children,
-  disabled,
-  selected,
-  onSelect,
-}: {
-  children: ReactNode;
-  disabled?: boolean;
-  selected: boolean;
-  onSelect(): void;
-}) => (
-  <button
-    type="button"
-    role="radio"
-    aria-checked={selected}
-    tabIndex={selected ? 0 : -1}
-    data-selected={selected ? "true" : undefined}
-    disabled={disabled}
-    onKeyDown={(event) => {
-      if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) return;
-      const choices = Array.from(
-        event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('button[role="radio"]:not(:disabled)') ??
-          [],
-      );
-      if (!choices.length) return;
-      const index = choices.indexOf(event.currentTarget);
-      const next =
-        event.key === "Home"
-          ? 0
-          : event.key === "End"
-            ? choices.length - 1
-            : (index + (["ArrowLeft", "ArrowUp"].includes(event.key) ? -1 : 1) + choices.length) % choices.length;
-      event.preventDefault();
-      choices[next].focus();
-      choices[next].click();
-    }}
-    onClick={onSelect}
-  >
-    {children}
-  </button>
-);
 
 const ExportGroup = ({ children, title }: { children: ReactNode; title: string }) => (
   <section className="note-pdf-export-group">
@@ -241,57 +199,57 @@ export const NotePdfExportDialog = () => {
           <div className="note-pdf-export-controls">
             <ExportGroup title="Page layout">
               <ExportRow label="Page size" description="Choose the paper format used by the generated document.">
-                <div className="note-pdf-choice-group" role="radiogroup" aria-label="PDF page size">
-                  <ExportChoice disabled={busy} selected={options.pageSize === "a4"} onSelect={() => update("pageSize", "a4")}>
-                    A4
-                  </ExportChoice>
-                  <ExportChoice disabled={busy} selected={options.pageSize === "letter"} onSelect={() => update("pageSize", "letter")}>
-                    Letter
-                  </ExportChoice>
-                </div>
+                <SegmentedControl
+                  role="radiogroup"
+                  aria-label="PDF page size"
+                  value={options.pageSize}
+                  onValueChange={(value) => update("pageSize", value)}
+                  items={[
+                    { value: "a4", label: "A4", disabled: busy },
+                    { value: "letter", label: "Letter", disabled: busy },
+                  ]}
+                />
               </ExportRow>
               <ExportRow label="Orientation" description="Set the reading direction of each page.">
-                <div className="note-pdf-choice-group" role="radiogroup" aria-label="PDF orientation">
-                  <ExportChoice disabled={busy} selected={options.orientation === "portrait"} onSelect={() => update("orientation", "portrait")}>
-                    Portrait
-                  </ExportChoice>
-                  <ExportChoice disabled={busy} selected={options.orientation === "landscape"} onSelect={() => update("orientation", "landscape")}>
-                    Landscape
-                  </ExportChoice>
-                </div>
+                <SegmentedControl
+                  role="radiogroup"
+                  aria-label="PDF orientation"
+                  value={options.orientation}
+                  onValueChange={(value) => update("orientation", value)}
+                  items={[
+                    { value: "portrait", label: "Portrait", disabled: busy },
+                    { value: "landscape", label: "Landscape", disabled: busy },
+                  ]}
+                />
               </ExportRow>
               <ExportRow label="Columns" description="Flow the note through one, two, or three reading columns.">
-                <div className="note-pdf-choice-group" role="radiogroup" aria-label="PDF columns">
-                  {([1, 2, 3] as NotePdfColumnCount[]).map((columns) => (
-                    <ExportChoice
-                      key={columns}
-                      disabled={busy}
-                      selected={options.columns === columns}
-                      onSelect={() => update("columns", columns)}
-                    >
-                      {columns}
-                    </ExportChoice>
-                  ))}
-                </div>
+                <SegmentedControl
+                  role="radiogroup"
+                  aria-label="PDF columns"
+                  value={options.columns}
+                  onValueChange={(value) => update("columns", value)}
+                  items={([1, 2, 3] as NotePdfColumnCount[]).map((value) => ({
+                    value,
+                    label: value,
+                    disabled: busy,
+                  }))}
+                />
               </ExportRow>
             </ExportGroup>
 
             <ExportGroup title="Appearance">
               <ExportRow label="Theme" description="Use the editor appearance or force a light or dark PDF.">
-                <div className="note-pdf-choice-group" role="radiogroup" aria-label="PDF theme">
-                  <ExportChoice disabled={busy} selected={options.theme === "current"} onSelect={() => update("theme", "current")}>
-                    <IconDesktop size={14} aria-hidden="true" />
-                    Editor
-                  </ExportChoice>
-                  <ExportChoice disabled={busy} selected={options.theme === "light"} onSelect={() => update("theme", "light")}>
-                    <IconSun size={14} aria-hidden="true" />
-                    Light
-                  </ExportChoice>
-                  <ExportChoice disabled={busy} selected={options.theme === "dark"} onSelect={() => update("theme", "dark")}>
-                    <IconMoon size={14} aria-hidden="true" />
-                    Dark
-                  </ExportChoice>
-                </div>
+                <SegmentedControl
+                  role="radiogroup"
+                  aria-label="PDF theme"
+                  value={options.theme}
+                  onValueChange={(value) => update("theme", value)}
+                  items={[
+                    { value: "current", label: "Editor", icon: <IconDesktop size={14} aria-hidden="true" />, disabled: busy },
+                    { value: "light", label: "Light", icon: <IconSun size={14} aria-hidden="true" />, disabled: busy },
+                    { value: "dark", label: "Dark", icon: <IconMoon size={14} aria-hidden="true" />, disabled: busy },
+                  ]}
+                />
               </ExportRow>
               <ExportRow label="Scale" description="Fit more or less of the note on every page.">
                 <div className="note-pdf-scale-control">
@@ -370,9 +328,7 @@ export const NotePdfExportDialog = () => {
               <strong>First page</strong>
               <span>Live preview</span>
             </header>
-            <div
-              className={`note-pdf-preview-theme note-pdf-preview-theme-${previewTheme}${previewTheme === "dark" ? " dark" : ""}`}
-            >
+            <div className="note-pdf-preview-theme" data-theme={previewTheme}>
               <div className="note-pdf-preview-frame" style={previewFrameStyle} aria-busy={previewLoading}>
                 {previewLoading ? <span className="note-pdf-preview-loading">Preparing preview…</span> : null}
                 <article className="note-pdf-document note-pdf-preview-document" style={previewDocumentStyle}>

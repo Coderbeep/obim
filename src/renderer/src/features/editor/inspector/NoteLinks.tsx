@@ -48,7 +48,7 @@ function WebsiteThumbnail({ url, label }: { url: string; label: string }) {
       aria-label={`${status === "failed" ? "Retry" : "Load"} preview for ${label}`}
       title={status === "failed" ? "Preview unavailable. Click to retry." : "Load preview (contacts this website)"}
       disabled={status === "loading" || status === "loaded"}
-      className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-[var(--radius-control)] bg-[var(--surface-2)] text-muted-foreground focus-visible:ring-1 focus-visible:ring-[var(--focus-ring)]"
+      className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-[var(--radius-control)] bg-[var(--surface-2)] text-muted-foreground"
       onClick={() => void load()}
     >
       {image ? (

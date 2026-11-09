@@ -35,6 +35,7 @@ export const FileExplorerHeader = memo(function FileExplorerHeader({
       <div className="file-explorer-toolbar-actions">
         <ExplorerSortMenu />
         <IconButton
+          variant="ghost"
           className="file-explorer-toolbar-action"
           icon={IconSearch}
           label="Search files"
@@ -57,18 +58,21 @@ export const FileExplorerActions = ({
   return (
     <div className="file-explorer-section-actions" role="group" aria-label="File actions">
       <IconButton
+        variant="ghost"
         className="file-explorer-section-action"
         icon={IconFilePlus}
         label={ACTION_LABELS.newNote}
         onClick={() => void createNewFile()}
       />
       <IconButton
+        variant="ghost"
         className="file-explorer-section-action"
         icon={IconFolderPlus}
         label={ACTION_LABELS.newFolder}
         onClick={() => void createDirectory()}
       />
       <IconButton
+        variant="ghost"
         className="file-explorer-section-action"
         icon={allDirectoriesExpanded ? IconChevronsClose : IconExpandAll}
         label={allDirectoriesExpanded ? "Collapse all directories" : "Expand all directories"}

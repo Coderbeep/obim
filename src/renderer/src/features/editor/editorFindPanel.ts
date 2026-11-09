@@ -10,6 +10,8 @@ import {
 } from "@codemirror/search";
 import type { EditorView, Panel } from "@codemirror/view";
 import { isShortcut } from "@renderer/shared/keyboardShortcuts";
+import { buttonVariants } from "@renderer/shared/ui/button";
+import { inputVariants } from "@renderer/shared/ui/input";
 
 /** Find is a toggle from both the document and its search controls. */
 export const toggleEditorFindPanel = (view: EditorView): boolean => {
@@ -26,11 +28,12 @@ export const createEditorFindPanel = (view: EditorView): Panel => {
   dom.className = "document-find-bar";
   dom.setAttribute("role", "search");
   const row = document.createElement("div");
-  row.className = "document-find-input-row";
+  row.className = "document-find-input-row ui-field";
   const icon = document.createElement("span");
   icon.className = "document-find-icon document-find-icon-search";
   icon.setAttribute("aria-hidden", "true");
   const input = document.createElement("input");
+  input.className = inputVariants({ appearance: "embedded" });
   input.type = "search";
   input.name = "search";
   input.setAttribute("main-field", "true");
@@ -38,6 +41,7 @@ export const createEditorFindPanel = (view: EditorView): Panel => {
   input.placeholder = "Find in note…";
   const button = (label: string, text: string, action: () => void) => {
     const element = document.createElement("button");
+    element.className = buttonVariants({ variant: "ghost", size: "icon-sm" });
     element.type = "button";
     element.setAttribute("aria-label", label);
     const glyph = document.createElement("span");

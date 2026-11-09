@@ -1,7 +1,6 @@
 import { IconCalendar } from "@pierre/icons";
 import { format, getISOWeek, getISOWeekYear, isToday } from "date-fns";
 
-import "./DailyNoteHeading.css";
 
 export const DailyNoteLabel = () => (
   <span className="daily-note-label">

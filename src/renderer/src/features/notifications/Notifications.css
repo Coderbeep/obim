@@ -143,37 +143,28 @@
 }
 
 .notification-action {
+  display: inline-block;
+  height: auto;
   margin-top: 0.5rem;
   padding: 0;
   border: none;
+  border-radius: 0;
   color: var(--notification-accent);
   background: transparent;
   font: inherit;
   font-weight: 600;
-  cursor: pointer;
-
-  &:hover {
-    text-decoration: underline;
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: 2px;
-  }
+  white-space: normal;
+  text-underline-offset: auto;
 }
 
 .notification-close {
-  display: grid;
   width: 1.5rem;
   height: 1.5rem;
-  padding: 0;
-  place-items: center;
-  border: none;
   border-radius: var(--radius-control);
   color: var(--text-tertiary);
   background: transparent;
-  cursor: pointer;
   opacity: 0.7;
+  outline-offset: 0;
   transition:
     color var(--motion-press-duration) ease,
     background-color var(--motion-press-duration) ease,
@@ -188,11 +179,6 @@
     color: var(--text-primary);
     background: var(--surface-hover);
     opacity: 1;
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--focus-ring);
-    outline-offset: 1px;
   }
 }
 

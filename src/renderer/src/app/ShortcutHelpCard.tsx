@@ -6,7 +6,6 @@ import { useAtom } from "jotai";
 import { Button } from "@renderer/shared/ui/button";
 import { shortcutHelpOpenAtom } from "@renderer/store/appSessionStore";
 
-import "./ShortcutHelpCard.css";
 
 export const primaryShortcutLabel = () => (window.config.isMacOS ? "⌘" : "Ctrl");
 

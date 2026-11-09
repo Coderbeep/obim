@@ -43,8 +43,9 @@ export const WorkspacePaneHeader = ({
 
   return (
     <div className="pane-card-header">
-      <div className="flex items-center gap-2 shrink-0">
+      <div className="pane-card-header-actions">
         <IconButton
+          variant="ghost"
           icon={IconChevron}
           iconClassName="rotate-90"
           label="Go back"
@@ -52,6 +53,7 @@ export const WorkspacePaneHeader = ({
           disabled={(activeTab?.backStack.length ?? 0) <= 1}
         />
         <IconButton
+          variant="ghost"
           icon={IconChevron}
           iconClassName="-rotate-90"
           label="Go forward"
@@ -72,10 +74,11 @@ export const WorkspacePaneHeader = ({
       </div>
       <div className="relative z-10 shrink-0">
         <IconButton
+          variant="ghost"
           icon={IconEllipsisSm}
           label="Current file options"
           disabled={!currentFile}
-          className={`text-muted-foreground disabled:text-muted-foreground${
+          className={`text-muted-foreground${
             paneId !== activePaneId ? " opacity-80" : ""
           }`}
           onClick={(event) => {

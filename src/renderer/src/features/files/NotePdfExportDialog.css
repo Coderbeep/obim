@@ -63,50 +63,6 @@
   justify-content: flex-end;
 }
 
-.note-pdf-choice-group {
-  display: flex;
-  width: 100%;
-  padding: 2px;
-  border-radius: var(--radius-control);
-  background: var(--surface-2);
-}
-
-.note-pdf-choice-group > button {
-  display: inline-flex;
-  min-height: 24px;
-  flex: 1;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  padding: 3px 6px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-xs);
-  background: transparent;
-  color: var(--muted-foreground);
-  font-size: var(--text-ui-control);
-  font-weight: 500;
-}
-
-.note-pdf-choice-group > button:hover:not(:disabled) {
-  background: var(--surface-hover);
-}
-
-.note-pdf-choice-group > button[data-selected="true"] {
-  border-color: var(--border-subtle);
-  background: var(--surface-3);
-  color: var(--foreground);
-  font-weight: 600;
-}
-
-.note-pdf-choice-group > button:active:not(:disabled) {
-  background: var(--surface-pressed);
-}
-
-.note-pdf-choice-group > button:disabled {
-  cursor: not-allowed;
-  opacity: var(--opacity-disabled);
-}
-
 .note-pdf-number-input {
   display: grid;
   width: 6rem;
@@ -136,12 +92,6 @@
 .note-pdf-number-input small {
   padding-right: 0.5rem;
   color: var(--muted-foreground);
-}
-
-.note-pdf-number-input:has(input:focus-visible),
-.note-pdf-choice-group > button:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
 }
 
 .note-pdf-number-input:has(input:disabled) {
@@ -245,26 +195,6 @@
   padding: var(--space-3);
   border-radius: var(--radius-control);
   background: var(--surface-inset);
-}
-
-.note-pdf-preview-theme-light {
-  color-scheme: light;
-  --surface-1: #fdfdfb;
-  --surface-2: #eeeeeb;
-  --surface-3: #ffffff;
-  --foreground: #211a1c;
-  --text-primary: #211a1c;
-  --text-secondary: #69575b;
-  --border-subtle: #ececea;
-  --border-default: #d8d8d5;
-  --border-strong: #bdbdb8;
-  --accent: oklch(0.55 0.12 20);
-  --accent-foreground: #ffffff;
-  --chart-2: var(--color-light-cy);
-  --editor-link: oklch(0.5 0.11 250);
-  --editor-widget-background: #f1f1ef;
-  --editor-blockquote-background: #f1f1ef;
-  --warning: oklch(0.5 0.12 65);
 }
 
 .note-pdf-preview-frame {

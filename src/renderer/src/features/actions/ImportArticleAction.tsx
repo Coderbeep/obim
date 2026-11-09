@@ -192,9 +192,10 @@ export const ImportArticleAction = ({ onClose }: { onClose: () => void }) => {
             DOI or arXiv
           </label>
           <div className="flex items-center gap-2">
-            <div className="flex flex-1 items-center gap-2 rounded-md border border-border px-2 py-1.5">
+            <div className="ui-field flex flex-1 items-center gap-2 rounded-md border border-border px-2 py-1.5">
               <IconSearch size={15} aria-hidden="true" className="text-ui-control" />
               <Input
+                appearance="embedded"
                 id="action-import-article-input"
                 value={referenceInput}
                 onChange={(event) => {
@@ -206,7 +207,6 @@ export const ImportArticleAction = ({ onClose }: { onClose: () => void }) => {
                 aria-label="DOI or arXiv article to download"
                 disabled={busy}
                 autoFocus
-                className="border-0 p-0 shadow-none focus-visible:ring-0"
               />
             </div>
             <Button type="submit" size="sm" disabled={busy || !referenceInput.trim()}>

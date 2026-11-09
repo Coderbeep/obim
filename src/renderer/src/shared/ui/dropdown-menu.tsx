@@ -18,13 +18,13 @@ const DropdownMenuSub = DropdownMenuPrimitive.Sub;
 const DropdownMenuRadioGroup = DropdownMenuPrimitive.RadioGroup;
 
 const dropdownMenuCheckboxItemVariants = cva(
-  "relative flex min-h-[var(--control-height-compact)] cursor-default select-none items-center rounded-sm text-ui-control outline-none transition-colors focus:bg-[var(--surface-hover)] focus:text-foreground data-[state=checked]:bg-[var(--surface-pressed)] data-[disabled]:pointer-events-none data-[disabled]:text-[var(--text-disabled)]",
+  "ui-menu-item",
   {
     variants: {
       variant: {
-        default: "py-0.5 pl-8 pr-2",
-        compact: "py-0.5 pl-8 pr-2 font-normal",
-        boxed: "py-0.5 pl-8 pr-2 font-normal",
+        default: "",
+        compact: "font-normal",
+        boxed: "font-normal",
       },
     },
     defaultVariants: {
@@ -54,9 +54,11 @@ const DropdownMenuSubTrigger = React.forwardRef<
 >(({ className, inset, children, ...props }, ref) => (
   <DropdownMenuPrimitive.SubTrigger
     ref={ref}
+    data-menu-adapter="radix"
+    data-density="compact"
+    data-menu-inset={inset || undefined}
     className={cn(
-      "flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-ui-control outline-none focus:bg-[var(--surface-hover)] data-[state=open]:bg-[var(--surface-pressed)] [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
-      inset && "pl-8",
+      "ui-menu-item [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
       className,
     )}
     {...props}
@@ -108,9 +110,11 @@ const DropdownMenuItem = React.forwardRef<
 >(({ className, inset, ...props }, ref) => (
   <DropdownMenuPrimitive.Item
     ref={ref}
+    data-menu-adapter="radix"
+    data-density="compact"
+    data-menu-inset={inset || undefined}
     className={cn(
-      "relative flex min-h-[var(--control-height-compact)] cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 text-ui-control outline-none transition-colors focus:bg-[var(--surface-hover)] focus:text-foreground data-[disabled]:pointer-events-none data-[disabled]:text-[var(--text-disabled)] [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
-      inset && "pl-8",
+      "ui-menu-item [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
       className,
     )}
     {...props}
@@ -125,6 +129,9 @@ const DropdownMenuCheckboxItem = React.forwardRef<
 >(({ className, children, checked, variant, ...props }, ref) => (
   <DropdownMenuPrimitive.CheckboxItem
     ref={ref}
+    data-menu-adapter="radix"
+    data-menu-item="checkbox"
+    data-density="compact"
     className={cn(dropdownMenuCheckboxItemVariants({ variant }), className)}
     checked={checked}
     {...props}
@@ -145,8 +152,11 @@ const DropdownMenuRadioItem = React.forwardRef<
 >(({ className, children, ...props }, ref) => (
   <DropdownMenuPrimitive.RadioItem
     ref={ref}
+    data-menu-adapter="radix"
+    data-menu-item="radio"
+    data-density="compact"
     className={cn(
-      "relative flex min-h-[var(--control-height-compact)] cursor-default select-none items-center gap-1.5 rounded-sm px-2 py-1.5 text-ui-control outline-none transition-colors focus:bg-[var(--surface-hover)] focus:text-foreground data-[state=checked]:bg-[var(--surface-pressed)] data-[disabled]:pointer-events-none data-[disabled]:text-[var(--text-disabled)] [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+      "ui-menu-item [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
       className,
     )}
     {...props}

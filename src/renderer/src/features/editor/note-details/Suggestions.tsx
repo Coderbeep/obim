@@ -8,6 +8,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 
 import type { IconComponent } from "@renderer/shared/icons/types";
 import { PopoverContent } from "@renderer/shared/ui/popover";
+import { MenuOption } from "@renderer/shared/ui/MenuOption";
 
 export type SuggestionOption<Value = string> = {
   id: string;
@@ -246,11 +247,11 @@ export const SuggestionList = <Value,>({
       align="start"
       size="auto"
       padding="none"
-      className="max-h-[min(15rem,var(--radix-popover-content-available-height))] w-max min-w-[8rem] max-w-[min(20rem,calc(100vw-1rem))] overflow-x-hidden overflow-y-auto rounded-md p-1"
+      className="note-details-suggestions"
       onOpenAutoFocus={(event) => event.preventDefault()}
     >
       {loading ? (
-        <div role="option" aria-disabled="true" className="px-2 py-1.5 text-ui-meta text-muted-foreground">
+        <div role="option" aria-disabled="true" className="note-details-suggestions-loading">
           Loading suggestions…
         </div>
       ) : (
@@ -258,7 +259,8 @@ export const SuggestionList = <Value,>({
           const active = activeId === row.domId;
           const Icon = row.option.icon;
           return (
-            <button
+            <MenuOption
+              density="compact"
               key={row.option.id}
               id={row.domId}
               type="button"
@@ -266,16 +268,16 @@ export const SuggestionList = <Value,>({
               tabIndex={-1}
               aria-selected={active}
               data-active={active || undefined}
-              className="flex w-full min-w-0 items-center rounded-sm border-0 bg-transparent px-2 py-1.5 text-left text-popover-foreground hover:bg-[var(--surface-hover)] data-[active=true]:bg-[var(--surface-pressed)] data-[active=true]:text-[var(--text-primary)]"
+              className="note-details-suggestion"
               onMouseDown={(event) => event.preventDefault()}
               onMouseMove={() => onActiveChange(row.domId)}
               onClick={() => onChoose(row)}
             >
-              {Icon ? <Icon className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" /> : null}
-              <span className="min-w-0 flex-1 truncate text-ui-item" title={row.option.label}>
+              {Icon ? <Icon className="note-details-suggestion-icon" aria-hidden="true" /> : null}
+              <span className="note-details-suggestion-label" title={row.option.label}>
                 {row.option.label}
               </span>
-            </button>
+            </MenuOption>
           );
         })
       )}

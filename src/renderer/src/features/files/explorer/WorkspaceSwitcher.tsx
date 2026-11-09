@@ -150,6 +150,7 @@ export const WorkspaceSwitcher = ({
                 value={choicePath}
                 disabled={isBusy}
                 className="menu-option min-w-0 flex-1 items-start py-1.5"
+                data-density="default"
                 title={choicePath}
               >
                 <IconFolder className="mt-0.5" aria-hidden="true" />
@@ -178,6 +179,7 @@ export const WorkspaceSwitcher = ({
         <div className="file-explorer-workspace-footer">
           <DropdownMenuItem
             className="menu-option"
+            data-density="default"
             disabled={isBusy}
             onSelect={() => void switchWorkspace(() => window.config.initializeConfig())}
           >

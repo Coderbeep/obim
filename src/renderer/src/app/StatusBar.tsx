@@ -18,7 +18,6 @@ import { primaryShortcutLabel } from "./ShortcutHelpCard";
 import { FocusModeControls } from "./FocusModeControls";
 import { RemindersSyncStatus } from "./RemindersSyncStatus";
 import { useFocusModeBar } from "./FocusModeChrome";
-import "./StatusBar.css";
 
 function useGitSummary() {
   const [snapshot, setSnapshot] = useState<GitFileStatusSnapshot | null>(null);

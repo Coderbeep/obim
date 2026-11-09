@@ -6,8 +6,8 @@
   flex: 0 0 26px;
   min-width: 0;
   padding: 0 10px;
-  border-top: 1px solid var(--border-subtle);
-  background: var(--surface-2);
+  border-top: 1px solid transparent;
+  background: transparent;
   color: var(--text-secondary);
   font-family: var(--font-mono, monospace);
   font-size: var(--text-ui-meta);
@@ -54,7 +54,8 @@
   }
 }
 .app-status-bar button {
-  height: 25px;
+  height: 22px;
+  border-radius: 6px;
   padding: 0 5px;
   cursor: pointer;
 }
@@ -63,8 +64,8 @@
   color: var(--foreground);
 }
 .app-status-bar button:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
+  outline: 1px solid var(--focus-ring);
+  outline-offset: -1px;
 }
 .app-status-bar kbd {
   font: inherit;

@@ -44,6 +44,7 @@
 .app-shell[data-focus-mode="true"] .pane-tabs-end,
 .app-shell[data-focus-mode-layout="active-pane"] .pane-tabs-container,
 .app-shell[data-focus-mode-layout="active-pane"] .pane-resize-divider,
+.app-shell[data-focus-mode-layout="active-pane"] .sidebar-resize-divider,
 .app-shell[data-focus-mode-layout="active-pane"] .pane-workspace-split-target,
 .pane-column[hidden] {
   display: none;
@@ -145,7 +146,7 @@
   clip-path: none;
   background: var(--surface-2);
   color: var(--text-primary);
-  outline: 2px solid var(--focus-ring);
+  outline: 1px solid var(--focus-ring);
   -webkit-app-region: no-drag;
 }
 

@@ -1,4 +1,6 @@
 import type { Ref } from "react";
+import { Button } from "@renderer/shared/ui/button";
+import { Input } from "@renderer/shared/ui/input";
 
 export function DocumentFindBar({
   inputRef,
@@ -24,9 +26,10 @@ export function DocumentFindBar({
   const expanded = query.length > 0;
   return (
     <div className="document-find-bar pdf-document-find" role="search">
-      <div className="document-find-input-row">
+      <div className="document-find-input-row ui-field">
         <span className="document-find-icon document-find-icon-search" aria-hidden="true" />
-        <input
+        <Input
+          appearance="embedded"
           ref={inputRef}
           type="search"
           value={query}
@@ -46,19 +49,33 @@ export function DocumentFindBar({
             }
           }}
         />
-        <button type="button" onClick={onClose} aria-label="Close search">
+        <Button variant="ghost" size="icon-sm" type="button" onClick={onClose} aria-label="Close search">
           <span className="document-find-icon document-find-icon-close" aria-hidden="true" />
-        </button>
+        </Button>
       </div>
       <div className="document-find-results" data-expanded={expanded} inert={!expanded} aria-hidden={!expanded}>
         <div className="document-find-results-clip">
           <div className="document-find-results-row">
-            <button type="button" disabled={!canNavigate} onClick={onPrevious} aria-label="Previous search result">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              type="button"
+              disabled={!canNavigate}
+              onClick={onPrevious}
+              aria-label="Previous search result"
+            >
               <span className="document-find-icon document-find-icon-up" aria-hidden="true" />
-            </button>
-            <button type="button" disabled={!canNavigate} onClick={onNext} aria-label="Next search result">
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              type="button"
+              disabled={!canNavigate}
+              onClick={onNext}
+              aria-label="Next search result"
+            >
               <span className="document-find-icon document-find-icon-down" aria-hidden="true" />
-            </button>
+            </Button>
             <span role="status" aria-label="Search results">
               {expanded ? resultLabel : ""}
             </span>

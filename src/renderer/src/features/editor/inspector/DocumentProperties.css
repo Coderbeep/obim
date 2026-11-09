@@ -53,7 +53,7 @@
   background: var(--surface-hover);
 }
 .note-property-tag button:focus-visible {
-  outline: 2px solid var(--focus-ring);
+  outline: 1px solid var(--focus-ring);
 }
 .note-property-add {
   width: 22px;

@@ -87,8 +87,8 @@
 .task-calendar .rdp-button_next:focus-visible,
 .task-calendar .rdp-day_button:focus-visible {
   z-index: 2;
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
+  outline: 1px solid var(--focus-ring);
+  outline-offset: -1px;
 }
 
 .task-calendar .rdp-chevron {

@@ -1,8 +1,7 @@
-import "./TaskBoardInspector.css";
 import { IconArrowUpRight, IconCalendar, IconClockArrow, IconFlagFill, IconPin } from "@pierre/icons";
 import { useAtomValue, useSetAtom } from "jotai";
 import { useState, type CSSProperties, type ReactNode } from "react";
-import { RightSidebarWidget, RightSidebarWidgetStack } from "@renderer/features/editor/inspector/WidgetStack";
+import { RightSidebarWidget, RightSidebarWidgetStack } from "@renderer/features/workspace/WidgetStack";
 import { formatDueDate, parseDueDate, toDateInputValue } from "@renderer/shared/date";
 import {
   TASK_BOARD_WORKFLOW_COLUMNS,
@@ -191,7 +190,7 @@ export function TaskBoardAgenda({ tasks, today }: AgendaProps) {
         <section key={group.id} className="task-agenda-group" aria-label={group.title}>
           <h3 className="text-ui-control font-semibold">
             {group.title}
-            <span>{group.tasks.length}</span>
+            <span className="ui-count">{group.tasks.length}</span>
           </h3>
           {group.tasks.length ? <TaskBoardWidgetTaskList tasks={group.tasks} limit={3} /> : null}
         </section>

@@ -25,13 +25,17 @@ test("enables workspace access and copies a usable Codex configuration without d
   render(<AgentTaskSettings />);
   const toggle = screen.getByRole("switch", { name: "Allow agents to manage tasks" });
   await waitFor(() => expect((toggle as HTMLButtonElement).disabled).toBe(false));
+  expect(screen.queryByRole("button", { name: "Copy Codex configuration" })).toBeNull();
+  expect(screen.queryByText(/private access token/)).toBeNull();
+  expect(screen.queryByText(/workspace window must remain open/)).toBeNull();
   fireEvent.click(toggle);
   await screen.findByRole("button", { name: "Copy Codex configuration" });
   expect(set).toHaveBeenCalledWith("/notes", true);
   expect(toggle.getAttribute("aria-checked")).toBe("true");
   expect(screen.queryByText("private-token")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Copy Codex configuration" }));
-  await screen.findByRole("status");
+  await waitFor(() => expect(copy).toHaveBeenCalledTimes(1));
+  expect(screen.queryByRole("status")).toBeNull();
   expect(copy.mock.calls[0][0]).toBe(
     '[mcp_servers.obim]\nurl = "http://127.0.0.1:47823/mcp"\nhttp_headers = { Authorization = "Bearer private-token" }\n',
   );

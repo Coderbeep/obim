@@ -1,4 +1,3 @@
-import "./WidgetSurfaces.css";
 import { Children, isValidElement, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { Group, Panel, useDefaultLayout } from "react-resizable-panels";
 
@@ -172,12 +171,7 @@ const WidgetTab = ({
 
   return (
     <div
-      className={cn(
-        "group/widget-tab relative flex h-[31px] w-9 flex-none cursor-grab items-center rounded-none border-r border-b-2 transition-[opacity,background-color,border-color,color] duration-[40ms] motion-reduce:transition-none active:cursor-grabbing",
-        active
-          ? "border-r-[var(--border-subtle)] border-b-[var(--accent)] bg-[var(--surface-1)] text-foreground"
-          : "border-r-[var(--border-subtle)] border-b-transparent text-muted-foreground",
-      )}
+      className="widget-tab group/widget-tab relative flex flex-none cursor-grab items-center transition-[opacity,background-color,border-color,color] duration-[40ms] motion-reduce:transition-none active:cursor-grabbing"
       data-widget-tab={id}
     >
       <VerticalInsertionLine side="before" active={dragInsertIndex === index} />
@@ -198,7 +192,7 @@ const WidgetTab = ({
         aria-controls={panelId}
         aria-selected={active}
         tabIndex={active ? 0 : -1}
-        className="flex h-full min-w-0 flex-1 items-center justify-center gap-1.5 overflow-hidden rounded-none px-2 text-ui-control font-semibold focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-[var(--focus-ring)]"
+        className="widget-tab-trigger flex h-full min-w-0 flex-1 items-center justify-center overflow-hidden text-ui-control font-semibold focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-[var(--focus-ring)]"
         title={`${label} — drag to rearrange`}
         onClick={activate}
       >
@@ -290,15 +284,15 @@ const WidgetPane = ({
 
   return (
     <div
-      className="relative flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-none border-0 bg-[var(--surface-1)]"
+      className="widget-pane relative flex h-full min-h-0 min-w-0 flex-col overflow-hidden"
       data-widget-pane={pane.id}
     >
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <div className="flex h-8 flex-none items-center gap-0 border-b border-[var(--border-default)] bg-[var(--surface-2)]">
+        <div className="widget-pane-header flex flex-none items-center gap-0">
           <div
             role="tablist"
             aria-label={`Widget field ${paneIndex + 1}`}
-            className="widget-tab-list flex h-[31px] min-w-0 flex-1 items-center gap-0 overflow-x-auto rounded-none bg-transparent [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="widget-tab-list flex min-w-0 flex-1 items-center overflow-x-auto rounded-none bg-transparent [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             onWheel={(event) => {
               if (
                 Math.abs(event.deltaY) > Math.abs(event.deltaX) &&
@@ -421,6 +415,7 @@ const WidgetFieldZone = ({
     );
   return (
     <WidgetSplitSlot
+      className="widget-field-separator"
       id={`${paneId}-separator`}
       data-widget-field-separator={boundaryIndex}
       {...zone.handlers}

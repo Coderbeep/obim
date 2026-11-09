@@ -1,3 +1,5 @@
+export const MAX_SHORTCUT_BINDINGS = 8;
+
 export const SHORTCUT_COMMANDS = [
   {
     id: "new-note",
@@ -195,7 +197,7 @@ export const isShortcutOverrides = (value: unknown): value is ShortcutOverrides 
     ([id, bindings]) =>
       SHORTCUT_COMMANDS.some((command) => command.id === id) &&
       Array.isArray(bindings) &&
-      bindings.length <= 8 &&
+      bindings.length <= MAX_SHORTCUT_BINDINGS &&
       bindings.every(validBinding),
   );
 };

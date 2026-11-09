@@ -51,14 +51,28 @@
 }
 
 .task-board-canvas {
+  min-height: 0;
+  width: 100%;
+  flex: 1;
+  overflow-x: auto;
+  overflow-y: auto;
   padding: var(--space-3);
 }
 
 .task-board-columns {
+  display: flex;
+  min-height: 100%;
+  min-width: 100%;
+  width: 100%;
+  flex-direction: row;
+  align-items: stretch;
   gap: var(--space-4);
 }
 
 .task-board-column-slot {
+  box-sizing: border-box;
+  display: flex;
+  min-height: 0;
   min-width: 16.5rem;
   flex: 1 0 16.5rem;
   flex-direction: row;
@@ -66,7 +80,15 @@
 }
 
 .task-board-column {
+  position: relative;
+  display: flex;
+  min-height: 260px;
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
   overflow: hidden;
+  color: var(--card-foreground);
+  background: transparent;
 }
 
 .task-board-column [data-task-path] {
@@ -119,13 +141,11 @@
 }
 @container task-board (max-width: 760px) {
   .task-board-canvas {
-    overflow-x: hidden !important;
-    overflow-y: auto !important;
+    overflow-x: hidden;
   }
 
   .task-board-columns {
-    width: 100% !important;
-    flex-direction: column !important;
+    flex-direction: column;
   }
 
   .task-board-column-slot {
@@ -345,8 +365,8 @@
 }
 
 .task-tag-selector-trigger:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
+  outline: 1px solid var(--focus-ring);
+  outline-offset: -1px;
 }
 
 .task-tag-selector-trigger-icon,
@@ -490,11 +510,6 @@
   margin-left: auto;
 }
 
-.task-board-sort-direction .task-board-sort-direction-option[aria-pressed="true"] {
-  background: var(--surface-selected-subtle);
-  color: var(--text-primary);
-}
-
 .task-board-sort-clear {
   border-top: 1px solid var(--border-subtle);
   border-radius: 0;
@@ -518,11 +533,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.task-tag-selector-option[data-selected="true"] {
-  background: var(--surface-selected);
-  font-weight: 600;
 }
 
 .task-tag-selector-option > svg:first-child,
@@ -678,8 +688,8 @@
 }
 
 .task-board-project-tab:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
+  outline: 1px solid var(--focus-ring);
+  outline-offset: -1px;
 }
 
 .task-board-project-tab > span {

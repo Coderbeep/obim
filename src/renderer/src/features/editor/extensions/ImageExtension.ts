@@ -4,6 +4,7 @@ import { Decoration, EditorView, ViewPlugin, WidgetType } from "@renderer/featur
 import type { DecorationSet, ViewUpdate } from "@renderer/features/editor/codemirror-view";
 import type { EditorOverlayPort } from "@renderer/store/editorOverlayStore";
 import { imageSourceUrl, isRemoteImageSource } from "@renderer/features/files/imageSource";
+import { buttonVariants } from "@renderer/shared/ui/button";
 import { createEditorOverlayController } from "./shared/EditorOverlay";
 import {
   markdownImagesInText,
@@ -278,7 +279,7 @@ class ImageWidget extends WidgetType {
 
     const source = document.createElement("button");
     source.type = "button";
-    source.className = "cm-image-source";
+    source.className = `${buttonVariants({ variant: "outline", size: "icon-sm" })} cm-image-source`;
     source.title = "Edit image source";
     source.setAttribute("aria-label", "Edit image source");
     source.innerHTML =

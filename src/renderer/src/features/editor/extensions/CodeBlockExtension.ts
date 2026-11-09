@@ -3,6 +3,7 @@ import type { Range } from "@renderer/features/editor/codemirror-state";
 import type { EditorView } from "@renderer/features/editor/codemirror-view";
 import type { SyntaxNodeRef } from "@lezer/common";
 import icons from "@shared/assets/icons.json";
+import { buttonVariants } from "@renderer/shared/ui/button";
 import {
   createSyntaxDecorationPlugin,
   decorationSet,
@@ -267,7 +268,7 @@ class CodeLanguageIndicatorWidget extends WidgetType {
     svg.setAttribute("viewBox", iconData.viewBox);
     svg.setAttribute("height", iconData.size);
     svg.setAttribute("width", iconData.size);
-    svg.style.marginRight = "4px";
+    svg.classList.add("cm-formatting-codeblock-language-icon");
 
     path.setAttribute("d", iconData.path);
     svg.appendChild(path);
@@ -285,25 +286,10 @@ class CodeLanguageIndicatorWidget extends WidgetType {
   private createCopyButton(view: EditorView) {
     const button = document.createElement("button");
     button.type = "button";
-    button.style.border = "none";
-    button.style.backgroundColor = "transparent";
-    button.style.color = "var(--muted-foreground)";
-    button.style.cursor = "pointer";
-    button.style.fontSize = "var(--text-ui-control)";
-    button.style.marginLeft = "4px";
-    button.style.marginRight = "4px";
-    button.style.padding = "2px";
-    button.style.borderRadius = "var(--radius-sm)";
-    button.style.outline = "none";
+    button.className = `${buttonVariants({ variant: "ghost", size: "xsm" })} cm-code-copy`;
+    button.setAttribute("aria-label", "Copy code");
+    button.title = "Copy code";
     this.setButtonIcon(button, false);
-
-    button.onmouseover = () => {
-      button.style.backgroundColor = "var(--surface-hover)";
-    };
-
-    button.onmouseout = () => {
-      button.style.backgroundColor = "transparent";
-    };
 
     button.onclick = async (event) => {
       event.preventDefault();
@@ -323,18 +309,10 @@ class CodeLanguageIndicatorWidget extends WidgetType {
   toDOM(view: EditorView) {
     const container = document.createElement("div");
     container.className = "cm-formatting-codeblock-language-container";
-    container.style.display = "flex";
-    container.style.alignItems = "center";
-    container.style.float = "right";
-    container.style.paddingTop = "0";
 
     const span = document.createElement("span");
     span.textContent = this.language;
-    span.style.fontSize = "var(--text-ui-control)";
-    span.style.color = "var(--muted-foreground)";
     span.className = "cm-formatting-codeblock-language";
-    span.style.marginRight = "8px";
-    span.style.userSelect = "none";
 
     container.appendChild(this.createSVGElement());
     container.appendChild(span);

@@ -4,19 +4,25 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "../classNames";
 
 const inputVariants = cva(
-  "ui-input flex h-[var(--control-height)] w-full rounded-md border border-[var(--border-default)] bg-[var(--surface-3)] px-2 py-1 text-ui-control text-foreground file:border-0 file:bg-transparent file:text-ui-control file:font-medium file:text-foreground hover:border-[var(--border-strong)] aria-invalid:border-[var(--border-strong)] disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--surface-disabled)] disabled:text-[var(--text-disabled)] disabled:opacity-100",
+  "ui-input flex w-full rounded-md bg-[var(--surface-3)] text-ui-control text-foreground file:border-0 file:bg-transparent file:text-ui-control file:font-medium file:text-foreground aria-invalid:border-[var(--border-strong)] disabled:cursor-not-allowed disabled:border-[var(--border-subtle)] disabled:bg-[var(--surface-disabled)] disabled:text-[var(--text-disabled)] disabled:opacity-100",
   {
     variants: {
-      fontStyle: {
-        default: "",
+      density: {
+        default: "h-[var(--control-height)] px-2",
+        compact: "h-[var(--control-height-compact)] px-2.5",
+      },
+      appearance: {
+        default: "border border-[var(--border-default)] py-1 hover:border-[var(--border-strong)]",
+        embedded: "border-0 p-0 shadow-none focus-visible:outline-none",
       },
       inset: {
         default: "",
-        leadingIcon: "pl-8",
+        leadingIcon: "ps-[var(--ui-input-leading-inset,2rem)]",
       },
     },
     defaultVariants: {
-      fontStyle: "default",
+      density: "default",
+      appearance: "default",
       inset: "default",
     },
   },
@@ -24,14 +30,14 @@ const inputVariants = cva(
 
 export interface InputProps extends React.ComponentProps<"input">, VariantProps<typeof inputVariants> {}
 
-const Input = React.forwardRef<HTMLInputElement, InputProps>(({ className, type, fontStyle, inset, ...props }, ref) => {
+const Input = React.forwardRef<HTMLInputElement, InputProps>(({ className, type, density, appearance, inset, ...props }, ref) => {
   return (
     <input
       type={type}
       spellCheck={false}
       autoCorrect="off"
       autoCapitalize="none"
-      className={cn(inputVariants({ fontStyle, inset }), className)}
+      className={cn(inputVariants({ density, appearance, inset }), className)}
       ref={ref}
       {...props}
     />

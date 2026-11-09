@@ -18,7 +18,7 @@ import {
 } from "@shared/workspace";
 import { getMarkdownSidebarInfo } from "./documentInfo";
 import { DocumentOutline, DocumentOutlineActions, useDocumentOutline } from "./DocumentOutline";
-import { RightSidebarWidget, RightSidebarWidgetStack } from "./WidgetStack";
+import { RightSidebarWidget, RightSidebarWidgetStack } from "@renderer/features/workspace/WidgetStack";
 
 import { DocumentProperties } from "./DocumentProperties";
 import { NoteLinks } from "./NoteLinks";
@@ -41,7 +41,7 @@ const calendarWidget = (
     icon={IconCalendar}
     contentClassName="px-1 pb-2 pt-0 [scrollbar-gutter:stable]"
   >
-    <DailyNotesCalendar />
+    <DailyNotesCalendar context="inspector" />
   </RightSidebarWidget>
 );
 
@@ -125,7 +125,7 @@ export function DocumentInspector() {
             icon={IconCalendar}
             contentClassName="px-1 pb-2 pt-0 [scrollbar-gutter:stable]"
           >
-            <DailyNotesCalendar selectedDate={new Date(`${currentItem.date}T12:00:00`)} />
+            <DailyNotesCalendar context="inspector" selectedDate={new Date(`${currentItem.date}T12:00:00`)} />
           </RightSidebarWidget>
         </RightSidebarWidgetStack>
       ) : markdown && file && !isLargeTextFile(file) ? (

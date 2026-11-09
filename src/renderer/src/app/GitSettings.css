@@ -2,7 +2,7 @@
   animation: git-settings-refresh-spin 700ms linear infinite;
 }
 
-.settings-row.git-settings-remote-row {
+.settings-page .settings-row.git-settings-remote-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-items: stretch;
@@ -22,7 +22,7 @@
 }
 
 .git-settings-parent-url {
-  max-width: min(50%, 27rem);
+  max-width: 100%;
   overflow-wrap: anywhere;
   color: var(--muted-foreground);
   font-size: var(--text-ui-meta);
@@ -31,7 +31,7 @@
 .git-settings-ignore-card {
   display: grid;
   gap: 8px;
-  padding: 10px 0;
+  padding: 6px 0;
 }
 
 .git-settings-ignore-patterns {
@@ -57,9 +57,11 @@
   padding: 0;
 }
 
-.git-settings-interval-control {
+.settings-row-control.git-settings-interval-control {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
+  flex-wrap: nowrap;
   gap: 7px;
   color: var(--muted-foreground);
   font-size: var(--text-ui-control);
@@ -74,8 +76,7 @@
   gap: var(--space-2);
   margin: 0;
   border: 0;
-  border-bottom: 1px solid var(--border-subtle);
-  padding: 10px 0;
+  padding: 6px 0;
 }
 
 .git-settings-conflict-choice legend {
@@ -90,9 +91,7 @@
   align-items: flex-start;
   gap: 9px;
   cursor: pointer;
-  padding: 8px;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-control);
+  padding: 4px 0;
 }
 
 .git-settings-conflict-choice input {
@@ -130,9 +129,4 @@
   .git-settings-parent-url {
     max-width: 100%;
   }
-}
-
-.git-settings-conflict-choice label:has(:checked) {
-  background: var(--surface-selected-subtle);
-  border-color: var(--border-selected);
 }

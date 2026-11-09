@@ -1,7 +1,7 @@
 @reference "tailwindcss";
 
 .sidebar-shell {
-  --sidebar-action-rail-width: 40px;
+  --sidebar-action-rail-width: 44px;
 
   height: 100%;
   min-height: 0;
@@ -9,7 +9,8 @@
   flex-direction: row;
   overflow: visible;
   position: relative;
-  border: 1px solid var(--border-panel);
+  border: 1px solid transparent;
+  background: transparent;
   border-radius: 0;
   transition: width var(--motion-panel-duration) var(--motion-panel-ease);
 }
@@ -44,39 +45,41 @@ body.pane-resizing .sidebar-shell {
   width: var(--sidebar-action-rail-width);
   min-width: var(--sidebar-action-rail-width);
   border: 0;
-  border-right: 1px solid var(--border-subtle);
   border-radius: 0;
-  background: var(--surface-2);
+  background: transparent;
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 0;
+  padding: 4px 2px 2px;
 }
 
 .sidebar-actions-group {
   display: flex;
   flex-direction: column;
   width: 100%;
-  gap: 0;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--surface-panel);
 }
 
 .sidebar-workspace-actions-group {
   position: relative;
-  margin-top: 8px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border-default);
+  margin-top: 14px;
+  padding-top: 17px;
+  border-top: 0;
 }
 
 .sidebar-workspace-group-label {
   position: absolute;
-  top: 2px;
+  top: 6px;
   right: 0;
   left: 0;
   color: var(--text-tertiary);
   font-family: var(--font-mono);
-  font-size: 0.5625rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
+  font-size: 8px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
   line-height: 1;
   text-align: center;
   text-transform: uppercase;
@@ -86,12 +89,12 @@ body.pane-resizing .sidebar-shell {
 .sidebar-actions-pane button {
   width: 100%;
   height: 32px;
-  border-radius: 0;
+  border-radius: 8px;
 }
 
 .sidebar-actions-pane .sidebar-view-button[aria-pressed="true"] {
-  box-shadow: inset 2px 0 0 var(--accent);
-  background: var(--surface-selected);
+  box-shadow: none;
+  background: color-mix(in srgb, var(--text-primary) 7%, transparent);
   color: var(--text-primary);
 }
 
@@ -104,6 +107,7 @@ body.pane-resizing .sidebar-shell {
 }
 
 .sidebar-actions-pane .sidebar-workspace-launcher[aria-current="page"] {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
   color: var(--accent);
 }
 
@@ -130,8 +134,12 @@ body.pane-resizing .sidebar-shell {
 
 .sidebar-actions-separator {
   height: 1px;
-  margin: -1px 7px 0;
-  background: var(--border-default);
+  margin: 2px 8px;
+  background: color-mix(in srgb, var(--border-default) 55%, transparent);
+}
+
+.sidebar-actions-group:last-child .sidebar-actions-separator {
+  display: none;
 }
 
 .sidebar-inner {
@@ -142,9 +150,10 @@ body.pane-resizing .sidebar-shell {
   display: flex;
   flex-direction: column;
   gap: 0;
+  padding: 4px 6px 2px;
   overflow: hidden;
   border: 0;
-  background: var(--surface-1);
+  background: transparent;
   border-radius: 0;
   opacity: 1;
   transform: translateX(0);
@@ -171,20 +180,26 @@ body.pane-resizing .sidebar-shell {
 }
 
 .sidebar-inner-collapsed {
+  padding-inline: 0;
   opacity: 0;
   transform: translateX(calc(-1 * var(--motion-panel-offset)));
   pointer-events: none;
   border-color: transparent;
 }
 
+/* Include the sidebar's 6px inner padding and 1px frame in the visible gap.
+ * Keep the resize target centered between surfaces, including reversed layout. */
 .sidebar-resize-divider {
+  --sidebar-surface-inset: 7px;
+
   position: absolute;
-  top: 0;
+  top: 4px;
   right: -1px;
-  bottom: 0;
-  width: var(--space-panel-gap);
+  bottom: 2px;
+  min-height: 0;
+  width: calc(var(--space-panel-gap) + var(--sidebar-surface-inset));
   margin: 0;
-  transform: translateX(100%);
+  transform: translateX(calc(100% - var(--sidebar-surface-inset)));
   z-index: 4;
   outline: none;
   touch-action: none;
@@ -210,11 +225,8 @@ body.pane-resizing .sidebar-resize-divider::before {
 
 .sidebar-resize-handle {
   top: 0;
-  right: auto;
   bottom: 0;
   left: 50%;
-  width: 12px;
-  height: auto;
   transform: translateX(-50%);
 }
 
@@ -254,7 +266,8 @@ body.pane-resizing .right-sidebar-shell {
 }
 
 .right-sidebar-inner {
-  background: var(--surface-2);
+  background: transparent;
+  border-color: transparent;
   opacity: 1;
   transform: translateX(0);
   transform-origin: right center;
@@ -284,7 +297,7 @@ body.pane-resizing .right-sidebar-shell {
 .sidebar-resize-divider-left {
   right: auto;
   left: 0;
-  transform: translateX(-100%);
+  transform: translateX(calc(-100% + var(--sidebar-surface-inset)));
 }
 
 .sidebar-inner-collapsed,
@@ -293,11 +306,11 @@ body.pane-resizing .right-sidebar-shell {
     var(--motion-fade-out-duration), var(--motion-panel-duration), var(--motion-press-duration),
     var(--motion-press-duration);
 }
-.right-sidebar-shell [data-widget-field-placeholder],
-.right-sidebar-shell [data-widget-field-placeholder-surface] {
-  border-radius: 14px;
+
+.sidebar-shell .sidebar-resize-divider-left {
+  left: -1px;
 }
 
-.right-sidebar-shell [data-widget-pane] [data-widget-tab]:hover {
-  background: var(--surface-hover);
+.right-sidebar-shell .sidebar-resize-divider:not(.sidebar-resize-divider-left) {
+  right: 0;
 }

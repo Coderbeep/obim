@@ -57,32 +57,6 @@
   font-weight: 650;
   color: var(--foreground);
 }
-.calendar-app-sidebar .daily-notes-widget {
-  background: transparent;
-}
-.calendar-app-sidebar .daily-notes-calendar.task-calendar {
-  padding-inline: 2px;
-}
-.calendar-app-sidebar .daily-note-calendar-legend {
-  padding: 8px 6px 16px;
-  font-size: 10px;
-}
-.calendar-app-sidebar .daily-note-day-tasks {
-  padding: 18px 8px;
-}
-.calendar-app-sidebar .daily-note-day-tasks h3 {
-  font-size: 11px;
-}
-.calendar-app-sidebar .daily-note-day-tasks ul {
-  max-height: 220px;
-}
-.calendar-app-sidebar .daily-note-day-tasks p {
-  padding-block: 8px;
-  font-size: 11px;
-}
-.calendar-app-sidebar .daily-note-day-tasks button {
-  padding-block: 8px;
-}
 .calendar-app-recent {
   margin-top: 4px;
   padding: 20px 8px 0;
@@ -124,7 +98,7 @@
   background: var(--surface-selected);
 }
 .calendar-app-recent button:focus-visible {
-  outline: 2px solid var(--focus-ring);
+  outline: 1px solid var(--focus-ring);
 }
 .calendar-app-recent-day {
   display: grid;
@@ -171,18 +145,6 @@
 .calendar-app-day .cm-editor {
   background: transparent;
 }
-.calendar-app-sidebar
-  .daily-notes-calendar.task-calendar
-  .rdp-selected:not(.rdp-range_start):not(.rdp-range_middle):not(.rdp-range_end)
-  .rdp-day_button {
-  background: color-mix(in srgb, var(--accent) 25%, var(--surface-selected));
-  box-shadow: inset 0 0 0 1.5px var(--accent);
-}
-.calendar-app-sidebar .daily-notes-calendar.task-calendar .rdp-today:not(.rdp-selected) .rdp-day_button {
-  background: transparent;
-  box-shadow: none;
-  color: var(--accent);
-}
 .calendar-app-day .cm-note-header {
   padding-top: 10px;
 }
@@ -211,7 +173,6 @@
     overflow: visible;
     padding: 20px;
   }
-  .calendar-app-sidebar .daily-notes-widget,
   .calendar-app-recent,
   .calendar-app-file-link,
   .calendar-app-sidebar-title {

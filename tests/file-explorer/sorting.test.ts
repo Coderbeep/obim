@@ -108,6 +108,7 @@ describe("file explorer sorting", () => {
       file("Bundle", "application/x-7z-compressed"),
       file("Memo", "text/markdown"),
       file("Readme", "text/plain"),
+      file("Settings", "application/json"),
       file("Recording", "audio/wav"),
       file("Clip", "video/mp4"),
       file("Unknown", "application/octet-stream"),
@@ -119,7 +120,7 @@ describe("file explorer sorting", () => {
         { ...defaults, by: "type" },
         metadata,
       ),
-    ).toEqual(["Bundle", "Recording", "Photo", "Memo", "Unknown", "Document", "Readme", "Clip"]);
+    ).toEqual(["Bundle", "Recording", "Photo", "Memo", "Unknown", "Document", "Readme", "Settings", "Clip"]);
     expect(sort(["new.tiff", "a.pdf", "new.7Z", "memo.MDX"], { ...defaults, by: "type" })).toEqual([
       "new.7Z",
       "new.tiff",

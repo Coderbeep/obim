@@ -15,7 +15,7 @@ vi.mock("react-resizable-panels", () => ({
   useDefaultLayout: () => ({ defaultLayout: undefined, onLayoutChanged: vi.fn() }),
 }));
 
-import { RightSidebarWidget, RightSidebarWidgetStack } from "../src/renderer/src/features/editor/inspector/WidgetStack";
+import { RightSidebarWidget, RightSidebarWidgetStack } from "../src/renderer/src/features/workspace/WidgetStack";
 import { AppDndProvider } from "../src/renderer/src/shared/dnd/AppDndProvider";
 
 const TestIcon = () => <svg aria-hidden="true" />;

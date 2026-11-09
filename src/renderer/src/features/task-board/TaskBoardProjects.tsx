@@ -1,4 +1,3 @@
-import "./TaskBoard.css";
 import { IconEye, IconEyeSlash, IconInbox, IconPlus, IconSearch, IconTrash } from "@pierre/icons";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Button } from "@renderer/shared/ui/button";
@@ -184,7 +183,7 @@ const ProjectManagerRow = ({
               }}
               disabled={isBusy}
               aria-label={`Project name for ${project.name}`}
-              className="task-board-project-name-input"
+              className="task-board-project-name-input focus-visible:outline-none"
             />
           ) : (
             <button

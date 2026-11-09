@@ -61,17 +61,11 @@
 }
 
 .pdf-viewer-page-controls,
-.pdf-viewer-search,
 .pdf-viewer-message-actions {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
   gap: 2px;
-}
-
-.pdf-viewer-search button > span {
-  font-size: 17px;
-  line-height: 1;
 }
 
 .pdf-viewer-page-controls button svg {
@@ -83,22 +77,18 @@
   height: 25px;
   border: 1px solid var(--border-default);
   border-radius: var(--radius-md);
-  outline: none;
-  background: var(--surface-3);
-  color: var(--foreground);
   text-align: center;
+  font: inherit;
   font-size: var(--text-ui-meta);
   font-variant-numeric: tabular-nums;
 }
 
 .pdf-viewer-page-input:disabled {
-  background: var(--surface-disabled);
-  color: var(--text-disabled);
+  cursor: default;
 }
 
 .pdf-viewer-page-count,
-.pdf-viewer-zoom-value,
-.pdf-viewer-search-status {
+.pdf-viewer-zoom-value {
   font-size: var(--text-ui-meta);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -149,6 +139,7 @@
 .pdf-viewer-outline > nav > button {
   display: block;
   width: 100%;
+  height: auto;
   min-height: 28px;
   overflow: hidden;
   border: 0;
@@ -161,16 +152,13 @@
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
+  outline-offset: -1px;
+  transition: none;
 }
 
 .pdf-viewer-outline > nav > button:hover {
   background: var(--surface-hover);
   color: var(--foreground);
-}
-
-.pdf-viewer-outline > nav > button:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
 }
 
 .pdf-viewer-outline > nav > button:disabled {
@@ -192,40 +180,6 @@
   flex: 1 1 auto;
 }
 
-.pdf-viewer-search {
-  height: 29px;
-  min-width: 11rem;
-  flex: 1 1 18rem;
-  gap: 3px;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-control);
-  padding: 0 2px 0 8px;
-  background: var(--surface-3);
-}
-
-.pdf-viewer-search > svg {
-  flex: 0 0 auto;
-}
-
-.pdf-viewer-search input {
-  min-width: 5rem;
-  height: 100%;
-  flex: 1;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--foreground);
-  font-size: var(--text-ui-control);
-}
-
-.pdf-viewer-search input::-webkit-search-cancel-button {
-  display: none;
-}
-
-.pdf-viewer-search-status {
-  padding: 0 3px;
-}
-
 .pdf-viewer-viewport {
   position: relative;
   min-width: 0;
@@ -243,7 +197,7 @@
 
 :root .pdf-viewer .pdf-viewer-viewport:focus-visible {
   outline: none;
-  box-shadow: inset 0 2px 0 var(--focus-ring);
+  box-shadow: inset 0 1px 0 var(--focus-ring);
 }
 
 @media (forced-colors: active) {
@@ -380,8 +334,8 @@
 }
 
 .pdf-page-link:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 1px;
+  outline: 1px solid var(--focus-ring);
+  outline-offset: 0;
 }
 
 .pdf-page-error {
@@ -552,7 +506,9 @@
 .pdf-viewer-reference-note {
   display: flex;
   width: 100%;
+  height: auto;
   align-items: center;
+  justify-content: flex-start;
   gap: 9px;
   border: 0;
   border-radius: var(--radius-control);
@@ -561,7 +517,9 @@
   font: inherit;
   font-size: var(--text-ui-control);
   text-align: left;
-  cursor: pointer;
+  white-space: normal;
+  outline-offset: -1px;
+  transition: none;
 }
 
 .pdf-viewer-reference-notes-toggle {
@@ -571,6 +529,18 @@
 
 .pdf-viewer-reference-notes-toggle > span:first-of-type {
   flex: 1;
+}
+
+/* Preserve the existing raw-control glyph sizes inside the shared Button recipe. */
+.pdf-viewer-reference-notes-toggle > svg:first-of-type {
+  width: 15px;
+  height: 15px;
+}
+
+.pdf-viewer-reference-notes-toggle > svg:last-of-type,
+.pdf-viewer-reference-note > svg {
+  width: 14px;
+  height: 14px;
 }
 
 .pdf-viewer-reference-notes-count {
@@ -584,12 +554,6 @@
 .pdf-viewer-reference-notes-toggle:hover,
 .pdf-viewer-reference-note:hover {
   background: var(--surface-hover);
-}
-
-.pdf-viewer-reference-notes-toggle:focus-visible,
-.pdf-viewer-reference-note:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: -2px;
 }
 
 .pdf-viewer-reference-notes ul {
@@ -709,22 +673,17 @@
   font-size: var(--text-ui-body);
 }
 
-.pdf-viewer-message > input,
-.pdf-viewer-navigation > input {
+.pdf-viewer-password-input {
   width: min(100%, 17rem);
   height: 34px;
   border: 1px solid var(--border-default);
   border-radius: var(--radius-lg);
-  outline: none;
-  background: var(--surface-3);
-  color: var(--foreground);
   padding: 0 10px;
+  font: inherit;
 }
 
-.pdf-viewer-message > input:focus-visible,
-.pdf-viewer-navigation > input:focus-visible {
+.pdf-viewer-password-input:focus-visible {
   border-color: var(--border-strong);
-  box-shadow: inset 0 0 0 1px var(--focus-ring);
 }
 
 .pdf-viewer-message progress {
@@ -752,10 +711,6 @@
 @media (max-width: 760px) {
   .pdf-viewer-toolbar {
     min-height: 42px;
-  }
-
-  .pdf-viewer-search {
-    min-width: 8rem;
   }
 
   .pdf-viewer-pages {

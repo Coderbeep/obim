@@ -329,7 +329,7 @@ export const WorkspacePaneGrid = ({
           {index < panes.length - 1 ? (
             <div className="pane-resize-divider" role="separator" aria-orientation="vertical">
               <div
-                className="pane-resize-handle"
+                className="ui-resize-handle pane-resize-handle"
                 onMouseDown={(event) => handlePaneResizeStart(event, pane.id, panes[index + 1].id)}
               />
               <WorkspaceSplitTarget

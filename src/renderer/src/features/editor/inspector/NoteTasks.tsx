@@ -5,8 +5,6 @@ import { Badge } from "@renderer/shared/ui/badge";
 import { cn } from "@renderer/shared/classNames";
 import type { MarkdownTask } from "./documentInfo";
 import { focusActiveEditorLine } from "./DocumentOutline";
-import "../styles/Lists.css";
-import "./NoteTasks.css";
 
 export function toggleInspectorTask(task: MarkdownTask): boolean {
   const element = document.querySelector<HTMLElement>(".pane-card-active .cm-editor");
@@ -100,7 +98,7 @@ const TaskRow = ({ task, progress }: Pick<TaskNode, "task" | "progress">) => {
         aria-label={`Go to ${task.text || "Untitled task"}, line ${task.line}${
           progress.total > 0 ? `, ${progress.completed} of ${progress.total} subtasks completed` : ""
         }`}
-        className="flex min-w-0 flex-1 cursor-pointer items-start gap-1.5 rounded-sm text-left focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)]"
+        className="flex min-w-0 flex-1 cursor-pointer items-start gap-1.5 rounded-sm text-left focus-visible:outline-1 focus-visible:outline-[var(--focus-ring)]"
       >
         <span className="min-w-0 flex-1 break-words">
           <span

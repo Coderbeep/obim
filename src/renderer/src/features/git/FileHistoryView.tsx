@@ -22,7 +22,6 @@ import { GIT_FILE_HISTORY_PAGE_SIZE } from "@shared/git";
 import { basename } from "@shared/pathUtils";
 import { createFileWorkspaceItem, type FileHistoryWorkspaceItem } from "@shared/workspace";
 
-import "./FileHistoryView.css";
 
 const historyDateFormatter = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",

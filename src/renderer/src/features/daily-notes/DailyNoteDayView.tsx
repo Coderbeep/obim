@@ -7,7 +7,6 @@ import { isFileWorkspaceItem, type DailyNoteDayWorkspaceItem } from "@shared/wor
 import { DailyNoteEmptyState } from "./DailyNoteEmptyState";
 import { DailyNoteNavigation } from "./DailyNoteNavigation";
 import { useDailyNoteOpen } from "./useDailyNoteOpen";
-import "./DailyNoteDayView.css";
 
 /** A real date in a regular tab, with no backing file or editable buffer until Create. */
 export function DailyNoteDayView({

@@ -1,4 +1,3 @@
-import "./TaskBoardTask.css";
 import {
   IconBan,
   IconCalendar,
@@ -26,6 +25,7 @@ import {
 } from "@renderer/shared/taskBoard";
 import { Button } from "@renderer/shared/ui/button";
 import { Calendar } from "@renderer/shared/ui/calendar";
+import { MenuOption } from "@renderer/shared/ui/MenuOption";
 import { Popover, PopoverContent, PopoverTrigger } from "@renderer/shared/ui/popover";
 import { TASK_NOTE_FIELD_KEYS } from "@shared/note-type-templates";
 import {
@@ -299,12 +299,13 @@ export const TaskBoardQuickMetadata = ({
               {field === "priority" ? (
                 <div className="min-w-[8rem] p-1" role="group" aria-label="Task priority">
                   {[...TASK_PRIORITIES, undefined].map((priority) => (
-                    <button
+                    <MenuOption
                       key={priority ?? "none"}
                       type="button"
                       disabled={saving}
+                      density="compact"
+                      selected={item.priority === priority}
                       aria-pressed={item.priority === priority}
-                      className="flex min-h-[var(--control-height-compact)] w-full items-center gap-2 rounded-sm border-0 bg-transparent px-2 py-1.5 text-left text-ui-control text-popover-foreground hover:bg-[var(--surface-hover)] hover:text-foreground disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-transparent"
                       onClick={() => void save({ priority })}
                     >
                       {priority ? (
@@ -323,7 +324,7 @@ export const TaskBoardQuickMetadata = ({
                           None
                         </>
                       )}
-                    </button>
+                    </MenuOption>
                   ))}
                 </div>
               ) : (

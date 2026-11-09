@@ -1,14 +1,15 @@
 import { useEffect, useState } from "react";
+import { IconCopy, IconKey, IconLink, IconTerminal } from "@pierre/icons";
 import { getWorkspacePath } from "@renderer/config";
 import { Button } from "@renderer/shared/ui/button";
 import { Switch } from "@renderer/shared/ui/switch";
 import type { AgentTaskAccessStatus } from "@shared/agent-tasks";
+import { SettingsRow } from "./SettingsPrimitives";
 
 export const AgentTaskSettings = () => {
   const workspace = typeof window.config?.getMainDirectoryPathSync === "function" ? getWorkspacePath() : "";
   const [status, setStatus] = useState<AgentTaskAccessStatus>();
   const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
@@ -29,7 +30,6 @@ export const AgentTaskSettings = () => {
   const toggle = async (enabled: boolean) => {
     setPending(true);
     setError("");
-    setMessage("");
     try {
       setStatus(await window.api.setAgentTaskAccess(workspace, enabled));
     } catch (cause) {
@@ -44,54 +44,45 @@ export const AgentTaskSettings = () => {
       await navigator.clipboard.writeText(
         `[mcp_servers.obim]\nurl = ${JSON.stringify(status.url)}\nhttp_headers = { Authorization = ${JSON.stringify(`Bearer ${status.token}`)} }\n`,
       );
-      setMessage("Copied. Paste into your Codex config.toml, then reconnect or restart Codex.");
     } catch {
       setError("Could not copy the configuration. Check clipboard access and try again.");
     }
   };
   return (
-    <section className="settings-group">
-      <h3>Agent access</h3>
+    <section className="settings-integration" aria-labelledby="agent-task-heading">
       <div className="settings-group-card">
-        <div className="settings-row">
-          <div className="settings-row-copy">
-            <strong>Allow agents to manage tasks</strong>
-            <span>
-              Read, create, and update tasks in this workspace. Obim and this workspace window must remain open.
-            </span>
-          </div>
-          <div className="settings-row-control">
-            <Switch
-              aria-label="Allow agents to manage tasks"
-              aria-checked={status?.enabled ?? false}
-              disabled={!status || pending}
-              onClick={() => void toggle(!status?.enabled)}
-            />
-          </div>
-        </div>
+        <SettingsRow icon={IconTerminal} label={<h4 id="agent-task-heading">Agent access</h4>}>
+          <Switch
+            density="compact"
+            aria-label="Allow agents to manage tasks"
+            aria-controls={status?.enabled && status.url ? "agent-task-connection" : undefined}
+            aria-checked={status?.enabled ?? false}
+            disabled={!status || pending}
+            onClick={() => void toggle(!status?.enabled)}
+          />
+        </SettingsRow>
         {status?.enabled && status.url ? (
-          <div className="settings-row">
-            <div className="settings-row-copy">
-              <strong>Connect Codex</strong>
-              <span>
-                {status.url}. The copied configuration includes a private access token. Disabling access revokes it.
-              </span>
-            </div>
-            <div className="settings-row-control">
-              <Button variant="outline" onClick={() => void copy()}>
-                Copy Codex configuration
+          <>
+            <SettingsRow
+              id="agent-task-connection"
+              icon={IconLink}
+              label="Connect Codex"
+              description="Paste into config.toml, then reconnect Codex."
+            >
+              <Button variant="outline" aria-label="Copy Codex configuration" onClick={() => void copy()}>
+                <IconCopy size={13} aria-hidden="true" />
+                Copy configuration
               </Button>
-            </div>
-          </div>
+            </SettingsRow>
+            <p className="settings-integration-note">
+              <IconKey size={12} aria-hidden="true" />
+              Includes a private access token. Disabling access revokes it.
+            </p>
+          </>
         ) : null}
         {error || status?.error ? (
           <p className="settings-message settings-message-error" role="alert">
             {error || status?.error}
-          </p>
-        ) : null}
-        {message ? (
-          <p className="settings-message" role="status">
-            {message}
           </p>
         ) : null}
       </div>

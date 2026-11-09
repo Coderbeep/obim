@@ -50,16 +50,23 @@ export const SidebarResizer = ({
       const startX = event.clientX;
       const startWidth = width;
       let currentWidth = width;
+      let frame: number | null = null;
       let finished = false;
 
       const onResize = (moveEvent: PointerEvent) => {
         if (moveEvent.pointerId !== pointerId) return;
         const delta = moveEvent.clientX - startX;
         currentWidth = clampWidth(startWidth + (edge === "right" ? delta : -delta));
-        onWidthChange(currentWidth);
+        if (frame !== null) return;
+        frame = window.requestAnimationFrame(() => {
+          frame = null;
+          onWidthChange(currentWidth);
+        });
       };
 
       const removeListeners = () => {
+        if (frame !== null) window.cancelAnimationFrame(frame);
+        frame = null;
         window.removeEventListener("pointermove", onResize);
         window.removeEventListener("pointerup", stopPointerResize);
         window.removeEventListener("pointercancel", stopPointerResize);
@@ -70,8 +77,10 @@ export const SidebarResizer = ({
       const finishResize = () => {
         if (finished) return;
         finished = true;
+        const pendingWidth = frame !== null;
         removeListeners();
         cleanupRef.current = null;
+        if (pendingWidth) onWidthChange(currentWidth);
         onResizeEnd?.(currentWidth);
       };
 
@@ -79,7 +88,7 @@ export const SidebarResizer = ({
         if (endEvent.pointerId === pointerId) finishResize();
       };
 
-      cleanupRef.current = removeListeners;
+      cleanupRef.current = finishResize;
       window.addEventListener("pointermove", onResize);
       window.addEventListener("pointerup", stopPointerResize);
       window.addEventListener("pointercancel", stopPointerResize);
@@ -105,17 +114,18 @@ export const SidebarResizer = ({
       if (event.key === "End") nextWidth = maxWidth;
       if (nextWidth === undefined) return;
 
+      cleanup();
       event.preventDefault();
       const clampedWidth = clampWidth(nextWidth);
       onWidthChange(clampedWidth);
       onResizeEnd?.(clampedWidth);
     },
-    [clampWidth, edge, maxWidth, minWidth, onResizeEnd, onWidthChange, width],
+    [clampWidth, cleanup, edge, maxWidth, minWidth, onResizeEnd, onWidthChange, width],
   );
 
   return (
     <div
-      className={cn("pane-resize-divider sidebar-resize-divider", edge === "left" && "sidebar-resize-divider-left")}
+      className={cn("sidebar-resize-divider", edge === "left" && "sidebar-resize-divider-left")}
       role="separator"
       tabIndex={0}
       aria-label={ariaLabel}
@@ -128,7 +138,7 @@ export const SidebarResizer = ({
       onDoubleClick={onReset}
       title="Drag to resize. Double-click to reset."
     >
-      <div className="pane-resize-handle sidebar-resize-handle" />
+      <div className="ui-resize-handle sidebar-resize-handle" />
     </div>
   );
 };

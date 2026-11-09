@@ -14,7 +14,7 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useFileRename } from "../fileActions";
 import { explorerSortAtom } from "@renderer/store/explorerSortStore";
 import { compareExplorerEntries } from "./fileExplorerSorting";
-import { FILE_GLYPH_ICONS, FILE_GLYPH_SIZE } from "@renderer/shared/icons/FileGlyphs";
+import { FILE_GLYPH_ICONS } from "@renderer/shared/icons/FileGlyphs";
 import { currentFilePathAtom } from "@renderer/store/workspaceResourceStore";
 import {
   expandedDirectoriesAtom,
@@ -31,8 +31,8 @@ import {
   OPEN_FILE_STYLE_ID,
   TREE_ITEM_HEIGHT,
   TREE_OVERSCAN,
-  TREE_UNSAFE_CSS,
 } from "./tree/explorerTreeConfig";
+import { EXPLORER_TREE_SHADOW_CSS } from "./tree/explorerTreeStyles";
 import {
   getExplorerTreeRowElement,
   getExplorerTreeRowSelector,
@@ -56,167 +56,6 @@ import {
   toRelativeDirectoryPath,
   type TreeLookup,
 } from "./fileExplorerTreeUtils";
-
-const FILE_EXPLORER_TREE_UNSAFE_CSS = `${TREE_UNSAFE_CSS}
-  :host {
-    --trees-icon-width-override: ${FILE_GLYPH_SIZE}px;
-    --trees-item-margin-x-override: 5px;
-    --trees-padding-inline-override: 0px;
-    --trees-git-lane-width-override: var(--git-status-marker-width);
-    --trees-git-added-color-override: var(--git-status-added);
-    --trees-git-deleted-color-override: var(--git-status-deleted);
-    --trees-git-modified-color-override: var(--git-status-modified);
-    --trees-git-renamed-color-override: var(--git-status-renamed);
-    --trees-git-untracked-color-override: var(--git-status-untracked);
-  }
-
-  [data-icon-name='file-tree-icon-file'] {
-    width: ${FILE_GLYPH_SIZE}px;
-    height: ${FILE_GLYPH_SIZE}px;
-  }
-
-  [data-type='item'] > [data-item-section='icon'] {
-    color: var(--muted-foreground) !important;
-    opacity: 1 !important;
-  }
-
-  [data-item-git-status] > [data-item-section='content'],
-  [data-item-git-status] > [data-item-section='decoration'] {
-    color: inherit !important;
-  }
-
-  [data-item-git-status]
-    > [data-item-section='icon']
-    > :where(:not([data-icon-name='file-tree-icon-chevron'])) {
-    color: inherit !important;
-  }
-
-  [data-item-git-status] > [data-item-section='git'] {
-    font-family: var(--font-mono);
-    font-size: var(--git-status-marker-font-size) !important;
-    font-weight: var(--git-status-marker-font-weight) !important;
-    line-height: 1;
-  }
-
-  [data-item-type='folder'][data-item-contains-git-change='true'] > [data-item-section='git'] {
-    visibility: hidden;
-  }
-
-  [data-obim-pdf-group='true'][data-item-git-status] > [data-item-section='git'] { visibility: visible; }
-
-  [data-obim-pdf-group='true'] > [data-item-section='icon'] > :not([data-obim-pdf-glyph]) {
-    display: none;
-  }
-
-  [data-obim-pdf-group='true'] > [data-item-section='decoration'] {
-    flex: 1 1 0;
-    min-width: 0;
-    overflow: hidden;
-  }
-
-  [data-obim-pdf-group='true'] > [data-item-section='decoration'] > span {
-    display: block;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-
-  [data-obim-pdf-notes-toggle] {
-    display: flex;
-    flex: 0 0 auto;
-    align-items: center;
-    justify-content: center;
-    min-width: 41px;
-    height: 18px;
-    padding: 0 5px;
-    border-radius: 4px;
-    font: 500 10px/1 var(--font-sans);
-    color: var(--text-secondary);
-    background: var(--surface-2);
-    box-shadow: inset 0 0 0 1px var(--border-subtle);
-  }
-
-  [data-obim-pdf-notes-toggle]:hover {
-    color: var(--text-primary);
-    background: var(--surface-hover);
-  }
-
-  [aria-expanded='true'] > [data-obim-pdf-notes-toggle] {
-    color: var(--text-primary);
-    background: var(--surface-selected);
-    box-shadow: inset 0 0 0 1px var(--border-default);
-  }
-
-  [data-obim-pdf-group='true']:has([data-item-rename-input]) > [data-obim-pdf-notes-toggle] {
-    display: none;
-  }
-
-  [data-item-section='content']:has([data-item-rename-input]) {
-    flex: 1 1 0;
-  }
-
-  [data-item-rename-input] {
-    padding-inline: 0 !important;
-    box-shadow: inset 0 -2px 0 var(--border-selected) !important;
-    caret-color: var(--editor-caret);
-  }
-
-  [data-item-rename-input]::selection {
-    color: var(--text-primary);
-    background-color: var(--surface-selected);
-  }
-
-  [data-type='item']:is(
-      [data-obim-markdown-file='true'],
-      [data-obim-pdf-group='true'],
-      [data-item-path$='.md' i],
-      [data-item-path$='.markdown' i]
-    ) > [data-item-section='content']:not(:has([data-item-rename-input])) {
-    display: none;
-  }
-
-  [data-type='item']:is(
-      [data-obim-markdown-file='true'],
-      [data-obim-pdf-group='true'],
-      [data-item-path$='.md' i],
-      [data-item-path$='.markdown' i]
-    ) > [data-item-section='decoration'],
-  [data-type='item']:is(
-      [data-obim-markdown-file='true'],
-      [data-obim-pdf-group='true'],
-      [data-item-path$='.md' i],
-      [data-item-path$='.markdown' i]
-    ) > [data-item-section='decoration'] > span {
-    justify-content: flex-start;
-    color: inherit;
-  }
-
-  [data-type='item'].obim-external-drop-target {
-    background-color: var(--surface-selected) !important;
-    box-shadow: none !important;
-    --truncate-marker-background-overlay-color: var(--surface-selected) !important;
-  }
-
-  [data-type='item'][data-pdf-note-drop='valid'] {
-    background-color: var(--surface-selected) !important;
-    outline: 1px dashed var(--border-selected);
-    outline-offset: -2px;
-    --truncate-marker-background-overlay-color: var(--surface-selected) !important;
-  }
-
-  [data-type='item'][data-pdf-note-drop='invalid'] {
-    outline: 1px dashed var(--border-default);
-    outline-offset: -2px;
-  }
-
-  :host(.obim-external-drop-root) [data-file-tree-virtualized-wrapper='true'],
-  :host(.obim-external-drop-root) [data-file-tree-virtualized-root='true'],
-  :host(.obim-external-drop-root) [data-file-tree-virtualized-scroll='true'] {
-    background-color: var(--surface-selected) !important;
-    box-shadow: inset 0 0 0 2px var(--border-selected);
-  }
-
-`;
 
 interface UseFileExplorerModelOptions {
   enableFileMove: boolean;
@@ -348,7 +187,7 @@ export const useFileExplorerModel = ({
     initialExpansion: "closed",
     itemHeight: TREE_ITEM_HEIGHT,
     overscan: TREE_OVERSCAN,
-    unsafeCSS: FILE_EXPLORER_TREE_UNSAFE_CSS,
+    unsafeCSS: EXPLORER_TREE_SHADOW_CSS,
     dragAndDrop: enableFileMove
       ? {
           canDrag: (paths) => paths.some((path) => lookupRef.current.byTreePath.has(path)),

@@ -1,4 +1,3 @@
-import "./TaskBoardTask.css";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { IconChevron, IconEllipsisSm, IconPin, IconRefresh, IconTag } from "@pierre/icons";
 import { useAtomValue, useSetAtom } from "jotai";
@@ -441,7 +440,8 @@ export function TaskBoardNoteTask({ searchQuery, ...props }: Props) {
         >
           <TaskBoardCompletionCircle />
           <Input
-            className="task-board-name-input h-6 border-none bg-transparent px-0 py-0 text-ui-item font-semibold leading-6 text-foreground shadow-none placeholder:text-muted-foreground focus-visible:border-none focus-visible:ring-0"
+            appearance="embedded"
+            className="task-board-name-input h-6 bg-transparent text-ui-item font-semibold leading-6 text-foreground placeholder:text-muted-foreground"
             autoFocus
             aria-label={`New subtask for ${item.title}`}
             placeholder="Subtask name"
@@ -604,7 +604,7 @@ export const TaskBoardCompletionCircle = ({
   const showCheck = checked || hovered;
   const visualState = checked ? "checked" : hovered ? "preview" : "idle";
   const sharedClassName = cn(
-    "task-completion-control inline-flex h-6 w-6 shrink-0 items-center justify-center text-[var(--icon-secondary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] disabled:text-[var(--text-disabled)]",
+    "task-completion-control inline-flex h-6 w-6 shrink-0 items-center justify-center text-[var(--icon-secondary)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--focus-ring)] disabled:text-[var(--text-disabled)]",
   );
   const inner = (
     <div

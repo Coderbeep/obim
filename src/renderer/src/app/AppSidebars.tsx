@@ -1,5 +1,4 @@
 import { IconGitBranch } from "@renderer/shared/icons/IconGitBranch";
-import "./LeftSidebarExperiment.css";
 import { IconCalendar } from "@renderer/shared/icons/IconCalendar";
 import { IconTaskBoard } from "@renderer/shared/icons/IconTaskBoard";
 import { IconFolders, IconSidebarLeft, IconSidebarLeftOpen } from "@pierre/icons";
@@ -64,8 +63,9 @@ const useResizableSidebar = (defaultWidth: number, storageKey: string): Resizabl
 
   useEffect(() => {
     widthRef.current = width;
+    if (isSidebarResizing) return;
     writeSidebarLayoutPreference(storageKey, { collapsed: isSidebarCollapsed, lastExpandedWidth, width });
-  }, [isSidebarCollapsed, lastExpandedWidth, storageKey, width]);
+  }, [isSidebarCollapsed, isSidebarResizing, lastExpandedWidth, storageKey, width]);
 
   const collapseSidebar = useCallback(() => {
     if (widthRef.current > COLLAPSE_SIDEBAR_THRESHOLD) setLastExpandedWidth(widthRef.current);
@@ -209,7 +209,7 @@ export const LeftSidebar = ({ className, children, style, ...props }: ComponentP
 
   return (
     <div
-      className={cn("sidebar-shell sidebar-soft-experiment", className)}
+      className={cn("sidebar-shell", className)}
       data-side={isExplorerOnRight ? "right" : "left"}
       style={shellStyle}
       {...props}

@@ -1,4 +1,5 @@
 /** One locally typed frontmatter property row. */
+import { Input } from "@renderer/shared/ui/input";
 import { IconTrash } from "@pierre/icons";
 import { useRef, useState } from "react";
 
@@ -107,7 +108,9 @@ const PropertyKey = ({
   return (
     <Popover open={suggestions.expanded} onOpenChange={suggestions.onOpenChange}>
       <PopoverAnchor asChild>
-        <input
+        <Input
+          density="compact"
+          appearance="embedded"
           {...suggestions.inputProps}
           data-note-details-key
           type="text"

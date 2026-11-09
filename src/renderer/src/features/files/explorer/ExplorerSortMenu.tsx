@@ -22,6 +22,7 @@ export const ExplorerSortMenu = () => {
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <IconButton
+          variant="ghost"
           className="file-explorer-toolbar-action"
           icon={preference.direction === "ascending" ? IconSortDown : IconSortUp}
           label="Sort files"

@@ -3,7 +3,6 @@ import { addDays } from "date-fns";
 import type { ReactNode } from "react";
 
 import { Button } from "@renderer/shared/ui/button";
-import "./DailyNoteNavigation.css";
 
 /** The same day controls belong to Calendar and ordinary daily-note editors. */
 export function DailyNoteNavigation({

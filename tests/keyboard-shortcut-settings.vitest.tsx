@@ -34,6 +34,83 @@ const recordEdit = (label = "New note", binding = "Ctrl + N", combination = key(
   fireEvent.keyDown(window, combination);
 };
 describe("editable keyboard shortcuts", () => {
+  it.each([false, true])("adds a binding without replacing existing shortcuts (unassigned: %s)", async (unassigned) => {
+    if (unassigned) await act(async () => saveKeyboardShortcuts({ "new-note": [] }));
+    updateConfig.mockClear();
+    render(<KeyboardShortcutSettings />);
+    const add = screen.getByRole("button", { name: "Add shortcut for New note" });
+    fireEvent.click(add);
+    expect(screen.getByRole("button", { name: "Record shortcut for New note" })).toBe(document.activeElement);
+    fireEvent.keyDown(window, key("j"));
+    await waitFor(() =>
+      expect(updateConfig).toHaveBeenCalledWith("keyboardShortcuts", {
+        "new-note": unassigned ? ["Mod+J"] : ["Mod+N", "Mod+J"],
+      }),
+    );
+    await waitFor(() => expect(document.activeElement).toBe(add));
+    expect(isShortcut("new-note", key("j"))).toBe(true);
+    expect(isShortcut("new-note", key("n"))).toBe(!unassigned);
+  });
+  it("validates added bindings and returns focus to plus when cancelled", () => {
+    render(<KeyboardShortcutSettings />);
+    const add = screen.getByRole("button", { name: "Add shortcut for New note" });
+    fireEvent.click(add);
+    fireEvent.keyDown(window, key("n"));
+    expect(screen.getByRole("alert").textContent).toBe("This command already has that shortcut.");
+    fireEvent.keyDown(window, key("p"));
+    expect(screen.getByRole("alert").textContent).toContain("Search files");
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByRole("button", { name: "Record shortcut for New note" })).toBeNull();
+    expect(document.activeElement).toBe(add);
+    fireEvent.click(add);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(document.activeElement).toBe(add);
+    expect(updateConfig).not.toHaveBeenCalled();
+  });
+  it("keeps existing shortcuts and returns focus to plus if adding fails", async () => {
+    updateConfig.mockRejectedValueOnce(new Error("disk full"));
+    render(<KeyboardShortcutSettings />);
+    const add = screen.getByRole("button", { name: "Add shortcut for New note" });
+    fireEvent.click(add);
+    fireEvent.keyDown(window, key("j"));
+    expect((await screen.findByRole("alert")).textContent).toContain("Could not save");
+    await waitFor(() => expect(document.activeElement).toBe(add));
+    expect(isShortcut("new-note", key("n"))).toBe(true);
+    expect(isShortcut("new-note", key("j"))).toBe(false);
+  });
+  it("keeps plus visible but disabled at the supported binding limit", async () => {
+    await act(async () =>
+      saveKeyboardShortcuts({ "new-note": ["Mod+N", "Mod+J", "Mod+L", "Mod+1", "Mod+2", "Mod+3", "Mod+4", "Mod+5"] }),
+    );
+    render(<KeyboardShortcutSettings />);
+    expect((screen.getByRole("button", { name: "Add shortcut for New note" }) as HTMLButtonElement).disabled).toBe(
+      true,
+    );
+  });
+  it("edits and removes an alternative binding without changing the other aliases", async () => {
+    render(<KeyboardShortcutSettings />);
+    const row = screen.getByRole("region", { name: "Zoom in" });
+    const alternatives = within(row).getAllByRole("button", { name: /^Edit Zoom in shortcut/ });
+    expect(alternatives).toHaveLength(3);
+    fireEvent.click(alternatives[1]);
+    fireEvent.keyDown(window, key("j", { altKey: true }));
+    await waitFor(() =>
+      expect(updateConfig).toHaveBeenCalledWith("keyboardShortcuts", {
+        "zoom-in": ["Mod+Equal", "Mod+Alt+J", "Mod+Plus"],
+      }),
+    );
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        within(row).getByRole("button", { name: "Edit Zoom in shortcut Ctrl + Alt + J" }),
+      ),
+    );
+    fireEvent.click(within(row).getByRole("button", { name: "Remove Zoom in shortcut Ctrl + Alt + J" }));
+    await waitFor(() =>
+      expect(updateConfig).toHaveBeenLastCalledWith("keyboardShortcuts", { "zoom-in": ["Mod+Equal", "Mod+Plus"] }),
+    );
+    expect(isShortcut("zoom-in", key("="))).toBe(true);
+    expect(isShortcut("zoom-in", key("+"))).toBe(true);
+  });
   it("searches commands, replaces a binding without firing it, and updates runtime matching", async () => {
     render(<KeyboardShortcutSettings />);
     expect(screen.getAllByRole("heading", { name: "Application" })).toHaveLength(1);
@@ -42,7 +119,7 @@ describe("editable keyboard shortcuts", () => {
     expect(screen.queryByRole("region", { name: "Bold" })).toBeNull();
     const run = vi.fn();
     window.addEventListener("keydown", run);
-    expect(screen.queryByRole("button", { name: /Add shortcut for/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Add shortcut for New note" })).toBeTruthy();
     const edit = screen.getByRole("button", { name: "Edit New note shortcut Ctrl + N" });
     fireEvent.click(edit);
     const capture = within(screen.getByRole("region", { name: "New note" })).getByRole("button", {

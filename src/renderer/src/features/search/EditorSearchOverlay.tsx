@@ -3,6 +3,7 @@ import { IconSearch, IconHash } from "@pierre/icons";
 import { useAtomValue } from "jotai";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { Button } from "@renderer/shared/ui/button";
 import { editorOverlayRequestAtom } from "@renderer/store/editorOverlayStore";
 import { searchResultsAtom } from "@renderer/store/SearchWindowStore";
 import { SearchFileResultContent, SearchHighlightedText, SearchKeyHint } from "./SearchUi";
@@ -124,7 +125,8 @@ export function EditorSearchOverlay() {
           </div>
         ) : (
           results.map((result, index) => (
-            <button
+            <Button
+              variant="ghost"
               key={`${result.file.path}:${result.destination}`}
               ref={(element) => {
                 listRefs.current[index] = element;
@@ -164,7 +166,7 @@ export function EditorSearchOverlay() {
                   trailingLabel={request.scope === "images" ? "Image" : "Note"}
                 />
               )}
-            </button>
+            </Button>
           ))
         )}
       </div>

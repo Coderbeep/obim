@@ -5,6 +5,7 @@ import { useAtomValue, useSetAtom } from "jotai";
 import { NotificationLevel, type Notification } from "./notifications";
 import { motionDurationMs } from "@renderer/shared/motion";
 import { cn } from "@renderer/shared/classNames";
+import { Button } from "@renderer/shared/ui/button";
 import { notificationsAtom, updateNotificationAtom } from "@renderer/store/NotificationsStore";
 
 const notificationTimeout = (level: NotificationLevel) =>
@@ -59,18 +60,27 @@ export function NotificationCard({
         ) : null}
         {message ? <div className="notification-body">{message}</div> : null}
         {action ? (
-          <button
+          <Button
+            variant="link"
+            size="xsm"
             type="button"
             className="notification-action"
             onClick={() => void Promise.resolve(action.onClick()).finally(onDismiss)}
           >
             {action.label}
-          </button>
+          </Button>
         ) : null}
       </div>
-      <button type="button" className="notification-close" aria-label={`Dismiss ${title}`} onClick={onDismiss}>
+      <Button
+        variant="ghost"
+        size="xsm"
+        type="button"
+        className="notification-close p-0"
+        aria-label={`Dismiss ${title}`}
+        onClick={onDismiss}
+      >
         <IconX />
-      </button>
+      </Button>
     </div>
   );
 }

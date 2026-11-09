@@ -3,7 +3,9 @@ import { useAtom, useAtomValue } from "jotai";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useFileOpen } from "@renderer/features/files/fileActions";
+import { Button } from "@renderer/shared/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@renderer/shared/ui/dialog";
+import { Input } from "@renderer/shared/ui/input";
 import { recentFilesAtom } from "@renderer/store/fileExplorerStore";
 import { isVisibleAtom, searchResultsAtom } from "@renderer/store/SearchWindowStore";
 import type { FileItem } from "@shared/file-item";
@@ -158,14 +160,15 @@ const SearchWindow = () => {
 
   return (
     <Dialog open={isVisible} onOpenChange={(open) => !open && close()}>
-      <DialogContent className="search-panel translate-y-0" aria-describedby={undefined}>
+      <DialogContent className="search-panel translate-y-0" showCloseButton={false} aria-describedby={undefined}>
         <DialogHeader className="sr-only">
           <DialogTitle>Search workspace</DialogTitle>
         </DialogHeader>
 
-        <div className="search-panel-query-row">
+        <div className="search-panel-query-row ui-field">
           <IconSearch className="search-panel-search-icon" aria-hidden="true" />
-          <input
+          <Input
+            appearance="embedded"
             ref={inputRef}
             className="search-panel-input"
             value={query}
@@ -185,9 +188,11 @@ const SearchWindow = () => {
             spellCheck={false}
           />
           {query ? (
-            <button
+            <Button
+              variant="ghost"
+              size="xsm"
               type="button"
-              className="search-panel-clear"
+              className="search-panel-icon-button p-0"
               onClick={() => {
                 search("");
                 inputRef.current?.focus();
@@ -195,7 +200,7 @@ const SearchWindow = () => {
               aria-label="Clear search"
             >
               <IconX aria-hidden="true" />
-            </button>
+            </Button>
           ) : (
             <SearchKeyHint>{primaryKey} P</SearchKeyHint>
           )}
@@ -209,7 +214,9 @@ const SearchWindow = () => {
         <div className="search-panel-toolbar">
           <div className="search-panel-filters" aria-label="File type" role="group">
             {FILTERS.map((option) => (
-              <button
+              <Button
+                variant="ghost"
+                size="xsm"
                 key={option.value}
                 type="button"
                 className="search-panel-filter"
@@ -218,10 +225,12 @@ const SearchWindow = () => {
                 onClick={() => selectFilter(option.value)}
               >
                 {option.label}
-              </button>
+              </Button>
             ))}
           </div>
-          <button
+          <Button
+            variant="ghost"
+            size="xsm"
             type="button"
             className="search-panel-filter"
             aria-pressed={hideCompletedTasks}
@@ -233,7 +242,7 @@ const SearchWindow = () => {
             }}
           >
             Hide completed tasks
-          </button>
+          </Button>
           <span className="search-panel-status" aria-live="polite">
             {isSearching ? (
               <>
@@ -269,7 +278,8 @@ const SearchWindow = () => {
                         : "Title or path";
 
                   return (
-                    <button
+                    <Button
+                      variant="ghost"
                       key={result.path}
                       id={`workspace-search-result-${index}`}
                       ref={(element) => {
@@ -296,7 +306,7 @@ const SearchWindow = () => {
                         query={query}
                         trailingLabel={matchLabel}
                       />
-                    </button>
+                    </Button>
                   );
                 })}
               </div>

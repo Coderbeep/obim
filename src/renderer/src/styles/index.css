@@ -1,27 +1,53 @@
+/* Ordinary production CSS: vendors, foundations, shared recipes, feature owners, focus states. */
 @import "tailwindcss";
+@import "react-day-picker/style.css";
 @import "./globals.css";
 @import "./motion.css";
 @import "./controls.css";
 @import "./menus.css";
 @import "./find.css";
 @import "./dnd.css";
+@import "../shared/ui/command-surface.css";
+@import "../shared/ui/switch.css";
+@import "../shared/ui/color-swatches.css";
+@import "../shared/ui/calendar.css";
+@import "../app/AppShell.css";
+@import "../features/workspace/Workspace.css";
+@import "../app/AppSidebars.css";
+@import "../app/StatusBar.css";
+@import "../features/workspace/WidgetStack.css";
 @import "../features/notifications/Notifications.css";
-@import "../features/search/SearchWindow.css";
 @import "../features/actions/ActionRunner.css";
 @import "../features/editor/styles/markdown.css";
-@import "./workspace.css";
-@import "../features/files/explorer/FileExplorer.css";
 @import "../features/editor/styles/Editor.css";
-@import "./sidebars.css";
-@import "./surfaces.css";
-@import "./workspace-polish.css";
+@import "../features/files/explorer/FileExplorer.css";
+@import "../features/editor/note-details/NoteDetails.css";
+@import "../features/editor/inspector/DocumentOutline.css";
+@import "../features/editor/inspector/DocumentProperties.css";
+@import "../features/editor/inspector/NoteTasks.css";
+@import "../features/task-board/TaskBoard.css";
+@import "../features/task-board/TaskBoardTask.css";
+@import "../features/task-board/TaskBoardInspector.css";
+@import "../features/daily-notes/DailyNotesCalendar.css";
+@import "../features/daily-notes/DailyNoteNavigation.css";
+@import "../features/daily-notes/DailyNoteEmptyState.css";
+@import "../features/daily-notes/DailyNoteHeading.css";
+@import "../features/daily-notes/DailyNoteDayView.css";
+@import "../features/daily-notes/CalendarApp.css";
+@import "../features/files/ImageViewer.css";
+@import "../features/files/PDFViewer.css";
+@import "../features/files/NotePdfExportDialog.css";
+@import "../features/git/SourceControlView.css";
+@import "../features/git/FileHistoryView.css";
+@import "../features/git/GitConflictResolutionView.css";
+@import "../app/SettingsDialog.css";
+@import "../app/KeyboardShortcutSettings.css";
+@import "../app/GitSettings.css";
+@import "../app/AppleRemindersSettings.css";
+@import "../app/ShortcutHelpCard.css";
+@import "../app/FocusMode.css";
 
 @layer base {
-  .ui-input::placeholder {
-    color: var(--muted-foreground);
-    opacity: 1;
-  }
-
   #root {
     @apply h-full;
     user-select: none;

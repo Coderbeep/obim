@@ -1,9 +1,31 @@
-/* Focus keeps the existing background/text treatment without a border or ring.
-   Override component styles and utility rings consistently across the app. */
-:root :is(:focus, :focus-visible, :focus-within),
-:root .cm-task-list-checkbox:focus-visible + .cm-task-list-checkbox-visual {
-  outline: none !important;
-  box-shadow: none !important;
+@layer base {
+  :where(button, a[href], input, select, textarea, [tabindex]):not(.cm-content):focus-visible {
+    outline: 1px solid var(--focus-ring);
+    outline-offset: 0;
+  }
+}
+
+.ui-field:has(:where(:focus-visible:not(input, textarea, [contenteditable]))) {
+  outline: 1px solid var(--focus-ring);
+  outline-offset: 0;
+}
+
+.ui-field :is(input, textarea, .ui-button):focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+.ui-search-field {
+  display: block;
+  position: relative;
+}
+
+.ui-search-field > svg {
+  position: absolute;
+  top: 50%;
+  left: var(--ui-search-icon-inset, 9px);
+  transform: translateY(-50%);
+  pointer-events: none;
 }
 
 .ui-button,
@@ -20,10 +42,6 @@
 
 .ui-button[aria-busy="true"] {
   cursor: progress;
-}
-
-.ui-icon-button {
-  border-radius: var(--radius-control);
 }
 
 .compact-toolbar-search {
@@ -84,33 +102,38 @@
   border-radius: var(--radius-control);
 }
 
-.ui-icon-button[aria-pressed="true"]:not(:disabled) {
-  background: var(--surface-selected-subtle);
-  color: var(--text-primary);
-}
-
-.ui-segmented-control > button:is([aria-selected="true"], [aria-checked="true"]):hover {
-  background: transparent;
-}
-
-.ui-segmented-control > button:active:not(:disabled) {
-  background: var(--surface-pressed);
-}
-
-:root .ui-input[aria-invalid="true"] {
-  border-color: var(--border-strong);
-  outline-color: var(--focus-ring);
-}
-
 .ui-input::placeholder {
   color: var(--text-tertiary);
   opacity: 1;
 }
 
-/* Text fields keep their resting border while editing. */
-:root :is(input, textarea, [contenteditable="true"]):focus {
-  outline: none;
-  box-shadow: none;
+.ui-resize-handle {
+  position: absolute;
+  width: 12px;
+  cursor: col-resize;
+  z-index: 3;
+
+  &::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 3px;
+    height: 28px;
+    border-radius: 999px;
+    transform: translate(-50%, -50%);
+    background: var(--border-default);
+    transition: background-color var(--motion-press-duration) ease;
+  }
+
+  &:hover::before {
+    background: color-mix(in oklch, var(--focus-ring) 58%, transparent);
+  }
+}
+
+body.pane-resizing {
+  cursor: col-resize;
+  user-select: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -124,33 +147,70 @@
   }
 }
 
-/* A pill silhouette and explicit check make selection readable at a glance. */
 .ui-segmented-control {
-  border-radius: 999px;
+  display: flex;
+  width: 100%;
+  padding: 2px;
+  border-radius: var(--radius-control);
   background: var(--surface-2);
 }
-.ui-segmented-control > span {
-  border-radius: 999px;
-  border-color: var(--border-default);
-  background: var(--surface-3);
-}
+
 .ui-segmented-control > button {
-  min-height: 32px;
-  border-radius: 999px;
-  padding-inline: 12px;
-  gap: 6px;
+  display: inline-flex;
+  min-height: 24px;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 3px 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: var(--text-ui-control);
+  font-weight: 500;
 }
-.ui-segmented-marker {
-  display: inline-block;
-  width: 10px;
-  color: var(--accent);
+
+.ui-segmented-control > button:hover:not(:disabled) {
+  background: var(--surface-hover);
 }
-.ui-icon-button {
-  border: 1px solid var(--border-subtle);
+
+.ui-segmented-control > button[data-selected="true"] {
+  border-color: var(--border-subtle);
   background: var(--surface-3);
+  color: var(--foreground);
+  font-weight: 600;
 }
-.ui-icon-button[aria-pressed="true"]:not(:disabled) {
-  border-color: var(--border-selected);
-  background: var(--surface-selected-subtle);
-  color: var(--accent);
+
+.ui-segmented-control > button:active:not(:disabled) {
+  background: var(--surface-pressed);
+}
+
+.ui-segmented-control > button:disabled {
+  cursor: not-allowed;
+  opacity: var(--opacity-disabled);
+}
+
+.ui-segmented-control > button:focus-visible {
+  outline: 1px solid var(--focus-ring);
+  outline-offset: -1px;
+}
+
+/* Counts stay plain metadata; callers own their position in the surrounding row. */
+.ui-count {
+  min-width: 0;
+  width: auto;
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-tertiary);
+  font-family: var(--font-sans);
+  font-size: var(--text-ui-meta);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  text-align: right;
 }

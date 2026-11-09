@@ -29,7 +29,7 @@ export const CompactToolbarSearch = ({
 
   return (
     <div
-      className="compact-toolbar-search"
+      className="compact-toolbar-search ui-field"
       data-expanded={isExpanded ? "true" : "false"}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node) && !value.trim()) setExpanded(false);
@@ -53,6 +53,8 @@ export const CompactToolbarSearch = ({
         <IconSearch size={14} aria-hidden="true" />
       </Button>
       <Input
+        density="compact"
+        appearance="embedded"
         ref={inputRef}
         id={inputId}
         className="compact-toolbar-search-input"

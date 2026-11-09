@@ -1,11 +1,13 @@
 import type { ComponentProps } from "react";
 import { cn } from "../classNames";
-import "./switch.css";
 
-/** The application switch, shared by production Settings and the design board. */
-export function Switch({ className, ...props }: Omit<ComponentProps<"button">, "children">) {
+export function Switch({
+  className,
+  density = "default",
+  ...props
+}: Omit<ComponentProps<"button">, "children"> & { density?: "default" | "compact" }) {
   return (
-    <button {...props} type="button" role="switch" className={cn("ui-switch", className)}>
+    <button {...props} type="button" role="switch" data-density={density} className={cn("ui-switch", className)}>
       <span aria-hidden="true" />
     </button>
   );

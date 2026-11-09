@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import type { ContextMenuAction, ContextMenuEntry } from "@renderer/shared/contextMenu";
 import { Kbd } from "@renderer/shared/ui/kbd";
+import { MenuOption } from "@renderer/shared/ui/MenuOption";
 
 const VIEWPORT_PADDING = 8;
 const SUBMENU_OVERLAP = 2;
@@ -79,7 +80,7 @@ const ContextMenuActionItem = ({
       onMouseEnter={hasChildren && !entry.disabled ? openSubmenu : undefined}
       onMouseLeave={hasChildren ? scheduleSubmenuClose : undefined}
     >
-      <button
+      <MenuOption
         ref={buttonRef}
         type="button"
         role={entry.checked === undefined ? "menuitem" : "menuitemradio"}
@@ -87,9 +88,9 @@ const ContextMenuActionItem = ({
         aria-disabled={entry.disabled || undefined}
         aria-expanded={hasChildren ? submenuOpen : undefined}
         aria-haspopup={hasChildren ? "menu" : undefined}
-        className="menu-option min-w-0"
-        data-density="compact"
-        data-danger={entry.danger ? "true" : undefined}
+        className="min-w-0"
+        density="compact"
+        danger={entry.danger}
         onClick={
           entry.disabled
             ? undefined
@@ -125,7 +126,7 @@ const ContextMenuActionItem = ({
           </Kbd>
         ) : null}
         {hasChildren ? <IconChevron className="h-3.5 w-3.5 -rotate-90 text-muted-foreground" /> : null}
-      </button>
+      </MenuOption>
 
       {hasChildren && submenuOpen ? (
         <div
