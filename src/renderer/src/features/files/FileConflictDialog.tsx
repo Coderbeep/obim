@@ -1,3 +1,4 @@
+import { IconCheck, IconClockArrow, IconCopy, IconDiffUnified, IconFileText, IconRefresh } from "@pierre/icons";
 import { useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
 import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
@@ -239,20 +240,31 @@ export const FileConflictDialog = () => {
 
   return (
     <Dialog open={Boolean(request)} onOpenChange={(open) => !open && close()}>
-      <DialogContent className="grid-rows-[auto_minmax(0,1fr)_auto] max-h-[min(42rem,90vh)] max-w-[min(64rem,94vw)] gap-0 overflow-hidden p-0">
-        <DialogHeader className="border-b border-[var(--border-default)] bg-[var(--surface-2)] px-5 py-4 pr-12">
-          <DialogTitle>Review changes from outside Obim</DialogTitle>
-          <DialogDescription>
-            {diskReadState === "missing"
-              ? "The original note was deleted or moved. Save your surviving edits as a copy to preserve them."
-              : "The note changed on disk after you opened it. Your edits are still safe until you choose a version."}
-          </DialogDescription>
-          <code className="mt-2 block truncate text-ui-meta text-muted-foreground" title={path}>
-            {path}
-          </code>
+      <DialogContent className="grid-rows-[auto_minmax(0,1fr)_auto] max-h-[min(42rem,90vh)] max-w-[min(58rem,94vw)] gap-0 overflow-hidden p-0">
+        <DialogHeader className="space-y-3 border-b border-[var(--border-default)] px-5 py-4 pr-12">
+          <div className="flex items-start gap-3">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-muted)] text-[var(--accent)]">
+              <IconDiffUnified size={18} aria-hidden="true" />
+            </span>
+            <div className="min-w-0 space-y-1">
+              <DialogTitle>Review external changes</DialogTitle>
+              <DialogDescription>
+                {diskReadState === "missing"
+                  ? "This note was moved or deleted. Save your draft as a copy to keep it."
+                  : "Your draft and the disk version overlap. Both are safe until you choose."}
+              </DialogDescription>
+            </div>
+          </div>
+          <div className="flex min-w-0 items-center gap-2 text-ui-meta">
+            <IconFileText size={14} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+            <span className="shrink-0 font-semibold">{basename(path)}</span>
+            <span className="min-w-0 truncate text-muted-foreground" title={path}>
+              {getPathWithoutFilename(path)}
+            </span>
+          </div>
         </DialogHeader>
 
-        <div className="min-h-0 overflow-y-auto p-5">
+        <div className="min-h-0 overflow-y-auto px-5 py-4">
           {error ? (
             <div
               className="mb-4 flex items-center justify-between gap-4 border border-[var(--danger)] bg-[var(--chip-danger)] px-3 py-2 text-ui-control text-[var(--danger)]"
@@ -276,8 +288,9 @@ export const FileConflictDialog = () => {
           )}
         </div>
 
-        <DialogFooter className="flex-col gap-2 border-t border-[var(--border-default)] bg-[var(--surface-2)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:space-x-0">
+        <DialogFooter className="flex-col gap-2 border-t border-[var(--border-default)] bg-[var(--surface-2)] px-5 py-3 sm:flex-row sm:items-center sm:justify-between sm:space-x-0">
           <Button type="button" variant="ghost" onClick={close} disabled={Boolean(busyAction)}>
+            <IconClockArrow aria-hidden="true" />
             Decide later
           </Button>
           <div className="flex flex-col-reverse gap-2 sm:flex-row">
@@ -287,6 +300,7 @@ export const FileConflictDialog = () => {
               onClick={() => void saveCopyAndReload()}
               disabled={!buffers[path] || Boolean(busyAction)}
             >
+              <IconCopy aria-hidden="true" />
               {busyAction === "copy" ? "Saving copy…" : "Save my edits as a copy"}
             </Button>
             <Button
@@ -295,6 +309,7 @@ export const FileConflictDialog = () => {
               onClick={() => void reloadDiskVersion()}
               disabled={!diskVersion || Boolean(busyAction)}
             >
+              <IconRefresh aria-hidden="true" />
               Use disk version
             </Button>
             <Button
@@ -302,6 +317,7 @@ export const FileConflictDialog = () => {
               onClick={() => void keepEditorVersion()}
               disabled={!diskVersion?.version || Boolean(busyAction)}
             >
+              <IconCheck aria-hidden="true" />
               {busyAction === "keep" ? "Saving…" : "Keep my edits"}
             </Button>
           </div>
