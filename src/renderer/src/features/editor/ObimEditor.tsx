@@ -68,6 +68,7 @@ const editorBasicSetup = {
   defaultKeymap: false,
   searchKeymap: false,
 };
+const jsonEditorBasicSetup = { ...editorBasicSetup, foldGutter: false };
 
 export interface ObimEditorProps {
   tabId?: string;
@@ -593,7 +594,7 @@ const ObimEditor = memo((props: ObimEditorProps) => {
             onChange={handleChange}
             onCreateEditor={handleCreateEditor}
             onUpdate={handleViewUpdate}
-            basicSetup={editorBasicSetup}
+            basicSetup={isJson ? jsonEditorBasicSetup : editorBasicSetup}
             extensions={configuredExtensions}
             theme="none"
             className={isJson ? "editor-comp json-editor-comp" : "editor-comp"}

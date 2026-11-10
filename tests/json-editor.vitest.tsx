@@ -117,6 +117,32 @@ it("folds and unfolds JSON without changing the document", async () => {
   expect(queueAutoSave).not.toHaveBeenCalled();
 });
 
+it("folds and unfolds through a single SVG chevron gutter without editing JSON", async () => {
+  const source = '{\n  "items": [\n    1,\n    2\n  ]\n}';
+  const { view } = await openJson(source);
+  expect(view.dom.querySelectorAll(".cm-foldGutter")).toHaveLength(1);
+  const gutter = view.dom.querySelector(".cm-foldGutter")!;
+  const visibleMarker = (title: string) =>
+    [...gutter.querySelectorAll<HTMLElement>(`[title="${title}"]`)].find(
+      (marker) => marker.parentElement?.style.visibility !== "hidden",
+    )!;
+  const expanded = visibleMarker("Fold line");
+  expect(expanded.dataset.open).toBe("true");
+  const svg = expanded.querySelector("svg")!;
+  expect(svg.getAttribute("width")).toBe("12");
+  expect(svg.getAttribute("height")).toBe("12");
+  expect(svg.getAttribute("aria-hidden")).toBe("true");
+  fireEvent.click(svg.querySelector("path")!);
+  expect(foldedRanges(view.state).size).toBeGreaterThan(0);
+  const collapsed = visibleMarker("Unfold line");
+  expect(collapsed.dataset.open).toBe("false");
+  fireEvent.click(collapsed.querySelector("svg")!);
+  expect(foldedRanges(view.state).size).toBe(0);
+  expect(visibleMarker("Fold line").dataset.open).toBe("true");
+  expect(view.state.doc.toString()).toBe(source);
+  expect(queueAutoSave).not.toHaveBeenCalled();
+});
+
 it.each([EditorState.readOnly.of(true), EditorView.editable.of(false)])(
   "does not rewrite a read-only editor",
   async (extension) => {

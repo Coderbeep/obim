@@ -139,11 +139,23 @@ button.json-editor-status-label:focus-visible {
   min-width: 0;
   max-width: none;
   margin-inline: 0;
-  padding: 14px 24px 12rem 10px;
+  padding: 14px 0 12rem;
   font-family: var(--font-mono) !important;
   font-size: 13px;
   font-weight: 400;
   line-height: 1.6;
+}
+
+.editor-comp.json-editor-comp .cm-line {
+  padding: 0 26px 0 16px;
+}
+
+.editor-comp.json-editor-comp .cm-foldPlaceholder {
+  display: inline;
+  height: auto;
+  vertical-align: baseline;
+  font-size: inherit;
+  line-height: inherit;
 }
 
 .editor-comp.json-editor-comp .cm-gutters {
@@ -176,6 +188,15 @@ button.json-editor-status-label:focus-visible {
 
 .editor-comp.json-editor-comp .cm-foldGutter .cm-gutterElement:hover {
   color: var(--foreground);
+}
+
+.editor-comp.json-editor-comp .json-fold-marker {
+  display: flex;
+  padding: 0;
+}
+
+.editor-comp.json-editor-comp .json-fold-marker[data-open="false"] {
+  transform: rotate(-90deg);
 }
 
 .editor-comp.json-editor-comp .cm-lintGutter .cm-gutterElement {

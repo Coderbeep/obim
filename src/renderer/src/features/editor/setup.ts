@@ -1,7 +1,7 @@
 import type { LinkStatusPort } from "./extensions/shared/linkStatus";
 import { defaultKeymap, history, toggleComment } from "@codemirror/commands";
 import { json } from "@codemirror/lang-json";
-import { indentUnit } from "@codemirror/language";
+import { foldGutter, indentUnit } from "@codemirror/language";
 import { languages } from "@codemirror/language-data";
 import { lintGutter, linter } from "@codemirror/lint";
 import { openSearchPanel, search, searchKeymap } from "@codemirror/search";
@@ -61,6 +61,16 @@ const tabNormalization = normalizeTabsOnPaste(4);
 const shiftEnterKeymap = Prec.highest(keymap.of([{ key: "Shift-Enter", run: insertNewlineContinueMarkup }]));
 const indentWithSpaces = indentUnit.of("    ");
 const jsonIndent = indentUnit.of("  ");
+const jsonFoldGutter = foldGutter({
+  markerDOM(open) {
+    const marker = document.createElement("span");
+    marker.className = "json-fold-marker";
+    marker.dataset.open = String(open);
+    marker.title = open ? "Fold line" : "Unfold line";
+    marker.innerHTML = `<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" focusable="false"><path d="M1.47 4.47a.75.75 0 0 1 1.06 0L8 9.94l5.47-5.47a.75.75 0 1 1 1.06 1.06l-6 6a.75.75 0 0 1-1.06 0l-6-6a.75.75 0 0 1 0-1.06" /></svg>`;
+    return marker;
+  },
+});
 const editorDefaultKeymap = keymap.of(defaultKeymap.filter((binding) => binding.run !== toggleComment));
 const searchAtTop = [
   search({ top: true, createPanel: createEditorFindPanel }),
@@ -184,6 +194,7 @@ export function createEditorExtensions({
       compositionTracking,
       ...coreEditorExtensions,
       json(),
+      jsonFoldGutter,
       linter(
         (view) => {
           const result = validateJsonText(view.state.doc.toString());
