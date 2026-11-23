@@ -793,7 +793,6 @@ const ActionRunner = () => {
                 {request.returnToCommands ? (
                   <Button
                     variant="ghost"
-                    size="xsm"
                     type="button"
                     className="search-panel-icon-button action-runner-back p-0"
                     onClick={goBackOrClose}
@@ -846,7 +845,6 @@ const ActionRunner = () => {
           ) : query ? (
             <Button
               variant="ghost"
-              size="xsm"
               type="button"
               className="search-panel-icon-button p-0"
               onClick={() => {

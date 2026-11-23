@@ -98,7 +98,6 @@ export function DocumentProperties({ text }: { text: string }) {
                       <PopoverTrigger asChild>
                         <Button
                           variant="outline"
-                          size="xsm"
                           className="note-property-add"
                           aria-label="Add tag"
                           disabled={!canEditTags}
@@ -152,7 +151,6 @@ export function DocumentProperties({ text }: { text: string }) {
                     <PopoverTrigger asChild>
                       <Button
                         variant="ghost"
-                        size="xsm"
                         className="note-property-status"
                         disabled={!canEditStatus}
                         aria-label="Edit note status"

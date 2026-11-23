@@ -208,7 +208,6 @@ export const TaskBoardTaskEditor = ({
             <DropdownMenu modal={false} open={projectMenuOpen} onOpenChange={setProjectMenuOpen}>
               <DropdownMenuTrigger asChild>
                 <Button
-                  size="xsm"
                   variant="ghost"
                   aria-label="Choose project"
                   title={getTaskProject(draft.project)}
@@ -333,7 +332,6 @@ export const TaskBoardTaskEditor = ({
                 <PopoverTrigger asChild>
                   <Button
                     type="button"
-                    size="xsm"
                     variant="ghost"
                     aria-label="Choose date"
                     className="task-board-date-picker h-full w-6 rounded-[var(--radius-control)] px-0 text-inherit hover:bg-[var(--surface-hover)] hover:text-inherit focus-visible:bg-secondary-foreground/15 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-0"

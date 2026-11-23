@@ -12,7 +12,7 @@ const iconButtonVariants = cva(
         outline:
           "rounded-[var(--radius-control)] border border-solid border-[var(--border-subtle)] bg-[var(--surface-3)] hover:bg-[var(--surface-3)] active:bg-[var(--surface-3)]",
         ghost:
-          "rounded-[7px] active:bg-transparent hover:active:bg-[var(--surface-hover)] disabled:text-[var(--text-tertiary)] disabled:opacity-45 data-[state=open]:bg-[var(--surface-hover)]",
+          "rounded-[var(--radius-control)] active:bg-transparent hover:active:bg-[var(--surface-hover)] disabled:text-[var(--text-tertiary)] disabled:opacity-45 data-[state=open]:bg-[var(--surface-hover)]",
         "ghost-destructive": "border-0 bg-transparent p-0 shadow-none",
       },
     },

@@ -190,7 +190,6 @@ const SearchWindow = () => {
           {query ? (
             <Button
               variant="ghost"
-              size="xsm"
               type="button"
               className="search-panel-icon-button p-0"
               onClick={() => {
@@ -216,7 +215,6 @@ const SearchWindow = () => {
             {FILTERS.map((option) => (
               <Button
                 variant="ghost"
-                size="xsm"
                 key={option.value}
                 type="button"
                 className="search-panel-filter"
@@ -230,7 +228,6 @@ const SearchWindow = () => {
           </div>
           <Button
             variant="ghost"
-            size="xsm"
             type="button"
             className="search-panel-filter"
             aria-pressed={hideCompletedTasks}

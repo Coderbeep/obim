@@ -155,7 +155,6 @@ const DateValueEditor = ({
             <Button
               ref={calendarTriggerRef}
               type="button"
-              size="xsm"
               variant="ghost"
               aria-label={`Open ${property.key} calendar`}
               className="note-details-date-trigger"
@@ -351,7 +350,6 @@ const DatetimeValueEditor = ({
             <Button
               ref={calendarTriggerRef}
               type="button"
-              size="xsm"
               variant="ghost"
               aria-label={`Open ${property.key} calendar`}
               className="note-details-date-trigger"

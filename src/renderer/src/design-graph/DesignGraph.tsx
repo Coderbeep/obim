@@ -2,7 +2,6 @@ import { createTaskSpecimenActions } from "./taskSpecimenActions";
 import {
   IconBan,
   IconBookmark,
-  IconCheck,
   IconCheckbox,
   IconChevron,
   IconCopy,
@@ -16,10 +15,8 @@ import {
   IconListUnordered,
   IconMoon,
   IconPencil,
-  IconPlus,
   IconSearch,
   IconSun,
-  IconTag,
   IconTrash,
   IconX,
 } from "@pierre/icons";
@@ -56,6 +53,7 @@ import { Tabs, TabsList, TabsTrigger } from "@renderer/shared/ui/tabs";
 
 import { DESIGN_GRAPH_INDEX, matchesDesignGraphEntry, type DesignGraphEntry } from "./designGraphIndex";
 import "./DesignGraph.css";
+import { ButtonScheme } from "./ButtonScheme";
 import { SettingsSpecimens } from "./SettingsSpecimens";
 
 type Theme = "light" | "dark";
@@ -261,101 +259,7 @@ const SurfaceSpecimens = () => {
   );
 };
 
-const ButtonSpecimens = () => {
-  return (
-    <div className="design-graph-state-grid design-graph-state-grid-compact">
-      <StateNode component="button" state="default-xs" label="Default · xs">
-        <Button>Open in default app</Button>
-      </StateNode>
-      <StateNode component="button" state="outline-xs" label="Outline · xs">
-        <Button variant="outline">Show in file manager</Button>
-      </StateNode>
-      <StateNode component="button" state="destructive-xs" label="Destructive · xs">
-        <Button variant="destructive">Change type</Button>
-      </StateNode>
-      <StateNode component="button" state="ghost-xs" label="Ghost · xs">
-        <Button variant="ghost" size="xs" className="gap-1.5 transition-none">
-          <IconListUnordered />
-          Manage projects
-        </Button>
-      </StateNode>
-      <StateNode component="button" state="ghost-xsm" label="Ghost · xsm">
-        <Button
-          size="xsm"
-          variant="ghost"
-          className="text-ui-meta h-6 cursor-pointer gap-0 overflow-hidden rounded-[var(--radius-control)] border border-transparent bg-[var(--selection-track)] p-0 font-medium text-secondary-foreground tabular-nums hover:bg-[var(--selection-selected)] hover:text-secondary-foreground"
-        >
-          <span className="inline-flex h-full items-center gap-1 px-2">
-            <IconTag className="size-3!" />
-            Tags
-          </span>
-          <span aria-hidden="true" className="h-3.5 w-px bg-secondary-foreground/20" />
-          <span aria-hidden="true" className="grid h-full w-6 place-items-center">
-            <IconChevron className="size-3!" />
-          </span>
-        </Button>
-      </StateNode>
-      <StateNode component="button" state="ghost-destructive-xs" label="Ghost destructive · xs">
-        <Button
-          variant="ghost-destructive"
-          size="xs"
-          className="w-7 justify-start gap-0 overflow-hidden px-0"
-          aria-label="Delete project"
-        >
-          <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center">
-            <IconTrash />
-          </span>
-        </Button>
-      </StateNode>
-      <StateNode component="button" state="default-icon-sm" label="Default · icon-sm">
-        <Button size="icon-sm" aria-label="Save task">
-          <IconCheck />
-        </Button>
-      </StateNode>
-      <StateNode component="button" state="outline-icon-sm" label="Outline · icon-sm">
-        <Button size="icon-sm" variant="outline" aria-label="Cancel">
-          <IconX />
-        </Button>
-      </StateNode>
-      <StateNode component="button" state="ghost-icon-sm" label="Ghost · icon-sm">
-        <IconButton icon={IconPlus} label="Add task" />
-      </StateNode>
-      <StateNode component="button" state="default-xs-disabled" label="Default · xs · disabled">
-        <Button size="xs" disabled>
-          <IconPlus />
-          Add
-        </Button>
-      </StateNode>
-      <StateNode component="button" state="ghost-xs-disabled" label="Ghost · xs · disabled">
-        <Button variant="ghost" size="xs" disabled className="gap-1.5 transition-none">
-          <IconListUnordered />
-          Manage projects
-        </Button>
-      </StateNode>
-      <StateNode component="button" state="ghost-destructive-xs-disabled" label="Ghost destructive · xs · disabled">
-        <Button
-          variant="ghost-destructive"
-          size="xs"
-          disabled
-          className="w-7 justify-start gap-0 overflow-hidden px-0"
-          aria-label="Delete project unavailable"
-        >
-          <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center">
-            <IconTrash />
-          </span>
-        </Button>
-      </StateNode>
-      <StateNode component="button" state="default-icon-sm-disabled" label="Default · icon-sm · disabled">
-        <Button size="icon-sm" disabled aria-label="Save task unavailable">
-          <IconCheck />
-        </Button>
-      </StateNode>
-      <StateNode component="button" state="ghost-icon-sm-disabled" label="Ghost · icon-sm · disabled">
-        <IconButton icon={IconChevron} label="Go forward unavailable" disabled />
-      </StateNode>
-    </div>
-  );
-};
+const ButtonSpecimens = () => <ButtonScheme />;
 
 const InputSpecimens = () => (
   <div className="design-graph-state-grid">
@@ -713,7 +617,8 @@ const sectionRenderers: Record<string, { description: string; render: () => Reac
     render: SurfaceSpecimens,
   },
   button: {
-    description: "Shared production Button and IconButton primitives with fixed example props and disabled states.",
+    description:
+      "Every Button and IconButton variant/size pair in production, with live usage counts from the source inventory.",
     render: ButtonSpecimens,
   },
   input: {
@@ -833,9 +738,13 @@ export default function DesignGraph() {
 
           {visibleEntries.map((entry) => {
             const section = sectionRenderers[entry.id];
+            // Render as a component, never call render() inline: these renderers own hooks,
+            // and inlining them into DesignGraph would tie the hook count to which sections
+            // pass the filter.
+            const Specimen = section.render;
             return (
               <SpecimenSection key={entry.id} entry={entry} description={section.description}>
-                {section.render()}
+                <Specimen />
               </SpecimenSection>
             );
           })}

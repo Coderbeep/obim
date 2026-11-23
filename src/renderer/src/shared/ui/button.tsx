@@ -10,27 +10,27 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "ui-button-filled shadow-[var(--shadow-control)] bg-primary text-primary-foreground hover:bg-[var(--accent-hover)] active:bg-[color-mix(in_oklch,var(--accent-hover)_88%,var(--text-primary))] disabled:bg-[var(--surface-disabled)]",
+          "shadow-[var(--shadow-control)] bg-primary text-primary-foreground hover:bg-[var(--accent-hover)] active:bg-[color-mix(in_oklch,var(--accent-hover)_88%,var(--text-primary))] disabled:bg-[var(--surface-disabled)]",
         destructive:
-          "ui-button-filled shadow-[var(--shadow-control)] bg-destructive text-destructive-foreground hover:bg-[color-mix(in_oklch,var(--danger)_88%,var(--text-primary))] active:bg-[color-mix(in_oklch,var(--danger)_80%,var(--text-primary))] disabled:bg-[var(--surface-disabled)]",
+          "shadow-[var(--shadow-control)] bg-destructive text-destructive-foreground hover:bg-[color-mix(in_oklch,var(--danger)_88%,var(--text-primary))] active:bg-[color-mix(in_oklch,var(--danger)_80%,var(--text-primary))] disabled:bg-[var(--surface-disabled)]",
         outline:
           "border border-[var(--border-default)] bg-[var(--surface-3)] text-foreground hover:border-[var(--border-strong)] hover:bg-[var(--surface-hover)] active:bg-[var(--surface-pressed)] disabled:border-[var(--border-subtle)] disabled:bg-[var(--surface-disabled)]",
         secondary:
           "bg-[var(--chip-neutral)] text-secondary-foreground hover:bg-[var(--chip-neutral-hover)] active:bg-[var(--surface-pressed)] disabled:bg-[var(--surface-disabled)]",
+        // Padding belongs to `size`; the variant only owns surface and colour.
         ghost:
-          "border-none bg-transparent p-0 text-muted-foreground shadow-none transition-colors hover:bg-[var(--surface-hover)] hover:text-foreground active:bg-[var(--surface-pressed)] active:text-foreground",
+          "border-none bg-transparent text-muted-foreground shadow-none transition-colors hover:bg-[var(--surface-hover)] hover:text-foreground active:bg-[var(--surface-pressed)] active:text-foreground",
         "ghost-destructive":
           "text-destructive hover:bg-[var(--chip-danger)] hover:text-destructive active:bg-[color-mix(in_oklch,var(--danger)_20%,transparent)]",
         link: "text-primary underline-offset-4 hover:underline",
         badgelike:
-          "rounded-md border border-transparent bg-[var(--chip-neutral)] px-2 py-0 text-secondary-foreground hover:bg-[var(--chip-neutral-hover)] active:bg-[var(--surface-pressed)] data-[state=open]:border-[var(--border-selected)] data-[state=open]:bg-[var(--chip-selected)]",
+          "rounded-md border border-transparent bg-[var(--chip-neutral)] text-secondary-foreground hover:bg-[var(--chip-neutral-hover)] active:bg-[var(--surface-pressed)] data-[state=open]:border-[var(--border-selected)] data-[state=open]:bg-[var(--chip-selected)]",
       },
+      // Every height comes from a token. `xs` pairs with the compact rung;
+      // `icon`/`icon-sm` are the square counterparts of the same two rungs.
       size: {
-        // Retain the legacy default alias for callers that request the standard height.
-        default: "h-[var(--control-height)] px-3",
+        xs: "h-[var(--control-height-compact)] px-2",
         sm: "h-[var(--control-height)] px-3",
-        xs: "h-7 px-2",
-        xsm: "h-5 px-2",
         lg: "h-[var(--control-height-large)] px-4",
         icon: "size-[var(--control-height)]",
         "icon-sm": "size-[var(--control-height-compact)]",

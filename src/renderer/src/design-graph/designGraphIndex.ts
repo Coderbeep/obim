@@ -1,3 +1,5 @@
+import { BUTTON_STATE_IDS } from "./buttonInventory";
+
 export type DesignGraphEntry = {
   group: "Foundations" | "Primitives" | "Compositions";
   id: string;
@@ -44,22 +46,7 @@ export const DESIGN_GRAPH_INDEX = [
     id: "button",
     label: "Button",
     group: "Primitives",
-    states: [
-      "default-xs",
-      "outline-xs",
-      "destructive-xs",
-      "ghost-xs",
-      "ghost-xsm",
-      "ghost-destructive-xs",
-      "default-icon-sm",
-      "outline-icon-sm",
-      "ghost-icon-sm",
-      "default-xs-disabled",
-      "ghost-xs-disabled",
-      "ghost-destructive-xs-disabled",
-      "default-icon-sm-disabled",
-      "ghost-icon-sm-disabled",
-    ],
+    states: BUTTON_STATE_IDS,
   },
   {
     id: "input",

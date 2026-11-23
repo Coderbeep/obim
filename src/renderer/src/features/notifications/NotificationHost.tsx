@@ -62,7 +62,6 @@ export function NotificationCard({
         {action ? (
           <Button
             variant="link"
-            size="xsm"
             type="button"
             className="notification-action"
             onClick={() => void Promise.resolve(action.onClick()).finally(onDismiss)}
@@ -73,7 +72,6 @@ export function NotificationCard({
       </div>
       <Button
         variant="ghost"
-        size="xsm"
         type="button"
         className="notification-close p-0"
         aria-label={`Dismiss ${title}`}
