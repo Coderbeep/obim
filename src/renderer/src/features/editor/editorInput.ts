@@ -1,30 +1,14 @@
-import { EditorView } from "@renderer/features/editor/codemirror-view";
+import { EditorView } from "@obim/editor/codemirror-view";
 
 import { parseJsonData } from "@renderer/shared/parseJsonData";
 import { appDndBridge } from "@renderer/shared/dnd/bridge";
 import { FILE_DRAG_DATA_MIME } from "@shared/drag-data";
 import { getFileHandlingMode } from "@shared/mime-types";
 import type { FileDragData } from "@shared/drag-data";
-import { editableBodyStart } from "./extensions/FrontmatterExtension";
-import { serializeMarkdownDestination } from "./extensions/shared/markdownDestination";
+import { editableBodyStart } from "@obim/editor/extensions/FrontmatterExtension";
+import { serializeMarkdownDestination } from "@obim/editor/extensions/shared/markdownDestination";
 
-export function normalizeTabsOnPaste(tabSize = 4) {
-  return EditorView.domEventHandlers({
-    paste(event, view) {
-      const clipboardData = event.clipboardData;
-      if (!clipboardData || view.state.readOnly) return;
-
-      const text = clipboardData.getData("text/plain");
-      if (!text.includes("\t")) return;
-
-      event.preventDefault();
-      view.dispatch(view.state.replaceSelection(text.replace(/\t/g, " ".repeat(tabSize))), {
-        userEvent: "input.paste",
-      });
-      return true;
-    },
-  });
-}
+export { normalizeTabsOnPaste } from "@obim/editor/editorInput";
 
 const escapeMarkdownLinkText = (text: string) => text.replace(/([\\[\]])/g, "\\$1");
 

@@ -22,13 +22,13 @@ import {
 import { readEditorSessionPosition, restoreEditorSessionPosition } from "./editorViewPosition";
 import type { ViewUpdate } from "@codemirror/view";
 import { createFileWorkspaceItemKey } from "@shared/workspace";
-import { focusEditorLine } from "./editorNavigation";
+import { focusEditorLine } from "@obim/editor/editorNavigation";
 import { navigateToHeading } from "./headingNavigation";
 import { JsonEditorToolbar, type JsonEditorStatus } from "./json/JsonEditorToolbar";
-import { foldAllJson, formatJsonDocument, minifyJsonDocument, unfoldAllJson } from "./json/jsonCommands";
+import { foldAllJson, formatJsonDocument, minifyJsonDocument, unfoldAllJson } from "@obim/editor/json/jsonCommands";
 
-import { Compartment } from "@renderer/features/editor/codemirror-state";
-import { EditorView } from "@renderer/features/editor/codemirror-view";
+import { Compartment } from "@obim/editor/codemirror-state";
+import { EditorView } from "@obim/editor/codemirror-view";
 import { addNotificationAtom, NotificationLevel } from "@renderer/store/NotificationsStore";
 import {
   closeEditorOverlayAtom,
@@ -54,7 +54,7 @@ import {
   resolveWikiNoteWorkspacePath,
   resolveWorkspaceLinkStatus,
 } from "../files/workspaceFileResolver";
-import type { LinkStatusPort } from "./extensions/shared/linkStatus";
+import type { LinkStatusPort } from "@obim/editor/extensions/shared/linkStatus";
 import { createNoteHeaderExtension, requestNoteTitleEditEffect } from "./extensions/NoteHeaderExtension";
 import { createEditorExtensions, resetEditorHistory } from "./setup";
 import { useEditorImages } from "./useEditorImages";

@@ -18,7 +18,7 @@ import {
   DocumentOutlineActions,
   useDocumentOutline,
 } from "../src/renderer/src/features/editor/inspector/DocumentOutline";
-import { OutlineNavigationExtension } from "../src/renderer/src/features/editor/extensions/OutlineNavigationExtension";
+import { OutlineNavigationExtension } from "@obim/editor/extensions/OutlineNavigationExtension";
 
 const headings = [
   { level: 1, line: 1, text: "Page" },

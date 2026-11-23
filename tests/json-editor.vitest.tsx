@@ -12,7 +12,7 @@ vi.mock("../src/renderer/src/features/editor/useObimEditor", () => ({
 }));
 
 import { createWorkspaceItemViews } from "../src/renderer/src/app/workspaceItemViews";
-import { formatJsonDocument, minifyJsonDocument } from "../src/renderer/src/features/editor/json/jsonCommands";
+import { formatJsonDocument, minifyJsonDocument } from "@obim/editor/json/jsonCommands";
 import { fileBuffersByPathAtom } from "../src/renderer/src/store/fileBufferStore";
 import { fileSaveStatesByPathAtom } from "../src/renderer/src/store/fileSaveStore";
 import { createFileWorkspaceItem } from "../src/shared/workspace";

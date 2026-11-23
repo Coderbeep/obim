@@ -5,7 +5,7 @@ import { EditorView, keymap } from "@codemirror/view";
 import { createStore } from "jotai";
 import { afterEach, test } from "vitest";
 
-import { createEditorOverlayController } from "../src/renderer/src/features/editor/extensions/shared/EditorOverlay";
+import { createEditorOverlayController } from "@obim/editor/extensions/shared/EditorOverlay";
 import {
   closeEditorOverlayAtom,
   editorOverlayRequestAtom,

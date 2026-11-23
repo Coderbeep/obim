@@ -1,11 +1,11 @@
-import { focusEditorLine } from "../editorNavigation";
-import { EditorView } from "@renderer/features/editor/codemirror-view";
+import { focusEditorLine } from "@obim/editor/editorNavigation";
+import { EditorView } from "@obim/editor/codemirror-view";
 import { IconChevron, IconChevronsClose, IconExpandAll } from "@pierre/icons";
 import { memo, useEffect, useMemo, useState } from "react";
 
 import { cn } from "@renderer/shared/classNames";
 import { Button } from "@renderer/shared/ui/button";
-import { OUTLINE_ACTIVE_LINE_EVENT, type OutlineActiveLineDetail } from "../extensions/OutlineNavigationExtension";
+import { OUTLINE_ACTIVE_LINE_EVENT, type OutlineActiveLineDetail } from "@obim/editor/extensions/OutlineNavigationExtension";
 import type { MarkdownHeading } from "./documentInfo";
 
 interface OutlineNode {

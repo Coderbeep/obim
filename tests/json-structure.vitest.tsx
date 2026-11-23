@@ -7,7 +7,7 @@ vi.mock("../src/renderer/src/features/editor/inspector/DocumentOutline", () => (
   focusActiveEditorLine: jump,
 }));
 
-import { buildJsonStructure } from "../src/renderer/src/features/editor/json/jsonDocument";
+import { buildJsonStructure } from "@obim/editor/json/jsonDocument";
 import {
   JsonStructure,
   JsonStructureActions,

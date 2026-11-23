@@ -1,5 +1,5 @@
-import type { EditorView } from "./codemirror-view";
-import { focusEditorLine } from "./editorNavigation";
+import type { EditorView } from "@obim/editor/codemirror-view";
+import { focusEditorLine } from "@obim/editor/editorNavigation";
 import { getHeadingTargets, headingSlug } from "@renderer/shared/markdownHeadingTargets";
 export function headingLineForFragment(source: string, fragment: string): number | null {
   if (!fragment.startsWith("#")) return null;

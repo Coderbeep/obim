@@ -18,9 +18,7 @@
 @import "../features/workspace/WidgetStack.css";
 @import "../features/notifications/Notifications.css";
 @import "../features/actions/ActionRunner.css";
-@import "../features/editor/styles/markdown.css";
-@import "../features/editor/styles/Editor.css";
-@import "../features/editor/styles/JsonEditor.css";
+@import "@obim/editor/styles.css";
 @import "../features/files/explorer/FileExplorer.css";
 @import "../features/editor/note-details/NoteDetails.css";
 @import "../features/editor/inspector/DocumentOutline.css";

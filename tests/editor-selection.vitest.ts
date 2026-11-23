@@ -5,7 +5,7 @@ import { EditorState } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { afterEach, test, vi } from "vitest";
 
-import { createEditorSelectionExtensions } from "../src/renderer/src/features/editor/editorSelection";
+import { createEditorSelectionExtensions } from "@obim/editor/editorSelection";
 import { installCodeMirrorDomPolyfills } from "./cm-extension-test-utils";
 
 installCodeMirrorDomPolyfills();

@@ -8,10 +8,10 @@ import MarkdownIt from "markdown-it";
 import {
   markdownImagesInText,
   markdownLinksInText,
-} from "../src/renderer/src/features/editor/extensions/shared/OverlayMarkdown";
-import { createImageExtension } from "../src/renderer/src/features/editor/extensions/ImageExtension";
-import { createLinkExtension } from "../src/renderer/src/features/editor/extensions/LinkExtension";
-import { obimMarkdown } from "../src/renderer/src/features/editor/language";
+} from "@obim/editor/extensions/shared/OverlayMarkdown";
+import { createImageExtension } from "@obim/editor/extensions/ImageExtension";
+import { createLinkExtension } from "@obim/editor/extensions/LinkExtension";
+import { obimMarkdown } from "@obim/editor/language";
 import {
   closeEditorOverlayAtom,
   editorOverlayRequestAtom,

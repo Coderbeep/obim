@@ -1,0 +1,74 @@
+{
+  "name": "@obim/editor",
+  "version": "0.1.0",
+  "description": "Obim CodeMirror editor with injectable application services",
+  "type": "module",
+  "license": "MIT",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./styles.css": {
+      "types": "./dist/styles.css.d.ts",
+      "default": "./dist/styles.css"
+    },
+    "./*": {
+      "types": "./dist/*.d.ts",
+      "import": "./dist/*.js",
+      "require": "./dist/*.cjs"
+    }
+  },
+  "scripts": {
+    "build": "vite build && vite build --mode styles && tsc -p tsconfig.json && node scripts/finish-build.mjs",
+    "test": "tsc -p tsconfig.tests.json && vitest run",
+    "typecheck": "tsc -p tsconfig.json --emitDeclarationOnly false --declaration false --noEmit"
+  },
+  "peerDependencies": {
+    "@codemirror/autocomplete": "^6.18.0",
+    "@codemirror/commands": "^6.7.1",
+    "@codemirror/lang-json": "^6.0.2",
+    "@codemirror/lang-markdown": "^6.3.1",
+    "@codemirror/language": "^6.12.4",
+    "@codemirror/lint": "^6.9.7",
+    "@codemirror/search": "^6.5.5",
+    "@codemirror/state": "^6.4.1",
+    "@codemirror/view": "^6.35.0",
+    "@lezer/common": "^1.5.2",
+    "@lezer/highlight": "^1.2.3",
+    "@lezer/markdown": "^1.6.4",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8"
+  },
+  "dependencies": {
+    "@codemirror/language-data": "^6.5.1",
+    "@codemirror/legacy-modes": "^6.4.0",
+    "@floating-ui/dom": "^1.7.4",
+    "@pierre/icons": "0.7.0",
+    "clsx": "^2.1.1",
+    "jsonc-parser": "^3.3.1",
+    "katex": "^0.18.4",
+    "markdown-it": "^14.3.1",
+    "yaml": "^2.9.0"
+  },
+  "devDependencies": {
+    "@types/markdown-it": "^14.2.0",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.4",
+    "jsdom": "^25.0.1",
+    "typescript": "^6.0.3",
+    "vite": "^7.3.6",
+    "vitest": "^4.1.11"
+  }
+}

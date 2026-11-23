@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { EditorView } from "../src/renderer/src/features/editor/codemirror-view";
+import { EditorView } from "@obim/editor/codemirror-view";
 import { warmEditor } from "../src/renderer/src/features/editor/warmEditor";
 
 afterEach(() => {

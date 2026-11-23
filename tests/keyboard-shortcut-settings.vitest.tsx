@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { EditorState } from "../src/renderer/src/features/editor/codemirror-state";
-import { EditorView } from "../src/renderer/src/features/editor/codemirror-view";
+import { EditorState } from "@obim/editor/codemirror-state";
+import { EditorView } from "@obim/editor/codemirror-view";
 import FormattingKeymap from "../src/renderer/src/features/editor/extensions/InlineFormattingWrap";
 import { KeyboardShortcutSettings } from "../src/renderer/src/app/KeyboardShortcutSettings";
 import { saveKeyboardShortcuts, isShortcut } from "../src/renderer/src/shared/keyboardShortcuts";

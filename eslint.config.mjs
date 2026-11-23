@@ -33,7 +33,7 @@ export default tseslint.config(
   eslint.configs.recommended,
   tseslint.configs.recommended,
   {
-    ignores: ["out/", "dist/", "coverage/", ".agents/"],
+    ignores: ["out/", "**/dist/**", "**/coverage/**", "packages/editor/src/vendor/**", ".agents/"],
   },
   {
     files: ["src/renderer/src/**/*.{ts,tsx}"],

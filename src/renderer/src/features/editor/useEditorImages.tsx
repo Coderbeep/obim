@@ -18,7 +18,7 @@ import {
 } from "@renderer/features/files/workspaceFileService";
 import type { ContextMenuEntry } from "@renderer/shared/contextMenu";
 import type { FileItem } from "@shared/file-item";
-import type { ImageActions } from "./extensions/ImageExtension";
+import type { ImageActions } from "@obim/editor/extensions/ImageExtension";
 
 type ImageFile = Extract<FileItem, { isDirectory: false }>;
 

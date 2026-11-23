@@ -11,8 +11,8 @@ import type { Extension, TransactionSpec } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { TaskList } from "@lezer/markdown";
 
-import { createListsExtension } from "../src/renderer/src/features/editor/extensions/ListsExtension";
-import { insertNewlineContinueMarkup } from "../src/renderer/src/features/editor/extensions/shared/commands";
+import { createListsExtension } from "@obim/editor/extensions/ListsExtension";
+import { insertNewlineContinueMarkup } from "@obim/editor/extensions/shared/commands";
 import { installCodeMirrorDomPolyfills } from "./cm-extension-test-utils";
 
 // Undo/redo integrity for the list extensions, exercised through a real EditorView because the

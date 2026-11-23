@@ -5,11 +5,11 @@ import { history, undo, redo } from "@codemirror/commands";
 import { EditorView } from "@codemirror/view";
 import { fireEvent, waitFor } from "@testing-library/dom";
 import { createEditorExtensions } from "../src/renderer/src/features/editor/setup";
-import { renderTableCellMarkdown } from "../src/renderer/src/features/editor/extensions/tableCellMarkdown";
+import { renderTableCellMarkdown } from "@obim/editor/extensions/tableCellMarkdown";
 import {
   annotateTableCellMarkdown,
   resolveTableCellSelection,
-} from "../src/renderer/src/features/editor/extensions/tableCellSelection";
+} from "@obim/editor/extensions/tableCellSelection";
 import { installCodeMirrorDomPolyfills } from "./cm-extension-test-utils";
 
 installCodeMirrorDomPolyfills();

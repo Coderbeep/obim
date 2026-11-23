@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { syntaxTree } from "@codemirror/language";
-import { EditorView } from "../codemirror-view";
+import { EditorView } from "@obim/editor/codemirror-view";
 import { Badge } from "@renderer/shared/ui/badge";
 import { cn } from "@renderer/shared/classNames";
 import type { MarkdownTask } from "./documentInfo";

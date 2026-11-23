@@ -6,7 +6,7 @@ import { history, redo, undo } from "@codemirror/commands";
 import { EditorSelection, EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { afterEach, describe, expect, it } from "vitest";
-import { insertMarkdown, markdownInsertTransaction } from "../src/renderer/src/features/editor/markdownInsert";
+import { insertMarkdown, markdownInsertTransaction } from "@obim/editor/markdownInsert";
 
 const insert = (doc: string, id: MarkdownInsertId, anchor = 0, head = anchor) => {
   const state = EditorState.create({ doc, selection: EditorSelection.single(anchor, head) });

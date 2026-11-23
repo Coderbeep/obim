@@ -21,12 +21,12 @@ import { registerAppDndBridge } from "../src/renderer/src/shared/dnd/bridge";
 import {
   markdownImagesInText,
   markdownLinksInText,
-} from "../src/renderer/src/features/editor/extensions/shared/OverlayMarkdown";
+} from "@obim/editor/extensions/shared/OverlayMarkdown";
 import { FILE_DRAG_DATA_MIME } from "../src/shared/drag-data";
 import {
   FrontmatterExtension,
   setFrontmatterSourceEditingEffect,
-} from "../src/renderer/src/features/editor/extensions/FrontmatterExtension";
+} from "@obim/editor/extensions/FrontmatterExtension";
 import { createPasteExtension } from "../src/renderer/src/features/editor/extensions/PasteExtension";
 import { installCodeMirrorDomPolyfills } from "./cm-extension-test-utils";
 import { beginWorkspaceTransition, waitForWorkspaceActivity } from "../src/renderer/src/store/workspaceTransitionStore";

@@ -19,11 +19,19 @@ export default defineConfig({
     projects: [
       {
         extends: true,
-        test: { name: "node", environment: "node", include: ["tests/**/*.test.{ts,tsx}"] },
+        test: {
+          name: "node",
+          environment: "node",
+          include: ["tests/**/*.test.{ts,tsx}", "packages/editor/tests/**/*.test.ts"],
+        },
       },
       {
         extends: true,
-        test: { name: "renderer", environment: "jsdom", include: ["tests/**/*.vitest.{ts,tsx}"] },
+        test: {
+          name: "renderer",
+          environment: "jsdom",
+          include: ["tests/**/*.vitest.{ts,tsx}", "packages/editor/tests/**/*.vitest.ts"],
+        },
       },
     ],
     server: {
@@ -36,6 +44,8 @@ export default defineConfig({
       provider: "v8",
       include: [
         "src/renderer/src/features/editor/extensions/**/*.{ts,tsx}",
+        "packages/editor/src/extensions/**/*.{ts,tsx}",
+        "packages/editor/dist/extensions/**/*.js",
         "src/renderer/src/features/files/explorer/**/*.{ts,tsx}",
       ],
       reporter: ["text", "json-summary", "html"],

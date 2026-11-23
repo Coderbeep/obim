@@ -9,7 +9,7 @@ import {
   defaultJsonExpandedKeys,
   type JsonStructure,
   type JsonStructureNode,
-} from "./jsonDocument";
+} from "@obim/editor/json/jsonDocument";
 
 interface JsonStructureState {
   sourceKey: string;

@@ -6,9 +6,9 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { APP_CONFIG_CHANGED_EVENT } from "../src/renderer/src/config";
 import { DailyNoteHeading } from "../src/renderer/src/features/daily-notes/DailyNoteHeading";
 import { useDailyNoteDirectory } from "../src/renderer/src/features/daily-notes/useDailyNoteDirectory";
-import { FrontmatterExtension } from "../src/renderer/src/features/editor/extensions/FrontmatterExtension";
+import { FrontmatterExtension } from "@obim/editor/extensions/FrontmatterExtension";
 import { createNoteHeaderExtension } from "../src/renderer/src/features/editor/extensions/NoteHeaderExtension";
-import { obimMarkdown } from "../src/renderer/src/features/editor/language";
+import { obimMarkdown } from "@obim/editor/language";
 import { installCodeMirrorDomPolyfills } from "./cm-extension-test-utils";
 import { createNoteDetailsApi } from "./note-details-test-harness";
 

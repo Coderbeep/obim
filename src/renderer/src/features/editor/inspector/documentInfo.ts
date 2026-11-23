@@ -1,4 +1,4 @@
-import { obimMarkdownParser } from "../language";
+import { obimMarkdownParser } from "@obim/editor/language";
 import { locateFrontmatter } from "@shared/frontmatter";
 import { markdownSourceLinks } from "@shared/markdown-link-source";
 

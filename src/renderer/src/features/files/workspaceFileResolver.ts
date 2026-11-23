@@ -109,8 +109,8 @@ function linkIndex(fileTree: FileItem[]) {
   return index;
 }
 
-export type WorkspaceLinkStatus =
-  { status: "resolved" } | { status: "missing" } | { status: "ambiguous"; matches: number; target: string };
+import type { WorkspaceLinkStatus } from "@obim/editor/extensions/shared/linkStatus";
+export type { WorkspaceLinkStatus } from "@obim/editor/extensions/shared/linkStatus";
 
 type WikiNoteResolution = { status: "resolved"; path: string } | Exclude<WorkspaceLinkStatus, { status: "resolved" }>;
 

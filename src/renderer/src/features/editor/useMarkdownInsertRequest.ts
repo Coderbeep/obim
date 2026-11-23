@@ -2,8 +2,8 @@ import { useAtom, useStore } from "jotai";
 import { useCallback, useEffect, type RefObject } from "react";
 import { pdfLinkEditGateAtom } from "@renderer/store/workspaceTransitionStore";
 import { markdownInsertRequestAtom } from "@renderer/store/markdownInsertStore";
-import type { EditorView } from "./codemirror-view";
-import { insertMarkdown } from "./markdownInsert";
+import type { EditorView } from "@obim/editor/codemirror-view";
+import { insertMarkdown } from "@obim/editor/markdownInsert";
 
 export function useMarkdownInsertRequest(
   filePath: string,

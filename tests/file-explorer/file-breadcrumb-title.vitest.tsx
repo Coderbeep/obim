@@ -16,7 +16,7 @@ const state = vi.hoisted(() => ({
   stopRenaming: vi.fn(),
 }));
 
-vi.mock("@renderer/features/editor/codemirror-view", () => ({
+vi.mock("@obim/editor/codemirror-view", () => ({
   EditorView: { findFromDOM: state.findEditor },
 }));
 

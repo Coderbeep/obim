@@ -7,9 +7,22 @@ import { afterEach, test, vi } from "vitest";
 
 import {
   createTableCellLinkExtension,
-  renderTableCellMarkdown,
-} from "../src/renderer/src/features/editor/extensions/tableCellMarkdown";
+  renderTableCellMarkdown as renderPackageTableCellMarkdown,
+} from "@obim/editor/extensions/tableCellMarkdown";
 import { installCodeMirrorDomPolyfills } from "./cm-extension-test-utils";
+
+import { imageSourceUrl } from "../src/renderer/src/features/files/imageSource";
+const renderTableCellMarkdown = (source: string, options?: Parameters<typeof renderPackageTableCellMarkdown>[1]) =>
+  renderPackageTableCellMarkdown(source, {
+    ...options,
+    imageActions: {
+      resolveSource: (src) => src,
+      open() {},
+      contextMenu() {},
+      ...options?.imageActions,
+      sourceUrl: imageSourceUrl,
+    },
+  });
 
 installCodeMirrorDomPolyfills();
 

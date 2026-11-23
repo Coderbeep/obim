@@ -4,9 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { useFileOpen } from "@renderer/features/files/fileActions";
 import { Button } from "@renderer/shared/ui/button";
 import { focusActiveEditorLine } from "./DocumentOutline";
-import { EditorView } from "../codemirror-view";
+import { EditorView } from "@obim/editor/codemirror-view";
 import { navigateToHeading } from "../headingNavigation";
-import { isExternalLink } from "../extensions/shared/linkActions";
+import { isExternalLink } from "@obim/editor/extensions/shared/linkActions";
 import type { MarkdownLink } from "./documentInfo";
 
 function WebsiteThumbnail({ url, label }: { url: string; label: string }) {

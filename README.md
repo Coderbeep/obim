@@ -99,10 +99,10 @@ these receipts.
 Grab an installer for your platform from the
 [v0.9.0-beta-1 release](https://github.com/Coderbeep/obim/releases/tag/v0.9.0-beta-1):
 
-| Platform | Artifact                     |
-| -------- | ---------------------------- |
-| macOS    | `.dmg`                       |
-| Windows  | `obim-*-setup.exe`           |
+| Platform | Artifact            |
+| -------- | ------------------- |
+| macOS    | `.dmg`              |
+| Windows  | `obim-*-setup.exe`  |
 | Linux    | `.AppImage`, `.deb` |
 
 ### Opening obim on macOS
@@ -134,6 +134,10 @@ pnpm install --frozen-lockfile
 # Run in development mode
 pnpm run dev
 ```
+
+The editor is a workspace dependency in [`packages/editor`](packages/editor/README.md).
+Root development, build, and verification commands build it first; the package
+README describes its host interfaces and independent consumer checks.
 
 Package an installer for your platform:
 

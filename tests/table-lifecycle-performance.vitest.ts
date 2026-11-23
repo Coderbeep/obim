@@ -7,8 +7,8 @@ import { EditorView } from "@codemirror/view";
 import { fireEvent, waitFor } from "@testing-library/dom";
 import { afterEach, test, vi } from "vitest";
 
-import { tableExtensions } from "../src/renderer/src/features/editor/extensions/TableExtension";
-import { obimMarkdown } from "../src/renderer/src/features/editor/language";
+import { tableExtensions } from "@obim/editor/extensions/TableExtension";
+import { obimMarkdown } from "@obim/editor/language";
 import { installCodeMirrorDomPolyfills } from "./cm-extension-test-utils";
 
 installCodeMirrorDomPolyfills();
@@ -279,7 +279,7 @@ test("the CommonJS table runtime also releases open-menu listeners on destructio
   const { EditorView: CommonView } = require("@codemirror/view") as typeof import("@codemirror/view");
   const { markdown } = require("@codemirror/lang-markdown") as typeof import("@codemirror/lang-markdown");
   const { Table } = require("@lezer/markdown") as typeof import("@lezer/markdown");
-  const { markdownTables } = require("codemirror-markdown-tables") as typeof import("codemirror-markdown-tables");
+  const { markdownTables } = require("@obim/editor/table-runtime") as typeof import("@obim/editor/table-runtime");
   const parent = document.body.appendChild(document.createElement("div"));
   const view = new CommonView({
     parent,

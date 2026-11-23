@@ -4,8 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 import {
   buildImageDecorations,
   createImageExtension,
-} from "../src/renderer/src/features/editor/extensions/ImageExtension";
-import { obimMarkdown } from "../src/renderer/src/features/editor/language";
+} from "@obim/editor/extensions/ImageExtension";
+import { obimMarkdown } from "@obim/editor/language";
 
 describe("image preview interactions", () => {
   function fixture(

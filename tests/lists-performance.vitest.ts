@@ -7,9 +7,9 @@ import { installCodeMirrorDomPolyfills } from "./cm-extension-test-utils";
 
 const listBuilds = vi.hoisted(() => ({ count: 0 }));
 
-vi.mock("@renderer/features/editor/extensions/shared/syntaxDecorationPlugin", async (importOriginal) => {
+vi.mock("@obim/editor/extensions/shared/syntaxDecorationPlugin", async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import("@renderer/features/editor/extensions/shared/syntaxDecorationPlugin")>();
+    await importOriginal<typeof import("@obim/editor/extensions/shared/syntaxDecorationPlugin")>();
   return {
     ...actual,
     createSyntaxDecorationPlugin(
@@ -24,8 +24,8 @@ vi.mock("@renderer/features/editor/extensions/shared/syntaxDecorationPlugin", as
   };
 });
 
-import { obimMarkdown } from "@renderer/features/editor/language";
-import { createListsExtension } from "@renderer/features/editor/extensions/ListsExtension";
+import { obimMarkdown } from "@obim/editor/language";
+import { createListsExtension } from "@obim/editor/extensions/ListsExtension";
 
 installCodeMirrorDomPolyfills();
 

@@ -6,9 +6,9 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, test, vi } from "vitest";
 
-import { FrontmatterExtension } from "../src/renderer/src/features/editor/extensions/FrontmatterExtension";
+import { FrontmatterExtension } from "@obim/editor/extensions/FrontmatterExtension";
 import { createNoteHeaderExtension } from "../src/renderer/src/features/editor/extensions/NoteHeaderExtension";
-import { obimMarkdown } from "../src/renderer/src/features/editor/language";
+import { obimMarkdown } from "@obim/editor/language";
 import { installCodeMirrorDomPolyfills } from "./cm-extension-test-utils";
 import { createNoteDetailsApi } from "./note-details-test-harness";
 

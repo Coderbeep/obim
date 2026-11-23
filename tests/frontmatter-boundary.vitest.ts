@@ -16,7 +16,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import {
   editableBodyStart,
   setFrontmatterSourceEditingEffect,
-} from "../src/renderer/src/features/editor/extensions/FrontmatterExtension";
+} from "@obim/editor/extensions/FrontmatterExtension";
 import { createNoteHeaderExtension } from "../src/renderer/src/features/editor/extensions/NoteHeaderExtension";
 import { createEditorExtensions } from "../src/renderer/src/features/editor/setup";
 import { installCodeMirrorDomPolyfills } from "./cm-extension-test-utils";

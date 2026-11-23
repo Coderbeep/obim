@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { EditorState } from "../src/renderer/src/features/editor/codemirror-state";
-import { EditorView } from "../src/renderer/src/features/editor/codemirror-view";
+import { EditorState } from "@obim/editor/codemirror-state";
+import { EditorView } from "@obim/editor/codemirror-view";
 import { headingLineForFragment, navigateToHeading } from "../src/renderer/src/features/editor/headingNavigation";
-import { OutlineNavigationExtension } from "../src/renderer/src/features/editor/extensions/OutlineNavigationExtension";
+import { OutlineNavigationExtension } from "@obim/editor/extensions/OutlineNavigationExtension";
 
 import { getHeadingTargets } from "../src/renderer/src/shared/markdownHeadingTargets";
 

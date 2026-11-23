@@ -5,10 +5,10 @@ import { EditorState } from "@codemirror/state";
 import {
   buildLinkDecorations,
   createLinkExtension,
-} from "../src/renderer/src/features/editor/extensions/LinkExtension";
-import { createTableCellLinkExtension } from "../src/renderer/src/features/editor/extensions/tableCellMarkdown";
+} from "@obim/editor/extensions/LinkExtension";
+import { createTableCellLinkExtension } from "@obim/editor/extensions/tableCellMarkdown";
 import { resolveWorkspaceLinkStatus } from "../src/renderer/src/features/files/workspaceFileResolver";
-import type { LinkStatusPort } from "../src/renderer/src/features/editor/extensions/shared/linkStatus";
+import type { LinkStatusPort } from "@obim/editor/extensions/shared/linkStatus";
 import type { FileItem } from "../src/shared/file-item";
 import { fakeView, installCodeMirrorDomPolyfills, markdownStateFromText } from "./cm-extension-test-utils";
 

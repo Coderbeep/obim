@@ -1,7 +1,7 @@
 import { useAtomValue } from "jotai";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 
-import { EditorView } from "@renderer/features/editor/codemirror-view";
+import { EditorView } from "@obim/editor/codemirror-view";
 import { fileTreeAtom, renamingRequestAtom } from "@renderer/store/fileExplorerStore";
 import type { FileItem } from "@shared/file-item";
 import { isValidFilename, stripLastExt } from "@shared/pathUtils";

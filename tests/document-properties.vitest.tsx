@@ -4,9 +4,9 @@ import {
   DocumentProperties,
   updateNoteProperty,
 } from "../src/renderer/src/features/editor/inspector/DocumentProperties";
-import { FrontmatterExtension } from "../src/renderer/src/features/editor/extensions/FrontmatterExtension";
-import { EditorState } from "../src/renderer/src/features/editor/codemirror-state";
-import { EditorView } from "../src/renderer/src/features/editor/codemirror-view";
+import { FrontmatterExtension } from "@obim/editor/extensions/FrontmatterExtension";
+import { EditorState } from "@obim/editor/codemirror-state";
+import { EditorView } from "@obim/editor/codemirror-view";
 import { parseFrontmatter, getFrontmatterStringList } from "../src/shared/frontmatter";
 let view: EditorView | undefined;
 afterEach(() => {

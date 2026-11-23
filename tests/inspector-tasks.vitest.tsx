@@ -1,9 +1,9 @@
 import { afterEach, beforeAll, expect, it } from "vitest";
 import userEvent from "@testing-library/user-event";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { EditorState } from "../src/renderer/src/features/editor/codemirror-state";
-import { EditorView } from "../src/renderer/src/features/editor/codemirror-view";
-import { obimMarkdown } from "../src/renderer/src/features/editor/language";
+import { EditorState } from "@obim/editor/codemirror-state";
+import { EditorView } from "@obim/editor/codemirror-view";
+import { obimMarkdown } from "@obim/editor/language";
 import { getMarkdownSidebarInfo } from "../src/renderer/src/features/editor/inspector/documentInfo";
 import { NoteTasks, toggleInspectorTask } from "../src/renderer/src/features/editor/inspector/NoteTasks";
 import { installCodeMirrorDomPolyfills } from "./cm-extension-test-utils";

@@ -3,7 +3,7 @@ import { createStore, Provider } from "jotai";
 import { describe, expect, it, vi } from "vitest";
 import { PdfLinkTargetDialog } from "../src/renderer/src/features/files/PdfLinkTargetDialog";
 import { pdfLinkTargetRequestAtom } from "../src/renderer/src/store/pdfLinkTargetStore";
-import { normalizeMarkdownTarget } from "../src/renderer/src/features/editor/extensions/shared/OverlayMarkdown";
+import { normalizeMarkdownTarget } from "@obim/editor/extensions/shared/OverlayMarkdown";
 import { resolveWorkspaceLinkStatus } from "../src/renderer/src/features/files/workspaceFileResolver";
 
 vi.mock("../src/renderer/src/features/files/workspaceFileService", () => ({

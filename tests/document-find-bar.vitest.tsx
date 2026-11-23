@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { EditorState } from "../src/renderer/src/features/editor/codemirror-state";
-import { EditorView } from "../src/renderer/src/features/editor/codemirror-view";
+import { EditorState } from "@obim/editor/codemirror-state";
+import { EditorView } from "@obim/editor/codemirror-view";
 import { search, openSearchPanel } from "@codemirror/search";
 import { createEditorFindPanel } from "../src/renderer/src/features/editor/editorFindPanel";
 import { DocumentFindBar } from "../src/renderer/src/features/search/DocumentFindBar";

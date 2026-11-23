@@ -1,4 +1,4 @@
-import type { LinkStatusPort } from "../src/renderer/src/features/editor/extensions/shared/linkStatus";
+import type { LinkStatusPort } from "@obim/editor/extensions/shared/linkStatus";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { editorHeadingRequestAtom } from "../src/renderer/src/store/editorPaneStore";
 import { EditorSelection, EditorState } from "@codemirror/state";
@@ -78,8 +78,8 @@ vi.mock("@codemirror/search", async (importOriginal) => ({
   searchPanelOpen: codeMirrorState.searchPanelOpen,
 }));
 
-vi.mock("@renderer/features/editor/codemirror-view", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@renderer/features/editor/codemirror-view")>();
+vi.mock("@obim/editor/codemirror-view", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@obim/editor/codemirror-view")>();
   return {
     ...actual,
     EditorView: new Proxy(actual.EditorView, {

@@ -1,3 +1,6 @@
+import type { MarkdownInsertId } from "@obim/editor/markdownInsert";
+export type { MarkdownInsertId } from "@obim/editor/markdownInsert";
+
 export const MARKDOWN_INSERT_OPTIONS = [
   ...([1, 2, 3, 4, 5, 6] as const).map((level) => ({
     id: `heading-${level}` as const,
@@ -59,6 +62,9 @@ export const MARKDOWN_INSERT_OPTIONS = [
     description: "Add a horizontal rule after the current line",
     keywords: ["horizontal rule", "separator", "line"],
   },
-] as const;
-
-export type MarkdownInsertId = (typeof MARKDOWN_INSERT_OPTIONS)[number]["id"];
+] as const satisfies readonly {
+  id: MarkdownInsertId;
+  label: string;
+  description: string;
+  keywords: readonly string[];
+}[];

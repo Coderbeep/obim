@@ -7,15 +7,16 @@ import { EditorView, keymap } from "@codemirror/view";
 import { fireEvent, waitFor } from "@testing-library/dom";
 import { afterEach, test, vi } from "vitest";
 
-import { obimMarkdown } from "../src/renderer/src/features/editor/language";
-import {
-  createTableMenuRenderBatch,
-  tableExtensions,
-} from "../src/renderer/src/features/editor/extensions/TableExtension";
-import { renderTableCellMarkdown } from "../src/renderer/src/features/editor/extensions/tableCellMarkdown";
+import { obimMarkdown } from "@obim/editor/language";
+import { createTableMenuRenderBatch, tableExtensions } from "@obim/editor/extensions/TableExtension";
+import { renderTableCellMarkdown as renderPackageTableCellMarkdown } from "@obim/editor/extensions/tableCellMarkdown";
+import { imageSourceUrl } from "../src/renderer/src/features/files/imageSource";
 import { createEditorExtensions } from "../src/renderer/src/features/editor/setup";
 import type { EditorOverlayPort, EditorOverlayRequest } from "../src/renderer/src/store/editorOverlayStore";
 import { installCodeMirrorDomPolyfills } from "./cm-extension-test-utils";
+
+const imageActions = { resolveSource: (src: string) => src, sourceUrl: imageSourceUrl, open() {}, contextMenu() {} };
+const renderTableCellMarkdown = (source: string) => renderPackageTableCellMarkdown(source, { imageActions });
 
 installCodeMirrorDomPolyfills();
 
@@ -55,6 +56,7 @@ async function createTableView({
         tableExtensions(markdown, {
           openExternal,
           openResource,
+          imageActions,
           renderCell: renderCell ?? (preview ? undefined : null),
         }),
       ],

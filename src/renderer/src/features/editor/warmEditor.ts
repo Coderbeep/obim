@@ -1,6 +1,6 @@
 import { ensureSyntaxTree } from "@codemirror/language";
-import { EditorState } from "./codemirror-state";
-import { EditorView } from "./codemirror-view";
+import { EditorState } from "@obim/editor/codemirror-state";
+import { EditorView } from "@obim/editor/codemirror-view";
 import { createEditorExtensions } from "./setup";
 
 let warmed = false;

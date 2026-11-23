@@ -6,14 +6,14 @@ import {
   StateField,
   type Extension,
   type Transaction,
-} from "@renderer/features/editor/codemirror-state";
+} from "@obim/editor/codemirror-state";
 import {
   Decoration,
   EditorView,
   keymap,
   WidgetType,
   type DecorationSet,
-} from "@renderer/features/editor/codemirror-view";
+} from "@obim/editor/codemirror-view";
 import { DailyNoteHeading, DailyNoteLabel } from "@renderer/features/daily-notes/DailyNoteHeading";
 import { IconTask } from "@renderer/shared/icons/IconTask";
 import { useEffect, useRef, useState } from "react";
@@ -45,7 +45,7 @@ import {
   frontmatterSourceEditingState,
   frontmatterState,
   setFrontmatterSourceEditingEffect,
-} from "./FrontmatterExtension";
+} from "@obim/editor/extensions/FrontmatterExtension";
 import { deriveExactNoteType } from "./noteType";
 
 interface NoteHeaderState {

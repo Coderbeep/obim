@@ -1,0 +1,192 @@
+.editor-comp .document-find-bar {
+  box-sizing: border-box;
+  width: 100%;
+  overflow: hidden;
+  padding: 0 !important;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-overlay);
+  background: var(--surface-raised);
+  box-shadow:
+    0 4px 16px rgb(0 0 0 / 10%),
+    0 1px 3px rgb(0 0 0 / 5%);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--text-ui-control);
+  line-height: 20px;
+  animation: obim-editor-find-enter var(--motion-panel-duration) var(--motion-panel-ease);
+}
+.editor-comp .document-find-bar *,
+.editor-comp .document-find-bar *::before,
+.editor-comp .document-find-bar *::after {
+  box-sizing: border-box;
+}
+.editor-comp .document-find-input-row {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 8px 3px 12px;
+  background: var(--surface-raised);
+}
+.editor-comp .document-find-input-row.ui-field {
+  outline-offset: -1px;
+}
+.editor-comp .document-find-bar input {
+  width: 100%;
+  min-width: 0;
+  flex: 1;
+  height: 24px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  appearance: none;
+  color: var(--foreground);
+  font: inherit;
+}
+.editor-comp .document-find-bar input::-webkit-search-cancel-button {
+  display: none;
+}
+.editor-comp .document-find-bar input::placeholder {
+  color: var(--text-tertiary);
+}
+.editor-comp .document-find-bar button {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 24px;
+  margin: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 17px;
+  outline-offset: -1px;
+  transition: none;
+}
+.editor-comp .document-find-bar button:hover {
+  background: var(--surface-hover);
+}
+.editor-comp .document-find-bar button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.editor-comp .document-find-icon {
+  display: block;
+  width: var(--icon-size-small);
+  height: var(--icon-size-small);
+  flex: 0 0 var(--icon-size-small);
+  background: currentColor;
+  mask: var(--find-icon) center / contain no-repeat;
+}
+.editor-comp .document-find-input-row > .document-find-icon {
+  color: var(--text-secondary);
+}
+.editor-comp .document-find-icon-search {
+  --find-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13Zm4.6-1.9L21 21'/%3E%3C/svg%3E");
+}
+.editor-comp .document-find-icon-close {
+  --find-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 6 12 12M18 6 6 18'/%3E%3C/svg%3E");
+}
+.editor-comp .document-find-icon-up {
+  --find-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 10 6-6 6 6M12 4v16'/%3E%3C/svg%3E");
+}
+.editor-comp .document-find-icon-down {
+  --find-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 14 6 6 6-6M12 4v16'/%3E%3C/svg%3E");
+}
+.editor-comp .document-find-results {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition:
+    grid-template-rows var(--motion-panel-duration) var(--motion-panel-ease),
+    visibility 0s var(--motion-panel-duration);
+}
+.editor-comp .document-find-results[data-expanded="true"] {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition:
+    grid-template-rows var(--motion-panel-duration) var(--motion-panel-ease),
+    visibility 0s;
+}
+.editor-comp .document-find-results-clip {
+  min-height: 0;
+  overflow: hidden;
+}
+.editor-comp .document-find-results-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 8px;
+  border-top: 1px solid var(--border-subtle);
+  opacity: 0;
+  transform: translateY(calc(-1 * var(--motion-panel-offset)));
+  transition:
+    opacity var(--motion-fade-out-duration) ease,
+    transform var(--motion-panel-duration) var(--motion-panel-ease);
+}
+.editor-comp .document-find-results[data-expanded="true"] .document-find-results-row {
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity var(--motion-fade-in-duration) ease,
+    transform var(--motion-panel-duration) var(--motion-panel-ease);
+}
+.editor-comp .document-find-results-row > span {
+  margin-left: auto;
+  color: var(--text-secondary);
+  font-size: var(--text-ui-meta);
+  font-variant-numeric: tabular-nums;
+  padding-right: 4px;
+}
+@keyframes obim-editor-find-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .document-find-bar {
+    animation: none;
+  }
+  .document-find-results,
+  .document-find-results-row {
+    transition: none !important;
+    transform: none;
+  }
+}
+
+.editor-comp .obim-editor-find-input {
+  outline: none;
+  font: inherit;
+  user-select: text;
+}
+
+.editor-comp .obim-editor-find-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  padding: 0;
+  font-family: inherit;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+
+.editor-comp .obim-editor-find-button:focus-visible {
+  outline: 1px solid var(--focus-ring);
+}
+
+.editor-comp .document-find-input-row:has(.obim-editor-find-button:focus-visible) {
+  outline: 1px solid var(--focus-ring);
+  outline-offset: -1px;
+}
+
+.editor-comp .document-find-input-row .obim-editor-find-button:focus-visible {
+  outline: none;
+}

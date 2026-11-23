@@ -4,11 +4,11 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import MarkdownIt from "markdown-it";
 import { afterAll, test } from "vitest";
-import { serializeMarkdownDestination } from "../src/renderer/src/features/editor/extensions/shared/markdownDestination";
+import { serializeMarkdownDestination } from "@obim/editor/extensions/shared/markdownDestination";
 import {
   markdownImagesInText,
   markdownLinksInText,
-} from "../src/renderer/src/features/editor/extensions/shared/OverlayMarkdown";
+} from "@obim/editor/extensions/shared/OverlayMarkdown";
 import { resolveLinkedWorkspaceItem } from "../src/renderer/src/features/files/workspaceFileResolver";
 import { imageSourceUrl } from "../src/renderer/src/features/files/imageSource";
 import type { FileItem } from "../src/shared/file-item";

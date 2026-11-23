@@ -8,11 +8,11 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, test, vi } from "vitest";
 
-import { EmphasisExtension } from "../src/renderer/src/features/editor/extensions/EmphasisExtension";
-import { FrontmatterExtension } from "../src/renderer/src/features/editor/extensions/FrontmatterExtension";
-import { createImageExtension } from "../src/renderer/src/features/editor/extensions/ImageExtension";
+import { EmphasisExtension } from "@obim/editor/extensions/EmphasisExtension";
+import { FrontmatterExtension } from "@obim/editor/extensions/FrontmatterExtension";
+import { createImageExtension } from "@obim/editor/extensions/ImageExtension";
 import type { EditorOverlayPort } from "../src/renderer/src/store/editorOverlayStore";
-import { isMathBlockLine, MathBlockExtension } from "../src/renderer/src/features/editor/extensions/MathExpression";
+import { isMathBlockLine, MathBlockExtension } from "@obim/editor/extensions/MathExpression";
 import {
   createNoteHeaderExtension,
   requestNoteTitleEditEffect,
@@ -22,12 +22,12 @@ import {
   OUTLINE_ACTIVE_LINE_EVENT,
   OutlineNavigationExtension,
   showOutlineLineHighlightEffect,
-} from "../src/renderer/src/features/editor/extensions/OutlineNavigationExtension";
+} from "@obim/editor/extensions/OutlineNavigationExtension";
 import {
   moveDownIntoTargetLine,
   moveUpIntoTargetLine,
-} from "../src/renderer/src/features/editor/extensions/shared/lineNavigation";
-import { obimMarkdown } from "../src/renderer/src/features/editor/language";
+} from "@obim/editor/extensions/shared/lineNavigation";
+import { obimMarkdown } from "@obim/editor/language";
 import { installCodeMirrorDomPolyfills } from "./cm-extension-test-utils";
 
 installCodeMirrorDomPolyfills();

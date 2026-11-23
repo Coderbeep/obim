@@ -16,7 +16,7 @@ import {
   isDailyNoteDayWorkspaceItem,
   WORKSPACE_ITEM_KINDS,
 } from "@shared/workspace";
-import { buildJsonStructure } from "../json/jsonDocument";
+import { buildJsonStructure } from "@obim/editor/json/jsonDocument";
 import { JsonStructure, JsonStructureActions, useJsonStructure } from "../json/JsonStructure";
 import { getMarkdownSidebarInfo } from "./documentInfo";
 import { DocumentOutline, DocumentOutlineActions, useDocumentOutline } from "./DocumentOutline";

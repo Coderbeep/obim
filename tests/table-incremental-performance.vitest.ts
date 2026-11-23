@@ -6,9 +6,9 @@ import { Parser } from "@lezer/common";
 import { waitFor } from "@testing-library/dom";
 import { test, vi } from "vitest";
 
-import { tableExtensions } from "../src/renderer/src/features/editor/extensions/TableExtension";
-import { renderTableCellMarkdown } from "../src/renderer/src/features/editor/extensions/tableCellMarkdown";
-import { obimMarkdown } from "../src/renderer/src/features/editor/language";
+import { tableExtensions } from "@obim/editor/extensions/TableExtension";
+import { renderTableCellMarkdown } from "@obim/editor/extensions/tableCellMarkdown";
+import { obimMarkdown } from "@obim/editor/language";
 import { installCodeMirrorDomPolyfills } from "./cm-extension-test-utils";
 
 installCodeMirrorDomPolyfills();

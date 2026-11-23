@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { EditorState, type TransactionSpec } from "@codemirror/state";
 import { test } from "vitest";
 
-import { frontmatterState } from "../src/renderer/src/features/editor/extensions/FrontmatterExtension";
+import { frontmatterState } from "@obim/editor/extensions/FrontmatterExtension";
 import type { FrontmatterResult } from "../src/shared/frontmatter";
 
 const createState = (doc: string) =>

@@ -19,33 +19,32 @@ vi.mock("@renderer/features/files/workspaceFileService", () => ({
   saveBinaryFile,
 }));
 
-import { CodeBlockExtension } from "../src/renderer/src/features/editor/extensions/CodeBlockExtension";
-import { BlockQuoteExtension } from "../src/renderer/src/features/editor/extensions/BlockQuoteExtension";
-import { editorOverlayAnchor } from "../src/renderer/src/features/editor/extensions/shared/EditorOverlay";
-import { HorizontalRuleExtension } from "../src/renderer/src/features/editor/extensions/HorizontalRuleExtension";
-import { HeadingExtension } from "../src/renderer/src/features/editor/extensions/HeadingExtension";
+import { CodeBlockExtension } from "@obim/editor/extensions/CodeBlockExtension";
+import { BlockQuoteExtension } from "@obim/editor/extensions/BlockQuoteExtension";
+import { editorOverlayAnchor } from "@obim/editor/extensions/shared/EditorOverlay";
+import { HorizontalRuleExtension } from "@obim/editor/extensions/HorizontalRuleExtension";
+import { HeadingExtension } from "@obim/editor/extensions/HeadingExtension";
 import {
   buildImageDecorations,
-  createImageExtension,
-} from "../src/renderer/src/features/editor/extensions/ImageExtension";
-import { createLinkExtension } from "../src/renderer/src/features/editor/extensions/LinkExtension";
-import { createListsExtension } from "../src/renderer/src/features/editor/extensions/ListsExtension";
-import {
-  buildMathDecorations,
-  MathBlockExtension,
-} from "../src/renderer/src/features/editor/extensions/MathExpression";
-import { createBufferedViewport } from "../src/renderer/src/features/editor/extensions/shared/bufferedViewport";
+  createImageExtension as createPackageImageExtension,
+} from "@obim/editor/extensions/ImageExtension";
+import { createLinkExtension } from "@obim/editor/extensions/LinkExtension";
+import { createListsExtension } from "@obim/editor/extensions/ListsExtension";
+import { buildMathDecorations, MathBlockExtension } from "@obim/editor/extensions/MathExpression";
+import { createBufferedViewport } from "@obim/editor/extensions/shared/bufferedViewport";
 import { createPasteExtension } from "../src/renderer/src/features/editor/extensions/PasteExtension";
-import { queryMatchesTable, tableExtensions } from "../src/renderer/src/features/editor/extensions/TableExtension";
+import { queryMatchesTable, tableExtensions } from "@obim/editor/extensions/TableExtension";
 import { fileDropExtension } from "../src/renderer/src/features/editor/editorInput";
 import { registerAppDndBridge } from "../src/renderer/src/shared/dnd/bridge";
-import { obimMarkdown } from "../src/renderer/src/features/editor/language";
+import { obimMarkdown } from "@obim/editor/language";
 import { createEditorExtensions, resetEditorHistory } from "../src/renderer/src/features/editor/setup";
-import { basicLight } from "../src/renderer/src/features/editor/styles/basic-light";
+import { basicLight } from "@obim/editor/styles/basic-light";
 import type { EditorOverlayPort, EditorOverlayRequest } from "../src/renderer/src/store/editorOverlayStore";
 import { FILE_DRAG_DATA_MIME } from "../src/shared/drag-data";
 import type { FileItem } from "../src/shared/file-item";
 import { installCodeMirrorDomPolyfills } from "./cm-extension-test-utils";
+
+import { imageSourceUrl } from "../src/renderer/src/features/files/imageSource";
 
 installCodeMirrorDomPolyfills();
 
@@ -63,6 +62,18 @@ const overlayPort: EditorOverlayPort = {
     if (overlayRequest?.owner === owner) overlayHotkeys.push(`${overlayRequest.scope}:${key}`);
   },
 };
+const createImageExtension = (options: Parameters<typeof createPackageImageExtension>[0]) =>
+  createPackageImageExtension({
+    ...options,
+    actions: {
+      resolveSource: (src, syntax) => (syntax === "markdown" ? src : null),
+      open() {},
+      contextMenu() {},
+      ...options.actions,
+      sourceUrl: imageSourceUrl,
+      cacheScope: () => window.config?.getMainDirectoryPathSync().replace(/\\/g, "/") ?? "",
+    },
+  });
 const imageSetup = createImageExtension({ owner: "image-test", overlay: overlayPort });
 const linkSetup = createLinkExtension({
   owner: "link-test",

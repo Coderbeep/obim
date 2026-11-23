@@ -5,11 +5,11 @@ import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { afterEach, beforeEach, test, vi } from "vitest";
 
-import { createEditorSelectionExtensions } from "../src/renderer/src/features/editor/editorSelection";
-import { setFrontmatterSourceEditingEffect } from "../src/renderer/src/features/editor/extensions/FrontmatterExtension";
-import { MathBlockExtension } from "../src/renderer/src/features/editor/extensions/MathExpression";
+import { createEditorSelectionExtensions } from "@obim/editor/editorSelection";
+import { setFrontmatterSourceEditingEffect } from "@obim/editor/extensions/FrontmatterExtension";
+import { MathBlockExtension } from "@obim/editor/extensions/MathExpression";
 import { createNoteHeaderExtension } from "../src/renderer/src/features/editor/extensions/NoteHeaderExtension";
-import { obimMarkdown } from "../src/renderer/src/features/editor/language";
+import { obimMarkdown } from "@obim/editor/language";
 import { createEditorExtensions } from "../src/renderer/src/features/editor/setup";
 import type { EditorOverlayPort } from "../src/renderer/src/store/editorOverlayStore";
 import { installCodeMirrorDomPolyfills } from "./cm-extension-test-utils";

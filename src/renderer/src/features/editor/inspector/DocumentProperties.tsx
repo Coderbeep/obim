@@ -14,7 +14,7 @@ import {
   type FrontmatterInput,
 } from "@shared/frontmatter";
 import { TAGS_FIELD_KEY } from "@shared/note-type-templates";
-import { EditorView } from "../codemirror-view";
+import { EditorView } from "@obim/editor/codemirror-view";
 
 export function updateNoteProperty(source: string, key: string, value: FrontmatterInput): string | null {
   const element = document.querySelector<HTMLElement>(".pane-card-active .cm-editor");

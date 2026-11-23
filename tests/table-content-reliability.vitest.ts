@@ -6,16 +6,16 @@ import { EditorView } from "@codemirror/view";
 import { fireEvent, waitFor } from "@testing-library/dom";
 import { afterEach, test, vi } from "vitest";
 import { createEditorExtensions } from "../src/renderer/src/features/editor/setup";
-import type { ImageActions } from "../src/renderer/src/features/editor/extensions/ImageExtension";
-import type { LinkStatusPort } from "../src/renderer/src/features/editor/extensions/shared/linkStatus";
-import { tableCellSourceLocation } from "../src/renderer/src/features/editor/extensions/tableCellDom";
+import type { ImageActions } from "@obim/editor/extensions/ImageExtension";
+import type { LinkStatusPort } from "@obim/editor/extensions/shared/linkStatus";
+import { tableCellSourceLocation } from "@obim/editor/extensions/tableCellDom";
 import {
   encodeTableCellSource,
   encodeTableCellSourceWithOffsets,
   decodeTableCellSource,
   decodeTableCellSourceWithOffsets,
   tableCellCodec,
-} from "../src/renderer/src/features/editor/extensions/tableCellCodec";
+} from "@obim/editor/extensions/tableCellCodec";
 import * as files from "../src/renderer/src/features/files/workspaceFileService";
 import { installCodeMirrorDomPolyfills } from "./cm-extension-test-utils";
 
@@ -482,7 +482,7 @@ test("CommonJS table distribution uses the same reversible cell codec", async ()
   const cjsView = require("@codemirror/view") as typeof import("@codemirror/view");
   const cjsMarkdown = require("@codemirror/lang-markdown") as typeof import("@codemirror/lang-markdown");
   const { Table } = require("@lezer/markdown") as typeof import("@lezer/markdown");
-  const tables = require("codemirror-markdown-tables") as typeof import("codemirror-markdown-tables");
+  const tables = require("@obim/editor/table-runtime") as typeof import("@obim/editor/table-runtime");
   const doc = "before\n\n| A | B |\n| - | - |\n| Alpha | Beta |\n\nafter";
   const view = new cjsView.EditorView({
     parent: document.body,
