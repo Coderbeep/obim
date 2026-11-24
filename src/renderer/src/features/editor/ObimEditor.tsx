@@ -599,7 +599,7 @@ const ObimEditor = memo((props: ObimEditorProps) => {
             extensions={configuredExtensions}
             theme="none"
             className={cn(
-              "editor-comp",
+              "editor-comp [--font-mono:var(--font-editor-mono)]",
               isJson && "json-editor-comp",
               isMarkdown && "[--editor-content-font:var(--font-mono)]",
             )}

@@ -182,6 +182,7 @@
 
   --font-sans: system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  --font-editor-mono: "Cascadia Mono", "Cascadia Code", Menlo, Consolas, "Liberation Mono", "Courier New", monospace;
 
   --surface-canvas: var(--sidebar);
   --surface-panel: var(--sidebar);
