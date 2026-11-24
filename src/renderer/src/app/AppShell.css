@@ -1,7 +1,7 @@
 @reference "tailwindcss";
 
 .app-shell {
-  --workspace-gutter: var(--space-3);
+  --workspace-gutter: var(--space-2);
   --workspace-inset: var(--space-4);
   --workspace-panel-radius: calc(var(--radius) + var(--space-2));
   --shell-border: color-mix(in oklch, var(--sidebar-border), var(--foreground) 10%);
@@ -77,7 +77,6 @@
 
 @media (max-width: 1000px) {
   .app-shell {
-    --workspace-gutter: var(--space-2);
     --workspace-inset: var(--space-2);
   }
 }
