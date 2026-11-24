@@ -1,9 +1,10 @@
 import { useAtomValue, useSetAtom } from "jotai";
 import { FocusModeToggle } from "@renderer/app/FocusModeControls";
+import { HorizontalResizeDivider } from "@renderer/app/SidebarResizer";
 import { focusModeLayoutAtom, focusModePaneIdAtom } from "@renderer/store/focusModeStore";
 import { activateWorkspacePaneAtom } from "@renderer/store/workspaceActionStore";
-import { Fragment, useLayoutEffect, useRef } from "react";
-import type { DragEvent, ReactNode } from "react";
+import { Fragment, useLayoutEffect, useRef, useState } from "react";
+import type { DragEvent, ReactNode, SyntheticEvent } from "react";
 
 import { useAppDndActions } from "@renderer/shared/dnd/AppDndProvider";
 import { useAppDropZone } from "@renderer/shared/dnd/useAppDropZone";
@@ -17,10 +18,11 @@ import { cn } from "@renderer/shared/classNames";
 
 import { PaneTabs } from "./PaneTabs";
 import { getPaneSplitTarget, normalizePaneSize } from "./paneLayout";
-import { usePaneResize } from "./usePaneResize";
 import type { usePaneWorkspace } from "./usePaneWorkspace";
 import type { WorkspaceItemResolver } from "./workspaceItemOperations";
 import { getWorkspaceItemView, type WorkspaceItemViewMap } from "./workspaceItemView";
+
+const MIN_PANE_WIDTH = 260;
 
 interface WorkspaceSplitIntent {
   insertIndex: number;
@@ -125,6 +127,10 @@ const WorkspacePane = ({
   const view = getWorkspaceItemView(views, item);
   const isEditorContent = Boolean(item && view?.isEditorContent?.(item));
   const managesOwnOverflow = Boolean(item && view?.managesOwnOverflow?.(item));
+  const activateFromPaneControl = (event: SyntheticEvent) => {
+    if (event.target instanceof Element && event.target.closest("[data-workspace-global-control]")) return;
+    activatePane(pane.id);
+  };
   const contentZone = useAppDropZone<HTMLDivElement, string>({
     accepts: (entity) => entity.kind === "workspace-tab" || entity.kind === "explorer-item",
     resolve: (event, entity) => {
@@ -137,10 +143,11 @@ const WorkspacePane = ({
 
   return (
     <div
-      onPointerDownCapture={() => activatePane(pane.id)}
-      onFocusCapture={() => activatePane(pane.id)}
+      onPointerDownCapture={activateFromPaneControl}
+      onFocusCapture={activateFromPaneControl}
       className={cn("pane-column", isActive && "pane-column-active")}
       style={{ flex: `${isOnly ? 1 : normalizePaneSize(pane.size)} 1 0%` }}
+      id={`workspace-pane-${pane.id}`}
       data-workspace-pane-id={pane.id}
       hidden={hidden}
       inert={hidden}
@@ -249,7 +256,9 @@ export const WorkspacePaneGrid = ({
   const { activePaneId, onPaneDragOver, onPaneSplitDrop, panes, resizePanePair } = workspace;
   const appDnd = useAppDndActions();
   const paneGridRef = useRef<HTMLDivElement | null>(null);
-  const handlePaneResizeStart = usePaneResize(panes, paneGridRef, resizePanePair);
+  const [availablePaneWidth, setAvailablePaneWidth] = useState(0);
+  const totalSize = panes.reduce((sum, pane) => sum + normalizePaneSize(pane.size), 0);
+  const pixelsPerSize = availablePaneWidth / totalSize || 1;
 
   const resolveSplitIntent = (event: DragEvent<HTMLElement>, insertIndex: number): WorkspaceSplitIntent | null => {
     const sourceEntity = appDnd.getActiveEntity();
@@ -294,6 +303,10 @@ export const WorkspacePaneGrid = ({
     if (!grid) return;
     const positionOuterTargets = () => {
       const bounds = grid.getBoundingClientRect();
+      if (panes.length > 1) {
+        const gutter = grid.querySelector<HTMLElement>(".pane-resize-divider")?.offsetWidth ?? 0;
+        setAvailablePaneWidth(Math.max(0, grid.clientWidth - gutter * (panes.length - 1)));
+      }
       const start = grid.querySelector<HTMLElement>(".pane-workspace-split-target-start");
       const end = grid.querySelector<HTMLElement>(".pane-workspace-split-target-end");
       if (start)
@@ -310,6 +323,38 @@ export const WorkspacePaneGrid = ({
       window.removeEventListener("resize", positionOuterTargets);
     };
   }, [panes.length]);
+
+  const renderDivider = (pane: WorkspacePaneState, nextPane: WorkspacePaneState, index: number) => {
+    const leftSize = normalizePaneSize(pane.size);
+    const pairSize = leftSize + normalizePaneSize(nextPane.size);
+    // Narrow pane pairs still need usable travel on either side of the midpoint.
+    const minSize = Math.max(0.01, Math.min(MIN_PANE_WIDTH / pixelsPerSize, pairSize / 3));
+
+    return (
+      <div className="pane-resize-divider">
+        <HorizontalResizeDivider
+          className="pane-resize-handle"
+          aria-label={`Resize workspace panes ${index + 1} and ${index + 2}`}
+          aria-controls={`workspace-pane-${pane.id}`}
+          width={leftSize * pixelsPerSize}
+          minWidth={minSize * pixelsPerSize}
+          maxWidth={(pairSize - minSize) * pixelsPerSize}
+          onWidthChange={(width) => {
+            const nextLeftSize = width / pixelsPerSize;
+            resizePanePair(pane.id, nextPane.id, nextLeftSize, pairSize - nextLeftSize);
+          }}
+          onReset={() => resizePanePair(pane.id, nextPane.id, pairSize / 2, pairSize / 2)}
+        />
+        <WorkspaceSplitTarget
+          className="pane-workspace-split-target-internal"
+          insertIndex={index + 1}
+          resolve={resolveSplitIntent}
+          onHover={onPaneDragOver}
+          onDrop={(event, intent) => void onPaneSplitDrop(event, intent.targetPaneId, intent.side)}
+        />
+      </div>
+    );
+  };
 
   return (
     <div className="pane-workspace" ref={paneGridRef}>
@@ -336,21 +381,7 @@ export const WorkspacePaneGrid = ({
             views={views}
             workspace={workspace}
           />
-          {index < panes.length - 1 ? (
-            <div className="pane-resize-divider" role="separator" aria-orientation="vertical">
-              <div
-                className="ui-resize-handle pane-resize-handle"
-                onMouseDown={(event) => handlePaneResizeStart(event, pane.id, panes[index + 1].id)}
-              />
-              <WorkspaceSplitTarget
-                className="pane-workspace-split-target-internal"
-                insertIndex={index + 1}
-                resolve={resolveSplitIntent}
-                onHover={onPaneDragOver}
-                onDrop={(event, intent) => void onPaneSplitDrop(event, intent.targetPaneId, intent.side)}
-              />
-            </div>
-          ) : null}
+          {index < panes.length - 1 ? renderDivider(pane, panes[index + 1], index) : null}
         </Fragment>
       ))}
       <WorkspaceSplitTarget

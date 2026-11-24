@@ -108,6 +108,9 @@ describe("editable keyboard shortcuts", () => {
     await waitFor(() =>
       expect(updateConfig).toHaveBeenLastCalledWith("keyboardShortcuts", { "zoom-in": ["Mod+Equal", "Mod+Plus"] }),
     );
+    await waitFor(() =>
+      expect(document.activeElement).toBe(within(row).getByRole("button", { name: "Edit Zoom in shortcut Ctrl + +" })),
+    );
     expect(isShortcut("zoom-in", key("="))).toBe(true);
     expect(isShortcut("zoom-in", key("+"))).toBe(true);
   });

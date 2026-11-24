@@ -127,7 +127,7 @@
 }
 
 :root:not([data-app-drag-kind]):not([data-app-drag-just-ended]) .pane-tab:not(.pane-tab-active):hover {
-  background: var(--accent);
+  background: var(--surface-hover);
 }
 
 .pane-tab-separator {
@@ -305,7 +305,6 @@
   height: 100%;
   min-height: 0;
   display: flex;
-  gap: 6px;
   overflow-x: hidden;
   overflow-y: hidden;
   padding: 0;
@@ -320,13 +319,12 @@
   gap: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-control);
   background: var(--pane-card-background);
   overflow: hidden;
 }
 
 .pane-resize-divider {
-  flex: 0 0 0;
+  flex: 0 0 var(--space-panel-gap);
   position: relative;
   min-height: 0;
 }
@@ -358,7 +356,8 @@
 .pane-workspace-split-target-internal {
   position: absolute;
   inset-block: 0;
-  inset-inline-start: calc(var(--dnd-split-target-size) / -2);
+  left: 50%;
+  transform: translateX(-50%);
 }
 
 .pane-workspace-split-indicator {
@@ -385,11 +384,11 @@
 
 /* Reserve layout space for an outer split instead of painting over a pane. */
 .pane-workspace:has(> .pane-workspace-split-target-start[data-drop-active="valid"]) {
-  padding-inline-start: calc(var(--dnd-split-size) + 6px);
+  padding-inline-start: calc(var(--dnd-split-size) + var(--space-panel-gap));
 }
 
 .pane-workspace:has(> .pane-workspace-split-target-end[data-drop-active="valid"]) {
-  padding-inline-end: calc(var(--dnd-split-size) + 6px);
+  padding-inline-end: calc(var(--dnd-split-size) + var(--space-panel-gap));
 }
 
 .pane-workspace-split-target-edge .pane-workspace-split-indicator {
@@ -422,9 +421,12 @@
 }
 
 .pane-resize-handle {
-  top: 0;
-  left: -6px;
-  height: 100%;
+  position: absolute;
+  z-index: 3;
+  inset-block: 0;
+  left: 50%;
+  width: var(--resize-hit-size);
+  transform: translateX(-50%);
 }
 
 .pane-card {
@@ -778,17 +780,13 @@ button.file-save-status:hover {
   --pane-tab-height: 32px;
   --pdf-tab-duration: 100ms;
   --pdf-tab-ease: cubic-bezier(0.2, 0, 0.2, 1);
-  z-index: 1000;
-  box-shadow: none;
-  overflow: hidden;
-  border-radius: var(--radius-md);
+  z-index: 30;
   pointer-events: none;
   display: grid;
   grid-template-rows: var(--pane-tab-height) 0fr;
   visibility: hidden;
   transition:
     grid-template-rows var(--pdf-tab-duration) var(--pdf-tab-ease),
-    box-shadow var(--pdf-tab-duration) var(--pdf-tab-ease),
     visibility 0s var(--pdf-tab-duration);
 }
 .pane-tab-pdf-preview::before {
@@ -796,19 +794,22 @@ button.file-save-status:hover {
   height: var(--pane-tab-height);
 }
 .pane-tab-pdf-preview[data-expanded="true"] {
-  box-shadow: var(--shadow-1);
   grid-template-rows: var(--pane-tab-height) 1fr;
   visibility: visible;
   transition:
     grid-template-rows var(--pdf-tab-duration) var(--pdf-tab-ease),
-    box-shadow var(--pdf-tab-duration) var(--pdf-tab-ease),
     visibility 0s;
 }
 .pane-tab-pdf-clip {
   min-height: 0;
   overflow: hidden;
-  background: var(--pdf-preview-background);
-  transition: background-color var(--pdf-tab-duration) var(--pdf-tab-ease);
+  border-radius: 0 0 var(--radius-overlay) var(--radius-overlay);
+  background: var(--popover);
+}
+.pane-tab-pdf-preview[data-expanded="true"] .pane-tab-pdf-clip {
+  box-shadow:
+    inset 0 0 0 1px var(--border),
+    var(--shadow-2);
 }
 .pane-tab-pdf-parent {
   width: 100%;
@@ -818,7 +819,7 @@ button.file-save-status:hover {
   line-height: 20px;
   border: 0;
   pointer-events: auto;
-  border-radius: 0 0 8px 8px;
+  border-radius: inherit;
   background: transparent;
   color: var(--foreground);
   opacity: 1;

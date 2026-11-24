@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef } from "react";
-import type { KeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
+import type { KeyboardEvent, PointerEvent as ReactPointerEvent, Ref } from "react";
 
 import { cn } from "@renderer/shared/classNames";
 
-interface SidebarResizerProps {
+interface ResizeDividerProps {
+  "aria-controls"?: string;
   "aria-label": string;
+  className?: string;
   edge?: "left" | "right";
   width: number;
   maxWidth: number;
@@ -13,12 +15,15 @@ interface SidebarResizerProps {
   onResizeStart?: () => void;
   onResizeEnd?: (width: number) => void;
   onReset?: () => void;
+  ref?: Ref<HTMLDivElement>;
 }
 
 const KEYBOARD_RESIZE_STEP = 10;
 
-export const SidebarResizer = ({
+export const HorizontalResizeDivider = ({
+  "aria-controls": ariaControls,
   "aria-label": ariaLabel,
+  className,
   edge = "right",
   width,
   minWidth = 0,
@@ -27,7 +32,8 @@ export const SidebarResizer = ({
   onResizeStart,
   onResizeEnd,
   onReset,
-}: SidebarResizerProps) => {
+  ref,
+}: ResizeDividerProps) => {
   const cleanupRef = useRef<(() => void) | null>(null);
   const clampWidth = useCallback(
     (nextWidth: number) => Math.min(maxWidth, Math.max(minWidth, nextWidth)),
@@ -43,9 +49,10 @@ export const SidebarResizer = ({
 
   const startResize = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
-      if (event.button !== 0) return;
+      if (event.button !== 0 || event.isPrimary === false) return;
       cleanup();
 
+      const divider = event.currentTarget;
       const pointerId = event.pointerId;
       const startX = event.clientX;
       const startWidth = width;
@@ -72,6 +79,7 @@ export const SidebarResizer = ({
         window.removeEventListener("pointercancel", stopPointerResize);
         window.removeEventListener("blur", finishResize);
         document.body.classList.remove("pane-resizing");
+        delete divider.dataset.resizing;
       };
 
       const finishResize = () => {
@@ -94,9 +102,10 @@ export const SidebarResizer = ({
       window.addEventListener("pointercancel", stopPointerResize);
       window.addEventListener("blur", finishResize);
       document.body.classList.add("pane-resizing");
+      divider.dataset.resizing = "true";
       onResizeStart?.();
 
-      event.currentTarget.focus();
+      divider.focus();
       event.preventDefault();
       event.stopPropagation();
     },
@@ -105,6 +114,14 @@ export const SidebarResizer = ({
 
   const resizeWithKeyboard = useCallback(
     (event: KeyboardEvent<HTMLDivElement>) => {
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.key === "Enter" && onReset) {
+        cleanup();
+        event.preventDefault();
+        event.stopPropagation();
+        onReset();
+        return;
+      }
       let nextWidth: number | undefined;
       const direction = edge === "right" ? 1 : -1;
 
@@ -116,29 +133,38 @@ export const SidebarResizer = ({
 
       cleanup();
       event.preventDefault();
+      event.stopPropagation();
       const clampedWidth = clampWidth(nextWidth);
       onWidthChange(clampedWidth);
       onResizeEnd?.(clampedWidth);
     },
-    [clampWidth, cleanup, edge, maxWidth, minWidth, onResizeEnd, onWidthChange, width],
+    [clampWidth, cleanup, edge, maxWidth, minWidth, onReset, onResizeEnd, onWidthChange, width],
   );
 
   return (
     <div
-      className={cn("sidebar-resize-divider", edge === "left" && "sidebar-resize-divider-left")}
+      ref={ref}
+      className={cn("ui-resize-handle", className)}
       role="separator"
       tabIndex={0}
       aria-label={ariaLabel}
+      aria-controls={ariaControls}
       aria-orientation="vertical"
-      aria-valuemin={minWidth}
-      aria-valuemax={maxWidth}
+      aria-valuemin={Math.floor(Math.min(minWidth, width))}
+      aria-valuemax={Math.ceil(Math.max(maxWidth, width))}
       aria-valuenow={Math.round(width)}
       onKeyDown={resizeWithKeyboard}
       onPointerDown={startResize}
       onDoubleClick={onReset}
-      title="Drag to resize. Double-click to reset."
-    >
-      <div className="ui-resize-handle sidebar-resize-handle" />
-    </div>
+      title={onReset ? "Drag to resize. Double-click or press Enter to reset." : "Drag to resize."}
+    />
   );
 };
+
+export const SidebarResizer = ({ edge = "right", ...props }: Omit<ResizeDividerProps, "className">) => (
+  <HorizontalResizeDivider
+    className={cn("sidebar-resize-divider", edge === "left" && "sidebar-resize-divider-left")}
+    edge={edge}
+    {...props}
+  />
+);

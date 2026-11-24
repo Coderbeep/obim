@@ -47,6 +47,7 @@
 }
 
 .editor-comp {
+  container-type: inline-size;
   width: 100%;
   max-width: 100%;
   height: 100%;
@@ -67,7 +68,7 @@
   display: flex !important;
   overflow: auto;
   scrollbar-gutter: stable;
-  padding: 1.5rem clamp(1.25rem, 5vw, 3rem) 0;
+  padding: 1.5rem clamp(0.75rem, 7.5cqi, 3rem) 0;
   align-items: flex-start;
 }
 

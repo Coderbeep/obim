@@ -213,15 +213,42 @@ describe("focus mode", () => {
       configurable: true,
       value: 1200,
     });
+    Object.defineProperty(container.querySelector(".pane-resize-divider"), "offsetWidth", { value: 8 });
+    fireEvent(window, new Event("resize"));
     act(() => store.set(toggleFocusModeAtom));
-    fireEvent.mouseDown(container.querySelector(".pane-resize-handle")!, { clientX: 400 });
-    fireEvent.mouseMove(window, { clientX: 520 });
-    fireEvent.mouseUp(window);
+    const divider = screen.getByRole("separator", { name: "Resize workspace panes 1 and 2" });
+    const pointerEvent = (type: string, clientX: number) =>
+      Object.assign(new MouseEvent(type, { bubbles: true, clientX }), { pointerId: 1 });
+    fireEvent(divider, pointerEvent("pointerdown", 400));
+    fireEvent(window, pointerEvent("pointermove", 520));
+    fireEvent(window, pointerEvent("pointerup", 520));
     const resized = store.get(workspacePanesAtom);
-    expect(resized[0].size).toBeGreaterThan(1);
-    expect(resized[1].size).toBeLessThan(2);
+    expect(resized[0].size).toBeCloseTo(1 + (120 * 3) / 1192);
+    expect(resized[1].size).toBeCloseTo(2 - (120 * 3) / 1192);
     fireEvent.click(screen.getByRole("button", { name: "Exit focus mode" }));
     expect(store.get(workspacePanesAtom)).toBe(resized);
+  });
+  it("resizes and resets a narrow workspace split with the keyboard", () => {
+    const store = setup("all-panes");
+    const { container } = render(
+      <Provider store={store}>
+        <Harness />
+      </Provider>,
+    );
+    Object.defineProperty(container.querySelector(".pane-workspace"), "clientWidth", { value: 428 });
+    Object.defineProperty(container.querySelector(".pane-resize-divider"), "offsetWidth", { value: 8 });
+    fireEvent(window, new Event("resize"));
+
+    const divider = screen.getByRole("separator", { name: "Resize workspace panes 1 and 2" });
+    expect(divider.getAttribute("aria-valuenow")).toBe("140");
+    expect(divider.getAttribute("aria-controls")).toBe("workspace-pane-pane-one");
+
+    fireEvent.keyDown(divider, { key: "ArrowRight" });
+    expect(divider.getAttribute("aria-valuenow")).toBe("150");
+    fireEvent.keyDown(divider, { key: "End" });
+    expect(divider.getAttribute("aria-valuenow")).toBe("280");
+    fireEvent.keyDown(divider, { key: "Enter" });
+    expect(store.get(workspacePanesAtom).map((pane) => pane.size)).toEqual([1.5, 1.5]);
   });
   it("changes layouts around the current pane without remounting or changing layout state", () => {
     const store = setup("all-panes");

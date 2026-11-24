@@ -191,7 +191,14 @@ describe("Apple Reminders settings", () => {
       availableLists: [{ id: "existing", title: "Existing", sourceId: "cloud", sourceTitle: "iCloud" }],
     });
     expect(actions.createList).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: "Create a new list…" }));
+    const newList = screen.getByRole("button", { name: "Create a new list…" });
+    await user.click(newList);
+    const dialog = screen.getByRole("dialog", { name: "Create a Reminders list" });
+    const descriptionId = dialog.getAttribute("aria-describedby");
+    expect(document.getElementById(descriptionId ?? "")?.textContent).toContain("The list will be created in iCloud");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(document.activeElement).toBe(newList));
+    await user.click(newList);
     const name = screen.getByRole("textbox", { name: "List name" });
     await user.clear(name);
     await user.type(name, "Temporary Obim Test");

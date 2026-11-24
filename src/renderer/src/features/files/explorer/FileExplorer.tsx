@@ -52,6 +52,7 @@ import {
 type ExplorerSectionKey = "files" | "bookmarks" | "recent";
 const EMPTY_GIT_CHANGES = [] as const;
 const EXPLORER_SECTION_KEYS: readonly ExplorerSectionKey[] = ["files", "bookmarks", "recent"];
+const COLLAPSED_SECTION_SIZE = "32px";
 const sectionPanelId = (section: ExplorerSectionKey) => `file-explorer-${section}`;
 const sameSectionSizes = (
   left: Record<ExplorerSectionKey, number>,
@@ -431,8 +432,8 @@ export const FileExplorer = memo(({ onSearch }: { onSearch: () => void }) => {
           id={sectionPanelId("files")}
           className="file-explorer-section-panel"
           disabled={!expandedSections.files}
-          minSize={expandedSections.files ? "96px" : "27px"}
-          maxSize={expandedSections.files ? undefined : "27px"}
+          minSize={expandedSections.files ? "96px" : COLLAPSED_SECTION_SIZE}
+          maxSize={expandedSections.files ? undefined : COLLAPSED_SECTION_SIZE}
         >
           <ExplorerSection
             className="file-explorer-section-files"
@@ -486,7 +487,7 @@ export const FileExplorer = memo(({ onSearch }: { onSearch: () => void }) => {
           </ExplorerSection>
         </Panel>
         <ResizeSeparator
-          className="file-explorer-section-resizer"
+          className="ui-resize-handle file-explorer-section-resizer"
           disabled={!(expandedSections.files && expandedSections.bookmarks)}
           aria-label="Resize Files and Bookmarks sections"
         />
@@ -494,8 +495,8 @@ export const FileExplorer = memo(({ onSearch }: { onSearch: () => void }) => {
           id={sectionPanelId("bookmarks")}
           className="file-explorer-section-panel"
           disabled={!expandedSections.bookmarks}
-          minSize={expandedSections.bookmarks ? "72px" : "27px"}
-          maxSize={expandedSections.bookmarks ? undefined : "27px"}
+          minSize={expandedSections.bookmarks ? "72px" : COLLAPSED_SECTION_SIZE}
+          maxSize={expandedSections.bookmarks ? undefined : COLLAPSED_SECTION_SIZE}
         >
           <ExplorerSection
             className="file-explorer-section-shortcuts"
@@ -515,7 +516,7 @@ export const FileExplorer = memo(({ onSearch }: { onSearch: () => void }) => {
           </ExplorerSection>
         </Panel>
         <ResizeSeparator
-          className="file-explorer-section-resizer"
+          className="ui-resize-handle file-explorer-section-resizer"
           disabled={!(expandedSections.recent && (expandedSections.files || expandedSections.bookmarks))}
           aria-label="Resize upper and Recent sections"
         />
@@ -523,8 +524,8 @@ export const FileExplorer = memo(({ onSearch }: { onSearch: () => void }) => {
           id={sectionPanelId("recent")}
           className="file-explorer-section-panel"
           disabled={!expandedSections.recent}
-          minSize={expandedSections.recent ? "72px" : "27px"}
-          maxSize={expandedSections.recent ? undefined : "27px"}
+          minSize={expandedSections.recent ? "72px" : COLLAPSED_SECTION_SIZE}
+          maxSize={expandedSections.recent ? undefined : COLLAPSED_SECTION_SIZE}
         >
           <ExplorerSection
             className="file-explorer-section-shortcuts"

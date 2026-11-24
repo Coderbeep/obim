@@ -17,7 +17,8 @@ import { Kbd } from "@renderer/shared/ui/kbd";
 import { fileTreeAtom, recentFilesAtom } from "@renderer/store/fileExplorerStore";
 import { isVisibleAtom } from "@renderer/store/SearchWindowStore";
 import { activateWorkspacePaneAtom } from "@renderer/store/workspaceActionStore";
-import { isFileWorkspaceItem } from "@shared/workspace";
+import { currentWorkspaceItemAtom } from "@renderer/store/workspaceResourceStore";
+import { isCalendarWorkspaceItem, isFileWorkspaceItem } from "@shared/workspace";
 import { WORKSPACE_ITEM_KINDS } from "@shared/workspace";
 
 import { createWorkspaceItemViews } from "./workspaceItemViews";
@@ -26,14 +27,21 @@ import { useAppleRemindersSync } from "@renderer/features/reminders/useAppleRemi
 import { useAgentTaskAccess } from "@renderer/features/task-board/useAgentTaskAccess";
 
 const InspectorToggle = ({ side }: { side: "left" | "right" }) => {
-  const { isSidebarCollapsed, toggleSidebar } = useInspectorSidebarControls();
+  const { contentId, isSidebarCollapsed, toggleRef, toggleSidebar } = useInspectorSidebarControls();
+  const currentItem = useAtomValue(currentWorkspaceItemAtom);
+  if (isCalendarWorkspaceItem(currentItem)) return null;
+
   return (
     <Button
+      ref={toggleRef}
       type="button"
       variant="ghost"
       size="icon-sm"
       className="motion-panel-toggle"
+      data-workspace-global-control
       onClick={toggleSidebar}
+      aria-controls={contentId}
+      aria-expanded={!isSidebarCollapsed}
       aria-label={isSidebarCollapsed ? "Expand file inspector" : "Collapse file inspector"}
       title={isSidebarCollapsed ? "Expand inspector" : "Collapse inspector"}
     >

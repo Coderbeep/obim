@@ -72,24 +72,6 @@
   height: var(--dnd-split-size);
 }
 
-.app-dnd-widget-split-slot::before {
-  content: "";
-  position: absolute;
-  right: 0;
-  left: 0;
-  height: 1px;
-  background: var(--border-default);
-}
-
-.app-dnd-widget-split-slot:hover::before,
-.app-dnd-widget-split-slot:focus-visible::before {
-  background: var(--border-strong);
-}
-
-.app-dnd-widget-split-slot[data-drop-active="valid"]::before {
-  visibility: hidden;
-}
-
 .app-dnd-split-indicator {
   position: relative;
   z-index: 20;
@@ -174,7 +156,7 @@
   gap: 8px;
   padding: 6px 8px;
   border: 1px solid var(--border-default);
-  border-radius: 0;
+  border-radius: var(--radius-overlay);
   color: var(--popover-foreground);
   background: var(--popover);
   box-shadow: var(--dnd-overlay-elevation);

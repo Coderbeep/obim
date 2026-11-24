@@ -59,7 +59,16 @@ const setup = () => {
     const workspace = usePaneWorkspace({ openDroppedFile: vi.fn(), resolveWorkspaceItem: resolve, views });
     return (
       <>
-        <WorkspacePaneGrid workspace={workspace} views={views} resolveWorkspaceItem={resolve} />
+        <WorkspacePaneGrid
+          workspace={workspace}
+          views={views}
+          resolveWorkspaceItem={resolve}
+          tabBarEndContent={
+            <button type="button" data-workspace-global-control>
+              Expand file inspector
+            </button>
+          }
+        />
         <button onClick={() => void workspace.closeActiveTab()}>Close active</button>
         <input aria-label="Global dialog" />
       </>
@@ -96,6 +105,15 @@ describe("pane content command ownership", () => {
     act(() => screen.getByRole("textbox", { name: "Global dialog" }).focus());
     expect(store.get(activePaneIdAtom)).toBe("image-pane");
     act(() => screen.getByRole("textbox", { name: "Note input" }).focus());
+    expect(store.get(activePaneIdAtom)).toBe("note-pane");
+  });
+
+  it("keeps the active pane when a global workspace control in another pane receives focus", () => {
+    const store = setup();
+    const toggle = screen.getByRole("button", { name: "Expand file inspector" });
+    fireEvent.pointerDown(toggle);
+    act(() => toggle.focus());
+    expect(document.activeElement).toBe(toggle);
     expect(store.get(activePaneIdAtom)).toBe("note-pane");
   });
 });

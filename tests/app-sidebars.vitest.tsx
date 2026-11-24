@@ -256,9 +256,15 @@ afterEach(() => {
 });
 
 const InspectorToggle = () => {
-  const { isSidebarCollapsed, toggleSidebar } = useInspectorSidebarControls();
+  const { contentId, isSidebarCollapsed, toggleRef, toggleSidebar } = useInspectorSidebarControls();
   return (
-    <button type="button" onClick={toggleSidebar}>
+    <button
+      ref={toggleRef}
+      type="button"
+      onClick={toggleSidebar}
+      aria-controls={contentId}
+      aria-expanded={!isSidebarCollapsed}
+    >
       {isSidebarCollapsed ? "Expand inspector" : "Collapse inspector"}
     </button>
   );
@@ -391,9 +397,9 @@ describe("application sidebars", () => {
   );
 
   it("preserves the resized sidebar width while switching between Files and Source Control", () => {
-    const { container } = render(<LeftSidebar data-testid="navigation-sidebar">Files content</LeftSidebar>);
+    render(<LeftSidebar data-testid="navigation-sidebar">Files content</LeftSidebar>);
 
-    fireEvent.pointerDown(container.querySelector(".sidebar-resize-handle")!, {
+    fireEvent.pointerDown(screen.getByRole("separator", { name: "Resize left sidebar" }), {
       button: 0,
       clientX: 300,
       pointerId: 13,
@@ -412,7 +418,7 @@ describe("application sidebars", () => {
   });
 
   it("collapses the explorer from the final dragged width and restores its prior width", async () => {
-    const { container } = render(
+    render(
       <LeftSidebar data-testid="explorer" className="custom-explorer">
         <input aria-label="Explorer filter" defaultValue="draft" />
       </LeftSidebar>,
@@ -421,7 +427,10 @@ describe("application sidebars", () => {
     expect(screen.getByTestId("explorer").classList.contains("undefined")).toBe(false);
     expect(screen.getByTestId("explorer").classList.contains("custom-explorer")).toBe(true);
 
-    fireEvent.pointerDown(container.querySelector(".sidebar-resize-handle")!, {
+    const divider = screen.getByRole("separator", { name: "Resize left sidebar" });
+    const controls = divider.getAttribute("aria-controls");
+    expect(document.getElementById(controls!)?.contains(screen.getByLabelText("Explorer filter"))).toBe(true);
+    fireEvent.pointerDown(divider, {
       button: 0,
       clientX: 300,
       pointerId: 1,
@@ -431,12 +440,15 @@ describe("application sidebars", () => {
     fireEvent.pointerMove(window, { clientX: 150, pointerId: 1 });
     fireEvent.pointerUp(window, { pointerId: 1 });
 
-    expect(screen.getByRole("button", { name: "Expand left sidebar" })).toBeTruthy();
+    const toggle = screen.getByRole("button", { name: "Expand left sidebar" });
+    expect(document.activeElement).toBe(toggle);
+    expect(toggle.getAttribute("aria-controls")).toBe(controls);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
     expect(screen.getByTestId("explorer").style.width).toBe("var(--sidebar-action-rail-width)");
     expect(screen.getByLabelText("Explorer filter")).toBeTruthy();
     expect(screen.getByLabelText("Explorer filter").closest(".sidebar-inner")?.hasAttribute("inert")).toBe(true);
 
-    fireEvent.click(screen.getByRole("button", { name: "Expand left sidebar" }));
+    fireEvent.click(toggle);
 
     expect(screen.getByTestId("explorer").style.width).toBe("calc(400px + var(--sidebar-action-rail-width))");
     expect(screen.getByLabelText("Explorer filter").closest(".sidebar-inner")?.hasAttribute("inert")).toBe(false);
@@ -473,8 +485,8 @@ describe("application sidebars", () => {
     expect(window.localStorage.getItem("obim.layout.inspector")).toBe(preference);
   });
 
-  it("gives the inspector matching collapse behavior without unmounting its contents", () => {
-    const { container } = render(
+  it("moves focus to the inspector toggle when keyboard resizing collapses it", async () => {
+    render(
       <InspectorSidebarProvider>
         <InspectorToggle />
         <InspectorSidebar data-testid="inspector" className="custom-inspector">
@@ -488,31 +500,33 @@ describe("application sidebars", () => {
     expect(screen.getByTestId("inspector").classList.contains("undefined")).toBe(false);
     expect(screen.getByTestId("inspector").classList.contains("custom-inspector")).toBe(true);
 
-    fireEvent.pointerDown(container.querySelector(".sidebar-resize-divider-left .sidebar-resize-handle")!, {
-      button: 0,
-      clientX: 0,
-      pointerId: 2,
-    });
-    fireEvent.pointerMove(window, { clientX: 150, pointerId: 2 });
-    fireEvent.pointerUp(window, { pointerId: 2 });
+    const divider = screen.getByRole("separator", { name: "Resize file inspector" });
+    const controls = divider.getAttribute("aria-controls");
+    expect(document.getElementById(controls!)?.contains(field)).toBe(true);
+    act(() => divider.focus());
+    fireEvent.keyDown(divider, { key: "Home" });
 
-    expect(screen.getByRole("button", { name: "Expand inspector" })).toBeTruthy();
+    const toggle = screen.getByRole("button", { name: "Expand inspector" });
+    expect(document.activeElement).toBe(toggle);
+    expect(toggle.getAttribute("aria-controls")).toBe(controls);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
     expect(screen.getByTestId("inspector").style.width).toBe("0px");
     expect(screen.getByTestId("inspector").dataset.collapsed).toBe("true");
     expect(screen.getByLabelText("Inspector field")).toBe(field);
     expect(field.value).toBe("edited");
     expect(field.closest(".right-sidebar-inner")?.hasAttribute("inert")).toBe(true);
 
-    fireEvent.click(screen.getByRole("button", { name: "Expand inspector" }));
+    await userEvent.setup().keyboard("{Enter}");
 
     expect(screen.getByTestId("inspector").style.width).toBe("320px");
     expect(screen.getByTestId("inspector").dataset.collapsed).toBeUndefined();
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
     expect(field.closest(".right-sidebar-inner")?.hasAttribute("inert")).toBe(false);
   });
 
   it("restores sidebar widths after the component is mounted again", () => {
     const first = render(<LeftSidebar data-testid="explorer">Explorer</LeftSidebar>);
-    fireEvent.pointerDown(first.container.querySelector(".sidebar-resize-handle")!, {
+    fireEvent.pointerDown(screen.getByRole("separator", { name: "Resize left sidebar" }), {
       button: 0,
       clientX: 300,
       pointerId: 8,
@@ -547,15 +561,18 @@ describe("application sidebars", () => {
 
   it("keeps a manually opened inspector open while resizing within a narrow window", async () => {
     Object.defineProperty(window, "innerWidth", { configurable: true, value: 900, writable: true });
-    const { container } = render(
+    render(
       <InspectorSidebarProvider>
         <InspectorToggle />
         <InspectorSidebar data-testid="responsive-inspector">Inspector</InspectorSidebar>
       </InspectorSidebarProvider>,
     );
     fireEvent.click(screen.getByRole("button", { name: "Expand inspector" }));
-    const handle = container.querySelector(".sidebar-resize-handle")!;
-    fireEvent.pointerDown(handle, { button: 0, clientX: 500, pointerId: 42 });
+    fireEvent.pointerDown(screen.getByRole("separator", { name: "Resize file inspector" }), {
+      button: 0,
+      clientX: 500,
+      pointerId: 42,
+    });
     fireEvent.pointerMove(window, { clientX: 470, pointerId: 42 });
     await waitFor(() => expect(screen.getByTestId("responsive-inspector").style.width).toBe("350px"));
     fireEvent.pointerUp(window, { pointerId: 42 });
@@ -614,6 +631,8 @@ describe("application sidebars", () => {
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     act(() => store.set(settingsDialogOpenRequestAtom, (request) => request + 1));
     expect(await screen.findByRole("region", { name: "Appearance" })).toBeTruthy();
+    act(() => store.set(settingsDialogOpenRequestAtom, (request) => request + 1));
+    expect(screen.getByRole("dialog", { name: "Settings" })).toBeTruthy();
   });
 
   it("keeps general display controls in Appearance without an empty Editor page", () => {
@@ -751,12 +770,20 @@ describe("application sidebars", () => {
     expect(screen.getByRole("menuitemradio", { name: "Workspace root" }).querySelector("small")).toBeNull();
     await user.type(taskSearch, "plan");
     expect(screen.queryByRole("menuitemradio", { name: /PDF clips/u })).toBeNull();
-    await user.click(screen.getByRole("menuitemradio", { name: "Planning" }));
+    await user.keyboard("{ArrowDown}");
+    expect(document.activeElement).toBe(screen.getByRole("menuitemradio", { name: "Planning" }));
+    await user.keyboard("{Enter}");
 
     await waitFor(() => {
       expect(updateConfig).toHaveBeenCalledWith("dailyNoteCreationDirectory", "Planning");
       expect(updateConfig).toHaveBeenCalledWith("taskCreationDirectory", "Planning");
     });
+
+    updateConfig.mockRejectedValueOnce(new Error("disk full"));
+    await user.click(taskFolder);
+    await user.click(screen.getByRole("menuitemradio", { name: "Workspace root" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Your previous folder is still selected");
+    expect(taskFolder.textContent).toContain("Planning");
   });
 
   it("removes a saved workspace without touching its files", async () => {
@@ -961,6 +988,41 @@ describe("application sidebars", () => {
     expect(screen.queryByText("The help page could not be opened.")).toBeNull();
   });
 
+  it("keeps backup busy while saving unsaved notes", async () => {
+    const store = createStore();
+    store.set(fileBuffersByPathAtom, {
+      "/notes/note.md": {
+        editorText: "new text",
+        savedText: "old text",
+        version: { id: "note-file", mtimeMs: 10, sizeBytes: 8 },
+      },
+    });
+    let finishSave!: () => void;
+    saveFile.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishSave = () => resolve({ success: true, version: { id: "note-file", mtimeMs: 20, sizeBytes: 8 } });
+        }),
+    );
+    render(
+      <Provider store={store}>
+        <LeftSidebar>Explorer</LeftSidebar>
+      </Provider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Open settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Backup & export" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create backup" }));
+
+    await waitFor(() => expect(saveFile).toHaveBeenCalledOnce());
+    const pendingButton = screen.getByRole<HTMLButtonElement>("button", { name: "Creating…" });
+    expect(pendingButton.disabled).toBe(true);
+    fireEvent.click(pendingButton);
+    expect(exportWorkspaceBackup).not.toHaveBeenCalled();
+
+    await act(async () => finishSave());
+    await waitFor(() => expect(exportWorkspaceBackup).toHaveBeenCalledOnce());
+  });
+
   it("reports a backup rejection as an error only on the backup page", async () => {
     exportWorkspaceBackup.mockRejectedValueOnce(new Error("Backup disk is full."));
     render(<LeftSidebar>Explorer</LeftSidebar>);
@@ -987,6 +1049,10 @@ describe("application sidebars", () => {
     fireEvent.change(search, { target: { value: "keyboard" } });
     fireEvent.click(screen.getByRole("button", { name: "Shortcuts" }));
     expect(screen.getByRole("heading", { name: "Keyboard shortcuts" })).toBeTruthy();
+    const shortcutsPage = screen.getByRole("region", { name: "Keyboard shortcuts" });
+    shortcutsPage.scrollTop = 100;
+    fireEvent.click(screen.getByRole("button", { name: "Appearance" }));
+    expect(screen.getByRole("region", { name: "Appearance" }).scrollTop).toBe(0);
     expect((search as HTMLInputElement).value).toBe("");
     expect(screen.getByRole("button", { name: "Appearance" })).toBeTruthy();
   });
@@ -1104,6 +1170,8 @@ describe("application sidebars", () => {
     expect((patterns as HTMLTextAreaElement).value).toBe("Private/\n*.tmp");
     fireEvent.click(screen.getByRole("button", { name: "Save patterns" }));
     await waitFor(() => expect(updateGitIgnoreSettings).toHaveBeenCalledWith("Private/\n*.tmp"));
+    await screen.findByText("Ignore patterns saved.");
+    expect(ignoredFiles.open).toBe(true);
 
     const autoSync = screen.getByRole("switch", { name: "Auto-sync" });
     expect(screen.queryByRole("spinbutton", { name: "Interval" })).toBeNull();
@@ -1115,7 +1183,7 @@ describe("application sidebars", () => {
     expect(screen.queryByRole("spinbutton", { name: "Interval" })).toBeNull();
     fireEvent.click(autoSync);
     expect((screen.getByRole("spinbutton", { name: "Interval" }) as HTMLInputElement).value).toBe("30");
-    expect((screen.getByRole("radio", { name: /Use Remote Changes/u }) as HTMLInputElement).checked).toBe(true);
+    expect(screen.getByRole("radio", { name: /Use Remote Changes/u }).getAttribute("aria-checked")).toBe("true");
     expect(setGitAutoSyncSettings).not.toHaveBeenCalled();
     expect(screen.getByText("Not enabled yet. Save to start syncing.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Enable auto-sync" }));
@@ -1978,7 +2046,7 @@ describe("SidebarResizer", () => {
   it("reports bounded pointer widths, receives focus, and cleans up every terminal path", async () => {
     const onWidthChange = vi.fn();
     const onResizeEnd = vi.fn();
-    const { container, unmount } = render(
+    const { unmount } = render(
       <SidebarResizer
         aria-label="Resize test pane"
         width={300}
@@ -1987,11 +2055,11 @@ describe("SidebarResizer", () => {
         onResizeEnd={onResizeEnd}
       />,
     );
-    const handle = container.querySelector(".sidebar-resize-handle")!;
     const separator = screen.getByRole("separator", { name: "Resize test pane" });
 
-    fireEvent.pointerDown(handle, { button: 0, clientX: 300, pointerId: 3 });
+    fireEvent.pointerDown(separator, { button: 0, clientX: 300, pointerId: 3 });
     expect(document.activeElement).toBe(separator);
+    expect(separator.dataset.resizing).toBe("true");
     fireEvent.pointerMove(window, { clientX: 1_000, pointerId: 3 });
     await waitFor(() => expect(onWidthChange).toHaveBeenLastCalledWith(600));
     fireEvent.pointerMove(window, { clientX: 425, pointerId: 3 });
@@ -2001,15 +2069,16 @@ describe("SidebarResizer", () => {
 
     expect(document.body.classList.contains("pane-resizing")).toBe(false);
     expect(onResizeEnd).toHaveBeenLastCalledWith(425);
+    expect(separator.dataset.resizing).toBeUndefined();
 
-    fireEvent.pointerDown(handle, { button: 0, clientX: 300, pointerId: 4 });
+    fireEvent.pointerDown(separator, { button: 0, clientX: 300, pointerId: 4 });
     fireEvent.pointerMove(window, { clientX: -1_000, pointerId: 4 });
     fireEvent.pointerCancel(window, { pointerId: 4 });
     expect(onWidthChange).toHaveBeenLastCalledWith(0);
     expect(onResizeEnd).toHaveBeenLastCalledWith(0);
     expect(document.body.classList.contains("pane-resizing")).toBe(false);
 
-    fireEvent.pointerDown(handle, { button: 0, clientX: 300, pointerId: 5 });
+    fireEvent.pointerDown(separator, { button: 0, clientX: 300, pointerId: 5 });
     expect(document.body.classList.contains("pane-resizing")).toBe(true);
     unmount();
     expect(document.body.classList.contains("pane-resizing")).toBe(false);

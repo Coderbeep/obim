@@ -71,7 +71,7 @@ export function TaskNoteHoverWindow({
     return () => window.removeEventListener("resize", fitToViewport);
   }, []);
   const startInteraction = (event: PointerEvent<HTMLElement>, mode: WindowInteraction["mode"]) => {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || interaction.current) return;
     if (
       mode === "move" &&
       event.target instanceof Element &&
@@ -79,6 +79,7 @@ export function TaskNoteHoverWindow({
     )
       return;
     event.preventDefault();
+    if (mode === "resize") event.currentTarget.focus();
     interaction.current = {
       mode,
       pointerId: event.pointerId,
@@ -184,6 +185,7 @@ export function TaskNoteHoverWindow({
           onPointerMove={updateInteraction}
           onPointerUp={endInteraction}
           onPointerCancel={endInteraction}
+          onLostPointerCapture={endInteraction}
         >
           <DialogTitle className="min-w-0 truncate text-ui-item">{task.title}</DialogTitle>
           <div className="ml-auto flex shrink-0 items-center gap-1">
@@ -256,6 +258,7 @@ export function TaskNoteHoverWindow({
           onPointerMove={updateInteraction}
           onPointerUp={endInteraction}
           onPointerCancel={endInteraction}
+          onLostPointerCapture={endInteraction}
           onKeyDown={(event) => {
             const step = event.shiftKey ? 48 : 16;
             const dx = event.key === "ArrowRight" ? step : event.key === "ArrowLeft" ? -step : 0;

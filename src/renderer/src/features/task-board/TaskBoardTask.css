@@ -100,17 +100,18 @@
   gap: 8px;
   margin-bottom: 6px;
   padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--card);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
   transition:
     background-color 40ms,
     border-color 40ms;
 }
-.task-board-task-hover:hover,
+.task-board-task-hover:hover {
+  background: color-mix(in oklch, var(--card) 96%, var(--foreground));
+  border-color: var(--border-selected);
+}
 .task-board-note-subtask:hover {
-  background: var(--accent);
-  border-color: var(--border);
+  background: var(--surface-hover);
 }
 .task-board-note-subtask-title {
   text-align: left;
@@ -131,8 +132,8 @@
   margin: 0 0 6px 24px;
   padding: 12px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  background: var(--card);
+  border-radius: var(--radius-md);
+  background: var(--background);
 }
 
 [data-task-editor-mode="create"] .task-board-composer-metadata {
@@ -168,8 +169,8 @@
   position: absolute;
   right: 0;
   bottom: 0;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   border: 0;
   border-bottom-right-radius: var(--radius-overlay);
   background: transparent;
@@ -182,22 +183,22 @@
   position: absolute;
   right: 5px;
   bottom: 5px;
-  width: 8px;
-  height: 8px;
-  border-right: 2px solid currentColor;
-  border-bottom: 2px solid currentColor;
+  width: 9px;
+  height: 9px;
+  border-radius: 0 0 2px;
+  border-right: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
   content: "";
 }
 
-.task-note-window-resize-handle:hover,
-.task-note-window-resize-handle:focus-visible {
+.task-note-window-resize-handle:is(:hover, :active, :focus-visible) {
   color: var(--foreground);
   background: var(--accent);
 }
 
 .task-note-window-resize-handle:focus-visible {
-  outline: 1px solid var(--ring);
-  outline-offset: -1px;
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
 }
 
 .task-board-project-trigger {

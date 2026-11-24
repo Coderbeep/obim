@@ -17,17 +17,17 @@
   padding-inline-end: 12px;
   background: transparent;
 }
-.shortcut-settings-toolbar {
-  display: flex;
+.shortcut-settings-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: flex-end;
   gap: var(--space-3);
 }
-.shortcut-settings-toolbar .ui-button {
-  flex: none;
-  padding-inline: var(--space-2);
-  font-size: var(--text-ui-meta);
+
+.shortcut-settings-list > .shortcut-settings-row + .shortcut-settings-row {
+  border-top: 1px solid var(--border);
 }
+
 .shortcut-settings-group {
   min-width: 0;
 }
@@ -262,9 +262,13 @@
   }
 }
 @container (max-width: 360px) {
-  .shortcut-settings-toolbar {
-    align-items: flex-start;
-    flex-direction: column;
+  .shortcut-settings-controls {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: stretch;
     gap: var(--space-1);
+  }
+
+  .shortcut-settings-controls > .ui-button {
+    justify-self: end;
   }
 }

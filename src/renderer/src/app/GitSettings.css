@@ -2,11 +2,9 @@
   animation: git-settings-refresh-spin 700ms linear infinite;
 }
 
-.settings-page .settings-row.git-settings-remote-row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: stretch;
+.git-settings-remote-row {
   gap: var(--space-3);
+  padding-block: var(--space-3);
 }
 
 .git-settings-remote-url {
@@ -18,7 +16,8 @@
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 .git-settings-parent-url {
@@ -53,9 +52,7 @@
 .settings-row-control.git-settings-interval-control {
   display: flex;
   align-items: center;
-  justify-content: flex-start;
   flex-wrap: nowrap;
-  gap: 7px;
   color: var(--muted-foreground);
   font-size: var(--text-ui-control);
 }
@@ -65,45 +62,8 @@
 }
 
 .git-settings-conflict-choice {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0;
-  border: 0;
-  padding: 6px 0;
-}
-
-.git-settings-conflict-choice legend {
-  margin-bottom: 8px;
-  color: var(--foreground);
-  font-size: var(--text-ui-body);
-  font-weight: 600;
-}
-
-.git-settings-conflict-choice label {
-  display: flex;
-  align-items: flex-start;
-  gap: 9px;
-  cursor: pointer;
-  padding: 4px 0;
-}
-
-.git-settings-conflict-choice input {
-  margin-top: 3px;
-  accent-color: var(--primary);
-}
-
-.git-settings-conflict-choice label > span {
-  display: grid;
-  gap: 2px;
-}
-
-.git-settings-conflict-choice small {
-  color: var(--muted-foreground);
-  font-size: var(--text-ui-meta);
-}
-
-.git-settings-conflict-choice:disabled {
-  opacity: var(--opacity-disabled);
+  min-width: 0;
+  margin-block: var(--space-3);
 }
 
 @keyframes git-settings-refresh-spin {
@@ -115,11 +75,5 @@
 @media (prefers-reduced-motion: reduce) {
   .git-settings-refresh[data-refreshing="true"] svg {
     animation: none;
-  }
-}
-
-@media (max-width: 720px) {
-  .git-settings-parent-url {
-    max-width: 100%;
   }
 }

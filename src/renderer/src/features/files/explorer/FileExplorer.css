@@ -51,44 +51,15 @@
 }
 
 .file-explorer-section-resizer {
-  position: relative;
   z-index: 2;
-  display: flex;
-  height: 12px;
-  flex: 0 0 12px;
-  align-items: center;
-  justify-content: center;
-  margin-block: 0;
-  outline: none;
-  cursor: row-resize;
-  touch-action: none;
-}
-
-.file-explorer-section-resizer::before {
-  content: "";
-  width: 28px;
-  height: 3px;
-  border-radius: 999px;
-  background: var(--border);
-  transition: background-color 100ms ease-out;
-}
-
-.file-explorer-section-resizer:hover::before,
-.file-explorer-section-resizer:focus-visible::before,
-.file-explorer-section-resizer:active::before {
-  background: var(--primary);
+  height: var(--resize-hit-size);
+  flex-basis: var(--resize-hit-size);
 }
 
 .file-explorer-section-resizer[data-separator="disabled"] {
-  height: 10px;
-  flex-basis: 10px !important;
-  margin: 0;
-  overflow: hidden;
+  height: var(--space-1);
+  flex-basis: var(--space-1);
   pointer-events: none;
-}
-
-.file-explorer-section-resizer[data-separator="disabled"]::before {
-  display: none;
 }
 
 .file-explorer-section-heading {
@@ -356,8 +327,7 @@
 @media (prefers-reduced-motion: reduce) {
   .file-explorer-sections > [data-panel],
   .file-explorer-section-chevron,
-  .file-explorer-workspace-chevron,
-  .file-explorer-section-resizer::before {
+  .file-explorer-workspace-chevron {
     transition: none;
   }
 }

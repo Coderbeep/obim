@@ -1,7 +1,7 @@
 import { Alert, AlertDescription } from "@renderer/shared/ui/alert";
 import { IconFileText, IconListCheck } from "@pierre/icons";
 import { useAtomValue } from "jotai";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { appleRemindersActionsAtom, appleRemindersSyncAtom } from "@renderer/features/reminders/useAppleRemindersSync";
 import { Button } from "@renderer/shared/ui/button";
@@ -16,7 +16,15 @@ import {
   DropdownMenuTrigger,
 } from "@renderer/shared/ui/dropdown-menu";
 import { Switch } from "@renderer/shared/ui/switch";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@renderer/shared/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@renderer/shared/ui/dialog";
+import { Field, FieldLabel } from "@renderer/shared/ui/field";
 import { taskBoardProjectNameKey } from "@renderer/shared/taskBoard";
 import { getWorkspacePath } from "@renderer/config";
 import { basename } from "@shared/pathUtils";
@@ -31,6 +39,19 @@ export const AppleRemindersSettings = () => {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [setupOpen, setSetupOpen] = useState(false);
   const [createListOpen, setCreateListOpen] = useState(false);
+  const sectionRef = useRef<HTMLElement>(null);
+  const dialogOpenerRef = useRef<HTMLElement | null>(null);
+  const dialogFocus = {
+    onOpenAutoFocus: () => {
+      dialogOpenerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    },
+    onCloseAutoFocus: (event: Event) => {
+      event.preventDefault();
+      const opener = dialogOpenerRef.current;
+      if (opener?.isConnected && !opener.matches(":disabled")) opener.focus();
+      else sectionRef.current?.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
+    },
+  };
   const [newListTitle, setNewListTitle] = useState(window.config?.isDevelopment === true ? "Obim Development" : "Obim");
   const [ownership, setOwnership] = useState<RemindersAccountOwnership>();
   const [ownershipError, setOwnershipError] = useState<string | null>(null);
@@ -38,6 +59,12 @@ export const AppleRemindersSettings = () => {
     sync.workspacePath ?? (typeof window.config?.getMainDirectoryPathSync === "function" ? getWorkspacePath() : "");
   const busy = sync.busy || pending || !sync.loaded || !actions;
   const error = actionError ?? sync.error ?? ownershipError;
+  const anyDialogOpen = setupOpen || createListOpen || deleteOpen || retryOpen;
+  const dialogError = actionError ? (
+    <Alert variant="destructive">
+      <AlertDescription>{actionError}</AlertDescription>
+    </Alert>
+  ) : null;
   const sectionMode = sync.mode === "sections";
   const legacyBlocked = sync.legacyDevelopmentBlocked === true;
   const accountLists = sectionMode
@@ -147,6 +174,7 @@ export const AppleRemindersSettings = () => {
   return (
     <section
       className="settings-integration apple-reminders-settings"
+      ref={sectionRef}
       aria-labelledby="apple-reminders-heading"
       aria-busy={busy}
     >
@@ -390,65 +418,74 @@ export const AppleRemindersSettings = () => {
           </>
         ) : null}
         <Dialog open={setupOpen} onOpenChange={setSetupOpen}>
-          <DialogContent>
+          <DialogContent {...dialogFocus}>
             <DialogHeader>
               <DialogTitle>Set up project sections?</DialogTitle>
+              <DialogDescription>
+                Choose a separate Reminders list for this workspace. Existing Apple lists and their reminders will be
+                kept. Sync starts only after you choose a list and turn it on.
+              </DialogDescription>
             </DialogHeader>
-            <p>
-              Choose a separate Reminders list for this workspace. Existing Apple lists and their reminders will be
-              kept. Sync starts only after you choose a list and turn it on.
-            </p>
-            <Button type="button" variant="outline" onClick={() => setSetupOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              disabled={busy || sync.enabled || !actions?.startSections}
-              onClick={() =>
-                actions?.startSections &&
-                void run(async () => {
-                  await actions.startSections!();
-                  setSetupOpen(false);
-                })
-              }
-            >
-              Set up sections
-            </Button>
+            {dialogError}
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setSetupOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                disabled={busy || sync.enabled || !actions?.startSections}
+                onClick={() =>
+                  actions?.startSections &&
+                  void run(async () => {
+                    await actions.startSections!();
+                    setSetupOpen(false);
+                  })
+                }
+              >
+                Set up sections
+              </Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
         <Dialog open={createListOpen} onOpenChange={setCreateListOpen}>
-          <DialogContent>
+          <DialogContent {...dialogFocus}>
             <DialogHeader>
               <DialogTitle>Create a Reminders list</DialogTitle>
+              <DialogDescription>
+                The list will be created in {sourceName}. Your projects will use sections inside it when you enable
+                sync.
+              </DialogDescription>
             </DialogHeader>
-            <label htmlFor="reminders-new-list-name">List name</label>
-            <Input
-              id="reminders-new-list-name"
-              value={newListTitle}
-              onChange={(event) => setNewListTitle(event.target.value)}
-            />
-            <p>
-              The list will be created in {sourceName}. Your projects will use sections inside it when you enable sync.
-            </p>
-            <Button type="button" variant="outline" onClick={() => setCreateListOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              disabled={busy || !newListTitle.trim() || !actions?.createList}
-              onClick={() =>
-                actions?.createList &&
-                void run(async () => {
-                  await actions.createList!(newListTitle.trim());
-                  setCreateListOpen(false);
-                })
-              }
-            >
-              Create list
-            </Button>
+            <Field>
+              <FieldLabel htmlFor="reminders-new-list-name">List name</FieldLabel>
+              <Input
+                id="reminders-new-list-name"
+                value={newListTitle}
+                onChange={(event) => setNewListTitle(event.target.value)}
+              />
+            </Field>
+            {dialogError}
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setCreateListOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                disabled={busy || !newListTitle.trim() || !actions?.createList}
+                onClick={() =>
+                  actions?.createList &&
+                  void run(async () => {
+                    await actions.createList!(newListTitle.trim());
+                    setCreateListOpen(false);
+                  })
+                }
+              >
+                Create list
+              </Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
-        {error && !(deleteOpen && actionError) ? (
+        {error && !(anyDialogOpen && actionError) ? (
           <div className="settings-message">
             <Alert variant="destructive" className="my-3">
               <AlertDescription>{error}</AlertDescription>
@@ -583,41 +620,42 @@ export const AppleRemindersSettings = () => {
           </div>
         ) : null}
         <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-          <DialogContent>
+          <DialogContent {...dialogFocus}>
             <DialogHeader>
               <DialogTitle>
                 {pendingDeletion?.direction === "to-apple"
                   ? `Remove the matching Apple ${remoteContainer}?`
                   : "Remove the matching Obim project?"}
               </DialogTitle>
+              <DialogDescription>
+                {pendingDeletion?.direction === "to-apple"
+                  ? `Confirm that you deleted “${pendingDeletion.project}” in Obim. Its Apple ${remoteContainer} and its reminders will be removed. Newer Reminders edits stop deletion for review.`
+                  : `Confirm that you deleted “${pendingDeletion?.expectedTitle}” in Apple Reminders. Tasks moved to other synced ${sectionMode ? "sections" : "lists"} keep their notes in their destination projects. This Obim project will be removed and its remaining task notes moved to Trash. Newer or unsaved edits stop deletion for review.`}
+              </DialogDescription>
             </DialogHeader>
-            <p>
-              {pendingDeletion?.direction === "to-apple"
-                ? `Confirm that you deleted “${pendingDeletion.project}” in Obim. Its Apple ${remoteContainer} and its reminders will be removed. Newer Reminders edits stop deletion for review.`
-                : `Confirm that you deleted “${pendingDeletion?.expectedTitle}” in Apple Reminders. Tasks moved to other synced ${sectionMode ? "sections" : "lists"} keep their notes in their destination projects. This Obim project will be removed and its remaining task notes moved to Trash. Newer or unsaved edits stop deletion for review.`}
-            </p>
-            {actionError ? (
-              <Alert variant="destructive" className="my-3">
-                <AlertDescription>{actionError}</AlertDescription>
-              </Alert>
-            ) : null}
-            <Button type="button" variant="outline" onClick={() => setDeleteOpen(false)}>
-              Keep waiting
-            </Button>
-            <Button
-              type="button"
-              disabled={busy || !sync.enabled || !pendingDeletion || !actions?.confirmRemoteDeletion || ownedElsewhere}
-              onClick={() =>
-                actions?.confirmRemoteDeletion &&
-                pendingDeletion &&
-                void run(async () => {
-                  await actions.confirmRemoteDeletion!(pendingDeletion.project);
-                  setDeleteOpen(false);
-                })
-              }
-            >
-              {pendingDeletion?.direction === "to-apple" ? `Delete Apple ${remoteContainer}` : "Remove Obim project"}
-            </Button>
+            {dialogError}
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setDeleteOpen(false)}>
+                Keep waiting
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={
+                  busy || !sync.enabled || !pendingDeletion || !actions?.confirmRemoteDeletion || ownedElsewhere
+                }
+                onClick={() =>
+                  actions?.confirmRemoteDeletion &&
+                  pendingDeletion &&
+                  void run(async () => {
+                    await actions.confirmRemoteDeletion!(pendingDeletion.project);
+                    setDeleteOpen(false);
+                  })
+                }
+              >
+                {pendingDeletion?.direction === "to-apple" ? `Delete Apple ${remoteContainer}` : "Remove Obim project"}
+              </Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
         {pendingCreate ? (
@@ -666,30 +704,33 @@ export const AppleRemindersSettings = () => {
           </div>
         ) : null}
         <Dialog open={retryOpen} onOpenChange={setRetryOpen}>
-          <DialogContent>
+          <DialogContent {...dialogFocus}>
             <DialogHeader>
               <DialogTitle>Retry reminder creation?</DialogTitle>
+              <DialogDescription>
+                The previous attempt may already have created “{pendingCreate?.fields.title}”. Check its Reminders list
+                first. Retrying can create a duplicate.
+              </DialogDescription>
             </DialogHeader>
-            <p>
-              The previous attempt may already have created “{pendingCreate?.fields.title}”. Check its Reminders list
-              first. Retrying can create a duplicate.
-            </p>
-            <Button type="button" variant="outline" onClick={() => setRetryOpen(false)}>
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              disabled={busy}
-              onClick={() =>
-                actions &&
-                void run(async () => {
-                  await actions.resolvePending(null);
-                  setRetryOpen(false);
-                })
-              }
-            >
-              Retry creation
-            </Button>
+            {dialogError}
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setRetryOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  actions &&
+                  void run(async () => {
+                    await actions.resolvePending(null);
+                    setRetryOpen(false);
+                  })
+                }
+              >
+                Retry creation
+              </Button>
+            </DialogFooter>
           </DialogContent>
         </Dialog>
       </div>

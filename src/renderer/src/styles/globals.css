@@ -358,7 +358,7 @@
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);
   --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
+  --popover: oklch(0.24 0 0);
   --popover-foreground: oklch(0.985 0 0);
   --primary: oklch(0.922 0 0);
   --primary-foreground: oklch(0.205 0 0);
@@ -392,6 +392,10 @@
   --reference-purple: var(--color-purple-300);
   --reference-red: var(--color-red-300);
 
+  --surface-overlay: rgb(0 0 0 / 58%);
+  --shadow-1: 0 1px 3px rgb(0 0 0 / 24%), 0 1px 2px -1px rgb(0 0 0 / 18%);
+  --shadow-2: 0 4px 6px -1px rgb(0 0 0 / 34%), 0 2px 4px -2px rgb(0 0 0 / 28%);
+  --shadow-3: 0 10px 15px -3px rgb(0 0 0 / 44%), 0 4px 6px -4px rgb(0 0 0 / 34%);
   --chip-danger: oklch(0.34 0.055 25);
   --editor-inline-code-background: color-mix(in srgb, var(--text-primary) 7%, var(--surface-1));
   --editor-table-outline: var(--border-strong);
@@ -407,6 +411,9 @@
 }
 
 @theme inline {
+  --shadow-sm: var(--shadow-1);
+  --shadow-md: var(--shadow-2);
+  --shadow-lg: var(--shadow-3);
   --color-light-bg: #ffffff;
   --color-light-bg-2: #f1f3f5;
   --color-light-tx: #292a2e;

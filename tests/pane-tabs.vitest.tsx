@@ -419,6 +419,15 @@ describe("PDF note tab identification", () => {
     });
   });
 
+  it("closes the parent preview before opening the tab context menu", () => {
+    setup([pdfNote], pdfTree);
+    const tab = screen.getByRole("tab", { name: /note in Paper.pdf/ });
+    act(() => tab.focus());
+    expect(screen.getByRole("button", { name: "Open parent PDF Paper.pdf" })).toBeTruthy();
+    fireEvent.contextMenu(tab);
+    expect(screen.queryByRole("button", { name: "Open parent PDF Paper.pdf" })).toBeNull();
+  });
+
   it("does not infer ownership for missing PDFs or similarly named sibling folders", () => {
     const sibling = {
       ...pdfNote,

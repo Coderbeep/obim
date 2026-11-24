@@ -110,7 +110,13 @@ export const KeyboardShortcutSettings = () => {
     if (recording || saving || !returnFocusRef.current) return;
     const target = returnFocusRef.current;
     returnFocusRef.current = null;
-    document.querySelector<HTMLButtonElement>(`[data-shortcut-edit="${target}"]`)?.focus();
+    const targetButton = document.querySelector<HTMLButtonElement>(`[data-shortcut-edit="${target}"]`);
+    if (targetButton?.disabled) {
+      targetButton
+        .closest(".shortcut-settings-row")
+        ?.querySelector<HTMLButtonElement>(".shortcut-settings-edit:not(:disabled)")
+        ?.focus();
+    } else targetButton?.focus();
   }, [recording, saving, overrides]);
 
   const filtered = SHORTCUT_COMMANDS.filter((command) =>
@@ -136,8 +142,6 @@ export const KeyboardShortcutSettings = () => {
             onChange={(event) => setQuery(event.target.value)}
           />
         </label>
-      </div>
-      <div className="shortcut-settings-toolbar">
         <Button
           variant="ghost"
           size="sm"
@@ -226,9 +230,14 @@ export const KeyboardShortcutSettings = () => {
                                 aria-hidden={isRecording}
                                 tabIndex={isRecording ? -1 : 0}
                                 aria-label={`Remove ${command.label} shortcut ${shortcutLabel(binding, isMac)}`}
-                                onClick={() =>
-                                  void persist({ ...overrides, [command.id]: bindings.filter((_, i) => i !== index) })
-                                }
+                                onClick={() => {
+                                  const remaining = bindings.filter((_, i) => i !== index);
+                                  const focusIndex = remaining.length
+                                    ? Math.min(index, remaining.length - 1)
+                                    : "unassigned";
+                                  returnFocusRef.current = `${command.id}:${focusIndex}`;
+                                  void persist({ ...overrides, [command.id]: remaining });
+                                }}
                               >
                                 <IconX size={12} aria-hidden="true" />
                               </Button>

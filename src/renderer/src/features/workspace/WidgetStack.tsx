@@ -415,7 +415,8 @@ const WidgetFieldZone = ({
     );
   return (
     <WidgetSplitSlot
-      className="widget-field-separator"
+      aria-label={`Resize inspector fields ${boundaryIndex} and ${boundaryIndex + 1}`}
+      className="ui-resize-handle widget-field-separator"
       id={`${paneId}-separator`}
       data-widget-field-separator={boundaryIndex}
       {...zone.handlers}

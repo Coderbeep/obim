@@ -82,10 +82,6 @@ body.pane-resizing .sidebar-shell {
   color: var(--foreground);
 }
 
-.sidebar-shell[data-side="right"] .sidebar-actions-pane .sidebar-view-button[aria-pressed="true"] {
-  box-shadow: inset -2px 0 0 var(--primary);
-}
-
 .sidebar-workspace-launcher {
   position: relative;
 }
@@ -161,56 +157,13 @@ body.pane-resizing .sidebar-shell {
   border-color: transparent;
 }
 
-/* Include the sidebar's 6px inner padding and 1px frame in the visible gap.
- * Keep the resize target centered between surfaces, including reversed layout. */
 .sidebar-resize-divider {
-  --sidebar-surface-inset: 7px;
-
   position: absolute;
-  top: 4px;
-  right: -1px;
-  bottom: 2px;
-  min-height: 0;
-  width: calc(var(--space-panel-gap) + var(--sidebar-surface-inset));
-  margin: 0;
-  transform: translateX(calc(100% - var(--sidebar-surface-inset)));
   z-index: 4;
-  outline: none;
-  touch-action: none;
-}
-
-.sidebar-resize-divider::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: 50%;
-  width: 1px;
+  inset-block: 0 var(--space-2);
+  left: calc(100% + var(--space-panel-gap) / 2);
+  width: var(--resize-hit-size);
   transform: translateX(-50%);
-  background: transparent;
-  transition: background-color var(--motion-press-duration) ease;
-}
-
-.sidebar-resize-divider:hover::before,
-.sidebar-resize-divider:focus-visible::before,
-body.pane-resizing .sidebar-resize-divider::before {
-  background: color-mix(in oklch, var(--ring) 42%, transparent);
-}
-
-.sidebar-resize-handle {
-  top: 0;
-  bottom: 0;
-  left: 50%;
-  transform: translateX(-50%);
-}
-
-.sidebar-resize-divider:focus-visible .sidebar-resize-handle::before {
-  background: var(--ring);
-}
-
-.sidebar-resize-divider:hover .sidebar-resize-handle::before,
-body.pane-resizing .sidebar-resize-handle::before {
-  background: color-mix(in oklch, var(--ring) 68%, transparent);
 }
 
 .right-sidebar-shell {
@@ -268,9 +221,7 @@ body.pane-resizing .right-sidebar-shell {
 }
 
 .sidebar-resize-divider-left {
-  right: auto;
-  left: 0;
-  transform: translateX(calc(-100% + var(--sidebar-surface-inset)));
+  left: calc(var(--space-panel-gap) / -2);
 }
 
 .sidebar-inner-collapsed,
@@ -278,12 +229,4 @@ body.pane-resizing .right-sidebar-shell {
   transition-duration:
     var(--motion-fade-out-duration), var(--motion-panel-duration), var(--motion-press-duration),
     var(--motion-press-duration);
-}
-
-.sidebar-shell .sidebar-resize-divider-left {
-  left: -1px;
-}
-
-.right-sidebar-shell .sidebar-resize-divider:not(.sidebar-resize-divider-left) {
-  right: 0;
 }

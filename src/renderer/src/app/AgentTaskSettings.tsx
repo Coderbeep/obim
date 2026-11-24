@@ -40,6 +40,7 @@ export const AgentTaskSettings = () => {
   };
   const copy = async () => {
     if (!status?.url || !status.token) return;
+    setError("");
     try {
       await navigator.clipboard.writeText(
         `[mcp_servers.obim]\nurl = ${JSON.stringify(status.url)}\nhttp_headers = { Authorization = ${JSON.stringify(`Bearer ${status.token}`)} }\n`,
@@ -51,7 +52,13 @@ export const AgentTaskSettings = () => {
   return (
     <section className="settings-integration" aria-labelledby="agent-task-heading">
       <div className="settings-group-card">
-        <SettingsRow icon={IconTerminal} label={<h4 id="agent-task-heading">Agent access</h4>}>
+        <SettingsRow
+          icon={IconTerminal}
+          label={<h4 id="agent-task-heading">Agent access</h4>}
+          description={
+            !workspace ? "Open a workspace to enable access." : !status && !error ? "Checking agent access…" : undefined
+          }
+        >
           <Switch
             density="compact"
             aria-label="Allow agents to manage tasks"
@@ -70,7 +77,7 @@ export const AgentTaskSettings = () => {
               description="Paste into config.toml, then reconnect Codex."
             >
               <Button variant="outline" aria-label="Copy Codex configuration" onClick={() => void copy()}>
-                <IconCopy size={13} aria-hidden="true" />
+                <IconCopy data-icon="inline-start" aria-hidden="true" />
                 Copy configuration
               </Button>
             </SettingsRow>

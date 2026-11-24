@@ -115,12 +115,6 @@ const PaneTab = ({
 }: PaneTabProps) => {
   const [preview, setPreview] = useAtom(pdfTabPreviewAtom);
   const previewOpen = Boolean(parentPdf && preview?.tabId === tabId && preview.path === parentPdf.path);
-  const [previewVisible, setPreviewVisible] = useState(false);
-  useLayoutEffect(() => {
-    if (previewOpen) setPreviewVisible(true);
-    else if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) setPreviewVisible(false);
-  }, [previewOpen]);
-  const previewBackground = isActive ? "var(--surface-1)" : "var(--surface-2)";
   const [overlayStyle, setOverlayStyle] = useState<CSSProperties>({ position: "fixed", top: 0, left: 0, width: 0 });
   const tabLabelRef = useRef<HTMLButtonElement>(null);
   const parentButtonRef = useRef<HTMLButtonElement>(null);
@@ -152,7 +146,7 @@ const PaneTab = ({
   useEffect(() => {
     if (!previewOpen) return;
     const dismiss = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      if (event.defaultPrevented || event.key !== "Escape") return;
       event.preventDefault();
       tabLabelRef.current?.focus();
       setPreview((current) => (current?.tabId === tabId ? null : current));
@@ -171,7 +165,6 @@ const PaneTab = ({
         top: rect.top,
         left: rect.left,
         width: rect.width,
-        "--pdf-preview-background": previewBackground,
         font: getComputedStyle(label).font,
         "--pane-tab-height": `${label.getBoundingClientRect().height}px`,
       } as CSSProperties);
@@ -184,7 +177,7 @@ const PaneTab = ({
       window.removeEventListener("resize", position);
       document.removeEventListener("scroll", dismiss, true);
     };
-  }, [previewOpen, previewBackground, tabId, setPreview]);
+  }, [previewOpen, tabId, setPreview]);
   const openContextMenu = useSetAtom(openContextMenuAtom);
   const savePresentation = useFileSavePresentation(isCalendarWorkspaceItem(item) ? null : getWorkspaceFilePath(item));
   const TabIcon = item ? view?.getTabIcon?.(item) : null;
@@ -212,10 +205,10 @@ const PaneTab = ({
       }}
       onDragStartCapture={hideParent}
       data-pdf-expanded={previewOpen || undefined}
-      style={previewVisible ? { backgroundColor: previewBackground } : undefined}
       className={`pane-tab${parentPdf ? " pane-tab-pdf-note" : ""}${pinnedApp ? " pane-tab-app" : ""} ${isActive ? "pane-tab-active" : ""}`}
       onContextMenu={(event) => {
         event.preventDefault();
+        hideParent();
         openContextMenu({
           key: `workspace-tab:${paneId}:${tabId}`,
           anchor: event.currentTarget,
@@ -321,15 +314,6 @@ const PaneTab = ({
               className="pane-tab-pdf-preview"
               style={overlayStyle}
               data-expanded={previewOpen}
-              onTransitionEnd={(event) => {
-                if (
-                  event.target === event.currentTarget &&
-                  event.propertyName === "grid-template-rows" &&
-                  !previewOpen
-                ) {
-                  setPreviewVisible(false);
-                }
-              }}
               role="group"
               aria-label="Parent PDF"
               aria-hidden={!previewOpen}

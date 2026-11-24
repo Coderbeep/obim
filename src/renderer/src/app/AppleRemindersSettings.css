@@ -17,7 +17,7 @@
   color: var(--text-secondary);
   font-size: var(--text-ui-control);
   overflow-wrap: anywhere;
-  margin-inline-start: 22px;
+  margin-inline-start: var(--settings-icon-indent, 28px);
 }
 
 .apple-reminders-description,
@@ -30,7 +30,8 @@
 }
 
 .apple-reminders-status-row {
-  margin-top: 6px;
+  flex-wrap: wrap;
+  margin-top: var(--space-2);
 }
 
 .apple-reminders-status {
@@ -62,7 +63,7 @@
 .apple-reminders-connection-settings {
   display: block;
   margin-top: 4px;
-  margin-inline-start: 22px;
+  margin-inline-start: var(--settings-icon-indent, 28px);
   color: var(--text-secondary);
   font-size: var(--text-ui-control);
 }

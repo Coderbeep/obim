@@ -29,7 +29,7 @@ const task: TaskBoardTask = {
 };
 const pointer = (
   element: Element,
-  type: "pointerdown" | "pointermove" | "pointerup",
+  type: "pointerdown" | "pointermove" | "pointerup" | "lostpointercapture",
   properties: { pointerId: number; clientX?: number; clientY?: number; button?: number },
 ) => {
   const event = new Event(type, { bubbles: true, cancelable: true });
@@ -108,8 +108,12 @@ it("moves from the header, resizes by pointer and keyboard, and leaves header ac
   const startWidth = Number.parseInt(dialog.style.width, 10);
   const startHeight = Number.parseInt(dialog.style.height, 10);
   pointer(resize, "pointerdown", { button: 0, pointerId: 2, clientX: 700, clientY: 600 });
+  expect(document.activeElement).toBe(resize);
   pointer(resize, "pointermove", { pointerId: 2, clientX: 730, clientY: 620 });
-  pointer(resize, "pointerup", { pointerId: 2 });
+  pointer(resize, "lostpointercapture", { pointerId: 2 });
+  const resizedWidth = dialog.style.width;
+  pointer(resize, "pointermove", { pointerId: 2, clientX: 790, clientY: 620 });
+  expect(dialog.style.width).toBe(resizedWidth);
   expect(Number.parseInt(dialog.style.width, 10)).toBeGreaterThan(startWidth);
   expect(Number.parseInt(dialog.style.height, 10)).toBeGreaterThan(startHeight);
   fireEvent.keyDown(resize, { key: "ArrowLeft" });

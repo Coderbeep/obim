@@ -3,8 +3,8 @@ import { IconCalendar } from "@renderer/shared/icons/IconCalendar";
 import { IconTaskBoard } from "@renderer/shared/icons/IconTaskBoard";
 import { IconFolders, IconSidebarLeft, IconSidebarLeftOpen } from "@pierre/icons";
 import { useAtomValue } from "jotai";
-import { ComponentProps, createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import type { CSSProperties, ReactNode } from "react";
+import { ComponentProps, createContext, useCallback, useContext, useEffect, useId, useRef, useState } from "react";
+import type { CSSProperties, ReactNode, RefObject } from "react";
 
 import { usePaneTabActivation } from "@renderer/features/workspace/usePaneWorkspace";
 import { SourceControlView } from "@renderer/features/git/SourceControlView";
@@ -40,13 +40,16 @@ const INSPECTOR_AUTO_COLLAPSE_WIDTH = 960;
 
 interface ResizableSidebar {
   collapseSidebar: () => void;
+  contentId: string;
   expandSidebar: () => void;
   handleResizeEnd: (width: number) => void;
   handleResizeStart: () => void;
   handleWidthChange: (width: number) => void;
   isSidebarCollapsed: boolean;
   isSidebarResizing: boolean;
+  resizeRef: RefObject<HTMLDivElement | null>;
   resetSidebar: () => void;
+  toggleRef: RefObject<HTMLButtonElement | null>;
   toggleSidebar: () => void;
   visibleWidth: number;
   overlayWidth: number;
@@ -60,6 +63,9 @@ const useResizableSidebar = (defaultWidth: number, storageKey: string): Resizabl
   const [lastExpandedWidth, setLastExpandedWidth] = useState(initialPreference.lastExpandedWidth);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(initialPreference.collapsed);
   const [isSidebarResizing, setIsSidebarResizing] = useState(false);
+  const contentId = useId();
+  const resizeRef = useRef<HTMLDivElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
   const widthRef = useRef(width);
 
   useEffect(() => {
@@ -69,6 +75,9 @@ const useResizableSidebar = (defaultWidth: number, storageKey: string): Resizabl
   }, [isSidebarCollapsed, isSidebarResizing, lastExpandedWidth, storageKey, width]);
 
   const collapseSidebar = useCallback(() => {
+    if (resizeRef.current && resizeRef.current === document.activeElement) {
+      toggleRef.current?.focus({ preventScroll: true });
+    }
     if (widthRef.current > COLLAPSE_SIDEBAR_THRESHOLD) setLastExpandedWidth(widthRef.current);
     setIsSidebarCollapsed(true);
   }, []);
@@ -96,19 +105,22 @@ const useResizableSidebar = (defaultWidth: number, storageKey: string): Resizabl
     }
   }, []);
 
-  const handleResizeEnd = useCallback((finalWidth: number) => {
-    const clampedWidth = clampWidth(finalWidth);
-    setIsSidebarResizing(false);
-    setWidth(clampedWidth);
+  const handleResizeEnd = useCallback(
+    (finalWidth: number) => {
+      const clampedWidth = clampWidth(finalWidth);
+      setIsSidebarResizing(false);
+      setWidth(clampedWidth);
 
-    if (clampedWidth <= COLLAPSE_SIDEBAR_THRESHOLD) {
-      setIsSidebarCollapsed(true);
-      return;
-    }
+      if (clampedWidth <= COLLAPSE_SIDEBAR_THRESHOLD) {
+        collapseSidebar();
+        return;
+      }
 
-    setLastExpandedWidth(clampedWidth);
-    setIsSidebarCollapsed(false);
-  }, []);
+      setLastExpandedWidth(clampedWidth);
+      setIsSidebarCollapsed(false);
+    },
+    [collapseSidebar],
+  );
 
   const handleResizeStart = useCallback(() => setIsSidebarResizing(true), []);
 
@@ -126,23 +138,26 @@ const useResizableSidebar = (defaultWidth: number, storageKey: string): Resizabl
 
   return {
     collapseSidebar,
+    contentId,
     expandSidebar,
     handleResizeEnd,
     handleResizeStart,
     handleWidthChange,
     isSidebarCollapsed,
     isSidebarResizing,
+    resizeRef,
     resetSidebar,
+    toggleRef,
     toggleSidebar,
     visibleWidth: isSidebarCollapsed ? 0 : width,
     overlayWidth: isSidebarCollapsed ? lastExpandedWidth : width,
   };
 };
 
-interface InspectorSidebarControls {
-  isSidebarCollapsed: boolean;
-  toggleSidebar: () => void;
-}
+type InspectorSidebarControls = Pick<
+  ResizableSidebar,
+  "contentId" | "isSidebarCollapsed" | "toggleRef" | "toggleSidebar"
+>;
 
 const InspectorSidebarContext = createContext<ResizableSidebar | null>(null);
 
@@ -152,10 +167,7 @@ export const useInspectorSidebarControls = (): InspectorSidebarControls => {
     throw new Error("useInspectorSidebarControls must be used within InspectorSidebarProvider");
   }
 
-  return {
-    isSidebarCollapsed: context.isSidebarCollapsed,
-    toggleSidebar: context.toggleSidebar,
-  };
+  return context;
 };
 
 export const LeftSidebar = ({ className, children, style, ...props }: ComponentProps<"div">) => {
@@ -221,11 +233,14 @@ export const LeftSidebar = ({ className, children, style, ...props }: ComponentP
       <div className="sidebar-actions-pane bg-sidebar">
         <div className="sidebar-actions-group">
           <Button
+            ref={sidebar.toggleRef}
             type="button"
             variant="ghost"
             size="icon-sm"
             className="motion-panel-toggle"
             onClick={focused ? close : sidebar.toggleSidebar}
+            aria-controls={sidebar.contentId}
+            aria-expanded={!collapsed}
             aria-label={
               focused ? "Close sidebar" : sidebar.isSidebarCollapsed ? "Expand left sidebar" : "Collapse left sidebar"
             }
@@ -301,6 +316,7 @@ export const LeftSidebar = ({ className, children, style, ...props }: ComponentP
         </div>
       </div>
       <div
+        id={sidebar.contentId}
         className={cn("sidebar-inner", collapsed && "sidebar-inner-collapsed")}
         aria-hidden={collapsed}
         inert={collapsed}
@@ -326,6 +342,8 @@ export const LeftSidebar = ({ className, children, style, ...props }: ComponentP
       </div>
       {!focused && (!sidebar.isSidebarCollapsed || sidebar.isSidebarResizing) && (
         <SidebarResizer
+          ref={sidebar.resizeRef}
+          aria-controls={sidebar.contentId}
           aria-label="Resize left sidebar"
           edge={isExplorerOnRight ? "left" : "right"}
           width={sidebar.visibleWidth}
@@ -400,6 +418,8 @@ export const InspectorSidebar = ({ className, children, style, ...props }: Compo
     >
       {!focused && (!sidebar.isSidebarCollapsed || sidebar.isSidebarResizing) && (
         <SidebarResizer
+          ref={sidebar.resizeRef}
+          aria-controls={sidebar.contentId}
           aria-label="Resize file inspector"
           edge={placement === "explorer-right" ? "right" : "left"}
           width={sidebar.visibleWidth}
@@ -411,6 +431,7 @@ export const InspectorSidebar = ({ className, children, style, ...props }: Compo
         />
       )}
       <div
+        id={sidebar.contentId}
         className={cn(
           "right-sidebar-inner flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-sidebar",
           collapsed && "right-sidebar-inner-collapsed",

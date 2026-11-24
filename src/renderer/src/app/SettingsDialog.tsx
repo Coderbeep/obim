@@ -6,7 +6,6 @@ import {
   IconCalendar,
   IconDesktop,
   IconEye,
-  IconExpand,
   IconFileExport,
   IconFolder,
   IconFolders,
@@ -27,6 +26,7 @@ import { IconGitBranch } from "@renderer/shared/icons/IconGitBranch";
 import { IconTaskBoard } from "@renderer/shared/icons/IconTaskBoard";
 import { useTaskBoardHideCompletedAfterDays } from "@renderer/features/task-board/useTaskBoardHideCompletedAfterDays";
 import { useAtomValue, useSetAtom, useStore } from "jotai";
+import { ZoomInIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { KeyboardShortcutSettings } from "./KeyboardShortcutSettings";
 import { AppleRemindersSettings } from "./AppleRemindersSettings";
@@ -230,7 +230,6 @@ const CreationFolderPicker = ({
             <Input
               density="compact"
               inset="leadingIcon"
-              className="hover:border-[var(--border-default)]"
               ref={searchInputRef}
               type="search"
               aria-label={`Search folders for ${label.toLocaleLowerCase()}`}
@@ -240,7 +239,17 @@ const CreationFolderPicker = ({
               spellCheck={false}
               onChange={(event) => setQuery(event.currentTarget.value)}
               onKeyDown={(event) => {
-                if (!["ArrowDown", "ArrowUp", "Escape", "Tab"].includes(event.key)) event.stopPropagation();
+                if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                  const options = event.currentTarget
+                    .closest('[role="menu"]')
+                    ?.querySelectorAll<HTMLElement>('[role="menuitemradio"]:not([data-disabled])');
+                  const option = options?.[event.key === "ArrowDown" ? 0 : options.length - 1];
+                  if (option) {
+                    event.preventDefault();
+                    option.focus();
+                  }
+                }
+                if (event.key !== "Escape" && event.key !== "Tab") event.stopPropagation();
               }}
             />
           </div>
@@ -257,7 +266,7 @@ const CreationFolderPicker = ({
               {rootVisible ? (
                 <DropdownMenuRadioItem value="" className="settings-folder-picker-option">
                   <IconFolder aria-hidden="true" />
-                  <span>
+                  <span className="settings-folder-picker-option-copy">
                     <strong>Workspace root</strong>
                   </span>
                 </DropdownMenuRadioItem>
@@ -274,7 +283,7 @@ const CreationFolderPicker = ({
                     title={directory.relativePath}
                   >
                     <IconFolder aria-hidden="true" />
-                    <span>
+                    <span className="settings-folder-picker-option-copy">
                       <strong>{directory.filename}</strong>
                       {detail ? <small>{detail}</small> : null}
                     </span>
@@ -305,8 +314,8 @@ export const SettingsDialog = () => {
   useEffect(() => {
     if (settingsDialogOpenRequest === handledSettingsDialogOpenRequest.current) return;
     handledSettingsDialogOpenRequest.current = settingsDialogOpenRequest;
-    settingsTriggerRef.current?.click();
-  }, [settingsDialogOpenRequest]);
+    if (!open) settingsTriggerRef.current?.click();
+  }, [settingsDialogOpenRequest, open]);
   useEffect(() => {
     if (taskBoardSettingsOpenRequest === handledTaskBoardSettingsOpenRequest.current) return;
     handledTaskBoardSettingsOpenRequest.current = taskBoardSettingsOpenRequest;
@@ -370,6 +379,7 @@ export const SettingsDialog = () => {
   const [sidebarPlacementSaveError, setSidebarPlacementSaveError] = useState(false);
   const sidebarPlacementSaveRequestRef = useRef(0);
   const [zoomFactor, setZoomFactor] = useState(() => window.config.getZoomFactorSync?.() ?? 1);
+  const [savingZoom, setSavingZoom] = useState(false);
   const [zoomMessage, setZoomMessage] = useState<string | null>(null);
   const [workspaceStatus, setWorkspaceStatus] = useState<WorkspaceStatus>(
     () => window.config.getWorkspaceStatusSync?.() ?? { status: "unconfigured" },
@@ -381,11 +391,12 @@ export const SettingsDialog = () => {
   const [backupMessage, setBackupMessage] = useState<{ kind: "error" | "success"; text: string } | null>(null);
   const [helpMessage, setHelpMessage] = useState<string | null>(null);
   const [workspaceBusyAction, setWorkspaceBusyAction] = useState<"backup" | "switch" | null>(null);
+  const workspaceActionPending = useRef(false);
   const [removingWorkspacePath, setRemovingWorkspacePath] = useState<string | null>(null);
   const [taskCreationDirectory, setTaskCreationDirectory] = useState(DEFAULT_TASK_CREATION_DIRECTORY);
   const [dailyNoteCreationDirectory, setDailyNoteCreationDirectory] = useState(DEFAULT_DAILY_NOTE_CREATION_DIRECTORY);
   const [creationDirectoryMessage, setCreationDirectoryMessage] = useState<string | null>(null);
-  const creationDirectorySaveRequests = useRef({ dailyNote: 0, task: 0 });
+  const [savingCreationDirectory, setSavingCreationDirectory] = useState({ dailyNote: false, task: false });
   const windowControls = useWindowControls();
   const appVersion = window.config.getAppVersionSync?.() ?? "development";
   const directoryOptions = useMemo(() => workspaceDirectoryOptions(fileTree), [fileTree]);
@@ -444,32 +455,34 @@ export const SettingsDialog = () => {
     });
   };
   const updateZoom = async (next: number) => {
+    if (savingZoom || next === zoomFactor) return;
+    setSavingZoom(true);
     setZoomMessage(null);
     try {
       const saved = await window.config.setZoomFactor(next);
       setZoomFactor(saved);
     } catch (error) {
       setZoomMessage(error instanceof Error ? error.message : "The zoom level could not be changed.");
+    } finally {
+      setSavingZoom(false);
     }
   };
-  const saveCreationDirectory = (kind: "dailyNote" | "task", nextDirectory: string) => {
+  const saveCreationDirectory = async (kind: "dailyNote" | "task", nextDirectory: string) => {
     const key = kind === "task" ? "taskCreationDirectory" : "dailyNoteCreationDirectory";
-    const requestId = ++creationDirectorySaveRequests.current[kind];
-    if (kind === "task") setTaskCreationDirectory(nextDirectory);
-    else if (kind === "dailyNote") setDailyNoteCreationDirectory(nextDirectory);
+    const selected = kind === "task" ? taskCreationDirectory : dailyNoteCreationDirectory;
+    if (savingCreationDirectory[kind] || nextDirectory === selected) return;
+    setSavingCreationDirectory((current) => ({ ...current, [kind]: true }));
     setCreationDirectoryMessage(null);
-    const save = window.config.updateConfig;
-    if (!save) {
-      setCreationDirectoryMessage("Creation folders could not be saved in this build.");
-      return;
-    }
-    const persist = kind === "dailyNote" ? updateConfig(key, nextDirectory) : save(key, nextDirectory);
-    void persist.catch((error) => {
+    try {
+      await updateConfig(key, nextDirectory);
+      if (kind === "task") setTaskCreationDirectory(nextDirectory);
+      else setDailyNoteCreationDirectory(nextDirectory);
+    } catch (error) {
       console.error("Unable to save creation folder:", error);
-      if (creationDirectorySaveRequests.current[kind] === requestId) {
-        setCreationDirectoryMessage("The creation folder couldn't be saved. Choose another workspace folder.");
-      }
-    });
+      setCreationDirectoryMessage("The folder couldn't be saved. Your previous folder is still selected.");
+    } finally {
+      setSavingCreationDirectory((current) => ({ ...current, [kind]: false }));
+    }
   };
   const refreshWorkspaceDetails = () => {
     setWorkspaceStatus(window.config.getWorkspaceStatusSync?.() ?? { status: "unconfigured" });
@@ -477,6 +490,8 @@ export const SettingsDialog = () => {
     setZoomFactor(window.config.getZoomFactorSync?.() ?? 1);
   };
   const changeWorkspace = async (select: () => ReturnType<typeof window.config.initializeConfig>) => {
+    if (workspaceActionPending.current) return;
+    workspaceActionPending.current = true;
     setWorkspaceMessage(null);
     setWorkspaceBusyAction("switch");
     try {
@@ -484,6 +499,7 @@ export const SettingsDialog = () => {
       if (result.status === "cancelled") setWorkspaceMessage("No folder was selected. Your workspace is unchanged.");
       else if (result.status === "error") setWorkspaceMessage(result.error);
     } finally {
+      workspaceActionPending.current = false;
       setWorkspaceBusyAction(null);
     }
   };
@@ -505,17 +521,19 @@ export const SettingsDialog = () => {
     }
   };
   const exportBackup = async () => {
-    setBackupMessage(null);
-    const saved = await saveDirtyFileBuffers(store);
-    if (!saved.success) {
-      setBackupMessage({
-        kind: "error",
-        text: "The backup was not created because one or more notes could not be saved.",
-      });
-      return;
-    }
+    if (workspaceActionPending.current) return;
+    workspaceActionPending.current = true;
     setWorkspaceBusyAction("backup");
+    setBackupMessage(null);
     try {
+      const saved = await saveDirtyFileBuffers(store);
+      if (!saved.success) {
+        setBackupMessage({
+          kind: "error",
+          text: "The backup was not created because one or more notes could not be saved.",
+        });
+        return;
+      }
       const result = await window.config.exportWorkspaceBackup();
       if (result.status === "created") setBackupMessage({ kind: "success", text: `Backup created at ${result.path}` });
       else if (result.status === "cancelled")
@@ -527,12 +545,18 @@ export const SettingsDialog = () => {
         text: error instanceof Error ? error.message : "The backup could not be created.",
       });
     } finally {
+      workspaceActionPending.current = false;
       setWorkspaceBusyAction(null);
     }
   };
   const revealWorkspace = async () => {
-    const result = await window.api.revealInSystemFileManager("");
-    if (!result.success) setWorkspaceMessage(result.error);
+    setWorkspaceMessage(null);
+    try {
+      const result = await window.api.revealInSystemFileManager("");
+      if (!result.success) setWorkspaceMessage(result.error);
+    } catch (error) {
+      setWorkspaceMessage(error instanceof Error ? error.message : "The workspace folder could not be opened.");
+    }
   };
   const openHelpLink = async (url: string) => {
     setHelpMessage(null);
@@ -667,7 +691,8 @@ export const SettingsDialog = () => {
                       label="Folder for daily notes"
                       options={directoryOptions}
                       value={dailyNoteCreationDirectory}
-                      onChange={(value) => saveCreationDirectory("dailyNote", value)}
+                      disabled={savingCreationDirectory.dailyNote}
+                      onChange={(value) => void saveCreationDirectory("dailyNote", value)}
                     />
                   </SettingsRow>
                   <SettingsRow
@@ -679,7 +704,8 @@ export const SettingsDialog = () => {
                       label="Default folder for new tasks"
                       options={directoryOptions}
                       value={taskCreationDirectory}
-                      onChange={(value) => saveCreationDirectory("task", value)}
+                      disabled={savingCreationDirectory.task}
+                      onChange={(value) => void saveCreationDirectory("task", value)}
                     />
                   </SettingsRow>
                   {creationDirectoryMessage ? (
@@ -854,30 +880,36 @@ export const SettingsDialog = () => {
                     <AlertDescription>The theme changed for this session but couldn't be saved.</AlertDescription>
                   </Alert>
                 ) : null}
-                <SettingsRow icon={IconExpand} label="Zoom">
-                  <div className="settings-stepper">
+                <SettingsRow icon={ZoomInIcon} label="Zoom">
+                  <div className="settings-stepper" role="group" aria-label="Zoom controls" aria-busy={savingZoom}>
                     <Button
                       type="button"
-                      variant="outline"
+                      variant="ghost"
                       size="icon-sm"
                       aria-label="Zoom out"
-                      onClick={() => void updateZoom(zoomFactor - 0.1)}
-                      disabled={zoomFactor <= 0.5}
+                      onClick={() => zoomFactor > 0.5 && void updateZoom(zoomFactor - 0.1)}
+                      aria-disabled={savingZoom || zoomFactor <= 0.5}
                     >
                       <IconMinus size={14} />
                     </Button>
                     <output aria-live="polite">{Math.round(zoomFactor * 100)}%</output>
                     <Button
                       type="button"
-                      variant="outline"
+                      variant="ghost"
                       size="icon-sm"
                       aria-label="Zoom in"
-                      onClick={() => void updateZoom(zoomFactor + 0.1)}
-                      disabled={zoomFactor >= 2}
+                      onClick={() => zoomFactor < 2 && void updateZoom(zoomFactor + 0.1)}
+                      aria-disabled={savingZoom || zoomFactor >= 2}
                     >
                       <IconPlus size={14} />
                     </Button>
-                    <Button type="button" variant="ghost" size="xs" onClick={() => void updateZoom(1)}>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      aria-disabled={savingZoom || zoomFactor === 1}
+                      onClick={() => void updateZoom(1)}
+                    >
                       Reset
                     </Button>
                   </div>

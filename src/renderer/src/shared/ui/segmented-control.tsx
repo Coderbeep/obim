@@ -66,7 +66,7 @@ export function SegmentedControl<T extends string | number>({
           asChild
           variant="ghost"
           size="xs"
-          className="min-w-0 flex-1 aria-checked:bg-background aria-checked:text-foreground aria-checked:shadow-xs"
+          className="min-w-0 flex-1 aria-checked:bg-background aria-checked:text-foreground aria-checked:shadow-xs aria-checked:hover:bg-background dark:aria-checked:hover:bg-background"
         >
           <RadioGroupPrimitive.Item value={String(value)} {...itemProps}>
             {icon}

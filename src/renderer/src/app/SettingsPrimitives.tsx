@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from "react";
+import { useId, type ComponentProps, type ReactNode } from "react";
 
 import { cn } from "@renderer/shared/classNames";
 import type { IconComponent } from "@renderer/shared/icons/types";
@@ -21,15 +21,18 @@ export const SettingsPage = ({
   children: ReactNode;
   title: string;
   description?: ReactNode;
-}) => (
-  <section className="settings-page" aria-label={title}>
-    <header className="settings-page-heading">
-      <h2>{title}</h2>
-      {description ? <p>{description}</p> : null}
-    </header>
-    <div className="settings-groups">{children}</div>
-  </section>
-);
+}) => {
+  const headingId = useId();
+  return (
+    <section key={title} className="settings-page" aria-labelledby={headingId}>
+      <header className="settings-page-heading">
+        <h2 id={headingId}>{title}</h2>
+        {description ? <p>{description}</p> : null}
+      </header>
+      <div className="settings-groups">{children}</div>
+    </section>
+  );
+};
 
 export const SettingsGroup = ({
   children,
@@ -71,6 +74,6 @@ export const SettingsRow = ({
       {htmlFor ? <FieldLabel htmlFor={htmlFor}>{label}</FieldLabel> : <FieldTitle>{label}</FieldTitle>}
       {description ? <FieldDescription>{description}</FieldDescription> : null}
     </FieldContent>
-    <div className={cn("settings-row-control", controlClassName)}>{children}</div>
+    {children != null ? <div className={cn("settings-row-control", controlClassName)}>{children}</div> : null}
   </Field>
 );
