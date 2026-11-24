@@ -51,24 +51,24 @@ it("cycles file filters with Tab and Shift+Tab while retaining search focus", ()
   );
 
   const input = screen.getByRole("combobox", { name: "Search workspace" });
-  const all = screen.getByRole("button", { name: "All" });
-  const notes = screen.getByRole("button", { name: "Notes" });
-  const images = screen.getByRole("button", { name: "Images" });
+  const all = screen.getByRole("radio", { name: "All" });
+  const notes = screen.getByRole("radio", { name: "Notes" });
+  const images = screen.getByRole("radio", { name: "Images" });
 
-  expect(all.getAttribute("aria-pressed")).toBe("true");
+  expect(all.getAttribute("aria-checked")).toBe("true");
 
   fireEvent.keyDown(input, { key: "Tab" });
-  expect(notes.getAttribute("aria-pressed")).toBe("true");
+  expect(notes.getAttribute("aria-checked")).toBe("true");
   expect(document.activeElement).toBe(input);
 
   fireEvent.keyDown(input, { key: "Tab" });
-  expect(images.getAttribute("aria-pressed")).toBe("true");
+  expect(images.getAttribute("aria-checked")).toBe("true");
 
   fireEvent.keyDown(input, { key: "Tab" });
-  expect(all.getAttribute("aria-pressed")).toBe("true");
+  expect(all.getAttribute("aria-checked")).toBe("true");
 
   fireEvent.keyDown(input, { key: "Tab", shiftKey: true });
-  expect(images.getAttribute("aria-pressed")).toBe("true");
+  expect(images.getAttribute("aria-checked")).toBe("true");
 });
 
 it("labels completed recent notes and hides them only when requested", () => {

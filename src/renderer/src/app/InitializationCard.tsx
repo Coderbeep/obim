@@ -4,6 +4,9 @@ import { useSetAtom, useStore } from "jotai";
 import { useState } from "react";
 
 import { Button } from "@renderer/shared/ui/button";
+import { Alert, AlertDescription, AlertTitle } from "@renderer/shared/ui/alert";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@renderer/shared/ui/card";
+import { Spinner } from "@renderer/shared/ui/spinner";
 import { isAppInitializedAtom } from "@renderer/store/appSessionStore";
 import type { WorkspaceStatus } from "@shared/config";
 
@@ -35,50 +38,49 @@ export const InitializationCard = () => {
   };
 
   return (
-    <main className="flex h-full select-none items-center justify-center bg-[var(--surface-canvas)] px-6 text-foreground">
-      <section className="w-full max-w-[34rem] rounded-[var(--radius-card)] border border-[var(--border-default)] bg-[var(--surface-raised)] p-7 shadow-[var(--shadow-2)]">
-        <div className="mb-7 flex size-11 items-center justify-center rounded-[var(--radius-lg)] bg-[var(--chip-selected)] text-[var(--accent)]">
-          <IconFolderOpen size={22} aria-hidden="true" />
-        </div>
-        <h1 className="text-ui-heading font-bold">
-          {workspaceStatus.status === "unavailable" ? "Reconnect your workspace" : "Choose your workspace"}
-        </h1>
-        <p className="mt-2 max-w-[29rem] text-ui-body leading-relaxed text-muted-foreground">
-          Obim keeps your notes as regular Markdown files in a folder you control. Choose an existing folder or create a
-          new one in the system dialog.
-        </p>
-
-        {workspaceStatus.status === "unavailable" ? (
-          <div
-            className="mt-5 rounded-[var(--radius-control)] border border-[var(--status-warning)] bg-[var(--chip-warning)] p-3 text-ui-control"
-            role="alert"
-          >
-            <div className="flex items-center gap-2 font-semibold text-foreground">
-              <IconWarningOctogonFill size={15} aria-hidden="true" />
-              Previous folder is unavailable
-            </div>
-            <p className="mt-1 break-all text-muted-foreground">{workspaceStatus.path}</p>
-            <p className="mt-1 text-muted-foreground">
-              It may have moved, been renamed, or be on a disconnected drive.
-            </p>
+    <main className="flex h-full select-none items-center justify-center bg-sidebar p-6">
+      <Card className="w-full max-w-lg">
+        <CardHeader>
+          <div className="mb-2 flex size-12 items-center justify-center rounded-lg bg-muted text-foreground">
+            <IconFolderOpen size={24} aria-hidden="true" />
           </div>
+          <CardTitle>
+            {workspaceStatus.status === "unavailable" ? "Reconnect your workspace" : "Choose your workspace"}
+          </CardTitle>
+          <CardDescription>
+            Obim keeps your notes as regular Markdown files in a folder you control. Choose an existing folder or create
+            a new one in the system dialog.
+          </CardDescription>
+        </CardHeader>
+        {workspaceStatus.status === "unavailable" || message ? (
+          <CardContent className="flex flex-col gap-4">
+            {workspaceStatus.status === "unavailable" ? (
+              <Alert>
+                <IconWarningOctogonFill aria-hidden="true" />
+                <AlertTitle>Previous folder is unavailable</AlertTitle>
+                <AlertDescription>
+                  <p className="break-all">{workspaceStatus.path}</p>
+                  <p>It may have moved, been renamed, or be on a disconnected drive.</p>
+                </AlertDescription>
+              </Alert>
+            ) : null}
+            {message ? (
+              <p className="text-sm text-muted-foreground" role="status">
+                {message}
+              </p>
+            ) : null}
+          </CardContent>
         ) : null}
-
-        {message ? (
-          <p className="mt-4 text-ui-control text-muted-foreground" role="status">
-            {message}
-          </p>
-        ) : null}
-
-        <div className="mt-7 flex items-center justify-between gap-4 border-t border-[var(--border-default)] pt-5">
-          <p className="text-ui-meta text-muted-foreground">
+        <CardFooter className="flex flex-wrap items-center justify-between gap-4">
+          <p className="max-w-60 text-xs text-muted-foreground">
             Your files stay local unless you sync the folder yourself.
           </p>
-          <Button type="button" size="sm" onClick={() => void handleOnClick()} disabled={isChoosing}>
+          <Button type="button" onClick={() => void handleOnClick()} disabled={isChoosing}>
+            {isChoosing ? <Spinner data-icon="inline-start" /> : null}
             {isChoosing ? "Choosing…" : "Choose folder"}
           </Button>
-        </div>
-      </section>
+        </CardFooter>
+      </Card>
     </main>
   );
 };

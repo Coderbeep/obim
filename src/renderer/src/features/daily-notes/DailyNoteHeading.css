@@ -1,100 +1,17 @@
 .daily-note-heading {
-  --daily-note-accent: var(--reference-blue);
   position: relative;
-  padding: 0 0 1.25rem;
+  padding-bottom: 24px;
   color: var(--foreground);
   font-family: var(--font-sans);
-}
-
-.daily-note-heading[data-weekday="0"],
-.daily-note-heading[data-weekday="5"] {
-  --daily-note-accent: var(--reference-red);
-}
-
-.daily-note-heading[data-weekday="2"] {
-  --daily-note-accent: var(--reference-green);
-}
-
-.daily-note-heading[data-weekday="3"],
-.daily-note-heading[data-weekday="6"] {
-  --daily-note-accent: var(--reference-purple);
-}
-
-.daily-note-heading[data-weekday="4"] {
-  --daily-note-accent: var(--reference-yellow);
 }
 
 .daily-note-heading-eyebrow,
 .daily-note-heading-meta,
-.daily-note-label {
-  display: flex;
-  align-items: center;
-  gap: 0.625rem;
-}
-
-.daily-note-heading-eyebrow {
-  margin-bottom: 0.625rem;
-  font-size: 0.8125rem;
-  font-weight: 650;
-  letter-spacing: 0.025em;
-}
-
-.daily-note-weekday {
-  color: color-mix(in srgb, var(--daily-note-accent) 84%, var(--foreground));
-}
-
-.daily-note-today {
-  border-radius: var(--radius-control);
-  background: color-mix(in srgb, var(--daily-note-accent) 13%, transparent);
-  padding: 0.125rem 0.5rem;
-  color: color-mix(in srgb, var(--daily-note-accent) 84%, var(--foreground));
-  font-size: 0.6875rem;
-  line-height: 1.4;
-  letter-spacing: 0;
-}
-
-.daily-note-heading .daily-note-heading-title {
-  margin: 0;
-  border: 0;
-  padding: 0;
-  color: var(--foreground);
-  font-family: var(--font-sans);
-  font-size: clamp(1.75rem, 3.2vw, 2.5rem);
-  font-weight: 750;
-  line-height: 1.2;
-  letter-spacing: -0.035em;
-  overflow-wrap: anywhere;
-}
-
-.daily-note-heading-meta {
-  flex-wrap: wrap;
-  margin-top: 0.875rem;
-  color: var(--muted-foreground);
-  font-size: 0.6875rem;
-  line-height: 1.5;
-}
-
-.daily-note-label {
-  display: inline-flex;
-  flex: 0 0 auto;
-  width: max-content;
-  gap: 0.375rem;
-  border-radius: var(--radius-control);
-  padding: 0.25rem 0.5rem;
-  background: var(--chip-category);
-  color: var(--muted-foreground);
-  font-family: var(--font-sans);
-  font-size: 0.6875rem;
-  font-weight: 550;
-  line-height: 1.25rem;
-  white-space: nowrap;
-}
-
 .daily-note-heading-compact .daily-note-heading-title {
   font-size: 1.5rem;
 }
 
 .cm-note-header-daily .cm-note-header-bar {
   padding-top: 0.75rem;
-  border-top: 1px solid var(--border-subtle);
+  border-top: 1px solid var(--border);
 }

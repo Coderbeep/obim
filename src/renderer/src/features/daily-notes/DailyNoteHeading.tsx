@@ -1,12 +1,13 @@
 import { IconCalendar } from "@pierre/icons";
 import { format, getISOWeek, getISOWeekYear, isToday } from "date-fns";
-
+import { Badge } from "@renderer/shared/ui/badge";
+import { cn } from "@renderer/shared/classNames";
 
 export const DailyNoteLabel = () => (
-  <span className="daily-note-label">
-    <IconCalendar size={14} aria-hidden="true" />
+  <Badge variant="secondary" className="daily-note-label">
+    <IconCalendar aria-hidden="true" />
     Daily note
-  </span>
+  </Badge>
 );
 
 /** The date is the identity of a daily note, independent of its editable Markdown body. */
@@ -19,10 +20,10 @@ export const DailyNoteHeading = ({
   compact?: boolean;
   showLabel?: boolean;
 }) => (
-  <header className={`daily-note-heading${compact ? " daily-note-heading-compact" : ""}`} data-weekday={date.getDay()}>
+  <header className={cn("daily-note-heading", compact && "daily-note-heading-compact")} data-weekday={date.getDay()}>
     <div className="daily-note-heading-eyebrow">
       <span className="daily-note-weekday">{format(date, "EEEE")}</span>
-      {isToday(date) && <span className="daily-note-today">Today</span>}
+      {isToday(date) && <Badge variant="outline">Today</Badge>}
     </div>
     <h1 className="daily-note-heading-title">
       <time dateTime={format(date, "yyyy-MM-dd")}>{format(date, "MMMM d, yyyy")}</time>

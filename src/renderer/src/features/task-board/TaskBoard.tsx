@@ -4,6 +4,9 @@ import { cn } from "@renderer/shared/classNames";
 import { taskBoardProjectNameKey, type TaskBoardProject } from "@renderer/shared/taskBoard";
 import { useLocalDay } from "@renderer/shared/useLocalDay";
 import { Button } from "@renderer/shared/ui/button";
+import { Badge } from "@renderer/shared/ui/badge";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@renderer/shared/ui/empty";
+import { Spinner } from "@renderer/shared/ui/spinner";
 import { CompactToolbarSearch } from "@renderer/shared/ui/CompactToolbarSearch";
 import { RecoveryState } from "@renderer/shared/ui/RecoveryState";
 import { HorizontalInsertionLine } from "@renderer/shared/dnd/DropIndicator";
@@ -148,27 +151,36 @@ export const TaskBoard = () => {
 
       {!board.hasLoaded ? (
         <div
-          className="flex min-h-0 flex-1 items-center justify-center text-ui-control text-muted-foreground"
+          className="flex min-h-0 flex-1 items-center justify-center gap-2 text-sm text-muted-foreground"
           role="status"
         >
-          {board.isLoading ? "Loading tasks…" : "Tasks unavailable."}
+          {board.isLoading ? (
+            <>
+              <Spinner aria-hidden="true" />
+              Loading tasks…
+            </>
+          ) : (
+            "Tasks unavailable."
+          )}
         </div>
       ) : !view.selectedProject ? (
-        <div className="task-board-filter-empty">
-          <strong>Create your first project</strong>
-          <span>Projects keep one workflow focused at a time.</span>
-          <Button type="button" variant="outline" size="xs" onClick={() => setProjectsOpen(true)}>
-            Create project
-          </Button>
-        </div>
+        <Empty className="task-board-filter-empty">
+          <EmptyHeader>
+            <EmptyTitle>Create your first project</EmptyTitle>
+            <EmptyDescription>Projects keep one workflow focused at a time.</EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button type="button" onClick={() => setProjectsOpen(true)}>
+              <IconPlus data-icon="inline-start" />
+              Create project
+            </Button>
+          </EmptyContent>
+        </Empty>
       ) : (
         <div className="task-board-canvas" data-task-board-scroll>
           <div className="task-board-columns">
             {view.columns.map((column) => (
-              <div
-                key={column.name.toLocaleLowerCase()}
-                className="task-board-column-slot"
-              >
+              <div key={column.name.toLocaleLowerCase()} className="task-board-column-slot">
                 <TaskBoardColumn
                   addTask={board.taskActions.createTask}
                   canCreate
@@ -281,7 +293,7 @@ const TaskBoardToolbar = ({
           <Button
             key={row.id}
             type="button"
-            variant="badgelike"
+            variant="secondary"
             size="xs"
             className="task-board-active-filter"
             onClick={() => controls.updateFilters(clearFilterProperty(row.property))}
@@ -412,25 +424,26 @@ export const TaskBoardColumn = ({
       style={{ "--taskboard-column-accent": column.accent } as CSSProperties}
       {...zone.handlers}
     >
-      <div className="task-board-column-header flex h-9 flex-row items-center justify-between space-y-0 border-b border-[var(--border-subtle)] px-1 py-0">
-        <h3 className="min-w-0 text-ui-section font-bold leading-none tracking-tight text-foreground">
-          <button
-            type="button"
+      <div className="task-board-column-header flex flex-row items-center justify-between gap-2 px-3 py-2">
+        <h3 className="min-w-0 text-sm font-medium leading-none">
+          <Button
+            variant="ghost"
+            size="sm"
             aria-label={`${collapsed ? "Expand" : "Collapse"} ${column.name}`}
             aria-expanded={!collapsed}
             aria-controls={contentId}
             onClick={() => setCollapsed((current) => !current)}
-            className="task-board-column-toggle flex h-9 min-w-0 cursor-pointer items-center gap-2 rounded-md bg-transparent text-left"
+            className="task-board-column-toggle min-w-0 justify-start gap-2 px-0"
           >
             <span
               aria-hidden="true"
               className="h-2 w-2 shrink-0 rounded-full [background:var(--taskboard-column-accent)]"
             />
             <span className="task-board-column-name truncate">{column.name}</span>
-            <span className="task-board-column-count ui-count flex shrink-0 items-center justify-center">
+            <Badge variant="secondary" className="task-board-column-count">
               {column.tasks.length}
-            </span>
-          </button>
+            </Badge>
+          </Button>
         </h3>
         <div
           className={cn(
@@ -458,7 +471,7 @@ export const TaskBoardColumn = ({
         hidden={collapsed}
         className={cn("min-h-0 flex-1 flex-col p-0", collapsed ? "hidden" : "flex")}
       >
-        <div className="min-h-0 flex-1 overflow-y-auto px-0 py-3" data-task-board-column-scroll>
+        <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3" data-task-board-column-scroll>
           <div ref={draftTop} className="relative rounded-[var(--radius-control)]">
             {canCreate && draft ? (
               <TaskBoardTaskEditor
@@ -474,10 +487,10 @@ export const TaskBoardColumn = ({
             {column.tasks.length === 0 && draft ? placeholder(0) : null}
           </div>
           {column.tasks.length === 0 && !draft ? (
-            <div className="relative flex min-h-28 flex-col items-start justify-start gap-2 bg-transparent px-1 py-3 text-left text-ui-control text-muted-foreground/80">
+            <Empty className="relative min-h-28 p-4">
               {placeholder(0)}
-              <span>No tasks in {column.name.toLocaleLowerCase()}</span>
-            </div>
+              <EmptyDescription>No tasks in {column.name.toLocaleLowerCase()}</EmptyDescription>
+            </Empty>
           ) : null}
           {column.tasks.map((task) => {
             const beforeIndex = remainingTasks.findIndex((entry) => entry.path === task.path);

@@ -1,3 +1,4 @@
+import { Button } from "@renderer/shared/ui/button";
 import { Input } from "@renderer/shared/ui/input";
 import { IconX } from "@pierre/icons";
 import { useRef, useState } from "react";
@@ -14,15 +15,19 @@ import { filterValueSuggestions } from "../valueSuggestions";
 
 const TokenBadge = ({ item, onEdit, onRemove }: { item: string; onEdit: () => void; onRemove: () => void }) => (
   <Badge variant="secondary" className="note-details-token" title={item}>
-    <button
+    <Button
+      variant="ghost"
+      size="xs"
       type="button"
       className="note-details-token-label note-details-token-edit"
       aria-label={`Edit ${item}`}
       onClick={onEdit}
     >
       {item}
-    </button>
-    <button
+    </Button>
+    <Button
+      variant="ghost"
+      size="xs"
       type="button"
       className="note-details-token-remove"
       aria-label={`Remove ${item}`}
@@ -54,7 +59,7 @@ const TokenBadge = ({ item, onEdit, onRemove }: { item: string; onEdit: () => vo
       }}
     >
       <IconX aria-hidden="true" />
-    </button>
+    </Button>
   </Badge>
 );
 
@@ -197,14 +202,16 @@ export const ListValueEditor = ({
               className={cn(badgeVariants({ variant: "secondary" }), "note-details-token note-details-token-editing")}
             >
               <span className="note-details-token-edit-shell">
-                <button
+                <Button
+                  variant="ghost"
+                  size="xs"
                   type="button"
                   aria-hidden="true"
                   tabIndex={-1}
                   className="note-details-token-label note-details-token-edit note-details-token-edit-measure"
                 >
                   {draft || "\u00a0"}
-                </button>
+                </Button>
                 {input}
               </span>
               <span aria-hidden="true" className="note-details-token-remove-placeholder" />

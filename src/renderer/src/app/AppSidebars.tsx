@@ -10,6 +10,7 @@ import { usePaneTabActivation } from "@renderer/features/workspace/usePaneWorksp
 import { SourceControlView } from "@renderer/features/git/SourceControlView";
 import { cn } from "@renderer/shared/classNames";
 import { Button } from "@renderer/shared/ui/button";
+import { Separator } from "@renderer/shared/ui/separator";
 import { versionHistoryOpenRequestAtom } from "@renderer/store/appSessionStore";
 import { currentWorkspaceItemAtom, openWorkspaceItemsByKeyAtom } from "@renderer/store/workspaceResourceStore";
 import {
@@ -236,7 +237,7 @@ export const LeftSidebar = ({ className, children, style, ...props }: ComponentP
               {collapsed ? <IconSidebarLeftOpen size={16} /> : <IconSidebarLeft size={16} />}
             </span>
           </Button>
-          <span className="sidebar-actions-separator" aria-hidden="true" />
+          <Separator className="my-2" />
           <Button
             type="button"
             variant="ghost"
@@ -263,9 +264,6 @@ export const LeftSidebar = ({ className, children, style, ...props }: ComponentP
           </Button>
         </div>
         <div className="sidebar-actions-group sidebar-workspace-actions-group">
-          <span className="sidebar-workspace-group-label" aria-hidden="true">
-            Apps
-          </span>
           <Button
             type="button"
             variant="ghost"
@@ -298,7 +296,7 @@ export const LeftSidebar = ({ className, children, style, ...props }: ComponentP
           </Button>
         </div>
         <div className="sidebar-actions-group mt-auto">
-          <span className="sidebar-actions-separator" aria-hidden="true" />
+          <Separator className="my-2" />
           <SettingsDialog />
         </div>
       </div>
@@ -414,7 +412,7 @@ export const InspectorSidebar = ({ className, children, style, ...props }: Compo
       )}
       <div
         className={cn(
-          "right-sidebar-inner flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-none border border-[var(--border-panel)] bg-sidebar",
+          "right-sidebar-inner flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-sidebar",
           collapsed && "right-sidebar-inner-collapsed",
         )}
         aria-hidden={collapsed}

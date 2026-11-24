@@ -1,6 +1,6 @@
 .menu-surface {
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-overlay);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
   background: var(--popover);
   color: var(--popover-foreground);
   box-shadow: var(--shadow-2);
@@ -52,96 +52,41 @@
   padding: 4px;
 }
 
-/* Native entries and Radix entries share this recipe. DOM adapters can @apply it. */
 @utility ui-menu-item {
   display: flex;
   width: 100%;
-  min-height: 34px;
+  min-height: var(--control-height);
   align-items: center;
-  gap: 10px;
-  padding: 5px 9px;
+  gap: var(--space-2);
+  padding: 0.375rem 0.5rem;
   border: 0;
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--foreground);
+  color: var(--popover-foreground);
   font: inherit;
-  font-size: var(--text-ui-control);
+  font-size: var(--text-ui-item);
   text-align: left;
-  cursor: pointer;
 
   &:where([data-density="compact"]) {
     min-height: var(--control-height-compact);
-    gap: 8px;
-    padding: 6px 8px;
-    border-radius: var(--radius-xs);
-    color: var(--popover-foreground);
-    line-height: var(--text-ui-control--line-height);
+    font-size: var(--text-ui-control);
   }
 
-  &:where(:is(:hover, :focus-visible):not(:disabled, [aria-disabled="true"], [data-disabled])),
-  &:where(:is([data-menu-adapter="radix"], [data-menu-adapter="table"])[data-density="compact"]:focus:not([data-disabled])) {
-    background: var(--surface-hover);
-  }
-
-  &:where([data-density="compact"]:is(:hover, :focus-visible):not(:disabled, [aria-disabled="true"], [data-disabled])),
-  &:where(:is([data-menu-adapter="radix"], [data-menu-adapter="table"])[data-density="compact"]:focus:not([data-disabled])) {
-    color: var(--foreground);
-  }
-
-  &:where([data-menu-adapter="table"]:active) {
-    background: var(--surface-pressed);
+  &:where(:is(:hover, :focus-visible):not(:disabled, [aria-disabled="true"], [data-disabled])) {
+    background: var(--accent);
+    color: var(--accent-foreground);
   }
 
   &:where(:disabled, [aria-disabled="true"]) {
-    cursor: not-allowed;
-    opacity: 0.6;
-  }
-
-  &:where([data-menu-adapter="radix"]) {
-    position: relative;
-    user-select: none;
-    outline: none;
-    @apply transition-colors;
-  }
-
-  &:where([data-menu-adapter="radix"][data-density="compact"]) {
-    cursor: default;
-  }
-
-  &:where([data-menu-adapter="radix"][data-density="compact"]):where([data-state="checked"], [data-state="open"]) {
-    background: var(--surface-pressed);
-  }
-
-  &:where([data-menu-adapter="radix"][data-disabled]) {
-    pointer-events: none;
-  }
-
-  &:where([data-menu-adapter="radix"][data-density="compact"][data-disabled]) {
-    color: var(--text-disabled);
-    cursor: default;
-    opacity: 1;
-  }
-
-  &:where([data-density="compact"][data-menu-item="radio"]) {
-    gap: 6px;
-  }
-
-  &:where([data-density="compact"][data-menu-item="checkbox"]) {
-    gap: 0;
-    padding: 2px 8px 2px 32px;
-  }
-
-  &:where([data-menu-inset="true"]) {
-    padding-left: 32px;
+    opacity: 0.5;
   }
 
   &:where([data-danger="true"]) {
     color: var(--destructive);
   }
 
-  &:where([data-danger="true"]:is(:hover, :focus-visible):not(:disabled, [aria-disabled="true"], [data-disabled])),
-  &:where([data-menu-adapter="table"][data-danger="true"]:focus) {
-    background: var(--chip-danger);
+  &:where([data-danger="true"]:is(:hover, :focus-visible):not(:disabled, [aria-disabled="true"], [data-disabled])) {
+    background: color-mix(in oklch, var(--destructive) 10%, transparent);
     color: var(--destructive);
   }
 }

@@ -1,3 +1,4 @@
+import { Alert, AlertDescription } from "@renderer/shared/ui/alert";
 import { IconCheck, IconClockArrow, IconCopy, IconDiffUnified, IconFileText, IconRefresh } from "@pierre/icons";
 import { useAtom, useAtomValue, useSetAtom, useStore } from "jotai";
 import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -214,16 +215,16 @@ export const FileConflictDialog = () => {
 
   const plainVersions = (
     <div className="grid min-h-[18rem] grid-cols-1 gap-3 md:grid-cols-2">
-      <section className="flex min-h-0 flex-col border border-[var(--border-default)] bg-[var(--surface-1)]">
-        <h3 className="border-b border-[var(--border-subtle)] bg-[var(--surface-2)] px-3 py-2 text-ui-control font-semibold">
+      <section className="flex min-h-0 flex-col border border-[var(--border)] bg-[var(--background)]">
+        <h3 className="border-b border-[var(--border)] bg-[var(--muted)] px-3 py-2 text-ui-control font-semibold">
           Your edits
         </h3>
         <pre className="min-h-0 flex-1 select-text overflow-auto whitespace-pre-wrap p-3 text-ui-body leading-5">
           {editorText}
         </pre>
       </section>
-      <section className="flex min-h-0 flex-col border border-[var(--border-default)] bg-[var(--surface-1)]">
-        <h3 className="border-b border-[var(--border-subtle)] bg-[var(--surface-2)] px-3 py-2 text-ui-control font-semibold">
+      <section className="flex min-h-0 flex-col border border-[var(--border)] bg-[var(--background)]">
+        <h3 className="border-b border-[var(--border)] bg-[var(--muted)] px-3 py-2 text-ui-control font-semibold">
           Version on disk
         </h3>
         <pre className="min-h-0 flex-1 select-text overflow-auto whitespace-pre-wrap p-3 text-ui-body leading-5">
@@ -241,12 +242,12 @@ export const FileConflictDialog = () => {
   return (
     <Dialog open={Boolean(request)} onOpenChange={(open) => !open && close()}>
       <DialogContent className="grid-rows-[auto_minmax(0,1fr)_auto] max-h-[min(42rem,90vh)] max-w-[min(58rem,94vw)] gap-0 overflow-hidden p-0">
-        <DialogHeader className="space-y-3 border-b border-[var(--border-default)] px-5 py-4 pr-12">
+        <DialogHeader className="gap-3 border-b border-[var(--border)] px-5 py-4 pr-12">
           <div className="flex items-start gap-3">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-muted)] text-[var(--accent)]">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[var(--accent-muted)] text-[var(--primary)]">
               <IconDiffUnified size={18} aria-hidden="true" />
             </span>
-            <div className="min-w-0 space-y-1">
+            <div className="flex min-w-0 flex-col gap-1">
               <DialogTitle>Review external changes</DialogTitle>
               <DialogDescription>
                 {diskReadState === "missing"
@@ -266,15 +267,16 @@ export const FileConflictDialog = () => {
 
         <div className="min-h-0 overflow-y-auto px-5 py-4">
           {error ? (
-            <div
-              className="mb-4 flex items-center justify-between gap-4 border border-[var(--danger)] bg-[var(--chip-danger)] px-3 py-2 text-ui-control text-[var(--danger)]"
-              role="alert"
-            >
-              <span>{error}</span>
-              <Button type="button" size="xs" variant="outline" onClick={() => void loadDiskVersion()}>
-                Retry
-              </Button>
-            </div>
+            <Alert variant="destructive" className="mb-4">
+              <AlertDescription>
+                <div className="flex w-full items-center justify-between gap-4">
+                  <span>{error}</span>
+                  <Button type="button" size="xs" variant="outline" onClick={() => void loadDiskVersion()}>
+                    Retry
+                  </Button>
+                </div>
+              </AlertDescription>
+            </Alert>
           ) : null}
 
           {diskVersion ? (
@@ -288,7 +290,7 @@ export const FileConflictDialog = () => {
           )}
         </div>
 
-        <DialogFooter className="flex-col gap-2 border-t border-[var(--border-default)] bg-[var(--surface-2)] px-5 py-3 sm:flex-row sm:items-center sm:justify-between sm:space-x-0">
+        <DialogFooter className="flex-col gap-2 border-t border-[var(--border)] bg-[var(--muted)] px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
           <Button type="button" variant="ghost" onClick={close} disabled={Boolean(busyAction)}>
             <IconClockArrow aria-hidden="true" />
             Decide later

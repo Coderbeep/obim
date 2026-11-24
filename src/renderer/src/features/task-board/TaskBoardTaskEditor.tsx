@@ -30,6 +30,9 @@ import {
   DropdownMenuTrigger,
 } from "@renderer/shared/ui/dropdown-menu";
 import { Input } from "@renderer/shared/ui/input";
+import { Field, FieldGroup, FieldLabel, FieldError } from "@renderer/shared/ui/field";
+import { InputGroup, InputGroupInput, InputGroupAddon, InputGroupButton } from "@renderer/shared/ui/input-group";
+import { RadioGroup, RadioGroupItem } from "@renderer/shared/ui/radio-group";
 import { MenuOption } from "@renderer/shared/ui/MenuOption";
 import { Popover, PopoverContent, PopoverTrigger } from "@renderer/shared/ui/popover";
 import {
@@ -100,7 +103,6 @@ export const TaskBoardTaskEditor = ({
   const editing = mode === "edit";
   const creating = !editing;
   const submitLabel = editing ? "Save changes" : "Add task";
-  const priorityIndex = draft.priority ? TASK_PRIORITIES.indexOf(draft.priority) : TASK_PRIORITIES.length;
   const taskName = draft.taskName.trim();
   const parsedDueDate = parseDueDate(draft.dueDate);
   const titleValidationMessage = getTaskNameValidationMessage(draft.taskName);
@@ -162,8 +164,7 @@ export const TaskBoardTaskEditor = ({
       className={cn(
         "task-board-composer grid min-w-0 items-start gap-x-2",
         "relative grid-cols-[minmax(0,1fr)]",
-        !editing &&
-          "mb-1.5 rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-3)] p-3 shadow-none",
+        !editing && "mb-3 rounded-xl border bg-card p-3 shadow-sm",
       )}
       onKeyDown={(event) => {
         if (event.defaultPrevented || event.nativeEvent.isComposing) return;
@@ -178,41 +179,45 @@ export const TaskBoardTaskEditor = ({
         }
       }}
     >
-      <div className="col-start-1 flex min-w-0 flex-1 flex-col gap-1">
-        <Input
-          appearance="embedded"
-          ref={titleInputRef}
-          value={draft.taskName}
-          onChange={(event) => updateTaskName(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.shiftKey) {
-              event.preventDefault();
-              void submitTask();
-            }
-            if (event.key === "Escape") {
-              event.stopPropagation();
-              closeDraft();
-            }
-          }}
-          placeholder="Task name"
-          aria-label="Task name"
-          aria-invalid={Boolean(titleError)}
-          aria-describedby={titleError ? titleErrorId : undefined}
-          className={cn(
-            "task-board-name-input bg-transparent font-semibold text-foreground placeholder:text-muted-foreground",
-            "h-6 text-ui-item leading-6",
-          )}
-        />
-        <div className="task-board-composer-metadata mt-1 grid grid-cols-[minmax(0,1fr)_7.5rem] gap-1">
+      <FieldGroup className="col-start-1 min-w-0 flex-1 gap-3">
+        <Field data-invalid={Boolean(titleError)} className="gap-1">
+          <FieldLabel className="sr-only" htmlFor={titleErrorId + "-input"}>
+            Task name
+          </FieldLabel>
+          <Input
+            id={titleErrorId + "-input"}
+            density="compact"
+            ref={titleInputRef}
+            value={draft.taskName}
+            onChange={(event) => updateTaskName(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                void submitTask();
+              }
+              if (event.key === "Escape") {
+                event.stopPropagation();
+                closeDraft();
+              }
+            }}
+            placeholder="Task name"
+            aria-label="Task name"
+            aria-invalid={Boolean(titleError)}
+            aria-describedby={titleError ? titleErrorId : undefined}
+            className="task-board-name-input"
+          />
+        </Field>
+        <div className="task-board-composer-metadata grid grid-cols-[minmax(0,1fr)_8.5rem] gap-2">
           {showProjectChooser ? (
             <DropdownMenu modal={false} open={projectMenuOpen} onOpenChange={setProjectMenuOpen}>
               <DropdownMenuTrigger asChild>
                 <Button
-                  variant="ghost"
+                  variant="outline"
+                  size="sm"
                   aria-label="Choose project"
                   title={getTaskProject(draft.project)}
                   className={cn(
-                    "task-board-project-trigger text-ui-meta h-6 cursor-pointer gap-0 overflow-hidden rounded-[var(--radius-control)] bg-[var(--surface-2)] p-0 font-medium text-foreground tabular-nums hover:bg-[var(--surface-hover)] hover:text-foreground data-[state=open]:bg-[var(--surface-selected)]",
+                    "task-board-project-trigger gap-0 overflow-hidden px-0 tabular-nums",
                     creating && "col-span-full row-start-3 w-full",
                   )}
                 >
@@ -290,148 +295,112 @@ export const TaskBoardTaskEditor = ({
           </div>
 
           <div className={cn("flex flex-wrap items-center gap-1", "col-start-2 row-start-1 w-full")}>
-            <span
-              className={cn(
-                "ui-field text-ui-meta inline-flex h-6 items-center overflow-hidden rounded-[var(--radius-control)] border border-[var(--border-default)] bg-[var(--surface-2)] font-medium text-foreground",
-                "w-full",
-              )}
-            >
-              <Input
-                appearance="embedded"
-                type="text"
-                inputMode="numeric"
-                ref={dateInputRef}
-                aria-label="Task date"
-                autoComplete="off"
-                placeholder="DD-MM-YYYY"
-                spellCheck={false}
-                value={formatDueDate(draft.dueDate)}
-                aria-invalid={draft.dueDate !== "" && !parsedDueDate}
-                aria-describedby={dateError ? dateErrorId : undefined}
-                onChange={(event) => {
-                  const input = event.currentTarget;
-                  const native = event.nativeEvent as InputEvent;
-                  if (native.isComposing) return;
-                  const next = assistDateInput(
-                    input.value,
-                    input.selectionStart ?? input.value.length,
-                    native.inputType?.startsWith("delete"),
-                  );
-                  dateCaret.current = next.caret;
-                  input.value = next.value;
-                  input.setSelectionRange(next.caret, next.caret);
-                  updateDraft({ dueDate: dateInputToStorage(next.value) });
-                }}
-                className={cn(
-                  "task-board-date-input h-full min-w-0 rounded-none bg-transparent px-2 text-ui-meta font-medium leading-[inherit] text-inherit tabular-nums",
-                  "flex-1",
-                )}
-              />
-              <span aria-hidden="true" className="h-3.5 w-px shrink-0 bg-[var(--border-strong)]" />
-              <Popover open={datePickerOpen} onOpenChange={setDatePickerOpen}>
-                <PopoverTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    aria-label="Choose date"
-                    className="task-board-date-picker h-full w-6 rounded-[var(--radius-control)] px-0 text-inherit hover:bg-[var(--surface-hover)] hover:text-inherit focus-visible:bg-secondary-foreground/15 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-0"
-                  >
-                    <IconCalendar className="task-board-date-picker-icon" />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent size="auto" padding="none" align="start">
-                  <Calendar
-                    autoFocus
-                    mode="single"
-                    selected={parsedDueDate}
-                    defaultMonth={parsedDueDate}
-                    onSelect={(date) => {
-                      updateDraft({ dueDate: date ? toDateInputValue(date) : "" });
-                      setDatePickerOpen(false);
-                    }}
-                  />
-                </PopoverContent>
-              </Popover>
-            </span>
+            <Field data-invalid={Boolean(dateError)} className="gap-1">
+              <InputGroup>
+                <InputGroupInput
+                  type="text"
+                  inputMode="numeric"
+                  ref={dateInputRef}
+                  aria-label="Task date"
+                  autoComplete="off"
+                  placeholder="DD-MM-YYYY"
+                  spellCheck={false}
+                  value={formatDueDate(draft.dueDate)}
+                  aria-invalid={draft.dueDate !== "" && !parsedDueDate}
+                  aria-describedby={dateError ? dateErrorId : undefined}
+                  onChange={(event) => {
+                    const input = event.currentTarget;
+                    const native = event.nativeEvent as InputEvent;
+                    if (native.isComposing) return;
+                    const next = assistDateInput(
+                      input.value,
+                      input.selectionStart ?? input.value.length,
+                      native.inputType?.startsWith("delete"),
+                    );
+                    dateCaret.current = next.caret;
+                    input.value = next.value;
+                    input.setSelectionRange(next.caret, next.caret);
+                    updateDraft({ dueDate: dateInputToStorage(next.value) });
+                  }}
+                  className="task-board-date-input min-w-0 tabular-nums"
+                />
+                <InputGroupAddon align="inline-end">
+                  <Popover open={datePickerOpen} onOpenChange={setDatePickerOpen}>
+                    <PopoverTrigger asChild>
+                      <InputGroupButton size="icon-xs" aria-label="Choose date">
+                        <IconCalendar aria-hidden="true" />
+                      </InputGroupButton>
+                    </PopoverTrigger>
+                    <PopoverContent size="auto" padding="none" align="start">
+                      <Calendar
+                        autoFocus
+                        mode="single"
+                        selected={parsedDueDate}
+                        defaultMonth={parsedDueDate}
+                        onSelect={(date) => {
+                          updateDraft({ dueDate: date ? toDateInputValue(date) : "" });
+                          setDatePickerOpen(false);
+                        }}
+                      />
+                    </PopoverContent>
+                  </Popover>
+                </InputGroupAddon>
+              </InputGroup>
+            </Field>
           </div>
 
-          <div
-            role="radiogroup"
+          <RadioGroup
             aria-label="Choose priority"
-            className={cn(
-              "task-board-priority-picker relative isolate inline-grid h-6 grid-cols-4 overflow-hidden rounded-[var(--radius-control)] border border-[var(--border-default)] bg-[var(--surface-2)] p-0.5",
-              "col-span-2 row-start-2 w-full",
-            )}
+            onKeyDownCapture={(event) => {
+              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                void submitTask();
+              }
+            }}
+            value={draft.priority ?? "none"}
+            onValueChange={(value) => updateDraft({ priority: TASK_PRIORITIES.find((priority) => priority === value) })}
+            className="col-span-2 grid-cols-2 gap-2"
           >
-            <span
-              aria-hidden="true"
-              data-priority-indicator
-              className="absolute inset-y-0.5 left-0.5 -z-[1] rounded-[var(--radius-control)] border border-[var(--border-strong)] bg-[var(--surface-1)] transition-transform duration-[140ms] ease-[cubic-bezier(0.2,0,0,1)] will-change-transform"
-              style={{
-                width: `calc((100% - 4px) / ${TASK_PRIORITIES.length + 1})`,
-                transform: `translateX(${priorityIndex * 100}%)`,
-              }}
-            />
-            {TASK_PRIORITIES.map((priority) => {
-              const selected = draft.priority === priority;
-              return (
-                <button
-                  key={priority}
-                  type="button"
-                  role="radio"
+            {TASK_PRIORITIES.map((priority) => (
+              <Field key={priority} orientation="horizontal" className="gap-2">
+                <RadioGroupItem
+                  id={titleErrorId + priority}
+                  value={priority}
                   aria-label={TASK_PRIORITY_PRESENTATION[priority].label}
-                  aria-checked={selected}
-                  onClick={() => updateDraft({ priority })}
-                  className={cn(
-                    "task-board-priority-option text-ui-meta z-[1] inline-flex h-[18px] min-w-0 items-center justify-center gap-1 rounded-[calc(var(--radius)-0.125rem)] px-0 font-semibold transition-colors duration-[90ms] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
-                    editing && "flex-1",
-                    TASK_PRIORITY_PRESENTATION[priority].className,
-                  )}
-                >
-                  <IconFlagFill className="size-3 shrink-0 fill-current" aria-hidden="true" />
-                  <span className="task-board-priority-label">{TASK_PRIORITY_PRESENTATION[priority].label}</span>
-                </button>
-              );
-            })}
-            <button
-              type="button"
-              role="radio"
-              aria-checked={draft.priority === undefined}
-              onClick={() => updateDraft({ priority: undefined })}
-              className={cn(
-                "text-ui-meta z-[1] h-[18px] min-w-0 rounded-[calc(var(--radius)-0.125rem)] px-0 font-semibold text-muted-foreground transition-colors duration-[90ms] hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring",
-                editing && "flex-1",
-                draft.priority === undefined && "text-foreground",
-              )}
-            >
-              None
-            </button>
-          </div>
+                />
+                <FieldLabel htmlFor={titleErrorId + priority}>
+                  <IconFlagFill
+                    className={cn("size-3 fill-current", TASK_PRIORITY_PRESENTATION[priority].className)}
+                    aria-hidden="true"
+                  />
+                  {TASK_PRIORITY_PRESENTATION[priority].label}
+                </FieldLabel>
+              </Field>
+            ))}
+            <Field orientation="horizontal" className="gap-2">
+              <RadioGroupItem id={titleErrorId + "none"} value="none" aria-label="None" />
+              <FieldLabel htmlFor={titleErrorId + "none"}>None</FieldLabel>
+            </Field>
+          </RadioGroup>
         </div>
-      </div>
+      </FieldGroup>
       {titleError || dateError ? (
-        <div className={cn("text-ui-meta text-[var(--status-danger)]", "col-span-full mt-1.5")} role="alert">
+        <FieldError className="col-span-full mt-2">
           {titleError ? <p id={titleErrorId}>{titleError}</p> : null}
           {dateError ? <p id={dateErrorId}>{dateError}</p> : null}
-        </div>
+        </FieldError>
       ) : null}
       <div
         className={cn(
-          "flex items-center justify-end border-t border-[var(--border-subtle)]",
+          "flex items-center justify-end border-t border-[var(--border)]",
           "task-board-composer-actions col-span-full mt-2 pt-2",
         )}
       >
         <div className="flex items-center gap-1">
-          <Button size="xs" variant="ghost" className="h-6" onClick={closeDraft}>
+          <Button size="sm" variant="ghost" onClick={closeDraft}>
             Cancel
           </Button>
-          <Button
-            size="xs"
-            className="h-6"
-            aria-label={submitLabel}
-            onClick={() => void submitTask()}
-            disabled={submitDisabled}
-          >
+          <Button size="sm" aria-label={submitLabel} onClick={() => void submitTask()} disabled={submitDisabled}>
             {submitLabel}
             <span aria-hidden="true">↵</span>
           </Button>
@@ -526,8 +495,8 @@ export const TaskTagSelector = ({
   return (
     <Popover open={open} onOpenChange={setOpenState}>
       <PopoverTrigger asChild>
-        <button
-          type="button"
+        <Button
+          variant="outline"
           className={cn("task-tag-selector-trigger", className)}
           aria-label={ariaLabel}
           aria-expanded={open}
@@ -544,7 +513,7 @@ export const TaskTagSelector = ({
             className="task-tag-selector-chevron"
             data-open={open ? "true" : "false"}
           />
-        </button>
+        </Button>
       </PopoverTrigger>
       <PopoverContent
         align="start"

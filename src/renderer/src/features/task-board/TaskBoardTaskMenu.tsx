@@ -241,7 +241,7 @@ export const TaskBoardQuickMetadata = ({
     }
   };
   const triggerClass =
-    "inline-flex h-5 shrink-0 items-center gap-1 rounded-md bg-[var(--chip-neutral)] px-1.5 text-ui-meta font-medium hover:bg-[var(--surface-hover)] [&>svg]:size-3.5";
+    "inline-flex h-5 shrink-0 items-center gap-1 rounded-md bg-[var(--secondary)] px-1.5 text-ui-meta font-medium hover:bg-[var(--accent)] [&>svg]:size-3.5";
   return (
     <>
       {(["priority", "date"] as const)
@@ -337,7 +337,7 @@ export const TaskBoardQuickMetadata = ({
                     defaultMonth={parseDueDate(item.dueDate)}
                     onSelect={(date) => void save({ dueDate: date ? toDateInputValue(date) : "" })}
                   />
-                  <div className="border-t border-[var(--border-default)] p-2">
+                  <div className="border-t border-[var(--border)] p-2">
                     <Button
                       variant="ghost"
                       disabled={saving || !item.dueDate}

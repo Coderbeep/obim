@@ -22,11 +22,9 @@ const BUTTON_VARIANTS = [
   "outline",
   "secondary",
   "ghost",
-  "ghost-destructive",
   "link",
-  "badgelike",
 ];
-const BUTTON_SIZES = ["xs", "sm", "lg", "icon", "icon-sm"];
+const BUTTON_SIZES = ["default", "xs", "sm", "lg", "icon", "icon-xs", "icon-sm", "icon-lg"];
 
 /**
  * Defaults come from the primitives themselves, never from an assumption here.
@@ -44,7 +42,7 @@ function readPrimitiveDefaults() {
   const button = { variant: field(buttonSrc, "variant"), size: field(buttonSrc, "size") };
   // IconButton wraps Button and takes its size from a default parameter, not cva.
   const icon = {
-    variant: field(iconSrc, "variant"),
+    variant: iconSrc.match(/\bvariant\s*=\s*["']([a-z-]+)["']/)?.[1],
     size: iconSrc.match(/\bsize\s*=\s*["']([a-z-]+)["']/)?.[1],
   };
 
@@ -230,7 +228,7 @@ export const BUTTON_TOTALS = {
   buttonInstances: ${buttonTotal},
   iconButtonInstances: ${iconTotal},
   files: ${files.length},
-  usedCombinations: ${rows.length + iconRows.length},
+  usedCombinations: ${rows.length},
   exposedCombinations: BUTTON_VARIANTS.length * BUTTON_SIZES.length,
   /** \`<Button>\` uses that write no \`size\` and therefore render the primitive default. */
   implicitSizeUses: ${implicitSizeUses},

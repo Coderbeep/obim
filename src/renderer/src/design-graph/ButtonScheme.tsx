@@ -1,14 +1,12 @@
-import { IconCopy, IconPlus, IconSearch, IconTrash } from "@pierre/icons";
+import { IconCopy, IconPlus, IconSearch } from "@pierre/icons";
 import type { ReactNode } from "react";
 
 import { Button } from "@renderer/shared/ui/button";
 import { IconButton } from "@renderer/shared/ui/IconButton";
 
 import {
-  BUTTON_SIZES,
   BUTTON_TOTALS,
   BUTTON_USAGE,
-  BUTTON_VARIANTS,
   DYNAMIC_BUTTON_SITES,
   ICON_BUTTON_USAGE,
   buttonStateId,
@@ -22,10 +20,8 @@ import { ButtonSchemeMatrix } from "./ButtonSchemeMatrix";
  */
 const FALLBACK_LABEL: Record<string, string> = {
   "ghost|icon-sm": "Go back",
-  "ghost-destructive|icon-sm": "Remove item",
   "outline|icon-sm": "Open options",
   "default|sm": "Search files",
-  "badgelike|xs": "Filter",
   "destructive|xs": "Delete",
   "link|default": "Learn more",
 };
@@ -55,10 +51,10 @@ const Specimen = ({ row, iconButton }: { row: ButtonUsage; iconButton?: boolean 
       <div className="design-graph-state-content">
         {iconButton ? (
           <IconButton
-            icon={row.variant === "ghost-destructive" ? IconTrash : row.variant === "outline" ? IconCopy : IconPlus}
+            icon={row.variant === "outline" ? IconCopy : IconPlus}
             label={label}
-            variant={row.variant as "outline" | "ghost" | "ghost-destructive"}
-            size={row.size as "icon" | "icon-sm"}
+            variant={row.variant as "outline" | "ghost"}
+            size={row.size as "icon" | "icon-sm" | "icon-xs"}
           />
         ) : (
           <Button
@@ -98,21 +94,12 @@ const Row = ({ children }: { children: ReactNode }) => <div className="button-sc
 const byVariant = (...variants: string[]) => BUTTON_USAGE.filter((row) => variants.includes(row.variant));
 
 export const ButtonScheme = () => {
-  const unusedSizes = BUTTON_SIZES.filter((size) => !BUTTON_USAGE.some((row) => row.size === size));
-  const unusedVariants = BUTTON_VARIANTS.filter((variant) => !BUTTON_USAGE.some((row) => row.variant === variant));
-  const distinctSizes = BUTTON_SIZES.filter((size) => BUTTON_USAGE.some((row) => row.size === size));
   const implicitSizeUses = BUTTON_TOTALS.implicitSizeUses;
-  const topPair = BUTTON_USAGE[0];
-  const iconAsButton = BUTTON_USAGE.filter((row) => row.size.startsWith("icon")).reduce(
-    (total, row) => total + row.uses,
-    0,
-  );
-
   return (
     <div className="button-scheme">
       <div className="button-scheme-verdict">
         <div>
-          <h3>Where the scheme stands</h3>
+          <h3>Button usage</h3>
           <p>
             {BUTTON_TOTALS.buttonInstances} <code>&lt;Button&gt;</code> and {BUTTON_TOTALS.iconButtonInstances}{" "}
             <code>&lt;IconButton&gt;</code> occurrences across {BUTTON_TOTALS.files} files use{" "}
@@ -146,36 +133,27 @@ export const ButtonScheme = () => {
         <Grid rows={byVariant("default")} />
       </Section>
 
-      <Section
-        title="Secondary actions"
-        detail="Outlined actions beside a primary one, or standing alone where a filled button would overstate."
-      >
+      <Section title="Secondary actions" detail="Outlined actions accompany a primary action or stand on their own.">
         <Grid rows={byVariant("outline")} />
       </Section>
 
-      <Section
-        title="Quiet actions"
-        detail="Borderless actions in toolbars, rows, and headers. The scheme concentrates here: 3 of the 5 most-used pairs are ghost."
-      >
+      <Section title="Quiet actions" detail="Borderless actions in toolbars, rows and headers.">
         <Grid rows={byVariant("ghost")} />
       </Section>
 
       <Section title="Emphasis and danger" detail="Destructive actions, including icon-only delete affordances.">
-        <Grid rows={byVariant("destructive", "ghost-destructive")} />
+        <Grid rows={byVariant("destructive")} />
       </Section>
 
       <Section title="Other variants" detail="Low-frequency roles: selection chips, toggles, and inline links.">
-        <Grid rows={byVariant("secondary", "link", "badgelike")} />
+        <Grid rows={byVariant("secondary", "link")} />
       </Section>
 
-      <Section
-        title="IconButton"
-        detail="The dedicated icon primitive. It defaults to variant='outline', which renders the ghost surface."
-      >
+      <Section title="IconButton" detail="The shared Button with a named icon and a square size.">
         <Grid rows={ICON_BUTTON_USAGE} iconButton />
       </Section>
 
-      <Section title="Disabled" detail="Disabled is a state, not a variant: the same pair, unavailable.">
+      <Section title="Disabled" detail="Disabled controls keep their size and communicate unavailability.">
         <Row>
           <Button disabled>Open in default app</Button>
           <Button variant="outline" disabled>
@@ -218,46 +196,14 @@ export const ButtonScheme = () => {
         <ButtonSchemeMatrix />
       </Section>
 
-      <Section title="Rules this inventory exposes" detail="Observations from the source, not yet enforced.">
+      <Section title="Sizing rules" detail="Choose a size at the call site when a dense region needs it.">
         <ul className="button-scheme-notes">
+          <li>Use the 36 px default for form actions. {implicitSizeUses} Buttons use it by omission.</li>
           <li>
-            The size scale is now exactly the three token rungs the app uses:{" "}
-            <code>--control-height-compact</code> (<code>xs</code>, <code>icon-sm</code>),{" "}
-            <code>--control-height</code> (<code>sm</code>, <code>icon</code>), and{" "}
-            <code>--control-height-large</code> (<code>lg</code>). Every height is a token; the retired{" "}
-            <code>default</code> alias compiled identically to <code>sm</code> and had no callers.
+            Use <code>sm</code> or <code>icon-sm</code> for 32 px toolbar actions and <code>xs</code> or{" "}
+            <code>icon-xs</code> for 24 px inline actions.
           </li>
-          <li>
-            <code>Button</code> defaults to <code>size="xs"</code>, so {implicitSizeUses} of{" "}
-            {BUTTON_TOTALS.buttonInstances} <code>&lt;Button&gt;</code> uses take their size by omission rather than by
-            a written prop. The board attributes those to <code>xs</code> because that is what renders, not because the
-            call site says so.
-          </li>
-          <li>
-            Only {distinctSizes.length} of {BUTTON_SIZES.length} sizes are ever rendered:{" "}
-            <code>{distinctSizes.join(", ")}</code>; <code>{unusedSizes.join(", ")}</code>{" "}
-            {unusedSizes.length === 1 ? "has" : "have"} no caller at all.
-          </li>
-          <li>
-            The most-used pair, <code>{topPair.variant} · {topPair.size}</code> ({topPair.uses} uses across{" "}
-            {topPair.files} files), is a text button. {iconAsButton} of {BUTTON_TOTALS.buttonInstances}{" "}
-            <code>&lt;Button&gt;</code> uses are icon-sized, written as <code>&lt;Button&gt;</code> rather than{" "}
-            <code>&lt;IconButton&gt;</code> (which has {BUTTON_TOTALS.iconButtonInstances} uses).
-          </li>
-          <li>
-            <code>IconButton</code> maps its <code>outline</code> variant to <code>Button</code>&rsquo;s{" "}
-            <code>ghost</code> variant and then paints its own border, so the two components reach visually similar
-            results by different routes. Its <code>outline</code> border is <code>--border-subtle</code> while{" "}
-            <code>Button</code>&rsquo;s <code>outline</code> uses <code>--border-default</code>. Both now share{" "}
-            <code>--radius-control</code>; the old <code>rounded-[7px]</code> ghost radius is gone.
-          </li>
-          <li>
-            Unused variants: {unusedVariants.length ? <code>{unusedVariants.join(", ")}</code> : "none — every variant appears"}.
-          </li>
-          <li>
-            <code>size="xsm"</code> was retired: it was the only size using a bare <code>h-5</code> (20px) instead of
-            a token, sat below the 24px minimum target size, and 11 of its 13 call sites already overrode its height.
-          </li>
+          <li>Use Button variants as provided, with descriptive labels for icon-only actions.</li>
         </ul>
       </Section>
     </div>

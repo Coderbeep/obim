@@ -1,3 +1,6 @@
+import { Alert, AlertDescription } from "@renderer/shared/ui/alert";
+import { RadioGroup, RadioGroupItem } from "@renderer/shared/ui/radio-group";
+import { Field, FieldLabel, FieldLegend, FieldSet } from "@renderer/shared/ui/field";
 import { useAtom, useStore } from "jotai";
 import { useRef, useState } from "react";
 import { pdfLinkTargetRequestAtom, type PdfLinkTargetRequest } from "@renderer/store/pdfLinkTargetStore";
@@ -42,16 +45,24 @@ const TargetChoice = ({ request, close }: { request: PdfLinkTargetRequest; close
         Choose the PDF this link should refer to. Opening a choice leaves your note unchanged. Repairing writes an
         explicit path; the note saves when all pending PDF choices are repaired.
       </DialogDescription>
-      <fieldset disabled={busy} className="grid gap-2">
-        <legend className="sr-only">PDF destination</legend>
-        {request.candidates.map((path) => (
-          <label key={path} className="flex cursor-pointer items-center gap-2 break-all">
-            <input type="radio" name="pdf-link-target" checked={chosen === path} onChange={() => setChosen(path)} />
-            {path}
-          </label>
-        ))}
-      </fieldset>
-      {error ? <p role="alert">{error}</p> : null}
+      <FieldSet disabled={busy}>
+        <FieldLegend className="sr-only">PDF destination</FieldLegend>
+        <RadioGroup aria-label="PDF destination" value={chosen} onValueChange={setChosen} disabled={busy}>
+          {request.candidates.map((path, index) => (
+            <Field key={path} orientation="horizontal">
+              <RadioGroupItem id={`pdf-target-${index}`} value={path} />
+              <FieldLabel htmlFor={`pdf-target-${index}`} className="min-w-0 break-all">
+                {path}
+              </FieldLabel>
+            </Field>
+          ))}
+        </RadioGroup>
+      </FieldSet>
+      {error ? (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
       <DialogFooter>
         <Button variant="outline" disabled={busy} onClick={close}>
           Cancel

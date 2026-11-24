@@ -6,7 +6,7 @@
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  background: var(--surface-1);
+  background: var(--background);
   color: var(--foreground);
   container-type: inline-size;
 }
@@ -21,8 +21,7 @@
 }
 .calendar-app-navigation-divider {
   height: 16px;
-  margin-inline: 6px;
-  border-left: 1px solid var(--border-default);
+  margin-inline: 4px;
 }
 .calendar-app-layout {
   display: flex;
@@ -41,32 +40,32 @@
   flex: 0 0 286px;
   min-width: 0;
   overflow-y: auto;
-  border-left: 1px solid var(--border-subtle);
-  background: var(--surface-panel);
-  padding: 22px 12px;
+  border-left: 1px solid var(--border);
+  background: var(--sidebar);
+  padding: 24px 12px;
 }
 .calendar-app-sidebar-title {
   display: flex;
   justify-content: space-between;
   padding: 0 10px 18px;
-  font-size: 11px;
+  font-size: 0.75rem;
   color: var(--muted-foreground);
   letter-spacing: 0.02em;
 }
 .calendar-app-sidebar-title > span:first-child {
-  font-weight: 650;
+  font-weight: 600;
   color: var(--foreground);
 }
 .calendar-app-recent {
   margin-top: 4px;
   padding: 20px 8px 0;
-  border-top: 1px solid var(--border-subtle);
+  border-top: 1px solid var(--border);
 }
 .calendar-app-recent h2 {
   display: flex;
   justify-content: space-between;
-  font-size: 11px;
-  font-weight: 650;
+  font-size: 0.75rem;
+  font-weight: 600;
   margin-bottom: 12px;
 }
 .calendar-app-recent h2 > span {
@@ -74,7 +73,7 @@
   font-weight: 400;
 }
 .calendar-app-recent p {
-  font-size: 12px;
+  font-size: 0.875rem;
   color: var(--muted-foreground);
 }
 .calendar-app-recent ul {
@@ -82,65 +81,59 @@
   padding: 0;
   margin: 0;
 }
-.calendar-app-recent button {
-  display: flex;
-  align-items: center;
+.calendar-app-recent .calendar-app-recent-note {
   width: 100%;
+  height: auto;
+  min-height: 56px;
+  justify-content: flex-start;
   gap: 12px;
-  padding: 9px 7px;
-  border-radius: var(--radius-control);
+  padding: 8px;
   text-align: left;
 }
-.calendar-app-recent button:hover {
-  background: var(--surface-hover);
-}
-.calendar-app-recent button[aria-current] {
-  background: var(--surface-selected);
-}
-.calendar-app-recent button:focus-visible {
-  outline: 1px solid var(--focus-ring);
+.calendar-app-recent-note[aria-current] {
+  background: var(--accent);
+  color: var(--accent-foreground);
 }
 .calendar-app-recent-day {
   display: grid;
   place-items: center;
   width: 32px;
   height: 32px;
-  border: 1px solid var(--border-subtle);
-  border-radius: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
   font-size: 14px;
   color: var(--muted-foreground);
 }
 .calendar-app-recent strong,
 .calendar-app-recent small {
   display: block;
-  font-size: 11px;
+  font-size: 0.75rem;
 }
 .calendar-app-recent strong {
-  font-weight: 550;
+  font-weight: 500;
 }
 .calendar-app-recent small {
   color: var(--muted-foreground);
   margin-top: 3px;
-  font-size: 10px;
+  font-size: 0.75rem;
 }
 .calendar-app-file-link {
   margin: 22px 8px 0;
   padding-top: 12px;
-  border-top: 1px solid var(--border-subtle);
-}
-.calendar-app-file-link .ui-button {
-  font-size: 11px;
+  border-top: 1px solid var(--border);
 }
 .calendar-app-status {
-  padding: 48px 28px;
-  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 48px 24px;
+  font-size: 0.875rem;
   color: var(--muted-foreground);
 }
 .calendar-app-error {
-  padding: 10px 20px;
-  color: var(--destructive);
-  background: color-mix(in srgb, var(--destructive) 8%, var(--surface-1));
-  font-size: 12px;
+  width: auto;
+  margin: 12px;
 }
 .calendar-app-day .cm-editor {
   background: transparent;
@@ -169,7 +162,7 @@
   .calendar-app-sidebar {
     flex-basis: auto;
     border-left: 0;
-    border-top: 1px solid var(--border-subtle);
+    border-top: 1px solid var(--border);
     overflow: visible;
     padding: 20px;
   }

@@ -179,7 +179,7 @@ export function TaskNoteHoverWindow({
         showOverlay={false}
       >
         <header
-          className="task-note-window-drag-handle flex shrink-0 items-center gap-3 border-b border-[var(--border-subtle)] bg-[var(--surface-1)] px-5 py-3"
+          className="task-note-window-drag-handle flex shrink-0 items-center gap-3 border-b border-[var(--border)] bg-[var(--background)] px-5 py-3"
           onPointerDown={(event) => startInteraction(event, "move")}
           onPointerMove={updateInteraction}
           onPointerUp={endInteraction}

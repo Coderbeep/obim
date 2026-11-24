@@ -5,6 +5,8 @@ import { useAtomValue, useSetAtom } from "jotai";
 import { NotificationLevel, type Notification } from "./notifications";
 import { motionDurationMs } from "@renderer/shared/motion";
 import { cn } from "@renderer/shared/classNames";
+import { Alert, AlertDescription, AlertTitle } from "@renderer/shared/ui/alert";
+import { Spinner } from "@renderer/shared/ui/spinner";
 import { Button } from "@renderer/shared/ui/button";
 import { notificationsAtom, updateNotificationAtom } from "@renderer/store/NotificationsStore";
 
@@ -36,7 +38,8 @@ export function NotificationCard({
         : IconInfo;
 
   return (
-    <div
+    <Alert
+      variant={level === NotificationLevel.ERROR ? "destructive" : "default"}
       className={cn("notification", `notification-${level}`, className)}
       role={level === NotificationLevel.ERROR ? "alert" : "status"}
       aria-atomic="true"
@@ -48,20 +51,21 @@ export function NotificationCard({
       }}
     >
       <div className="notification-status-icon" aria-hidden="true">
-        {busy ? <span className="notification-spinner" /> : <StatusIcon />}
+        {busy ? <Spinner /> : <StatusIcon />}
       </div>
       <div className="notification-copy">
-        <div className="notification-title">{title}</div>
+        <AlertTitle>{title}</AlertTitle>
         {path ? (
           <div className="notification-path">
             <span className="notification-path-label">File</span>
             <code>{path}</code>
           </div>
         ) : null}
-        {message ? <div className="notification-body">{message}</div> : null}
+        {message ? <AlertDescription>{message}</AlertDescription> : null}
         {action ? (
           <Button
-            variant="link"
+            variant="outline"
+            size="sm"
             type="button"
             className="notification-action"
             onClick={() => void Promise.resolve(action.onClick()).finally(onDismiss)}
@@ -70,16 +74,10 @@ export function NotificationCard({
           </Button>
         ) : null}
       </div>
-      <Button
-        variant="ghost"
-        type="button"
-        className="notification-close p-0"
-        aria-label={`Dismiss ${title}`}
-        onClick={onDismiss}
-      >
+      <Button variant="ghost" type="button" size="icon-xs" aria-label={`Dismiss ${title}`} onClick={onDismiss}>
         <IconX />
       </Button>
-    </div>
+    </Alert>
   );
 }
 

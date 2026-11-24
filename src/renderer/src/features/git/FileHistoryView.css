@@ -6,7 +6,7 @@
   height: 100%;
   flex-direction: column;
   overflow: hidden;
-  background: var(--surface-1);
+  background: var(--background);
   color: var(--foreground);
 }
 
@@ -16,8 +16,8 @@
   align-items: center;
   gap: var(--space-2);
   padding: 7px 2px 7px 10px;
-  border-bottom: 1px solid var(--border-default);
-  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+  background: var(--muted);
 }
 
 .file-history-refresh {
@@ -76,8 +76,8 @@
   min-width: 0;
   min-height: 0;
   overflow-y: auto;
-  border-right: 1px solid var(--border-default);
-  background: var(--surface-2);
+  border-right: 1px solid var(--border);
+  background: var(--muted);
 }
 
 .file-history-timeline-heading {
@@ -88,8 +88,8 @@
   flex-direction: column;
   justify-content: center;
   padding: 6px 12px;
-  border-bottom: 1px solid var(--border-subtle);
-  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+  background: var(--muted);
 }
 
 .file-history-timeline-heading strong,
@@ -122,7 +122,7 @@
   bottom: 20px;
   left: 20px;
   width: 1px;
-  background: var(--border-default);
+  background: var(--border);
   content: "";
 }
 
@@ -140,12 +140,12 @@
 }
 
 .file-history-revision:hover {
-  background: var(--surface-hover);
+  background: var(--accent);
 }
 
 .file-history-revision[aria-selected="true"] {
-  background: var(--surface-selected);
-  box-shadow: inset 2px 0 0 var(--accent);
+  background: var(--accent);
+  box-shadow: inset 2px 0 0 var(--primary);
 }
 
 .file-history-revision-dot {
@@ -153,16 +153,16 @@
   width: 7px;
   height: 7px;
   margin: 5px 0 0 5px;
-  border: 2px solid var(--surface-2);
+  border: 2px solid var(--muted);
   border-radius: 999px;
-  background: var(--text-tertiary);
-  box-shadow: 0 0 0 1px var(--text-tertiary);
+  background: var(--muted-foreground);
+  box-shadow: 0 0 0 1px var(--muted-foreground);
 }
 
 .file-history-revision[aria-selected="true"] .file-history-revision-dot {
-  border-color: var(--surface-selected);
-  background: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
+  border-color: var(--accent);
+  background: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary);
 }
 
 .file-history-revision-content,
@@ -191,7 +191,7 @@
 }
 
 .file-history-revision-content .file-history-revision-kind {
-  color: var(--accent);
+  color: var(--primary);
 }
 
 .file-history-load-older {
@@ -204,7 +204,7 @@
   min-width: 0;
   min-height: 0;
   flex-direction: column;
-  background: var(--surface-1);
+  background: var(--background);
 }
 
 .file-history-inspector-toolbar {
@@ -212,8 +212,8 @@
   align-items: center;
   gap: var(--space-2);
   padding: 7px 10px;
-  border-bottom: 1px solid var(--border-default);
-  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+  background: var(--muted);
 }
 
 .file-history-selected-title {
@@ -253,8 +253,8 @@
 .file-history-document {
   margin: 0;
   overflow: hidden;
-  border: 1px solid var(--border-default);
-  background: var(--surface-1);
+  border: 1px solid var(--border);
+  background: var(--background);
   color: var(--foreground);
   font-family: var(--font-mono);
   font-size: var(--text-ui-meta);
@@ -287,7 +287,7 @@
   min-height: 10rem;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--border-default);
+  border: 1px solid var(--border);
   color: var(--muted-foreground);
   font-size: var(--text-ui-meta);
 }
@@ -300,7 +300,6 @@
   white-space: pre-wrap;
 }
 
-.file-history-state,
 .file-history-inspection-state {
   display: flex;
   min-height: 14rem;
@@ -313,18 +312,12 @@
   text-align: center;
 }
 
-.file-history-state {
-  flex: 1;
-}
-
-.file-history-state strong,
 .file-history-inspection-state strong {
   color: var(--foreground);
   font-size: var(--text-ui-body);
   line-height: var(--text-ui-body--line-height);
 }
 
-.file-history-state span,
 .file-history-inspection-state span,
 .file-history-inspection-state {
   font-size: var(--text-ui-meta);
@@ -339,8 +332,8 @@
   max-width: min(28rem, calc(100% - 24px));
   margin: 0;
   padding: 9px 11px;
-  border: 1px solid var(--border-default);
-  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  background: var(--popover);
   box-shadow: var(--shadow-2);
   color: var(--muted-foreground);
   font-size: var(--text-ui-control);
@@ -360,7 +353,7 @@
   .file-history-timeline {
     max-height: 190px;
     border-right: 0;
-    border-bottom: 1px solid var(--border-default);
+    border-bottom: 1px solid var(--border);
   }
 
   .file-history-revisions {

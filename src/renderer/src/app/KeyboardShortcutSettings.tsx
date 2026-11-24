@@ -1,5 +1,6 @@
 import { IconPlus, IconSearch, IconX } from "@pierre/icons";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Kbd } from "@renderer/shared/ui/kbd";
 import { Button } from "@renderer/shared/ui/button";
 import { Input } from "@renderer/shared/ui/input";
 import { saveKeyboardShortcuts, useKeyboardShortcuts } from "@renderer/shared/keyboardShortcuts";
@@ -209,7 +210,7 @@ export const KeyboardShortcutSettings = () => {
                                 {binding === null ? (
                                   <span className="shortcut-settings-unassigned">Unassigned</span>
                                 ) : (
-                                  <kbd>{shortcutLabel(binding, isMac)}</kbd>
+                                  <Kbd>{shortcutLabel(binding, isMac)}</Kbd>
                                 )}
                               </span>
                               <span className="shortcut-settings-prompt" aria-hidden={!isRecording}>

@@ -2,11 +2,13 @@ import { IconChevron, IconFolder, IconFolderOpen, IconTrash } from "@pierre/icon
 import { useStore } from "jotai";
 import { useRef, useState } from "react";
 
+import { Button } from "@renderer/shared/ui/button";
 import { switchWorkspaceSafely } from "@renderer/features/files/workspaceTransition";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuGroup,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
@@ -124,8 +126,10 @@ export const WorkspaceSwitcher = ({
       }}
     >
       <DropdownMenuTrigger asChild>
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="sm"
           className="file-explorer-workspace"
           aria-label={`Switch workspace. Current workspace: ${workspaceName}`}
           title={workspacePath}
@@ -133,60 +137,62 @@ export const WorkspaceSwitcher = ({
         >
           <span className="file-explorer-workspace-name">{isSwitching ? "Switching…" : workspaceName}</span>
           <IconChevron className="file-explorer-workspace-chevron" aria-hidden="true" />
-        </button>
+        </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" sideOffset={6} className="file-explorer-workspace-menu">
         <DropdownMenuLabel className="menu-header">
           <strong>Workspaces</strong>
         </DropdownMenuLabel>
-        <DropdownMenuRadioGroup
-          className="menu-list file-explorer-workspace-list"
-          value={workspacePath}
-          onValueChange={selectRecentWorkspace}
-        >
-          {workspaceChoices.map((choicePath) => (
-            <div key={choicePath} className="flex items-center gap-1">
-              <DropdownMenuRadioItem
-                value={choicePath}
-                disabled={isBusy}
-                className="menu-option min-w-0 flex-1 items-start py-1.5"
-                data-density="default"
-                title={choicePath}
-              >
-                <IconFolder className="mt-0.5" aria-hidden="true" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold text-foreground">{basename(choicePath)}</span>
-                  <span className="block truncate text-ui-meta text-muted-foreground">{choicePath}</span>
-                </span>
-              </DropdownMenuRadioItem>
-              {normalizedWorkspacePath(choicePath) !== normalizedWorkspacePath(workspacePath) && (
-                <DropdownMenuItem
-                  aria-label={`Remove ${basename(choicePath)} from workspace list`}
-                  title={`Remove ${choicePath} from the list. Files remain on disk.`}
-                  disabled={isBusy}
-                  className="shrink-0 px-2 text-muted-foreground"
-                  onSelect={(event) => {
-                    event.preventDefault();
-                    void removeWorkspace(choicePath);
-                  }}
-                >
-                  <IconTrash aria-hidden="true" />
-                </DropdownMenuItem>
-              )}
-            </div>
-          ))}
-        </DropdownMenuRadioGroup>
-        <div className="file-explorer-workspace-footer">
-          <DropdownMenuItem
-            className="menu-option"
-            data-density="default"
-            disabled={isBusy}
-            onSelect={() => void switchWorkspace(() => window.config.initializeConfig())}
+        <DropdownMenuGroup>
+          <DropdownMenuRadioGroup
+            className="menu-list file-explorer-workspace-list"
+            value={workspacePath}
+            onValueChange={selectRecentWorkspace}
           >
-            <IconFolderOpen aria-hidden="true" />
-            Choose another folder…
-          </DropdownMenuItem>
-        </div>
+            {workspaceChoices.map((choicePath) => (
+              <div key={choicePath} className="flex items-center gap-1">
+                <DropdownMenuRadioItem
+                  value={choicePath}
+                  disabled={isBusy}
+                  className="menu-option min-w-0 flex-1 items-start py-1.5"
+                  data-density="default"
+                  title={choicePath}
+                >
+                  <IconFolder className="mt-0.5" aria-hidden="true" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">{basename(choicePath)}</span>
+                    <span className="block truncate text-ui-meta text-muted-foreground">{choicePath}</span>
+                  </span>
+                </DropdownMenuRadioItem>
+                {normalizedWorkspacePath(choicePath) !== normalizedWorkspacePath(workspacePath) && (
+                  <DropdownMenuItem
+                    aria-label={`Remove ${basename(choicePath)} from workspace list`}
+                    title={`Remove ${choicePath} from the list. Files remain on disk.`}
+                    disabled={isBusy}
+                    className="shrink-0 px-2"
+                    onSelect={(event) => {
+                      event.preventDefault();
+                      void removeWorkspace(choicePath);
+                    }}
+                  >
+                    <IconTrash aria-hidden="true" />
+                  </DropdownMenuItem>
+                )}
+              </div>
+            ))}
+          </DropdownMenuRadioGroup>
+          <div className="file-explorer-workspace-footer">
+            <DropdownMenuItem
+              className="menu-option"
+              data-density="default"
+              disabled={isBusy}
+              onSelect={() => void switchWorkspace(() => window.config.initializeConfig())}
+            >
+              <IconFolderOpen aria-hidden="true" />
+              Choose another folder…
+            </DropdownMenuItem>
+          </div>
+        </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
   );

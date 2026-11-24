@@ -1,3 +1,4 @@
+import { Button } from "@renderer/shared/ui/button";
 import { useEffect, useState } from "react";
 import { syntaxTree } from "@codemirror/language";
 import { EditorView } from "@obim/editor/codemirror-view";
@@ -68,7 +69,7 @@ const TaskRow = ({ task, progress }: Pick<TaskNode, "task" | "progress">) => {
   return (
     <div
       data-branch={progress.total > 0 || undefined}
-      className="note-task-row relative flex min-w-0 cursor-pointer items-start gap-1.5 rounded-md px-1.5 py-1 text-ui-body hover:bg-[var(--surface-hover)]"
+      className="note-task-row relative flex min-w-0 cursor-pointer items-start gap-1.5 rounded-md px-1.5 py-1 text-ui-body hover:bg-[var(--accent)]"
       onClick={() => focusActiveEditorLine(task.line)}
     >
       <label
@@ -93,12 +94,14 @@ const TaskRow = ({ task, progress }: Pick<TaskNode, "task" | "progress">) => {
           </svg>
         </span>
       </label>
-      <button
+      <Button
+        variant="ghost"
+        size="xs"
         type="button"
         aria-label={`Go to ${task.text || "Untitled task"}, line ${task.line}${
           progress.total > 0 ? `, ${progress.completed} of ${progress.total} subtasks completed` : ""
         }`}
-        className="flex min-w-0 flex-1 cursor-pointer items-start gap-1.5 rounded-sm text-left focus-visible:outline-1 focus-visible:outline-[var(--focus-ring)]"
+        className="flex h-auto min-h-6 min-w-0 flex-1 whitespace-normal cursor-pointer items-start gap-1.5 rounded-sm text-left focus-visible:outline-1 focus-visible:outline-[var(--ring)]"
       >
         <span className="min-w-0 flex-1 break-words">
           <span
@@ -112,7 +115,7 @@ const TaskRow = ({ task, progress }: Pick<TaskNode, "task" | "progress">) => {
         </span>
         {progress.total > 0 && (
           <Badge
-            variant="compact"
+            variant="outline"
             className="note-task-progress"
             aria-label={`${progress.completed} of ${progress.total} subtasks completed`}
             title={`${progress.completed} of ${progress.total} subtasks completed`}
@@ -120,7 +123,7 @@ const TaskRow = ({ task, progress }: Pick<TaskNode, "task" | "progress">) => {
             {progress.completed}/{progress.total}
           </Badge>
         )}
-      </button>
+      </Button>
     </div>
   );
 };

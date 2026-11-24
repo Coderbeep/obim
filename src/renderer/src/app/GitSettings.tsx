@@ -1,3 +1,4 @@
+import { Alert, AlertDescription } from "@renderer/shared/ui/alert";
 import { Switch } from "@renderer/shared/ui/switch";
 import { GitSyncOutcomeStatus } from "@renderer/features/git/GitSyncOutcomeStatus";
 import { workspaceMutationApi } from "@renderer/features/files/workspaceMutationApi";
@@ -5,6 +6,7 @@ import { IconChevron, IconClockArrow, IconFilter, IconFolder, IconLink, IconRefr
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { cn } from "@renderer/shared/classNames";
+import { Textarea } from "@renderer/shared/ui/textarea";
 import { Button } from "@renderer/shared/ui/button";
 import { Input } from "@renderer/shared/ui/input";
 import type { GitFileStatusSnapshot, GitReadyRemoteSyncStatus, GitRemoteConfiguration } from "@shared/git";
@@ -354,9 +356,9 @@ export const GitSettings = () => {
         <SettingsGroup title="Remote repository" headingId="git-remote-heading" aria-labelledby="git-remote-heading">
           {!remoteConfiguration ? <p className="settings-empty">Checking…</p> : null}
           {remoteConfiguration?.status === "unavailable" ? (
-            <p className="settings-message settings-message-error" role="alert">
-              {remoteConfiguration.error}
-            </p>
+            <Alert variant="destructive" className="my-3">
+              <AlertDescription>{remoteConfiguration.error}</AlertDescription>
+            </Alert>
           ) : null}
           {readyRemote?.repositoryScope === "ancestor" ? (
             <div className="settings-row">
@@ -564,7 +566,7 @@ export const GitSettings = () => {
               <strong>.gitignore patterns</strong>
               <span>One pattern per line. Existing .gitignore rules outside Obim's managed section are preserved.</span>
             </label>
-            <textarea
+            <Textarea
               id="git-ignore-patterns"
               aria-label=".gitignore patterns"
               className="git-settings-ignore-patterns font-mono"

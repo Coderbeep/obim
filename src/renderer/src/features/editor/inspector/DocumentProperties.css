@@ -20,7 +20,7 @@
   align-items: center;
   gap: 7px;
   min-height: 20px;
-  color: var(--text-secondary);
+  color: var(--muted-foreground);
 }
 .note-property-row dt svg {
   flex: none;
@@ -50,10 +50,10 @@
   cursor: pointer;
 }
 .note-property-tag button:hover {
-  background: var(--surface-hover);
+  background: var(--accent);
 }
 .note-property-tag button:focus-visible {
-  outline: 1px solid var(--focus-ring);
+  outline: 1px solid var(--ring);
 }
 .note-property-add {
   width: 22px;

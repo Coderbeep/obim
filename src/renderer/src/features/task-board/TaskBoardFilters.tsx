@@ -671,7 +671,7 @@ export const TaskBoardFilters = ({
                       </button>
                       <Button
                         type="button"
-                        variant="ghost-destructive"
+                        variant="ghost"
                         size="icon-sm"
                         className="task-board-saved-filter-delete"
                         onClick={() => onDeleteSavedFilter(filter.id)}

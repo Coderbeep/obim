@@ -43,12 +43,14 @@ function WebsiteThumbnail({ url, label }: { url: string; label: string }) {
     }
   };
   return (
-    <button
+    <Button
+      variant="ghost"
+      size="xs"
       type="button"
       aria-label={`${status === "failed" ? "Retry" : "Load"} preview for ${label}`}
       title={status === "failed" ? "Preview unavailable. Click to retry." : "Load preview (contacts this website)"}
       disabled={status === "loading" || status === "loaded"}
-      className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-[var(--radius-control)] bg-[var(--surface-2)] text-muted-foreground"
+      className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-[var(--radius-control)] bg-[var(--muted)] text-muted-foreground"
       onClick={() => void load()}
     >
       {image ? (
@@ -64,7 +66,7 @@ function WebsiteThumbnail({ url, label }: { url: string; label: string }) {
       ) : (
         <IconLink size={18} />
       )}
-    </button>
+    </Button>
   );
 }
 
@@ -97,7 +99,7 @@ export function NoteLinks({ links, sourcePath }: { links: readonly MarkdownLink[
   };
   return links.length ? (
     <>
-      <ol className="space-y-0.5">
+      <ol className="flex flex-col gap-0.5">
         {links.map((link) => {
           const url = link.destination.startsWith("//") ? `https:${link.destination}` : link.destination;
           const hasWebsiteThumbnail = link.kind === "external" && /^https?:\/\//i.test(url);
@@ -106,17 +108,17 @@ export function NoteLinks({ links, sourcePath }: { links: readonly MarkdownLink[
               key={`${sourcePath}:${link.line}:${link.destination}:${link.text}`}
               className="flex min-w-0 items-center gap-1"
             >
-              {hasWebsiteThumbnail && (
-                <WebsiteThumbnail key={url} url={url} label={link.text || link.destination} />
-              )}
-              <button
+              {hasWebsiteThumbnail && <WebsiteThumbnail key={url} url={url} label={link.text || link.destination} />}
+              <Button
+                variant="ghost"
+                size="xs"
                 type="button"
-                className={`grid min-w-0 flex-1 gap-x-2 rounded-md px-1.5 py-1 text-left hover:bg-[var(--surface-hover)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--focus-ring)] ${hasWebsiteThumbnail ? "grid-cols-1" : "grid-cols-[2rem_minmax(0,1fr)]"}`}
+                className={`grid min-w-0 flex-1 gap-x-2 rounded-md px-1.5 py-1 text-left hover:bg-[var(--accent)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)] ${hasWebsiteThumbnail ? "grid-cols-1" : "grid-cols-[2rem_minmax(0,1fr)]"}`}
                 title={`${link.destination} (line ${link.line})`}
                 onClick={() => focusActiveEditorLine(link.line)}
               >
                 {!hasWebsiteThumbnail && (
-                  <span className="row-span-2 flex size-8 items-center justify-center self-center overflow-hidden rounded-[var(--radius-control)] bg-[var(--surface-2)] text-muted-foreground">
+                  <span className="row-span-2 flex size-8 items-center justify-center self-center overflow-hidden rounded-[var(--radius-control)] bg-[var(--muted)] text-muted-foreground">
                     {link.kind === "image" ? (
                       <IconImage size={18} />
                     ) : link.kind === "note" ? (
@@ -128,7 +130,7 @@ export function NoteLinks({ links, sourcePath }: { links: readonly MarkdownLink[
                 )}
                 <span className="min-w-0 truncate text-ui-body text-foreground">{link.text || link.destination}</span>
                 <span className="min-w-0 truncate text-ui-meta text-muted-foreground">{link.destination}</span>
-              </button>
+              </Button>
               <Button
                 type="button"
                 variant="ghost"

@@ -12,21 +12,15 @@
 .notification {
   --notification-accent: var(--status-info);
   display: grid;
-  grid-template-columns: 1rem minmax(0, 1fr) 1.5rem;
+  grid-template-columns: 16px minmax(0, 1fr) 24px;
   align-items: start;
   gap: 0.75rem;
   width: min(32rem, calc(100vw - 2rem));
   pointer-events: auto;
   min-width: 18rem;
   max-width: 32rem;
-  padding: 0.75rem 0.75rem 0.75rem 0.875rem;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-overlay);
-  color: var(--text-primary);
-  background: var(--surface-raised);
-  box-shadow:
-    0 1px 2px rgb(0 0 0 / 0.06),
-    0 10px 28px -12px rgb(0 0 0 / 0.28);
+  padding: 16px;
+  box-shadow: var(--shadow-2);
   user-select: none;
 }
 
@@ -77,44 +71,6 @@
   min-width: 0;
 }
 
-.notification-title {
-  color: var(--text-primary);
-  font-size: var(--text-ui-item);
-  font-weight: 600;
-  line-height: 1.25rem;
-}
-
-.notification-spinner {
-  width: 0.8125rem;
-  height: 0.8125rem;
-  flex: none;
-  border: 1.5px solid color-mix(in oklch, currentColor 22%, transparent);
-  border-top-color: currentColor;
-  border-radius: var(--radius-pill);
-  animation: notification-spin 700ms linear infinite;
-}
-
-@keyframes notification-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .notification-enter,
-  .notification-closing,
-  .notification-spinner {
-    animation: none;
-  }
-}
-
-.notification-body {
-  margin-top: 0.0625rem;
-  color: var(--text-secondary);
-  font-size: var(--text-ui-body);
-  line-height: 1.125rem;
-}
-
 .notification-path {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -128,58 +84,19 @@
 .notification-path-label {
   color: var(--notification-accent);
   font-size: var(--text-ui-meta);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-weight: 500;
 }
 
 .notification-path code {
   min-width: 0;
   overflow-wrap: anywhere;
-  color: var(--text-primary);
   font-family: var(--font-mono);
   font-size: var(--text-ui-control);
   line-height: 1.125rem;
 }
 
 .notification-action {
-  display: inline-block;
-  height: auto;
-  margin-top: 0.5rem;
-  padding: 0;
-  border: none;
-  border-radius: 0;
-  color: var(--notification-accent);
-  background: transparent;
-  font: inherit;
-  font-weight: 600;
-  white-space: normal;
-  text-underline-offset: auto;
-}
-
-.notification-close {
-  width: 1.5rem;
-  height: 1.5rem;
-  border-radius: var(--radius-control);
-  color: var(--text-tertiary);
-  background: transparent;
-  opacity: 0.7;
-  outline-offset: 0;
-  transition:
-    color var(--motion-press-duration) ease,
-    background-color var(--motion-press-duration) ease,
-    opacity var(--motion-press-duration) ease;
-
-  > svg {
-    width: 0.75rem;
-    height: 0.75rem;
-  }
-
-  &:hover {
-    color: var(--text-primary);
-    background: var(--surface-hover);
-    opacity: 1;
-  }
+  margin-top: 12px;
 }
 
 .notification-info {

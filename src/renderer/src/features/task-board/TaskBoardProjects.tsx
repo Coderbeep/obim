@@ -1,6 +1,7 @@
 import { IconEye, IconEyeSlash, IconInbox, IconPlus, IconSearch, IconTrash } from "@pierre/icons";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Button } from "@renderer/shared/ui/button";
+import { Alert, AlertDescription, AlertTitle } from "@renderer/shared/ui/alert";
 import { ColorSwatches } from "@renderer/shared/ui/color-swatches";
 import { Input } from "@renderer/shared/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@renderer/shared/ui/popover";
@@ -220,7 +221,7 @@ const ProjectManagerRow = ({
           <PopoverTrigger asChild>
             <Button
               type="button"
-              variant="ghost-destructive"
+              variant="ghost"
               size="icon-sm"
               disabled={isBusy || project.implicitInbox}
               aria-label={removalLabel}
@@ -478,9 +479,10 @@ const TaskBoardProjectTab = ({
       {index === projects.length - 1 ? (
         <VerticalInsertionLine side="after" active={dragInsertIndex === projects.length} />
       ) : null}
-      <button
+      <Button
         {...dragProps}
-        type="button"
+        variant="ghost"
+        size="sm"
         className="task-board-project-tab"
         data-inbox={isInbox || undefined}
         title={isInbox ? "Inbox — tasks without a project assignment land here" : undefined}
@@ -494,8 +496,8 @@ const TaskBoardProjectTab = ({
         onClick={onSelect}
       >
         {isInbox ? <IconInbox size={14} aria-hidden="true" /> : null}
-        <span>{project.name}</span>
-      </button>
+        <span className="truncate">{project.name}</span>
+      </Button>
     </div>
   );
 };
@@ -572,18 +574,14 @@ export const TaskBoardProjectRecovery = ({
   onRevealLayout: () => void;
   onDismiss: () => void;
 }) => (
-  <section
-    role="alert"
-    aria-label={recovery.title}
-    className="m-2 shrink-0 rounded-[var(--radius-card)] border border-[var(--status-warning-border)] bg-[var(--status-warning-background)] p-3 text-ui-control"
-  >
-    <strong>{recovery.title}</strong>
-    <p className="mt-1 text-muted-foreground">
+  <Alert aria-label={recovery.title} className="m-3 w-auto shrink-0">
+    <AlertTitle>{recovery.title}</AlertTitle>
+    <AlertDescription>
       {recovery.layoutPending
         ? "All task files were updated. Only the board layout remains to be saved."
         : "Completed changes are kept. Open the affected files to resolve the problem, then retry the remaining work."}
-    </p>
-    <ul className="my-2 max-h-36 overflow-y-auto">
+    </AlertDescription>
+    <ul className="col-start-2 my-2 max-h-36 overflow-y-auto">
       {recovery.files.map((file) => (
         <li key={file.path} className="flex items-center justify-between gap-3 py-1">
           <span className="min-w-0 truncate" title={file.path}>
@@ -600,7 +598,7 @@ export const TaskBoardProjectRecovery = ({
         </li>
       ))}
     </ul>
-    <div className="flex gap-2">
+    <div className="col-start-2 flex flex-wrap gap-2">
       <Button size="xs" disabled={recovery.busy} onClick={() => void recovery.retry()}>
         {recovery.busy ? "Retrying…" : "Retry remaining"}
       </Button>
@@ -613,5 +611,5 @@ export const TaskBoardProjectRecovery = ({
         Dismiss
       </Button>
     </div>
-  </section>
+  </Alert>
 );

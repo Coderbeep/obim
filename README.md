@@ -182,8 +182,8 @@ behavior tests and relevant integration tests. Shared visual changes should get 
 representative light/dark and narrow/wide inspection. The full correctness gate
 above remains the pre-commit and CI check.
 
-Tip: `pnpm run design-graph` opens a renderer-only component and state catalog for
-isolated visual inspection.
+See the [interface design system](docs/features/shadcn-rebuild.md) for the shared
+shadcn rules. Run `pnpm run design-graph` to inspect the component and state catalog.
 
 ## License
 

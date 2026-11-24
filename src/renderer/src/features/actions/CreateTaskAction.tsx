@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@renderer/shared/ui/dialog";
+import { Alert, AlertDescription } from "@renderer/shared/ui/alert";
+import { Spinner } from "@renderer/shared/ui/spinner";
 import { Button } from "@renderer/shared/ui/button";
 import { TaskBoardTaskEditor } from "@renderer/features/task-board/TaskBoardTaskEditor";
 import { createDraftTaskState } from "@renderer/features/task-board/taskBoardModel";
@@ -24,20 +26,22 @@ export const CreateTaskAction = ({ onClose }: { onClose: () => void }) => {
         if (!open) onClose();
       }}
     >
-      <DialogContent className="w-[min(30rem,calc(100vw-2rem))] gap-3 p-4" aria-describedby={undefined}>
+      <DialogContent className="w-[min(30rem,calc(100vw-2rem))]" aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>New task</DialogTitle>
         </DialogHeader>
         {board.layoutError ? (
-          <div role="alert" className="space-y-2 text-ui-control">
-            <p>{board.layoutError}</p>
-            <Button variant="outline" onClick={() => void board.revealLayoutFile()}>
-              Reveal configuration file
-            </Button>
-            <Button variant="outline" onClick={() => void board.refresh()}>
-              Reload layout
-            </Button>
-          </div>
+          <Alert>
+            <AlertDescription>
+              <p>{board.layoutError}</p>
+              <Button variant="outline" onClick={() => void board.revealLayoutFile()}>
+                Reveal configuration file
+              </Button>
+              <Button variant="outline" onClick={() => void board.refresh()}>
+                Reload layout
+              </Button>
+            </AlertDescription>
+          </Alert>
         ) : null}
         {board.hasLoaded && draft ? (
           <TaskBoardTaskEditor
@@ -62,23 +66,23 @@ export const CreateTaskAction = ({ onClose }: { onClose: () => void }) => {
             }}
           />
         ) : board.error ? (
-          <div className="space-y-2">
-            <p role="alert" className="text-ui-control text-destructive">
-              {board.error}
-            </p>
-            <Button variant="outline" onClick={() => void board.refresh()}>
-              Try again
-            </Button>
-          </div>
+          <Alert variant="destructive">
+            <AlertDescription>
+              <p>{board.error}</p>
+              <Button variant="outline" onClick={() => void board.refresh()}>
+                Try again
+              </Button>
+            </AlertDescription>
+          </Alert>
         ) : (
-          <p role="status" className="text-ui-control text-muted-foreground">
-            Loading tasks…
+          <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Spinner data-icon="inline-start" /> Loading tasks…
           </p>
         )}
         {saveError ? (
-          <p role="alert" className="text-ui-meta text-destructive">
-            {saveError}
-          </p>
+          <Alert variant="destructive">
+            <AlertDescription>{saveError}</AlertDescription>
+          </Alert>
         ) : null}
       </DialogContent>
     </Dialog>

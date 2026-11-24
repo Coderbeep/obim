@@ -1,3 +1,5 @@
+import { Button } from "@renderer/shared/ui/button";
+import { Kbd } from "@renderer/shared/ui/kbd";
 import { IconCheck, IconTerminal } from "@pierre/icons";
 import { getMarkdownSidebarInfo } from "@renderer/features/editor/inspector/documentInfo";
 import { IconGitBranch } from "@renderer/shared/icons/IconGitBranch";
@@ -145,7 +147,9 @@ export function StatusBar() {
           </>
         )}
         {canCount && <span className="app-status-extra">{markdown ? "Markdown" : json ? "JSON" : "Plain text"}</span>}
-        <button
+        <Button
+          variant="ghost"
+          size="xs"
           className="app-status-commands"
           onClick={() => {
             showSearch(false);
@@ -155,16 +159,18 @@ export function StatusBar() {
         >
           <IconTerminal size={13} aria-hidden="true" />
           <span>Commands</span>
-          <kbd>{primary} ⇧ P</kbd>
-        </button>
-        <button
+          <Kbd>{primary} ⇧ P</Kbd>
+        </Button>
+        <Button
+          variant="ghost"
+          size="xs"
           className="app-status-help"
           onClick={() => showHelp((value) => !value)}
           title={`Keyboard shortcuts (${primary} /)`}
         >
-          <kbd>{primary} /</kbd>
+          <Kbd>{primary} /</Kbd>
           <span>Shortcuts</span>
-        </button>
+        </Button>
       </div>
     </footer>
   );

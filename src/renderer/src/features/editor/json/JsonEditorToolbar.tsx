@@ -1,3 +1,4 @@
+import { Separator } from "@renderer/shared/ui/separator";
 import { IconBraces, IconCheck, IconChevronsClose, IconExpandAll, IconWarningOctogonFill } from "@pierre/icons";
 
 import { Button } from "@renderer/shared/ui/button";
@@ -42,14 +43,16 @@ export function JsonEditorToolbar({
       <div className="json-editor-status" data-state={status.state} role="status" aria-atomic="true">
         <StatusIcon state={status.state} />
         {errorLine ? (
-          <button
+          <Button
+            variant="ghost"
+            size="xs"
             type="button"
             className="json-editor-status-label"
             title={`Go to error on line ${errorLine}`}
             onClick={() => onGoToError(errorLine)}
           >
             {label}
-          </button>
+          </Button>
         ) : (
           <span className="json-editor-status-label">{label}</span>
         )}
@@ -82,7 +85,7 @@ export function JsonEditorToolbar({
         >
           Minify
         </Button>
-        <span className="json-editor-action-separator" aria-hidden="true" />
+        <Separator orientation="vertical" className="h-4" />
         <Button
           type="button"
           variant="ghost"

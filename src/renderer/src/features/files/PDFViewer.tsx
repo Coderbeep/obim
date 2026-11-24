@@ -1,3 +1,5 @@
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@renderer/shared/ui/empty";
+import { Spinner } from "@renderer/shared/ui/spinner";
 import {
   IconArrowUpRight,
   IconChevron,
@@ -3084,21 +3086,26 @@ export const PDFViewer = ({
           {passwordRequest && !pdfDocument ? (
             passwordForm
           ) : loadError && !pdfDocument ? (
-            <div className="pdf-viewer-message" role="alert">
-              <strong>PDF could not be opened</strong>
-              <span>{loadError}</span>
-              <div className="pdf-viewer-message-actions">
-                <Button type="button" variant="outline" onClick={retry}>
-                  <IconRefresh size={14} />
-                  Retry
-                </Button>
-                <Button type="button" onClick={() => void openExternal()}>
-                  Open externally
-                </Button>
-              </div>
-            </div>
+            <Empty role="alert" className="h-full">
+              <EmptyHeader>
+                <EmptyTitle>PDF could not be opened</EmptyTitle>
+                <EmptyDescription>{loadError}</EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent>
+                <div className="flex gap-2">
+                  <Button type="button" variant="outline" onClick={retry}>
+                    <IconRefresh size={14} />
+                    Retry
+                  </Button>
+                  <Button type="button" onClick={() => void openExternal()}>
+                    Open externally
+                  </Button>
+                </div>
+              </EmptyContent>
+            </Empty>
           ) : !pdfDocument ? (
             <div className="pdf-viewer-message" role="status">
+              <Spinner aria-hidden="true" />
               <strong>Opening PDF…</strong>
               <span>
                 {progressPercent !== null

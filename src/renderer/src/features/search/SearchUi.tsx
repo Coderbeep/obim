@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Kbd } from "@renderer/shared/ui/kbd";
 
 import { getFileGlyph } from "@renderer/shared/icons/FileGlyphs";
 import type { FileItem } from "@shared/file-item";
@@ -7,7 +8,7 @@ import { getExt, getFilenameNoExtFromPath, getPathWithoutFilename } from "@share
 import { getSearchMatchRanges } from "./searchHighlight";
 
 export const SearchKeyHint = ({ children }: { children: ReactNode }) => (
-  <kbd className="search-panel-key">{children}</kbd>
+  <Kbd className="search-panel-key">{children}</Kbd>
 );
 
 export const SearchHighlightedText = ({ query, text }: { query: string; text: string }) => {

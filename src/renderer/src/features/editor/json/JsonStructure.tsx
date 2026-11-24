@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@renderer/shared/ui/empty";
 import { IconChevron, IconChevronsClose, IconExpandAll } from "@pierre/icons";
 import { useMemo, useState } from "react";
 
@@ -106,7 +107,9 @@ const JsonStructureList = ({
         <li key={node.id} className="json-structure-node">
           <div className="json-structure-row" style={{ paddingLeft: `${depth * 0.75}rem` }}>
             {hasChildren ? (
-              <button
+              <Button
+                variant="ghost"
+                size="xs"
                 type="button"
                 className="json-structure-toggle"
                 aria-label={`${open ? "Collapse" : "Expand"} ${label}`}
@@ -114,11 +117,13 @@ const JsonStructureList = ({
                 onClick={() => onToggle(node.id, !open)}
               >
                 <IconChevron size={12} className={open ? "" : "-rotate-90"} />
-              </button>
+              </Button>
             ) : (
               <span className="json-structure-toggle-spacer" aria-hidden="true" />
             )}
-            <button
+            <Button
+              variant="ghost"
+              size="xs"
               type="button"
               className="json-structure-entry"
               title={`${label} (line ${node.line})`}
@@ -128,7 +133,7 @@ const JsonStructureList = ({
               <span className="json-structure-key">{label}</span>
               <span className="json-structure-preview">{node.preview}</span>
               <span className="json-structure-line">L{node.line}</span>
-            </button>
+            </Button>
           </div>
           {hasChildren && open ? (
             <JsonStructureList
@@ -148,12 +153,14 @@ const JsonStructureList = ({
 export function JsonStructure({ structure, outline }: { structure: JsonStructure; outline: JsonStructureStateResult }) {
   if (!structure.root) {
     return (
-      <div className="json-structure json-structure-empty">
-        <div className="text-ui-body font-medium text-foreground">No JSON structure</div>
-        <div className="mt-1 text-ui-meta text-muted-foreground">
-          {structure.error ?? "Fix the JSON syntax error to inspect its structure."}
-        </div>
-      </div>
+      <Empty className="px-3 py-4 md:p-4">
+        <EmptyHeader>
+          <EmptyTitle>No JSON structure</EmptyTitle>
+          <EmptyDescription>
+            {structure.error ?? "Fix the JSON syntax error to inspect its structure."}
+          </EmptyDescription>
+        </EmptyHeader>
+      </Empty>
     );
   }
 

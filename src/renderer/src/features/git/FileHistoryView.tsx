@@ -1,3 +1,6 @@
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@renderer/shared/ui/empty";
+import { Alert, AlertDescription, AlertTitle } from "@renderer/shared/ui/alert";
+import { Spinner } from "@renderer/shared/ui/spinner";
 import { workspaceMutationApi } from "@renderer/features/files/workspaceMutationApi";
 import { IconClockArrow, IconFileText, IconRefresh } from "@pierre/icons";
 import { useAtomValue, useSetAtom, useStore } from "jotai";
@@ -21,7 +24,6 @@ import type { GitFileHistoryEntry, GitFileHistoryPage, GitFileRevisionResult } f
 import { GIT_FILE_HISTORY_PAGE_SIZE } from "@shared/git";
 import { basename } from "@shared/pathUtils";
 import { createFileWorkspaceItem, type FileHistoryWorkspaceItem } from "@shared/workspace";
-
 
 const historyDateFormatter = new Intl.DateTimeFormat(undefined, {
   dateStyle: "medium",
@@ -49,34 +51,38 @@ const historyKindLabel = (entry: GitFileHistoryEntry): string | null => {
 const FileHistoryEmptyState = ({ history }: { history: GitFileHistoryPage | null }) => {
   if (!history)
     return (
-      <div className="file-history-state" role="status">
+      <Empty role="status">
+        <Spinner aria-hidden="true" />
         Loading versions…
-      </div>
+      </Empty>
     );
-  if (history.status === "not-repository") {
+  if (history.status === "not-repository" || history.status === "no-history") {
     return (
-      <div className="file-history-state">
-        <IconClockArrow size={24} />
-        <strong>Version history is not set up</strong>
-        <span>Start local version history from the sidebar before recording versions.</span>
-      </div>
-    );
-  }
-  if (history.status === "no-history") {
-    return (
-      <div className="file-history-state">
-        <IconClockArrow size={24} />
-        <strong>No saved versions yet</strong>
-        <span>This file will appear here after a local version is saved.</span>
-      </div>
+      <Empty className="h-full">
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <IconClockArrow aria-hidden="true" />
+          </EmptyMedia>
+          <EmptyTitle>
+            {history.status === "not-repository" ? "Version history is not set up" : "No saved versions yet"}
+          </EmptyTitle>
+          <EmptyDescription>
+            {history.status === "not-repository"
+              ? "Start local version history from the sidebar before recording versions."
+              : "This file will appear here after a local version is saved."}
+          </EmptyDescription>
+        </EmptyHeader>
+      </Empty>
     );
   }
   if (history.status === "unavailable") {
     return (
-      <div className="file-history-state" role="alert">
-        <IconClockArrow size={24} />
-        <strong>Versions are unavailable</strong>
-        <span>{history.error}</span>
+      <div className="p-4">
+        <Alert variant="destructive">
+          <IconClockArrow aria-hidden="true" />
+          <AlertTitle>Versions are unavailable</AlertTitle>
+          <AlertDescription>{history.error}</AlertDescription>
+        </Alert>
       </div>
     );
   }
@@ -412,9 +418,11 @@ export const FileHistoryView = ({ item }: { item: FileHistoryWorkspaceItem }) =>
               {entries.map((entry) => {
                 const kindLabel = historyKindLabel(entry);
                 return (
-                  <button
+                  <Button
+                    variant="ghost"
+                    size="xs"
                     type="button"
-                    className="file-history-revision"
+                    className="file-history-revision h-auto min-h-8 whitespace-normal"
                     role="option"
                     aria-selected={entry.revisionId === selectedRevisionId}
                     key={entry.revisionId}
@@ -429,7 +437,7 @@ export const FileHistoryView = ({ item }: { item: FileHistoryWorkspaceItem }) =>
                       <span>{formatHistoryDate(entry.committedAt)}</span>
                       {kindLabel ? <span className="file-history-revision-kind">{kindLabel}</span> : null}
                     </span>
-                  </button>
+                  </Button>
                 );
               })}
             </div>

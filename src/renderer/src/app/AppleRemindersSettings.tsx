@@ -1,3 +1,4 @@
+import { Alert, AlertDescription } from "@renderer/shared/ui/alert";
 import { IconFileText, IconListCheck } from "@pierre/icons";
 import { useAtomValue } from "jotai";
 import { useEffect, useState } from "react";
@@ -20,7 +21,6 @@ import { taskBoardProjectNameKey } from "@renderer/shared/taskBoard";
 import { getWorkspacePath } from "@renderer/config";
 import { basename } from "@shared/pathUtils";
 import type { RemindersAccountOwnership } from "@shared/reminders-ownership";
-
 
 export const AppleRemindersSettings = () => {
   const sync = useAtomValue(appleRemindersSyncAtom);
@@ -450,9 +450,9 @@ export const AppleRemindersSettings = () => {
         </Dialog>
         {error && !(deleteOpen && actionError) ? (
           <div className="settings-message">
-            <p className="settings-message-error" role="alert">
-              {error}
-            </p>
+            <Alert variant="destructive" className="my-3">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
             {connected &&
             accounts.length > 0 &&
             !pendingCreate &&
@@ -597,9 +597,9 @@ export const AppleRemindersSettings = () => {
                 : `Confirm that you deleted “${pendingDeletion?.expectedTitle}” in Apple Reminders. Tasks moved to other synced ${sectionMode ? "sections" : "lists"} keep their notes in their destination projects. This Obim project will be removed and its remaining task notes moved to Trash. Newer or unsaved edits stop deletion for review.`}
             </p>
             {actionError ? (
-              <p className="settings-message-error" role="alert">
-                {actionError}
-              </p>
+              <Alert variant="destructive" className="my-3">
+                <AlertDescription>{actionError}</AlertDescription>
+              </Alert>
             ) : null}
             <Button type="button" variant="outline" onClick={() => setDeleteOpen(false)}>
               Keep waiting

@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, DragEvent, ReactNode } from "react";
 import { createPortal } from "react-dom";
 
+import { Button } from "@renderer/shared/ui/button";
 import { useFileOpen } from "@renderer/features/files/fileActions";
 import { fileTreeAtom, workspaceFilesAtom } from "@renderer/store/fileExplorerStore";
 import { getPdfNotesGroups } from "@shared/explorer-pdf-notes";
@@ -24,6 +25,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuGroup,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
@@ -237,7 +239,9 @@ const PaneTab = ({
             {showEndMarker ? <VerticalInsertionLine side="after" active={dragInsertIndex === tabCount} /> : null}
           </>
         ) : null}
-        <button
+        <Button
+          variant="ghost"
+          size="sm"
           type="button"
           ref={tabLabelRef}
           className="pane-tab-label"
@@ -290,9 +294,11 @@ const PaneTab = ({
               <span className="pane-tab-save-indicator" data-save-phase={savePresentation.phase} aria-hidden="true" />
             ) : null}
           </span>
-        </button>
+        </Button>
         {!pinnedApp ? (
-          <button
+          <Button
+            variant="ghost"
+            size="sm"
             type="button"
             className="pane-tab-close"
             onClick={(event) => {
@@ -306,7 +312,7 @@ const PaneTab = ({
             aria-label={`Close ${descriptiveTitle}`}
           >
             <IconX size={14} />
-          </button>
+          </Button>
         ) : null}
       </div>
       {parentPdf
@@ -333,7 +339,9 @@ const PaneTab = ({
               onFocus={revealParent}
             >
               <div className="pane-tab-pdf-clip">
-                <button
+                <Button
+                  variant="ghost"
+                  size="sm"
                   type="button"
                   ref={parentButtonRef}
                   className="pane-tab-label pane-tab-pdf-parent"
@@ -348,7 +356,7 @@ const PaneTab = ({
                     {getFileGlyph(parentPdf.path)}
                     <span className="pane-tab-title">{parentPdf.filename}</span>
                   </span>
-                </button>
+                </Button>
               </div>
             </div>,
             document.body,
@@ -588,69 +596,75 @@ export const PaneTabs = ({
       </div>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <button
+          <Button
             type="button"
+            variant="ghost"
+            size="icon-sm"
             className="pane-tabs-overflow"
             aria-label="Show all tabs and tab actions"
             title="All tabs"
           >
-            <IconChevron size={12} aria-hidden="true" />
-          </button>
+            <IconChevron data-icon="inline-start" aria-hidden="true" />
+          </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-64 max-w-[calc(100vw-1rem)]">
-          <DropdownMenuLabel className="text-ui-meta font-medium text-muted-foreground">Open tabs</DropdownMenuLabel>
-          {pane.tabs.map((tabId) => {
-            const key = tabsById[tabId]?.currentResourceKey;
-            const item = key ? resolveWorkspaceItem(key, openWorkspaceItemsByKey) : null;
-            const title = getWorkspaceItemTitle(views, item, key);
-            const pathContext = getPathContext(item, title);
-            const view = getWorkspaceItemView(views, item);
-            const TabIcon = item ? view?.getTabIcon?.(item) : null;
-            return (
-              <DropdownMenuItem
-                key={tabId}
-                className="text-ui-item"
-                aria-current={pane.activeTabId === tabId ? "page" : undefined}
-                onSelect={() => activateTab(pane.id, tabId)}
-              >
-                <span
-                  className="flex size-4 shrink-0 items-center justify-center text-muted-foreground"
-                  aria-hidden="true"
+          <DropdownMenuLabel>Open tabs</DropdownMenuLabel>
+          <DropdownMenuGroup>
+            {pane.tabs.map((tabId) => {
+              const key = tabsById[tabId]?.currentResourceKey;
+              const item = key ? resolveWorkspaceItem(key, openWorkspaceItemsByKey) : null;
+              const title = getWorkspaceItemTitle(views, item, key);
+              const pathContext = getPathContext(item, title);
+              const view = getWorkspaceItemView(views, item);
+              const TabIcon = item ? view?.getTabIcon?.(item) : null;
+              return (
+                <DropdownMenuItem
+                  key={tabId}
+
+                  aria-current={pane.activeTabId === tabId ? "page" : undefined}
+                  onSelect={() => activateTab(pane.id, tabId)}
                 >
-                  {TabIcon ? (
-                    <TabIcon size={16} />
-                  ) : isFileWorkspaceItem(item) ? (
-                    getFileGlyph(item.file.path)
-                  ) : (
-                    <IconFileText size={16} />
-                  )}
-                </span>
-                <span className="min-w-0 flex-1" title={pathContext ?? title}>
-                  <span className="block truncate">{title}</span>
-                  {pathContext ? (
-                    <span className="block truncate text-ui-meta text-muted-foreground">{pathContext}</span>
+                  <span
+                    className="flex size-4 shrink-0 items-center justify-center text-muted-foreground"
+                    aria-hidden="true"
+                  >
+                    {TabIcon ? (
+                      <TabIcon size={16} />
+                    ) : isFileWorkspaceItem(item) ? (
+                      getFileGlyph(item.file.path)
+                    ) : (
+                      <IconFileText size={16} />
+                    )}
+                  </span>
+                  <span className="min-w-0 flex-1" title={pathContext ?? title}>
+                    <span className="block truncate">{title}</span>
+                    {pathContext ? (
+                      <span className="block truncate text-ui-meta text-muted-foreground">{pathContext}</span>
+                    ) : null}
+                  </span>
+                  {pane.activeTabId === tabId ? (
+                    <IconCheck size={14} className="text-muted-foreground" aria-hidden="true" />
                   ) : null}
-                </span>
-                {pane.activeTabId === tabId ? (
-                  <IconCheck size={14} className="text-muted-foreground" aria-hidden="true" />
-                ) : null}
-              </DropdownMenuItem>
-            );
-          })}
+                </DropdownMenuItem>
+              );
+            })}
+          </DropdownMenuGroup>
           <DropdownMenuSeparator />
-          <DropdownMenuItem className="text-ui-item" disabled={!canReopenClosedTab} onSelect={reopenLastClosedTab}>
-            <IconClockArrow size={16} className="text-muted-foreground" aria-hidden="true" />
-            Reopen closed tab
-            <DropdownMenuShortcut aria-hidden="true">
-              {window.config?.isMacOS ? "⌘⇧T" : "Ctrl+Shift+T"}
-            </DropdownMenuShortcut>
-          </DropdownMenuItem>
-          {pane.activeTabId && pane.tabs.length > 1 ? (
-            <DropdownMenuItem className="text-ui-item" onSelect={() => closeOtherTabs(pane.id, pane.activeTabId!)}>
-              <IconX size={16} className="text-muted-foreground" aria-hidden="true" />
-              Close other tabs
+          <DropdownMenuGroup>
+            <DropdownMenuItem disabled={!canReopenClosedTab} onSelect={reopenLastClosedTab}>
+              <IconClockArrow size={16} className="text-muted-foreground" aria-hidden="true" />
+              Reopen closed tab
+              <DropdownMenuShortcut aria-hidden="true">
+                {window.config?.isMacOS ? "⌘⇧T" : "Ctrl+Shift+T"}
+              </DropdownMenuShortcut>
             </DropdownMenuItem>
-          ) : null}
+            {pane.activeTabId && pane.tabs.length > 1 ? (
+              <DropdownMenuItem onSelect={() => closeOtherTabs(pane.id, pane.activeTabId!)}>
+                <IconX size={16} className="text-muted-foreground" aria-hidden="true" />
+                Close other tabs
+              </DropdownMenuItem>
+            ) : null}
+          </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>
       {tabBarEndContent ? <div className="pane-tabs-end">{tabBarEndContent}</div> : null}

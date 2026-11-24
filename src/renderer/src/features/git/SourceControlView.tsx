@@ -1,3 +1,5 @@
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@renderer/shared/ui/empty";
+import { Alert, AlertDescription } from "@renderer/shared/ui/alert";
 import { GitSyncOutcomeStatus } from "./GitSyncOutcomeStatus";
 import { workspaceMutationApi } from "@renderer/features/files/workspaceMutationApi";
 import {
@@ -41,11 +43,10 @@ import { isApplicationGitPath, isGitChangeRevertible } from "@shared/git";
 import { basename, getPathWithoutFilename, getRelativePathFromPath, joinFsPath } from "@shared/pathUtils";
 import { createGitConflictWorkspaceItem } from "@shared/workspace";
 
-
 const isStaged = (change: GitFileChange) => change.staged;
 const isWorkingTreeChange = (change: GitFileChange) => change.workingTreeChanged && !change.conflicted;
 // Preserve Git hover fill on devices that synthesize :hover.
-const gitIconButtonStyle = "[&:hover]:bg-[var(--surface-hover)] disabled:text-[var(--text-disabled)] disabled:opacity-100";
+const gitIconButtonStyle = "[&:hover]:bg-[var(--accent)] disabled:text-[var(--text-disabled)] disabled:opacity-100";
 
 const STATUS_LABELS = {
   added: "A",
@@ -161,7 +162,9 @@ const ChangeSection = ({
           const changeRevertBlockReason = revertBlockReason([change]);
           return (
             <div key={`${action}:${change.path}`} className="source-control-change" data-kind={change.kind}>
-              <button
+              <Button
+                variant="ghost"
+                size="xs"
                 type="button"
                 className="source-control-change-open"
                 title={file ? `View history for ${change.path}` : change.path}
@@ -174,7 +177,7 @@ const ChangeSection = ({
                   <span className="source-control-change-name">{basename(change.path)}</span>
                   {directory ? <span className="source-control-change-directory">{directory}</span> : null}
                 </span>
-              </button>
+              </Button>
               <IconButton
                 icon={IconReply}
                 variant="ghost"
@@ -234,7 +237,9 @@ const ConflictSection = ({
             : directory;
         return (
           <div key={change.path} className="source-control-change" data-kind="conflicted">
-            <button
+            <Button
+              variant="ghost"
+              size="xs"
               type="button"
               className="source-control-change-open"
               title={`Reconcile ${change.path}`}
@@ -247,7 +252,7 @@ const ConflictSection = ({
                 <span className="source-control-change-name">{basename(change.path)}</span>
                 {sideStatus ? <span className="source-control-change-directory">{sideStatus}</span> : null}
               </span>
-            </button>
+            </Button>
             <span className="source-control-change-status" aria-label="conflicted">
               {STATUS_LABELS.conflicted}
             </span>
@@ -792,19 +797,25 @@ export const SourceControlView = () => {
       <GitSyncOutcomeStatus />
 
       {snapshot?.status === "unavailable" ? (
-        <p className="source-control-notice" role="alert">
-          {snapshot.error}
-        </p>
+        <Alert variant="destructive">
+          <AlertDescription>{snapshot.error}</AlertDescription>
+        </Alert>
       ) : null}
       {snapshot?.status === "not-repository" ? (
-        <div className="source-control-empty">
-          <IconGitBranch size={22} />
-          <strong>Version history is off</strong>
-          <span>Start a private local history for this workspace. Nothing is uploaded.</span>
-          <Button type="button" disabled={busy} onClick={() => void initialize()}>
-            {busyAction === "initialize" ? "Starting…" : "Start version history"}
-          </Button>
-        </div>
+        <Empty className="px-3 py-6 md:p-4">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <IconGitBranch aria-hidden="true" />
+            </EmptyMedia>
+            <EmptyTitle>Version history is off</EmptyTitle>
+            <EmptyDescription>Start a private local history for this workspace. Nothing is uploaded.</EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button type="button" disabled={busy} onClick={() => void initialize()}>
+              {busyAction === "initialize" ? "Starting…" : "Start version history"}
+            </Button>
+          </EmptyContent>
+        </Empty>
       ) : null}
 
       {showRepositoryInterface ? (
@@ -836,9 +847,9 @@ export const SourceControlView = () => {
           ) : null}
 
           {!readOnly && remoteSync?.status === "unavailable" && !remoteReconciliationInProgress ? (
-            <p className="source-control-notice" role="alert">
-              {remoteSync.error}
-            </p>
+            <Alert variant="destructive">
+              <AlertDescription>{remoteSync.error}</AlertDescription>
+            </Alert>
           ) : null}
 
           {!readOnly && readyRemoteSync && showIncomingRemoteBlock && !remoteReconciliationInProgress ? (

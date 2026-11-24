@@ -3,6 +3,7 @@ import { IconSearch, IconHash } from "@pierre/icons";
 import { useAtomValue } from "jotai";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyMedia } from "@renderer/shared/ui/empty";
 import { Button } from "@renderer/shared/ui/button";
 import { editorOverlayRequestAtom } from "@renderer/store/editorOverlayStore";
 import { searchResultsAtom } from "@renderer/store/SearchWindowStore";
@@ -102,27 +103,31 @@ export function EditorSearchOverlay() {
     >
       <div className="search-panel-results search-panel-inline-results" role="listbox">
         {results.length === 0 ? (
-          <div className="search-panel-empty search-panel-inline-empty">
-            <IconSearch aria-hidden="true" />
-            <strong>
-              {loading
-                ? "Finding sections…"
-                : blocked
-                  ? "Section links unavailable"
-                  : failed
-                    ? "Sections unavailable"
-                    : "No matches found"}
-            </strong>
-            <span>
-              {isSectionSearch
-                ? blocked
-                  ? SECTION_LINK_FILENAME_MESSAGE
-                  : failed
-                    ? "The note could not be read. Try again."
-                    : "Type a heading after #, or try another note."
-                : `Try a different ${request.scope === "images" ? "image" : "note"} name or path.`}
-            </span>
-          </div>
+          <Empty className="search-panel-inline-empty">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <IconSearch aria-hidden="true" />
+              </EmptyMedia>
+              <EmptyTitle>
+                {loading
+                  ? "Finding sections…"
+                  : blocked
+                    ? "Section links unavailable"
+                    : failed
+                      ? "Sections unavailable"
+                      : "No matches found"}
+              </EmptyTitle>
+              <EmptyDescription>
+                {isSectionSearch
+                  ? blocked
+                    ? SECTION_LINK_FILENAME_MESSAGE
+                    : failed
+                      ? "The note could not be read. Try again."
+                      : "Type a heading after #, or try another note."
+                  : `Try a different ${request.scope === "images" ? "image" : "note"} name or path.`}
+              </EmptyDescription>
+            </EmptyHeader>
+          </Empty>
         ) : (
           results.map((result, index) => (
             <Button

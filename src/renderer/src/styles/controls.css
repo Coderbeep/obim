@@ -5,9 +5,9 @@
   }
 }
 
-.ui-field:has(:where(:focus-visible:not(input, textarea, [contenteditable]))) {
-  outline: 1px solid var(--focus-ring);
-  outline-offset: 0;
+.ui-field:has(:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
 }
 
 .ui-field :is(input, textarea, .ui-button):focus-visible {
@@ -145,55 +145,6 @@ body.pane-resizing {
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
   }
-}
-
-.ui-segmented-control {
-  display: flex;
-  width: 100%;
-  padding: 2px;
-  border-radius: var(--radius-control);
-  background: var(--surface-2);
-}
-
-.ui-segmented-control > button {
-  display: inline-flex;
-  min-height: 24px;
-  flex: 1;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  padding: 3px 6px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-xs);
-  background: transparent;
-  color: var(--muted-foreground);
-  font-size: var(--text-ui-control);
-  font-weight: 500;
-}
-
-.ui-segmented-control > button:hover:not(:disabled) {
-  background: var(--surface-hover);
-}
-
-.ui-segmented-control > button[data-selected="true"] {
-  border-color: var(--border-subtle);
-  background: var(--surface-3);
-  color: var(--foreground);
-  font-weight: 600;
-}
-
-.ui-segmented-control > button:active:not(:disabled) {
-  background: var(--surface-pressed);
-}
-
-.ui-segmented-control > button:disabled {
-  cursor: not-allowed;
-  opacity: var(--opacity-disabled);
-}
-
-.ui-segmented-control > button:focus-visible {
-  outline: 1px solid var(--focus-ring);
-  outline-offset: -1px;
 }
 
 /* Counts stay plain metadata; callers own their position in the surrounding row. */

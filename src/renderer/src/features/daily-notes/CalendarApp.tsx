@@ -10,6 +10,10 @@ import { saveDirtyFileBuffers } from "@renderer/features/files/dirtyFileBuffers"
 import { useFileCreate, useFileOpen } from "@renderer/features/files/fileActions";
 import { readTextFile } from "@renderer/features/files/workspaceFileService";
 import { Button } from "@renderer/shared/ui/button";
+import { Alert, AlertDescription } from "@renderer/shared/ui/alert";
+import { Badge } from "@renderer/shared/ui/badge";
+import { Separator } from "@renderer/shared/ui/separator";
+import { Spinner } from "@renderer/shared/ui/spinner";
 import { fileBuffersByPathAtom } from "@renderer/store/fileBufferStore";
 import { editorFocusRequestAtom } from "@renderer/store/editorPaneStore";
 import { workspaceFilesAtom } from "@renderer/store/fileExplorerStore";
@@ -233,9 +237,9 @@ export function CalendarApp({
   return (
     <section className="calendar-app" aria-label="Calendar app" data-sidebar-open={sidebarOpen} aria-busy={busy}>
       {error && (
-        <div role="alert" className="calendar-app-error">
-          {error}
-        </div>
+        <Alert variant="destructive" className="calendar-app-error">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       )}
       <div className="calendar-app-layout">
         <div className="calendar-app-day" aria-label={format(date, "EEEE, MMMM d, yyyy")}>
@@ -245,7 +249,7 @@ export function CalendarApp({
             disabled={busy}
             onNavigate={(next) => void selectDate(next)}
           >
-            <span className="calendar-app-navigation-divider" />
+            <Separator orientation="vertical" className="calendar-app-navigation-divider" />
             <Button
               variant="ghost"
               size="icon-sm"
@@ -258,7 +262,7 @@ export function CalendarApp({
           </DailyNoteNavigation>
           {directory === null ? (
             <p className="calendar-app-status" role="status">
-              Opening calendar…
+              <Spinner aria-hidden="true" /> Opening calendar…
             </p>
           ) : selectedFile ? (
             <CalendarNoteEditor
@@ -287,14 +291,15 @@ export function CalendarApp({
             />
             <section className="calendar-app-recent" aria-label="Recent daily notes">
               <h2>
-                Recent daily notes <span>{recentNotes.length}</span>
+                Recent daily notes <Badge variant="secondary">{recentNotes.length}</Badge>
               </h2>
               {recentNotes.length ? (
                 <ul>
                   {recentNotes.map(({ file, date: noteDate }) => (
                     <li key={file.path}>
-                      <button
-                        type="button"
+                      <Button
+                        variant="ghost"
+                        className="calendar-app-recent-note"
                         disabled={busy}
                         aria-current={isSameDay(date, noteDate) ? "date" : undefined}
                         onClick={() => void selectDate(noteDate)}
@@ -304,7 +309,7 @@ export function CalendarApp({
                           <strong>{format(noteDate, "EEEE")}</strong>
                           <small>{format(noteDate, "MMMM d, yyyy")}</small>
                         </span>
-                      </button>
+                      </Button>
                     </li>
                   ))}
                 </ul>
@@ -315,7 +320,8 @@ export function CalendarApp({
             {selectedFile && (
               <div className="calendar-app-file-link">
                 <Button
-                  variant="ghost"
+                  variant="outline"
+                  size="sm"
                   onClick={() => void open(selectedFile, { openInNewTab: true, focusEditor: true })}
                 >
                   Open note in its own tab ↗

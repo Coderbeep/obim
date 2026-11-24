@@ -3,6 +3,7 @@ import { addDays } from "date-fns";
 import type { ReactNode } from "react";
 
 import { Button } from "@renderer/shared/ui/button";
+import { cn } from "@renderer/shared/classNames";
 
 /** The same day controls belong to Calendar and ordinary daily-note editors. */
 export function DailyNoteNavigation({
@@ -19,7 +20,7 @@ export function DailyNoteNavigation({
   children?: ReactNode;
 }) {
   return (
-    <nav className={`daily-note-navigation${className ? ` ${className}` : ""}`} aria-label="Day navigation">
+    <nav className={cn("daily-note-navigation", className)} aria-label="Day navigation">
       <Button
         variant="ghost"
         size="icon-sm"
@@ -29,7 +30,7 @@ export function DailyNoteNavigation({
       >
         <IconChevronSm className="rotate-90" />
       </Button>
-      <Button variant="ghost" disabled={disabled} onClick={() => onNavigate(new Date())}>
+      <Button variant="ghost" size="sm" disabled={disabled} onClick={() => onNavigate(new Date())}>
         Today
       </Button>
       <Button

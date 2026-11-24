@@ -19,10 +19,21 @@ const note = (path: string): FileItem => ({
 
 const originalApi = window.api;
 
-beforeEach(() => window.localStorage.clear());
+beforeEach(() => {
+  window.localStorage.clear();
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+});
 afterEach(() => {
   cleanup();
   window.api = originalApi;
+  vi.unstubAllGlobals();
 });
 
 describe("note PDF export notification", () => {
@@ -49,7 +60,15 @@ describe("note PDF export notification", () => {
       </Provider>,
     );
 
+    const scale = screen.getByRole("slider", { name: "PDF content scale" });
+    fireEvent.keyDown(scale, { key: "ArrowRight" });
+    expect(scale.getAttribute("aria-valuenow")).toBe("105");
     fireEvent.click(screen.getByRole("button", { name: "Export PDF" }));
+    expect(exportNoteToPdf).toHaveBeenCalledWith(
+      expect.objectContaining({
+        options: expect.objectContaining({ scalePercent: 105 }),
+      }),
+    );
 
     expect(await screen.findByText("PDF exported")).toBeTruthy();
     expect(screen.getByText("/tmp/Example.pdf")).toBeTruthy();

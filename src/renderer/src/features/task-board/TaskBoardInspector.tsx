@@ -10,6 +10,9 @@ import {
   type TaskBoardTaskSummary,
 } from "@renderer/shared/taskBoard";
 import { Button } from "@renderer/shared/ui/button";
+import { Alert, AlertDescription } from "@renderer/shared/ui/alert";
+import { Badge } from "@renderer/shared/ui/badge";
+import { Spinner } from "@renderer/shared/ui/spinner";
 import { useLocalDay } from "@renderer/shared/useLocalDay";
 import {
   taskBoardAgendaActionsAtom,
@@ -38,7 +41,13 @@ export const TaskBoardInspector = ({ children }: { children?: ReactNode }) => {
   };
   const loading = (
     <p role="status" className="task-agenda-empty">
-      {snapshot?.isLoading ? "Loading task insights…" : "No task data"}
+      {snapshot?.isLoading ? (
+        <>
+          <Spinner className="inline-block" aria-hidden="true" /> Loading task insights…
+        </>
+      ) : (
+        "No task data"
+      )}
     </p>
   );
   return (
@@ -52,21 +61,23 @@ export const TaskBoardInspector = ({ children }: { children?: ReactNode }) => {
         >
           <h2 className="task-agenda-heading text-ui-control font-semibold">Agenda</h2>
           {(snapshot?.error || retryError) && (
-            <div role="alert" className="task-agenda-error">
-              {snapshot?.hasLoaded
-                ? "Could not refresh. Showing the last available tasks."
-                : "Task insights unavailable."}
-              {actions && (
-                <button
-                  type="button"
-                  className="task-agenda-link"
-                  disabled={retrying || snapshot?.isLoading}
-                  onClick={() => void retry()}
-                >
-                  {retrying ? "Retrying…" : "Retry"}
-                </button>
-              )}
-            </div>
+            <Alert variant="destructive" className="mb-3">
+              <AlertDescription>
+                {snapshot?.hasLoaded
+                  ? "Could not refresh. Showing the last available tasks."
+                  : "Task insights unavailable."}
+                {actions && (
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    disabled={retrying || snapshot?.isLoading}
+                    onClick={() => void retry()}
+                  >
+                    {retrying ? "Retrying…" : "Retry"}
+                  </Button>
+                )}
+              </AlertDescription>
+            </Alert>
           )}
           {snapshot?.hasLoaded ? <TaskBoardAgenda tasks={snapshot.tasks} today={today} /> : loading}
         </RightSidebarWidget>
@@ -113,12 +124,14 @@ function TaskRow({ task }: { task: TaskBoardTaskSummary }) {
             {task.title}
           </span>
           <span className="task-agenda-meta text-ui-control text-muted-foreground">
-            <span
+            <Badge
+              variant="outline"
               className="task-agenda-project"
               style={{ "--task-agenda-project-color": projectColor } as CSSProperties}
             >
+              <span className="size-2 shrink-0 rounded-full" style={{ background: projectColor }} aria-hidden="true" />
               {getTaskProject(task.project)}
-            </span>
+            </Badge>
             {stage ? (
               <span className="task-agenda-stage" style={{ "--task-agenda-stage-color": stage.color } as CSSProperties}>
                 <span className="task-agenda-stage-dot" aria-hidden="true" />
@@ -126,16 +139,16 @@ function TaskRow({ task }: { task: TaskBoardTaskSummary }) {
               </span>
             ) : null}
             {task.priority ? (
-              <span className={"task-agenda-chip " + TASK_PRIORITY_PRESENTATION[task.priority].className}>
+              <Badge variant="secondary">
                 <IconFlagFill size={14} aria-hidden="true" />
                 {TASK_PRIORITY_PRESENTATION[task.priority].label}
-              </span>
+              </Badge>
             ) : null}
             {task.dueDate ? (
-              <span className="task-agenda-chip">
+              <Badge variant="secondary">
                 <IconCalendar size={14} aria-hidden="true" />
                 {formatDueDate(task.dueDate)}
-              </span>
+              </Badge>
             ) : null}
           </span>
         </button>

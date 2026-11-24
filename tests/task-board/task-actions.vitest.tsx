@@ -612,18 +612,12 @@ it("reads note checkboxes as subtasks, saves checks in place, and appends UI add
   await screen.findByRole("checkbox", { name: "Complete subtask First" });
   expect(screen.queryByRole("button", { name: "Change priority for Parent" })).toBeNull();
   expect(screen.getByText("1/2")).toBeTruthy();
-  expect(
-    screen.getByRole("checkbox", { name: "Uncheck subtask Second" }).querySelector('[data-celebrate="true"]'),
-  ).toBeNull();
+  expect(screen.getByRole("checkbox", { name: "Uncheck subtask Second" }).getAttribute("aria-checked")).toBe("true");
   fireEvent.click(screen.getByRole("checkbox", { name: "Complete subtask First" }));
-  expect(
-    screen.getByRole("checkbox", { name: "Uncheck subtask First" }).querySelector('[data-celebrate="true"]'),
-  ).toBeTruthy();
+  expect(screen.getByRole("checkbox", { name: "Uncheck subtask First" }).getAttribute("aria-checked")).toBe("true");
   expect(screen.getByText("2/2")).toBeTruthy();
   await waitFor(() => expect(fixtures.sources["/notes/Parent.md"]).toContain("- [x] First"));
-  expect(
-    screen.getByRole("checkbox", { name: "Uncheck subtask First" }).querySelector('[data-celebrate="true"]'),
-  ).toBeTruthy();
+  expect(screen.getByRole("checkbox", { name: "Uncheck subtask First" }).getAttribute("aria-checked")).toBe("true");
   fireEvent.click(screen.getByRole("button", { name: "2 of 2 subtasks completed" }));
   expect(screen.queryByRole("checkbox", { name: "Uncheck subtask First" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "2 of 2 subtasks completed" }));

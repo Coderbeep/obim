@@ -73,7 +73,6 @@ class TaskMarkerWidget extends WidgetType {
     visual.className = "cm-task-list-checkbox-visual";
     visual.ariaHidden = "true";
     visual.innerHTML = `
-      <span class="cm-task-list-checkbox-halo"></span>
       <span class="cm-task-list-checkbox-face"></span>
       <svg class="cm-task-list-checkbox-check" viewBox="0 0 16 16" aria-hidden="true">
         <path d="m4.1 8.1 2.35 2.35 5.45-5.6" pathLength="1" />
@@ -195,9 +194,10 @@ function addListItemLines(
       const leadingText = /^[ \t]*/.exec(line.text)![0];
       const leadingColumn = countColumn(leadingText, view.state.tabSize);
       // Only a direct continuation can be lazy for this item; nested items keep their own guide.
-      let owner = continuation && leadingColumn < column
-        ? syntaxTree(view.state).resolveInner(line.from + leadingText.length, 1)
-        : null;
+      let owner =
+        continuation && leadingColumn < column
+          ? syntaxTree(view.state).resolveInner(line.from + leadingText.length, 1)
+          : null;
       while (owner && owner.name !== "ListItem") owner = owner.parent;
       const lazy = owner?.from === node.from && owner.to === node.to;
       const lineColumn = lazy ? leadingColumn : column;

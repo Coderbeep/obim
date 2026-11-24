@@ -1,4 +1,3 @@
-import { IconPdfResearch } from "@renderer/shared/icons/IconPdfResearch";
 import { IconFolder, IconSearch } from "@pierre/icons";
 import { useSetAtom } from "jotai";
 import { useRef, useState, type FormEvent } from "react";
@@ -8,7 +7,10 @@ import { useFileOpen } from "@renderer/features/files/fileActions";
 import { importExternalFiles } from "@renderer/features/files/workspaceFileService";
 import { Button } from "@renderer/shared/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@renderer/shared/ui/dialog";
-import { Input } from "@renderer/shared/ui/input";
+import { Alert, AlertTitle, AlertDescription } from "@renderer/shared/ui/alert";
+import { Card, CardHeader, CardTitle, CardDescription, CardAction } from "@renderer/shared/ui/card";
+import { FieldGroup, Field, FieldLabel } from "@renderer/shared/ui/field";
+import { InputGroup, InputGroupInput, InputGroupAddon } from "@renderer/shared/ui/input-group";
 import { reloadRevisionAtom } from "@renderer/store/fileExplorerStore";
 import { addNotificationAtom, NotificationLevel } from "@renderer/store/NotificationsStore";
 import { normalizePdfArticleReference } from "@shared/pdf-article-import";
@@ -149,99 +151,106 @@ export const ImportArticleAction = ({ onClose }: { onClose: () => void }) => {
 
   return (
     <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
-      <DialogContent className="w-[min(30rem,calc(100vw-2rem))] gap-3 p-4" aria-describedby={undefined}>
+      <DialogContent className="w-[min(34rem,calc(100vw-2rem))]" aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>Import article</DialogTitle>
           <DialogDescription>Copy PDFs from your computer, or download one by DOI or arXiv link.</DialogDescription>
         </DialogHeader>
 
-        <div className="flex items-start justify-between gap-3 rounded-md border border-border p-3">
-          <div className="flex items-start gap-2">
-            <IconPdfResearch size={18} aria-hidden="true" className="mt-0.5 text-ui-control" />
-            <div>
-              <strong>From your computer</strong>
-              <p className="text-ui-control">Choose PDF files to copy into this workspace.</p>
-            </div>
-          </div>
-          <input
-            ref={localPdfInputRef}
-            type="file"
-            accept=".pdf,application/pdf"
-            multiple
-            hidden
-            aria-label="Choose PDF files"
-            onChange={(event) => {
-              const files = Array.from(event.currentTarget.files ?? []);
-              event.currentTarget.value = "";
-              void importLocalPdfs(files);
-            }}
-          />
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={busy}
-            onClick={() => localPdfInputRef.current?.click()}
-          >
-            <IconFolder size={15} aria-hidden="true" /> {operation === "local" ? "Importing…" : "Choose"}
-          </Button>
-        </div>
-
-        <form className="space-y-2" onSubmit={submitDownload}>
-          <label htmlFor="action-import-article-input" className="text-sm font-medium">
-            DOI or arXiv
-          </label>
-          <div className="flex items-center gap-2">
-            <div className="ui-field flex flex-1 items-center gap-2 rounded-md border border-border px-2 py-1.5">
-              <IconSearch size={15} aria-hidden="true" className="text-ui-control" />
-              <Input
-                appearance="embedded"
-                id="action-import-article-input"
-                value={referenceInput}
+        <Card className="py-4">
+          <CardHeader className="px-4">
+            <CardTitle>From your computer</CardTitle>
+            <CardDescription>Choose PDF files to copy into this workspace.</CardDescription>
+            <CardAction>
+              <input
+                ref={localPdfInputRef}
+                type="file"
+                accept=".pdf,application/pdf"
+                multiple
+                hidden
+                aria-label="Choose PDF files"
                 onChange={(event) => {
-                  setReferenceInput(event.target.value);
-                  setError(null);
-                  setLandingPage(null);
+                  const files = Array.from(event.currentTarget.files ?? []);
+                  event.currentTarget.value = "";
+                  void importLocalPdfs(files);
                 }}
-                placeholder="10.1234/article-id or https://arxiv.org/abs/1706.03762"
-                aria-label="DOI or arXiv article to download"
-                disabled={busy}
-                autoFocus
               />
-            </div>
-            <Button type="submit" size="sm" disabled={busy || !referenceInput.trim()}>
-              {operation === "download" ? "Downloading…" : landingPage ? "Retry download" : "Download PDF"}
-            </Button>
-          </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={busy}
+                onClick={() => localPdfInputRef.current?.click()}
+              >
+                <IconFolder data-icon="inline-start" aria-hidden="true" />{" "}
+                {operation === "local" ? "Importing…" : "Choose"}
+              </Button>
+            </CardAction>
+          </CardHeader>
+        </Card>
+
+        <form onSubmit={submitDownload}>
+          <FieldGroup>
+            <Field data-disabled={busy} data-invalid={Boolean(error)}>
+              <FieldLabel htmlFor="action-import-article-input">DOI or arXiv</FieldLabel>
+              <div className="flex items-center gap-2">
+                <InputGroup>
+                  <InputGroupAddon>
+                    <IconSearch aria-hidden="true" />
+                  </InputGroupAddon>
+                  <InputGroupInput
+                    id="action-import-article-input"
+                    value={referenceInput}
+                    onChange={(event) => {
+                      setReferenceInput(event.target.value);
+                      setError(null);
+                      setLandingPage(null);
+                    }}
+                    placeholder="10.1234/article-id or https://arxiv.org/abs/1706.03762"
+                    aria-label="DOI or arXiv article to download"
+                    aria-invalid={Boolean(error)}
+                    disabled={busy}
+                    autoFocus
+                  />
+                </InputGroup>
+                <Button type="submit" disabled={busy || !referenceInput.trim()}>
+                  {operation === "download" ? "Downloading…" : landingPage ? "Retry download" : "Download PDF"}
+                </Button>
+              </div>
+            </Field>
+          </FieldGroup>
         </form>
 
         {landingPage ? (
-          <section
-            aria-label="Article download recovery"
-            className="space-y-3 rounded-md border border-[var(--border-default)] bg-[var(--surface-2)] p-3"
-          >
-            <div className="space-y-1 text-ui-body">
-              <strong>PDF unavailable</strong>
-              <p className="text-muted-foreground">
+          <Alert role="region" aria-label="Article download recovery">
+            <AlertTitle>PDF unavailable</AlertTitle>
+            <AlertDescription>
+              <p>
                 Open the article page to download the PDF, then choose the downloaded file here. Your reference will
                 stay in this dialog.
               </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => void openArticlePage()}>
-                {operation === "article-page" ? "Opening…" : "Open article page"}
-              </Button>
-              <Button type="button" size="sm" disabled={busy} onClick={() => localPdfInputRef.current?.click()}>
-                {operation === "local" ? "Importing…" : "Choose downloaded PDF"}
-              </Button>
-            </div>
-          </section>
+              <div className="flex flex-wrap gap-2 mt-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={busy}
+                  onClick={() => void openArticlePage()}
+                >
+                  {operation === "article-page" ? "Opening…" : "Open article page"}
+                </Button>
+                <Button type="button" size="sm" disabled={busy} onClick={() => localPdfInputRef.current?.click()}>
+                  {operation === "local" ? "Importing…" : "Choose downloaded PDF"}
+                </Button>
+              </div>
+            </AlertDescription>
+          </Alert>
         ) : null}
 
         {error ? (
-          <div role="alert" className="text-destructive text-sm">
-            {error}
-          </div>
+          <Alert variant="destructive">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
         ) : null}
       </DialogContent>
     </Dialog>

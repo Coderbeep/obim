@@ -5,6 +5,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useFileOpen } from "@renderer/features/files/fileActions";
 import { Button } from "@renderer/shared/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@renderer/shared/ui/dialog";
+import { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyMedia } from "@renderer/shared/ui/empty";
+import { Spinner } from "@renderer/shared/ui/spinner";
+import { ToggleGroup, ToggleGroupItem } from "@renderer/shared/ui/toggle-group";
 import { Input } from "@renderer/shared/ui/input";
 import { recentFilesAtom } from "@renderer/store/fileExplorerStore";
 import { isVisibleAtom, searchResultsAtom } from "@renderer/store/SearchWindowStore";
@@ -191,7 +194,7 @@ const SearchWindow = () => {
             <Button
               variant="ghost"
               type="button"
-              className="search-panel-icon-button p-0"
+              size="icon-xs"
               onClick={() => {
                 search("");
                 inputRef.current?.focus();
@@ -211,25 +214,25 @@ const SearchWindow = () => {
           </p>
         ) : null}
         <div className="search-panel-toolbar">
-          <div className="search-panel-filters" aria-label="File type" role="group">
+          <ToggleGroup
+            type="single"
+            size="sm"
+            value={filter}
+            onValueChange={(value) => {
+              if (value) selectFilter(value as FileSearchFilter);
+            }}
+            aria-label="File type"
+          >
             {FILTERS.map((option) => (
-              <Button
-                variant="ghost"
-                key={option.value}
-                type="button"
-                className="search-panel-filter"
-                data-active={filter === option.value ? "true" : undefined}
-                aria-pressed={filter === option.value}
-                onClick={() => selectFilter(option.value)}
-              >
+              <ToggleGroupItem key={option.value} value={option.value}>
                 {option.label}
-              </Button>
+              </ToggleGroupItem>
             ))}
-          </div>
+          </ToggleGroup>
           <Button
             variant="ghost"
             type="button"
-            className="search-panel-filter"
+            size="sm"
             aria-pressed={hideCompletedTasks}
             data-active={hideCompletedTasks ? "true" : undefined}
             disabled={statusesLoading || Boolean(taskStatusError)}
@@ -243,7 +246,7 @@ const SearchWindow = () => {
           <span className="search-panel-status" aria-live="polite">
             {isSearching ? (
               <>
-                <span className="search-panel-spinner" aria-hidden="true" /> Searching contents
+                <Spinner aria-hidden="true" /> Searching contents
               </>
             ) : hasQuery ? (
               `${resultCount} ${resultCount === 1 ? "result" : "results"}`
@@ -309,31 +312,29 @@ const SearchWindow = () => {
               </div>
             </>
           ) : (
-            <div className="search-panel-empty">
-              {isSearching ? (
-                <>
-                  <span className="search-panel-spinner search-panel-spinner-large" aria-hidden="true" />
-                  <strong>Searching your notes…</strong>
-                  <span>Filename results appear immediately; note contents are still being checked.</span>
-                </>
-              ) : hasQuery ? (
-                <>
-                  <IconSearch aria-hidden="true" />
-                  <strong>No matches for “{query.trim()}”</strong>
-                  <span>
-                    {hideCompletedTasks
-                      ? "Completed tasks are hidden. Turn off the filter to include them."
-                      : "Try fewer words, a partial filename, or another file type."}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <IconSearch aria-hidden="true" />
-                  <strong>Find anything in your workspace</strong>
-                  <span>Search by filename, folder path, or words inside a note.</span>
-                </>
-              )}
-            </div>
+            <Empty>
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  {isSearching ? <Spinner aria-hidden="true" /> : <IconSearch aria-hidden="true" />}
+                </EmptyMedia>
+                <EmptyTitle>
+                  {isSearching
+                    ? "Searching your notes…"
+                    : hasQuery
+                      ? `No matches for “${query.trim()}”`
+                      : "Find anything in your workspace"}
+                </EmptyTitle>
+                <EmptyDescription>
+                  {isSearching
+                    ? "Filename results appear immediately; note contents are still being checked."
+                    : hasQuery
+                      ? hideCompletedTasks
+                        ? "Completed tasks are hidden. Turn off the filter to include them."
+                        : "Try fewer words, a partial filename, or another file type."
+                      : "Search by filename, folder path, or words inside a note."}
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
           )}
         </div>
 

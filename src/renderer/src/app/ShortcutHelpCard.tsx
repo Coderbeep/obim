@@ -3,9 +3,10 @@ import { SHORTCUT_COMMANDS, shortcutBindings, shortcutLabel } from "@shared/keyb
 import { IconX } from "@pierre/icons";
 import { useAtom } from "jotai";
 
+import { Kbd } from "@renderer/shared/ui/kbd";
+import { Card } from "@renderer/shared/ui/card";
 import { Button } from "@renderer/shared/ui/button";
 import { shortcutHelpOpenAtom } from "@renderer/store/appSessionStore";
-
 
 export const primaryShortcutLabel = () => (window.config.isMacOS ? "⌘" : "Ctrl");
 
@@ -15,7 +16,7 @@ export const ShortcutHelpCard = () => {
   if (!open) return null;
 
   return (
-    <aside className="shortcut-help-card" aria-label="Keyboard shortcuts">
+    <Card className="shortcut-help-card" role="complementary" aria-label="Keyboard shortcuts">
       <div className="shortcut-help-header">
         <div>
           <strong>Keyboard shortcuts</strong>
@@ -36,25 +37,25 @@ export const ShortcutHelpCard = () => {
         {SHORTCUT_COMMANDS.map((command) => (
           <div className="shortcut-help-row" key={command.id}>
             <span>{command.label}</span>
-            <kbd>
+            <Kbd>
               {shortcutBindings(command.id, overrides)
                 .map((binding) => shortcutLabel(binding, Boolean(window.config?.isMacOS)))
                 .join(" · ") || "Unassigned"}
-            </kbd>
+            </Kbd>
           </div>
         ))}
       </div>
       <div className="shortcut-help-footer">
         <span>Toggle this card</span>
-        <kbd>
+        <Kbd>
           {shortcutBindings("shortcut-help", overrides)
             .map((binding) => shortcutLabel(binding, Boolean(window.config?.isMacOS)))
             .join(" · ") || "Unassigned"}
-        </kbd>
+        </Kbd>
         <span aria-hidden="true">·</span>
         <span>Close</span>
-        <kbd>Esc</kbd>
+        <Kbd>Esc</Kbd>
       </div>
-    </aside>
+    </Card>
   );
 };

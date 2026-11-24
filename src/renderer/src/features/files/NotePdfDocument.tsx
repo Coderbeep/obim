@@ -63,7 +63,7 @@ export const NotePdfDocument = ({ token }: { token: string }) => {
 
   const { options } = payload;
   const pageSize = options.pageSize === "letter" ? "Letter" : "A4";
-  const pageRule = `@page { size: ${pageSize} ${options.orientation}; margin: ${options.marginMm}mm; background: var(--surface-1); }`;
+  const pageRule = `@page { size: ${pageSize} ${options.orientation}; margin: ${options.marginMm}mm; background: var(--background); }`;
   const style = {
     "--note-pdf-column-count": options.columns,
     "--note-pdf-column-gap": `${options.columnGapMm}mm`,

@@ -1,7 +1,7 @@
 @reference "tailwindcss";
 
 .sidebar-shell {
-  --sidebar-action-rail-width: 44px;
+  --sidebar-action-rail-width: 48px;
 
   height: 100%;
   min-height: 0;
@@ -9,8 +9,8 @@
   flex-direction: row;
   overflow: visible;
   position: relative;
-  border: 1px solid transparent;
-  background: transparent;
+  border: 0;
+  background: var(--sidebar);
   border-radius: 0;
   transition: width var(--motion-panel-duration) var(--motion-panel-ease);
 }
@@ -25,8 +25,8 @@
 }
 
 .sidebar-shell[data-side="right"] .sidebar-actions-pane {
-  border-right: 0;
-  border-left: 1px solid var(--border-subtle);
+  border-inline-end: 0;
+  border-inline-start: 1px solid var(--sidebar-border);
 }
 
 .sidebar-shell[data-side="right"] .sidebar-inner {
@@ -50,56 +50,40 @@ body.pane-resizing .sidebar-shell {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 4px 2px 2px;
+  padding: 4px 6px 8px;
+  border-inline-end: 1px solid var(--sidebar-border);
 }
 
 .sidebar-actions-group {
   display: flex;
   flex-direction: column;
   width: 100%;
-  gap: 3px;
-  padding: 3px;
-  border-radius: 12px;
-  background: var(--surface-panel);
+  gap: 4px;
+  padding: 0;
+  background: transparent;
 }
 
 .sidebar-workspace-actions-group {
   position: relative;
-  margin-top: 14px;
-  padding-top: 17px;
+  margin-top: 16px;
+  padding-top: 0;
   border-top: 0;
-}
-
-.sidebar-workspace-group-label {
-  position: absolute;
-  top: 6px;
-  right: 0;
-  left: 0;
-  color: var(--text-tertiary);
-  font-family: var(--font-mono);
-  font-size: 8px;
-  font-weight: 500;
-  letter-spacing: 0.04em;
-  line-height: 1;
-  text-align: center;
-  text-transform: uppercase;
-  pointer-events: none;
 }
 
 .sidebar-actions-pane button {
   width: 100%;
-  height: 32px;
-  border-radius: 8px;
+  height: 36px;
+  border-radius: var(--radius-md);
 }
 
 .sidebar-actions-pane .sidebar-view-button[aria-pressed="true"] {
   box-shadow: none;
-  background: color-mix(in srgb, var(--text-primary) 7%, transparent);
-  color: var(--text-primary);
+  background: var(--sidebar-accent);
+  color: var(--foreground);
 }
 
 .sidebar-shell[data-side="right"] .sidebar-actions-pane .sidebar-view-button[aria-pressed="true"] {
-  box-shadow: inset -2px 0 0 var(--accent);
+  box-shadow: inset -2px 0 0 var(--primary);
 }
 
 .sidebar-workspace-launcher {
@@ -107,8 +91,8 @@ body.pane-resizing .sidebar-shell {
 }
 
 .sidebar-actions-pane .sidebar-workspace-launcher[aria-current="page"] {
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
-  color: var(--accent);
+  background: var(--sidebar-accent);
+  color: var(--sidebar-accent-foreground);
 }
 
 .sidebar-workspace-open-indicator {
@@ -117,29 +101,19 @@ body.pane-resizing .sidebar-shell {
   bottom: 5px;
   width: 5px;
   height: 5px;
-  border: 1px solid var(--surface-2);
+  border: 1px solid var(--muted);
   border-radius: 999px;
-  background: var(--text-tertiary);
+  background: var(--muted-foreground);
 }
 
 .sidebar-workspace-open-indicator[data-current="true"] {
-  background: var(--accent);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent);
+  background: var(--primary);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--primary) 28%, transparent);
 }
 
 .sidebar-shell[data-side="right"] .sidebar-workspace-open-indicator {
   right: auto;
   left: 7px;
-}
-
-.sidebar-actions-separator {
-  height: 1px;
-  margin: 2px 8px;
-  background: color-mix(in srgb, var(--border-default) 55%, transparent);
-}
-
-.sidebar-actions-group:last-child .sidebar-actions-separator {
-  display: none;
 }
 
 .sidebar-inner {
@@ -150,7 +124,7 @@ body.pane-resizing .sidebar-shell {
   display: flex;
   flex-direction: column;
   gap: 0;
-  padding: 4px 6px 2px;
+  padding: 0 8px 8px;
   overflow: hidden;
   border: 0;
   background: transparent;
@@ -220,7 +194,7 @@ body.pane-resizing .sidebar-shell {
 .sidebar-resize-divider:hover::before,
 .sidebar-resize-divider:focus-visible::before,
 body.pane-resizing .sidebar-resize-divider::before {
-  background: color-mix(in oklch, var(--focus-ring) 42%, transparent);
+  background: color-mix(in oklch, var(--ring) 42%, transparent);
 }
 
 .sidebar-resize-handle {
@@ -231,12 +205,12 @@ body.pane-resizing .sidebar-resize-divider::before {
 }
 
 .sidebar-resize-divider:focus-visible .sidebar-resize-handle::before {
-  background: var(--focus-ring);
+  background: var(--ring);
 }
 
 .sidebar-resize-divider:hover .sidebar-resize-handle::before,
 body.pane-resizing .sidebar-resize-handle::before {
-  background: color-mix(in oklch, var(--focus-ring) 68%, transparent);
+  background: color-mix(in oklch, var(--ring) 68%, transparent);
 }
 
 .right-sidebar-shell {
@@ -251,14 +225,13 @@ body.pane-resizing .sidebar-resize-handle::before {
     margin var(--motion-panel-duration) var(--motion-panel-ease);
 }
 
-/* A collapsed inspector remains mounted to preserve its state. Cancel the root
-   flex gap while it has no width so it does not leave an empty edge rail. */
+/* Keep the collapsed inspector mounted while its width animates. */
 .root-layout > .right-sidebar-shell[data-collapsed="true"][data-side="right"] {
-  margin-inline-start: calc(var(--space-panel-gap) * -1);
+  margin-inline-start: 0;
 }
 
 .root-layout > .right-sidebar-shell[data-collapsed="true"][data-side="left"] {
-  margin-inline-end: calc(var(--space-panel-gap) * -1);
+  margin-inline-end: 0;
 }
 
 body.pane-resizing .right-sidebar-shell {
@@ -266,7 +239,7 @@ body.pane-resizing .right-sidebar-shell {
 }
 
 .right-sidebar-inner {
-  background: transparent;
+  background: var(--sidebar);
   border-color: transparent;
   opacity: 1;
   transform: translateX(0);

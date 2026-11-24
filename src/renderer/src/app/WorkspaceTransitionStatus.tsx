@@ -2,6 +2,7 @@ import { useAtomValue } from "jotai";
 import { pdfLinkEditGateAtom, workspaceTransitionAtom } from "@renderer/store/workspaceTransitionStore";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@renderer/shared/ui/dialog";
 import { Button } from "@renderer/shared/ui/button";
+import { Spinner } from "@renderer/shared/ui/spinner";
 
 export const WorkspaceTransitionStatus = () => {
   const transition = useAtomValue(workspaceTransitionAtom);
@@ -17,7 +18,10 @@ export const WorkspaceTransitionStatus = () => {
         }}
         onPointerDownOutside={(event) => event.preventDefault()}
       >
-        <DialogTitle>{transition?.label}</DialogTitle>
+        <DialogTitle className="flex items-center gap-2">
+          <Spinner />
+          {transition?.label}
+        </DialogTitle>
         <DialogDescription role="status">
           {transition?.phase === "preparing"
             ? "Finishing pending operations and saving your edits. Editing will resume when this operation finishes."

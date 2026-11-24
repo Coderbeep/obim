@@ -1,5 +1,5 @@
 .outline-tree-children {
-  --outline-tree-connector: color-mix(in srgb, var(--border-strong) 62%, var(--surface-1));
+  --outline-tree-connector: color-mix(in srgb, var(--border-strong) 62%, var(--background));
   --outline-tree-elbow-height: 0.875rem;
   --outline-tree-elbow-radius: 0.25rem;
   --outline-tree-indent: 0.75rem;
@@ -54,7 +54,7 @@
 
   color: var(--outline-heading-color);
   background: color-mix(in srgb, var(--outline-heading-color) 7%, transparent);
-  border-color: color-mix(in srgb, var(--outline-heading-color) 38%, var(--border-default));
+  border-color: color-mix(in srgb, var(--outline-heading-color) 38%, var(--border));
 }
 
 .outline-heading-level[data-level="2"] {
@@ -79,32 +79,32 @@
 
 .outline-heading-level[data-active="true"] {
   background: color-mix(in srgb, var(--outline-heading-color) 13%, transparent);
-  border-color: color-mix(in srgb, var(--outline-heading-color) 62%, var(--border-default));
+  border-color: color-mix(in srgb, var(--outline-heading-color) 62%, var(--border));
 }
 
 /* Match the shared widget and file-row treatment. */
 .document-outline .outline-row {
-  border-radius: 7px;
+  border-radius: var(--radius-md);
   background: transparent;
   transition: background-color var(--motion-press-duration) ease;
 }
 
 .document-outline .outline-row:hover {
-  background: var(--surface-hover);
+  background: var(--accent);
 }
 
 .document-outline .outline-row[data-active="true"] {
-  background: var(--surface-selected);
+  background: var(--accent);
 }
 
 .document-outline .outline-row button {
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   cursor: pointer;
   background: transparent;
 }
 
 .document-outline .outline-row > button:first-child:hover {
-  background: var(--surface-hover);
+  background: var(--accent);
 }
 
 .document-outline .outline-row button[aria-current],
@@ -115,17 +115,17 @@
 .document-outline .outline-heading-level {
   border: 0;
   background: transparent;
-  color: var(--text-tertiary);
+  color: var(--muted-foreground);
   font-family: var(--font-sans);
   font-weight: 400;
 }
 
 .document-outline .outline-heading-level[data-active="true"] {
-  color: var(--text-secondary);
+  color: var(--muted-foreground);
 }
 
 .document-outline .outline-tree-children {
-  --outline-tree-connector: var(--border-subtle);
+  --outline-tree-connector: var(--border);
 }
 
 .document-outline .outline-tree-node::after {
@@ -139,11 +139,6 @@
 .document-outline .outline-row:hover .outline-line-number,
 .document-outline .outline-row:focus-within .outline-line-number {
   opacity: 1;
-}
-
-.document-outline .outline-empty {
-  border-radius: 10px;
-  background: var(--surface-inset);
 }
 
 @media (hover: none) {

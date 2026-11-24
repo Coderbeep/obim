@@ -39,8 +39,8 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) var(--shortcut-add-size);
   align-items: center;
   column-gap: var(--space-2);
-  min-height: 42px;
-  padding: 6px 0;
+  min-height: 56px;
+  padding: 12px 0;
 }
 .shortcut-settings-identity {
   display: grid;
@@ -158,18 +158,6 @@
 }
 .shortcut-settings-binding[data-recording="true"] .shortcut-settings-prompt {
   opacity: 1;
-}
-.shortcut-settings kbd {
-  display: inline-block;
-  padding: 2px 7px;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-control);
-  background: var(--surface-3);
-  color: var(--text-primary);
-  font-family: var(--font-mono);
-  font-size: var(--text-ui-control);
-  font-weight: 500;
-  white-space: nowrap;
 }
 .shortcut-settings-binding .ui-button svg {
   color: var(--text-tertiary);

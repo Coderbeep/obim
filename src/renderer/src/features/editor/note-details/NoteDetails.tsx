@@ -9,13 +9,14 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import { Button } from "@renderer/shared/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@renderer/shared/ui/dialog";
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@renderer/shared/ui/alert-dialog";
 import { type FrontmatterEdit, type FrontmatterProperty } from "@shared/frontmatter";
 import { frontmatterFieldType, type SupportedFrontmatterFieldType } from "@shared/frontmatter-fields";
 
@@ -59,22 +60,20 @@ const ConfirmTypeChangeDialog = ({
   pendingTypeChange: PendingTypeChange | null;
 }) =>
   pendingTypeChange ? (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent role="alertdialog">
-        <DialogHeader>
-          <DialogTitle>
+    <AlertDialog open onOpenChange={(open) => !open && onClose()}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
             Change {pendingTypeChange.key} to {fieldTypeLabel(pendingTypeChange.to)}?
-          </DialogTitle>
-          <DialogDescription>
+          </AlertDialogTitle>
+          <AlertDialogDescription>
             Changing “{pendingTypeChange.key}” from {fieldTypeLabel(pendingTypeChange.from)} to{" "}
             {fieldTypeLabel(pendingTypeChange.to)} will discard its current value in this note. The field will be reset
             to the default {fieldTypeLabel(pendingTypeChange.to)} value.
-          </DialogDescription>
-        </DialogHeader>
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose}>
-            Cancel
-          </Button>
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel type="button">Cancel</AlertDialogCancel>
           <Button
             type="button"
             variant="destructive"
@@ -92,9 +91,9 @@ const ConfirmTypeChangeDialog = ({
           >
             Change type
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   ) : null;
 
 /**
@@ -307,7 +306,9 @@ export const NoteDetailsEditor = ({
     >
       <div className="note-details-toolbar">
         {!editingYaml ? (
-          <button
+          <Button
+            variant="ghost"
+            size="xs"
             type="button"
             className="note-details-disclosure"
             aria-controls={detailsId}
@@ -350,7 +351,7 @@ export const NoteDetailsEditor = ({
               properties={visibleProperties}
               warnings={fieldWarnings}
             />
-          </button>
+          </Button>
         ) : null}
         {(expanded || editingYaml) && hasFrontmatter && onEditYaml ? (
           <Button

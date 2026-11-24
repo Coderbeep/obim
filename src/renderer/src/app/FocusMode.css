@@ -12,7 +12,7 @@
 /* A reversible presentation layer: stored pane/sidebar dimensions stay intact. */
 .app-shell[data-focus-mode="true"] {
   position: relative;
-  background: var(--surface-1);
+  background: var(--background);
 }
 
 .app-shell[data-focus-mode="true"]::before {
@@ -27,7 +27,7 @@
 .app-shell[data-focus-mode="true"] .root-layout {
   gap: 0;
   padding: 0;
-  background: var(--surface-1);
+  background: var(--background);
 }
 
 .app-shell[data-focus-mode="true"] .content,
@@ -77,7 +77,7 @@
   height: auto;
   max-width: calc(100% - 16px);
   margin: 0;
-  background: var(--surface-2);
+  background: var(--muted);
   box-shadow: 0 0 24px rgb(0 0 0 / 18%);
   -webkit-app-region: no-drag;
 }
@@ -144,9 +144,9 @@
   height: auto;
   padding: 4px 8px;
   clip-path: none;
-  background: var(--surface-2);
-  color: var(--text-primary);
-  outline: 1px solid var(--focus-ring);
+  background: var(--muted);
+  color: var(--foreground);
+  outline: 1px solid var(--ring);
   -webkit-app-region: no-drag;
 }
 
@@ -174,25 +174,25 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  color: var(--text-secondary);
+  color: var(--muted-foreground);
 }
 
 .focus-mode-exit {
   gap: 6px;
-  color: var(--text-secondary);
+  color: var(--muted-foreground);
 }
 
 .focus-mode-exit kbd {
   margin-left: 4px;
   font-size: var(--text-ui-meta);
   font-family: inherit;
-  color: var(--text-tertiary);
+  color: var(--muted-foreground);
 }
 
 /* Keep the normal pane frames and resize gutters on the workspace canvas. */
 .app-shell[data-focus-mode="true"][data-focus-mode-layout="all-panes"],
 .app-shell[data-focus-mode-layout="all-panes"] .root-layout {
-  background: var(--surface-canvas);
+  background: var(--sidebar);
 }
 
 .app-shell[data-focus-mode="true"][data-focus-mode-layout="all-panes"] .content {

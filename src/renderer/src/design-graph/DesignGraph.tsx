@@ -284,35 +284,15 @@ const InputSpecimens = () => (
   </div>
 );
 
-const BadgeSpecimens = () => {
-  const variants = ["default", "secondary", "category", "selected", "status", "warning", "destructive"] as const;
-  return (
-    <div className="design-graph-state-grid design-graph-state-grid-compact">
-      {variants.map((variant) => (
-        <StateNode key={variant} component="badge" state={variant}>
-          <Badge variant={variant}>{variant}</Badge>
-        </StateNode>
-      ))}
-      <StateNode component="badge" state="interactive-off">
-        <Badge asChild variant="interactive">
-          <button type="button">Filter</button>
-        </Badge>
+const BadgeSpecimens = () => (
+  <div className="design-graph-state-grid design-graph-state-grid-compact">
+    {(["default", "secondary", "outline", "destructive", "ghost", "link"] as const).map((variant) => (
+      <StateNode key={variant} component="badge" state={variant}>
+        <Badge variant={variant}>{variant}</Badge>
       </StateNode>
-      <StateNode component="badge" state="interactive-on">
-        <Badge asChild variant="interactive">
-          <button type="button" data-state="on">
-            Selected
-          </button>
-        </Badge>
-      </StateNode>
-      {(["disabled", "outline", "compact"] as const).map((variant) => (
-        <StateNode key={variant} component="badge" state={variant}>
-          <Badge variant={variant}>{variant}</Badge>
-        </StateNode>
-      ))}
-    </div>
-  );
-};
+    ))}
+  </div>
+);
 
 const fileExplorerSections = [
   ["files", "Files", 12],
@@ -626,7 +606,7 @@ const sectionRenderers: Record<string, { description: string; render: () => Reac
     render: InputSpecimens,
   },
   badge: {
-    description: "Metadata, category, semantic, selected, and interactive roles.",
+    description: "New York variants for metadata, emphasis, and status.",
     render: BadgeSpecimens,
   },
   navigation: {

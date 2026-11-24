@@ -17,6 +17,7 @@ import type { TaskBoardProject } from "@renderer/shared/taskBoard";
 import { badgeVariants } from "@renderer/shared/ui/badge";
 import { Button } from "@renderer/shared/ui/button";
 import { Card } from "@renderer/shared/ui/card";
+import { Checkbox } from "@renderer/shared/ui/checkbox";
 import { Input } from "@renderer/shared/ui/input";
 import { popoverContentVariants } from "@renderer/shared/ui/popover";
 import { useAppDraggable } from "@renderer/shared/dnd/useAppDraggable";
@@ -250,13 +251,13 @@ export const TaskBoardTask = ({
       role="button"
       {...dragProps}
       className={cn(
-        "group/task-card relative w-full min-w-0 max-w-full transition-[background-color,border-color,opacity] duration-[40ms] focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-[var(--focus-ring)] motion-reduce:transition-none",
-        "mb-1.5 overflow-hidden rounded-[var(--radius-card)] border border-[var(--border-subtle)] bg-[var(--surface-3)] px-2.5 py-2 shadow-none",
+        "group/task-card relative w-full min-w-0 max-w-full transition-[background-color,border-color,opacity] duration-[40ms] focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-[var(--ring)] motion-reduce:transition-none",
+        "mb-3 gap-0 overflow-hidden px-3 py-3",
         editDraft
-          ? "cursor-default border border-[var(--border-strong)] bg-[var(--surface-1)]"
+          ? "cursor-default border-ring"
           : isCompleting
             ? "cursor-default"
-            : "task-board-task-hover hover:border-[var(--border-strong)] cursor-pointer",
+            : "task-board-task-hover cursor-pointer",
         (isDeleting || isRepairing) && "pointer-events-none opacity-60",
       )}
       onClick={() => {
@@ -399,7 +400,6 @@ export function TaskBoardNoteTask({ searchQuery, ...props }: Props) {
           {tasks.map((task, index) => (
             <div key={index} className="task-board-note-subtask" style={{ marginLeft: Math.min(task.depth, 5) * 16 }}>
               <TaskBoardCompletionCircle
-                role="checkbox"
                 ariaHidden={false}
                 tabIndex={0}
                 checked={checked(index)}
@@ -449,7 +449,7 @@ export function TaskBoardNoteTask({ searchQuery, ...props }: Props) {
             readOnly={pending}
             onChange={(event) => setDraft(event.target.value)}
           />
-          <div className="col-span-full mt-2 flex items-center justify-end gap-1 border-t border-[var(--border-subtle)] pt-2">
+          <div className="col-span-full mt-2 flex items-center justify-end gap-1 border-t border-[var(--border)] pt-2">
             <Button
               type="button"
               variant="ghost"
@@ -576,8 +576,6 @@ const TaskBoardTaskContent = ({
 
 interface TaskBoardCompletionCircleProps {
   checked?: boolean;
-  role?: "checkbox";
-  celebrate?: boolean;
   disabled?: boolean;
   ariaHidden?: boolean;
   ariaLabel?: string;
@@ -586,74 +584,26 @@ interface TaskBoardCompletionCircleProps {
 }
 export const TaskBoardCompletionCircle = ({
   checked = false,
-  role,
-  celebrate = false,
   disabled = false,
   ariaHidden = true,
   ariaLabel,
   tabIndex = -1,
   onClick,
 }: TaskBoardCompletionCircleProps) => {
-  const [hovered, setHovered] = useState(false);
-  const previousChecked = useRef(checked);
-  const [justCompleted, setJustCompleted] = useState(false);
-  useLayoutEffect(() => {
-    setJustCompleted(checked && !previousChecked.current);
-    previousChecked.current = checked;
-  }, [checked]);
-  const showCheck = checked || hovered;
-  const visualState = checked ? "checked" : hovered ? "preview" : "idle";
-  const sharedClassName = cn(
-    "task-completion-control inline-flex h-6 w-6 shrink-0 items-center justify-center text-[var(--icon-secondary)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--focus-ring)] disabled:text-[var(--text-disabled)]",
-  );
-  const inner = (
-    <div
-      className="task-completion-bubble relative inline-flex h-5 w-5 items-center justify-center rounded-full"
-      data-state={visualState}
-      data-celebrate={checked && (celebrate || justCompleted) ? "true" : undefined}
-    >
-      <span className="task-completion-halo" aria-hidden="true" data-task-completion-halo />
-      <span className="task-completion-ring" aria-hidden="true" data-task-completion-circle />
-      {showCheck ? (
-        <svg
-          viewBox="0 0 20 20"
-          className="task-completion-check absolute h-5 w-5"
-          aria-hidden="true"
-          data-task-completion-check
-        >
-          <path d="m5.4 10.2 2.8 2.8 6.4-6.6" pathLength="1" />
-        </svg>
-      ) : null}
-    </div>
-  );
   if (!onClick) {
-    return (
-      <div
-        className={sharedClassName}
-        aria-hidden={ariaHidden}
-        onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => setHovered(false)}
-      >
-        {inner}
-      </div>
-    );
+    return <span className="task-completion-placeholder" aria-hidden={ariaHidden} />;
   }
   return (
-    <button
-      type="button"
-      role={role}
-      aria-checked={role === "checkbox" ? checked : undefined}
-      aria-hidden={ariaHidden}
-      aria-label={ariaLabel}
-      tabIndex={tabIndex}
-      disabled={disabled}
-      className={sharedClassName}
-      onMouseEnter={() => setHovered(true)}
-      onMouseLeave={() => setHovered(false)}
-      onClick={onClick}
-    >
-      {inner}
-    </button>
+    <span className="inline-flex size-6 shrink-0 items-center justify-center">
+      <Checkbox
+        checked={checked}
+        aria-hidden={ariaHidden}
+        aria-label={ariaLabel}
+        tabIndex={tabIndex}
+        disabled={disabled}
+        onClick={onClick}
+      />
+    </span>
   );
 };
 
@@ -754,7 +704,7 @@ const TaskBoardTagsPopover = ({
                 <span
                   key={tag}
                   className={cn(
-                    badgeVariants({ variant: "category" }),
+                    badgeVariants({ variant: "secondary" }),
                     "h-auto min-h-5 max-w-full whitespace-normal font-medium [overflow-wrap:anywhere]",
                   )}
                 >
@@ -787,7 +737,7 @@ const TaskBoardTags = ({ tags }: { tags: readonly string[] }) => {
             measure
             hidden={index >= shownCount}
             className={cn(
-              badgeVariants({ variant: "category" }),
+              badgeVariants({ variant: "secondary" }),
               "task-board-tag-text max-w-full cursor-pointer font-medium",
               index >= shownCount && "invisible absolute left-0 top-0 pointer-events-none",
             )}
@@ -800,7 +750,10 @@ const TaskBoardTags = ({ tags }: { tags: readonly string[] }) => {
           <TaskBoardTagsPopover
             tags={tags}
             label={`Show ${remainingCount} more tags`}
-            className={cn(badgeVariants({ variant: "category" }), "task-board-tags-trigger cursor-pointer font-medium")}
+            className={cn(
+              badgeVariants({ variant: "secondary" }),
+              "task-board-tags-trigger cursor-pointer font-medium",
+            )}
           >
             +{remainingCount}
           </TaskBoardTagsPopover>
@@ -809,7 +762,7 @@ const TaskBoardTags = ({ tags }: { tags: readonly string[] }) => {
           ref={overflowMeasureRef}
           aria-hidden="true"
           className={cn(
-            badgeVariants({ variant: "category" }),
+            badgeVariants({ variant: "secondary" }),
             "invisible absolute left-0 top-0 font-medium pointer-events-none",
           )}
         >

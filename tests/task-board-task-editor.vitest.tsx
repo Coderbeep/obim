@@ -229,6 +229,21 @@ describe("TaskBoardTaskEditor metadata controls", () => {
     expect(low.getAttribute("aria-checked")).toBe("false");
   });
 
+  it("moves priority selection with arrow keys", async () => {
+    const user = userEvent.setup();
+    render(<EditorHarness />);
+
+    const high = screen.getByRole("radio", { name: "High" });
+    await user.click(high);
+    fireEvent.keyDown(high, { key: "ArrowDown" });
+
+    await waitFor(() =>
+      expect(screen.getByRole("radio", { name: "Medium" }).getAttribute("aria-checked")).toBe("true"),
+    );
+    expect(high.getAttribute("aria-checked")).toBe("false");
+    fireEvent.keyUp(screen.getByRole("radio", { name: "Medium" }), { key: "ArrowDown" });
+  });
+
   it("inherits a named project and can select another project", async () => {
     const user = userEvent.setup();
     const addTask = vi.fn(async () => false);

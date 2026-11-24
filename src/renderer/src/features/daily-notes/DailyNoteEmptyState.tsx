@@ -1,9 +1,9 @@
 import { IconCalendar, IconPlus } from "@pierre/icons";
 
 import { Button } from "@renderer/shared/ui/button";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@renderer/shared/ui/empty";
 import { DailyNoteHeading } from "./DailyNoteHeading";
 
-/** Browsing a date is separate from choosing to create its note. */
 export function DailyNoteEmptyState({
   date,
   onCreate,
@@ -18,22 +18,21 @@ export function DailyNoteEmptyState({
   return (
     <div className="daily-note-empty-day">
       <DailyNoteHeading date={date} />
-      <section className="daily-note-empty-prompt" aria-label="Daily note">
-        <div className="daily-note-empty-section-label">
-          <span>Daily note</span>
-          <span className="daily-note-empty-section-rule" />
-        </div>
-        <div className="daily-note-empty-icon">
-          <IconCalendar size={24} />
-        </div>
-        <h2>A little space for your day.</h2>
-        <p>Capture a thought, make a plan, or leave a note for your future self.</p>
-        <Button onClick={onCreate} disabled={disabled}>
-          <IconPlus />
-          {creating ? "Creating daily note…" : "Create daily note"}
-        </Button>
-        <span className="daily-note-empty-hint">Your day, in your own words.</span>
-      </section>
+      <Empty className="daily-note-empty-prompt" aria-label="Daily note">
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <IconCalendar aria-hidden="true" />
+          </EmptyMedia>
+          <EmptyTitle>No note for this day</EmptyTitle>
+          <EmptyDescription>Capture your thoughts and plans in a daily note.</EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent>
+          <Button onClick={onCreate} disabled={disabled}>
+            <IconPlus data-icon="inline-start" />
+            {creating ? "Creating daily note…" : "Create daily note"}
+          </Button>
+        </EmptyContent>
+      </Empty>
     </div>
   );
 }

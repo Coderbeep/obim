@@ -1,3 +1,5 @@
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@renderer/shared/ui/empty";
+import { Spinner } from "@renderer/shared/ui/spinner";
 import { workspaceMutationApi } from "@renderer/features/files/workspaceMutationApi";
 import { IconCheck, IconDiffSplit, IconRefresh } from "@pierre/icons";
 import { useAtomValue, useStore } from "jotai";
@@ -10,7 +12,6 @@ import { fileBuffersByPathAtom } from "@renderer/store/fileBufferStore";
 import { fileTreeAtom } from "@renderer/store/fileExplorerStore";
 import type { GitConflictPreviewResult, GitConflictResolution, GitConflictVersionPreview } from "@shared/git";
 import type { GitConflictWorkspaceItem } from "@shared/workspace";
-
 
 type ConflictViewState =
   | { status: "loading" }
@@ -206,26 +207,37 @@ export const GitConflictResolutionView = ({ item }: { item: GitConflictWorkspace
 
       {viewState.status === "loading" ? (
         <div className="git-conflict-state" role="status">
+          <Spinner aria-hidden="true" />
           Loading local and remote versions…
         </div>
       ) : null}
       {viewState.status === "failed" ? (
-        <div className="git-conflict-state" role="alert">
-          <strong>Comparison unavailable</strong>
-          <span>{viewState.error}</span>
-          {viewState.retryable !== false ? (
-            <Button type="button" variant="outline" onClick={() => void load()}>
-              Try again
-            </Button>
-          ) : null}
-        </div>
+        <Empty>
+          <EmptyHeader>
+            <EmptyTitle>Comparison unavailable</EmptyTitle>
+            <EmptyDescription>{viewState.error}</EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            {viewState.retryable !== false ? (
+              <Button type="button" variant="outline" onClick={() => void load()}>
+                Try again
+              </Button>
+            ) : null}
+          </EmptyContent>
+        </Empty>
       ) : null}
       {viewState.status === "resolved" ? (
-        <div className="git-conflict-state">
-          <IconCheck size={24} />
-          <strong>This file no longer has a conflict</strong>
-          <span>The result remains unstaged. Continue from Version History to review the other files.</span>
-        </div>
+        <Empty>
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <IconCheck aria-hidden="true" />
+            </EmptyMedia>
+            <EmptyTitle>This file no longer has a conflict</EmptyTitle>
+            <EmptyDescription>
+              The result remains unstaged. Continue from Version History to review the other files.
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       ) : null}
       {viewState.status === "ready" ? (
         <>

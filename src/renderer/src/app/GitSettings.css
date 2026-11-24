@@ -38,13 +38,6 @@
   width: 100%;
   min-height: 6rem;
   resize: vertical;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-control);
-  padding: 9px 10px;
-  background: var(--surface-3);
-  color: var(--foreground);
-  font-size: var(--text-ui-control);
-  line-height: 1.45;
 }
 
 .git-settings-card-actions {
@@ -96,7 +89,7 @@
 
 .git-settings-conflict-choice input {
   margin-top: 3px;
-  accent-color: var(--accent);
+  accent-color: var(--primary);
 }
 
 .git-settings-conflict-choice label > span {

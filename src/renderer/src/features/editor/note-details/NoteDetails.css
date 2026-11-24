@@ -44,14 +44,14 @@
 
 .editor-comp .note-details-add-trigger:focus-visible,
 .editor-comp .note-details-row:focus-visible {
-  outline: 1px solid var(--focus-ring);
+  outline: 1px solid var(--ring);
   outline-offset: -1px;
   border-radius: var(--radius-control);
   background: color-mix(in srgb, var(--secondary) 30%, transparent);
 }
 
 .editor-comp .note-details-disclosure:focus-visible {
-  outline: 1px solid var(--focus-ring);
+  outline: 1px solid var(--ring);
   outline-offset: -1px;
   background: color-mix(in srgb, var(--secondary) 55%, transparent);
 }
@@ -129,27 +129,6 @@
   overflow: hidden;
 }
 
-.editor-comp .note-details-summary-tag {
-  display: inline-flex;
-  padding: 0 7px;
-  border-radius: var(--radius-control);
-  background: var(--chip-neutral);
-  min-width: 0;
-  max-width: 10rem;
-  align-items: center;
-  color: var(--foreground);
-  font-size: var(--text-ui-meta);
-  font-weight: 500;
-  line-height: 1.5rem;
-
-  > span {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-}
-
 .editor-comp .note-details-summary-tag-overflow,
 .editor-comp .note-details-summary-fields {
   flex: 0 0 auto;
@@ -167,21 +146,8 @@
 .editor-comp .note-details-summary-fields {
   margin-left: 0.25rem;
   padding-left: 0.5rem;
-  border-left: 1px solid var(--border-subtle);
+  border-left: 1px solid var(--border);
   opacity: 1;
-}
-
-.editor-comp .note-details-summary-status {
-  min-width: 0;
-  max-width: 9rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  border-radius: var(--radius-control);
-  padding: 1px 6px;
-  background: var(--chip-neutral);
-  color: var(--text-secondary);
-  font-size: var(--text-ui-meta);
 }
 
 .editor-comp .note-details-summary-icon {
@@ -358,7 +324,7 @@
 
 .editor-comp .note-details-input[readonly]:focus-visible {
   /* Read-only values open a picker rather than a text editor. */
-  outline: 1px solid var(--focus-ring);
+  outline: 1px solid var(--ring);
   outline-offset: -1px;
 }
 
@@ -406,7 +372,7 @@
 }
 
 .editor-comp .note-details-token-edit:focus-visible {
-  outline: 1px solid var(--focus-ring);
+  outline: 1px solid var(--ring);
   outline-offset: -1px;
 }
 
@@ -436,7 +402,7 @@
 
   &:focus-visible {
     opacity: 1;
-    outline: 1px solid var(--focus-ring);
+    outline: 1px solid var(--ring);
     outline-offset: -1px;
   }
 }
@@ -664,9 +630,9 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  border-top: 1px solid var(--border-subtle);
+  border-top: 1px solid var(--border);
   padding: var(--space-2);
-  background: var(--surface-2);
+  background: var(--muted);
 }
 
 .note-details-time-label {
@@ -684,7 +650,7 @@
 .note-details-time-input {
   width: 5.75rem;
   padding-inline: var(--space-2);
-  background: var(--surface-1);
+  background: var(--background);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   text-align: center;
@@ -714,7 +680,7 @@
 
 .note-details-suggestion[data-active="true"] {
   background: var(--surface-pressed);
-  color: var(--text-primary);
+  color: var(--foreground);
 }
 
 .note-details-suggestion-icon {

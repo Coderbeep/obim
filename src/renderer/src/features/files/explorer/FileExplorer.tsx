@@ -33,6 +33,8 @@ import { getWorkspaceTransitionGeneration, workspaceTransitionAtom } from "@rend
 import { getWorkspacePath } from "@renderer/config";
 import { RecoveryState } from "@renderer/shared/ui/RecoveryState";
 import { Button } from "@renderer/shared/ui/button";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@renderer/shared/ui/empty";
+import { cn } from "@renderer/shared/classNames";
 import type { FileItem } from "@shared/file-item";
 import type { GitFileStatusSnapshot } from "@shared/git";
 import { basename } from "@shared/pathUtils";
@@ -99,7 +101,9 @@ const FileShortcutSection = ({
       <div className="file-explorer-shortcuts">
         {items.length ? (
           items.map((file) => (
-            <button
+            <Button
+              variant="ghost"
+              size="sm"
               key={file.path}
               type="button"
               className="file-explorer-shortcut"
@@ -113,16 +117,20 @@ const FileShortcutSection = ({
             >
               {getFileGlyph(file.relativePath)}
               <span className="min-w-0 truncate">{basename(file.relativePath)}</span>
-            </button>
+            </Button>
           ))
         ) : (
-          <div className="file-explorer-empty">
-            <strong>No {title.toLowerCase()} yet</strong>
-            <span>{emptyDescription}</span>
-            <Button type="button" variant="outline" size="xs" onClick={emptyAction}>
-              {emptyActionLabel}
-            </Button>
-          </div>
+          <Empty className="gap-2 p-3 md:p-3">
+            <EmptyHeader className="gap-1">
+              <EmptyTitle>No {title.toLowerCase()} yet</EmptyTitle>
+              <EmptyDescription>{emptyDescription}</EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent>
+              <Button type="button" variant="outline" size="xs" onClick={emptyAction}>
+                {emptyActionLabel}
+              </Button>
+            </EmptyContent>
+          </Empty>
         )}
       </div>
     </div>
@@ -149,10 +157,12 @@ const ExplorerSection = ({
   const contentId = useId();
 
   return (
-    <section className={`file-explorer-section ${className ?? ""}`} data-expanded={expanded}>
+    <section className={cn("file-explorer-section", className)} data-expanded={expanded}>
       <div className="file-explorer-section-header">
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="sm"
           className="file-explorer-section-heading"
           aria-controls={contentId}
           aria-expanded={expanded}
@@ -162,7 +172,7 @@ const ExplorerSection = ({
           <IconChevron className="file-explorer-section-chevron" size={12} aria-hidden="true" />
           <span>{title}</span>
           <span className="file-explorer-section-count ui-count">{count}</span>
-        </button>
+        </Button>
         {actions}
       </div>
       <div
@@ -438,8 +448,8 @@ export const FileExplorer = memo(({ onSearch }: { onSearch: () => void }) => {
             onToggle={() => toggleSection("files")}
           >
             {fileTreeLoadState === "ready" && fileTree.length === 0 ? (
-              <div
-                className="file-explorer-empty file-explorer-empty-workspace"
+              <Empty
+                className="h-full gap-4 px-2 py-6"
                 onDragOver={(event) => {
                   if (event.dataTransfer.types.includes("Files")) event.preventDefault();
                 }}
@@ -450,12 +460,16 @@ export const FileExplorer = memo(({ onSearch }: { onSearch: () => void }) => {
                   handleExternalFileDrop(files, null);
                 }}
               >
-                <strong>This workspace is empty</strong>
-                <span>Create the first note, or drag files here to import them.</span>
-                <Button type="button" size="xs" onClick={() => void createNewFile()}>
-                  Create a note
-                </Button>
-              </div>
+                <EmptyHeader>
+                  <EmptyTitle>This workspace is empty</EmptyTitle>
+                  <EmptyDescription>Create the first note, or drag files here to import them.</EmptyDescription>
+                </EmptyHeader>
+                <EmptyContent>
+                  <Button type="button" size="sm" onClick={() => void createNewFile()}>
+                    Create a note
+                  </Button>
+                </EmptyContent>
+              </Empty>
             ) : (
               <FileExplorerTree
                 ref={treeRef}

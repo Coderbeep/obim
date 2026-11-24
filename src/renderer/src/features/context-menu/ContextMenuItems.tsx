@@ -2,6 +2,8 @@ import { IconChevron } from "@pierre/icons";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import type { ContextMenuAction, ContextMenuEntry } from "@renderer/shared/contextMenu";
+import { cn } from "@renderer/shared/classNames";
+import { Separator } from "@renderer/shared/ui/separator";
 import { Kbd } from "@renderer/shared/ui/kbd";
 import { MenuOption } from "@renderer/shared/ui/MenuOption";
 
@@ -103,9 +105,9 @@ const ContextMenuActionItem = ({
         }
       >
         {Icon ? (
-          <Icon className={`h-4 w-4 ${entry.danger ? "" : "text-muted-foreground"}`} />
+          <Icon className={cn("size-4", !entry.danger && "text-muted-foreground")} />
         ) : (
-          <span aria-hidden="true" className="h-4 w-4 shrink-0" />
+          <span aria-hidden="true" className="size-4 shrink-0" />
         )}
         <span className="min-w-0 flex-1 truncate text-ui-control" title={entry.label}>
           {entry.label}
@@ -113,19 +115,16 @@ const ContextMenuActionItem = ({
         {entry.indicatorColor ? (
           <span
             aria-hidden="true"
-            className="h-3 w-3 rounded-full border border-border/60"
+            className="size-3 rounded-full border border-border/60"
             style={{ backgroundColor: entry.indicatorColor }}
           />
         ) : null}
         {entry.shortcut ? (
-          <Kbd
-            aria-hidden="true"
-            className="ml-3 h-auto min-w-0 shrink-0 rounded-none border-0 bg-transparent px-0 font-mono text-[10px] font-normal leading-none text-muted-foreground shadow-none"
-          >
+          <Kbd aria-hidden="true" className="ml-3 shrink-0">
             {entry.shortcut}
           </Kbd>
         ) : null}
-        {hasChildren ? <IconChevron className="h-3.5 w-3.5 -rotate-90 text-muted-foreground" /> : null}
+        {hasChildren ? <IconChevron className="size-3.5 -rotate-90 text-muted-foreground" /> : null}
       </MenuOption>
 
       {hasChildren && submenuOpen ? (
@@ -163,13 +162,7 @@ export const ContextMenuItems = ({
   <>
     {entries.map((entry, index) => {
       if (entry.kind === "separator") {
-        return (
-          <div
-            key={`separator-${index}`}
-            className="-mx-1 my-1 border-t border-[var(--border-subtle)]"
-            role="separator"
-          />
-        );
+        return <Separator key={`separator-${index}`} className="my-1" />;
       }
       if (entry.kind === "message") {
         return (

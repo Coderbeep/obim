@@ -8,7 +8,7 @@
 .note-pdf-export-layout {
   display: grid;
   min-height: 0;
-  grid-template-columns: minmax(0, 1fr) minmax(21rem, 23rem);
+  grid-template-columns: minmax(0, 1fr) minmax(17rem, 23rem);
   gap: var(--space-5);
   align-items: start;
 }
@@ -23,7 +23,7 @@
 
 .note-pdf-export-group > h3 {
   margin: 0 0 6px;
-  color: var(--text-primary);
+  color: var(--foreground);
   font-size: var(--text-ui-body);
   font-weight: 600;
 }
@@ -35,7 +35,7 @@
   align-items: center;
   gap: var(--space-4);
   padding: 10px 0;
-  border-top: 1px solid var(--border-subtle);
+  border-top: 1px solid var(--border);
 }
 
 .note-pdf-export-row-copy {
@@ -70,9 +70,9 @@
   grid-template-columns: 1fr auto;
   align-items: center;
   overflow: hidden;
-  border: 1px solid var(--border-default);
+  border: 1px solid var(--border);
   border-radius: var(--radius-control);
-  background: var(--surface-3);
+  background: var(--card);
   color: var(--foreground);
   font-size: var(--text-ui-control);
 }
@@ -106,36 +106,11 @@
   gap: var(--space-2);
 }
 
-.note-pdf-scale-control input[type="range"] {
-  width: 100%;
-  min-width: 0;
-  accent-color: var(--accent);
-}
-
 .note-pdf-scale-control output {
   color: var(--foreground);
   font-size: var(--text-ui-control);
   font-variant-numeric: tabular-nums;
   text-align: right;
-}
-
-.note-pdf-scale-control button {
-  min-height: var(--control-height-compact);
-  padding: 0 var(--space-2);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-control);
-  background: var(--surface-3);
-  color: var(--foreground);
-  font-size: var(--text-ui-meta);
-  font-weight: 600;
-}
-
-.note-pdf-scale-control button:hover:not(:disabled) {
-  background: var(--surface-hover);
-}
-
-.note-pdf-scale-control button:disabled {
-  opacity: var(--opacity-disabled);
 }
 
 .note-pdf-switch-control {
@@ -161,9 +136,9 @@
   justify-items: center;
   gap: var(--space-2);
   padding: var(--space-3);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border);
   border-radius: var(--radius-card);
-  background: var(--surface-2);
+  background: var(--muted);
   position: sticky;
   top: 0;
 }
@@ -194,15 +169,15 @@
   overflow: auto;
   padding: var(--space-3);
   border-radius: var(--radius-control);
-  background: var(--surface-inset);
+  background: var(--muted);
 }
 
 .note-pdf-preview-frame {
   position: relative;
   flex: none;
   overflow: hidden;
-  border: 1px solid var(--border-default);
-  background: var(--surface-1);
+  border: 1px solid var(--border);
+  background: var(--background);
   box-shadow: var(--shadow-1);
 }
 
@@ -233,8 +208,8 @@
   inset: 0;
   display: grid;
   place-items: center;
-  background: color-mix(in srgb, var(--surface-1) 88%, transparent);
-  color: var(--text-secondary);
+  background: color-mix(in srgb, var(--background) 88%, transparent);
+  color: var(--muted-foreground);
   font-size: var(--text-ui-control);
 }
 

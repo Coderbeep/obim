@@ -3,7 +3,7 @@ body:has(.note-pdf-document),
 #root:has(.note-pdf-document) {
   min-height: 100%;
   margin: 0;
-  background: var(--surface-1);
+  background: var(--background);
 }
 
 .note-pdf-loading {
@@ -15,7 +15,7 @@ body:has(.note-pdf-document),
 .note-pdf-document {
   box-sizing: border-box;
   color: var(--foreground);
-  background: var(--surface-1);
+  background: var(--background);
   font-family: var(--font-mono);
   font-size: var(--note-pdf-font-size);
   font-weight: 600;
@@ -30,13 +30,13 @@ body:has(.note-pdf-document),
   z-index: -1;
   inset: calc(-1 * var(--note-pdf-page-margin));
   display: block;
-  background: var(--surface-1);
+  background: var(--background);
 }
 
 .note-pdf-title {
   margin: 0 0 1.15em;
   padding-bottom: 0.42em;
-  border-bottom: 1px solid var(--border-default);
+  border-bottom: 1px solid var(--border);
   color: var(--foreground);
   font-family: var(--font-mono);
   font-size: 1.375em;
@@ -49,7 +49,7 @@ body:has(.note-pdf-document),
   column-count: var(--note-pdf-column-count);
   column-fill: auto;
   column-gap: var(--note-pdf-column-gap);
-  column-rule: 1px solid color-mix(in srgb, var(--border-subtle) 82%, transparent);
+  column-rule: 1px solid color-mix(in srgb, var(--border) 82%, transparent);
 }
 
 .note-pdf-columns > :first-child {
@@ -130,7 +130,7 @@ body:has(.note-pdf-document),
   position: absolute;
   left: 0;
   width: 1.4em;
-  color: var(--text-secondary);
+  color: var(--muted-foreground);
   text-align: right;
   white-space: nowrap;
 }
@@ -156,7 +156,7 @@ body:has(.note-pdf-document),
 }
 
 .note-pdf-document strong {
-  color: var(--accent);
+  color: var(--primary);
   font-weight: 700;
 }
 
@@ -182,7 +182,7 @@ body:has(.note-pdf-document),
   break-inside: avoid-column;
   padding: 0.75em 0.9em;
   overflow: hidden;
-  border: 1px solid var(--border-default);
+  border: 1px solid var(--border);
   border-radius: var(--radius-card);
   background: var(--editor-widget-background);
   white-space: pre-wrap;
@@ -232,13 +232,13 @@ body:has(.note-pdf-document),
 .note-pdf-document th,
 .note-pdf-document td {
   padding: 0.36em 0.48em;
-  border: 1px solid var(--border-default);
+  border: 1px solid var(--border);
   text-align: left;
   vertical-align: top;
 }
 
 .note-pdf-document th {
-  background: var(--surface-2);
+  background: var(--muted);
   font-weight: 700;
 }
 
@@ -254,7 +254,7 @@ body:has(.note-pdf-document),
 .note-pdf-document hr {
   margin: 1em 0;
   border: 0;
-  border-top: 2px solid var(--border-default);
+  border-top: 2px solid var(--border);
 }
 
 .note-pdf-task {
@@ -275,14 +275,14 @@ body:has(.note-pdf-document),
   margin: 0 0.42em 0 0;
   border: 1px solid var(--border-strong);
   border-radius: 0.28em;
-  color: var(--accent-foreground);
+  color: var(--primary-foreground);
   font-size: 0.78em;
   line-height: 1;
 }
 
 .note-pdf-checkbox.is-checked {
-  border-color: var(--accent);
-  background: var(--accent);
+  border-color: var(--primary);
+  background: var(--primary);
 }
 
 .note-pdf-math-inline {

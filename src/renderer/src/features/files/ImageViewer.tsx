@@ -1,3 +1,6 @@
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@renderer/shared/ui/empty";
+import { Spinner } from "@renderer/shared/ui/spinner";
+import { Separator } from "@renderer/shared/ui/separator";
 import { IconCopy, IconFileExport, IconFolderOpen, IconImage, IconMinus, IconPlus, IconRefresh } from "@pierre/icons";
 import { useSetAtom } from "jotai";
 import {
@@ -266,14 +269,18 @@ export const ImageViewer = ({
           </div>
           {loadState === "error" ? (
             <div className="image-preview-trigger image-preview-trigger-error">
-              <div className="image-preview-error" role="alert">
-                <strong>Image could not be loaded</strong>
-                <span>Check that the file still exists and is a supported image.</span>
-                <Button type="button" size="xs" variant="outline" onClick={retry}>
-                  <IconRefresh size={14} aria-hidden="true" />
-                  Retry
-                </Button>
-              </div>
+              <Empty role="alert" className="max-w-sm">
+                <EmptyHeader>
+                  <EmptyTitle>Image could not be loaded</EmptyTitle>
+                  <EmptyDescription>Check that the file still exists and is a supported image.</EmptyDescription>
+                </EmptyHeader>
+                <EmptyContent>
+                  <Button type="button" size="xs" variant="outline" onClick={retry}>
+                    <IconRefresh size={14} aria-hidden="true" />
+                    Retry
+                  </Button>
+                </EmptyContent>
+              </Empty>
             </div>
           ) : (
             <button
@@ -285,6 +292,7 @@ export const ImageViewer = ({
             >
               {loadState === "loading" ? (
                 <span className="image-preview-status" role="status">
+                  <Spinner aria-hidden="true" />
                   Loading image…
                 </span>
               ) : null}
@@ -341,7 +349,7 @@ export const ImageViewer = ({
               >
                 <IconPlus size={14} />
               </Button>
-              <span className="image-viewer-separator" aria-hidden="true" />
+              <Separator orientation="vertical" className="mx-1 h-4" />
               <Button
                 type="button"
                 variant="ghost"
@@ -390,14 +398,18 @@ export const ImageViewer = ({
             }}
           >
             {loadState === "error" ? (
-              <div className="image-viewer-error" role="alert">
-                <strong>Image could not be loaded</strong>
-                <span>Check that the file still exists and is a supported image.</span>
-                <Button type="button" size="xs" variant="outline" onClick={retry}>
-                  <IconRefresh size={14} aria-hidden="true" />
-                  Retry
-                </Button>
-              </div>
+              <Empty role="alert" className="max-w-sm">
+                <EmptyHeader>
+                  <EmptyTitle>Image could not be loaded</EmptyTitle>
+                  <EmptyDescription>Check that the file still exists and is a supported image.</EmptyDescription>
+                </EmptyHeader>
+                <EmptyContent>
+                  <Button type="button" size="xs" variant="outline" onClick={retry}>
+                    <IconRefresh size={14} aria-hidden="true" />
+                    Retry
+                  </Button>
+                </EmptyContent>
+              </Empty>
             ) : mode === "scaled" && naturalSize.width ? (
               <div
                 className="image-viewer-stage"
@@ -405,6 +417,7 @@ export const ImageViewer = ({
               >
                 {loadState === "loading" ? (
                   <span className="image-preview-status" role="status">
+                    <Spinner aria-hidden="true" />
                     Loading image…
                   </span>
                 ) : null}
@@ -414,6 +427,7 @@ export const ImageViewer = ({
               <>
                 {loadState === "loading" ? (
                   <span className="image-preview-status" role="status">
+                    <Spinner aria-hidden="true" />
                     Loading image…
                   </span>
                 ) : null}

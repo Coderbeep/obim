@@ -134,7 +134,7 @@
   margin-top: 12px;
 }
 .craft-detail-body input {
-  accent-color: var(--accent);
+  accent-color: var(--primary);
 }
 .craft-footnote {
   max-width: 1200px;
@@ -175,7 +175,7 @@
   margin-bottom: 22px;
 }
 .craft-sample > .craft-state-label {
-  color: var(--accent);
+  color: var(--primary);
 }
 .before-segments {
   display: inline-flex;
@@ -254,7 +254,7 @@
 .before-composer footer span {
   display: inline-block;
   margin-left: 10px;
-  background: var(--accent);
+  background: var(--primary);
   color: var(--text-on-accent);
   padding: 4px 8px;
   border-radius: 5px;

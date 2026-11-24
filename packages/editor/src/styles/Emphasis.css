@@ -1,11 +1,9 @@
 .cm-formatting-bold-text {
   font-weight: 700 !important;
-  color: var(--accent);
 }
 
 .cm-formatting-italic-text {
   font-style: italic;
-  color: var(--chart-2);
 }
 
 .cm-formatting-emphasis-mark {

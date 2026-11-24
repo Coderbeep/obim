@@ -37,9 +37,9 @@ export default function MarkdownConflictDiff({
   return (
     <section
       aria-label="Markdown source comparison"
-      className="overflow-hidden rounded-lg border border-[var(--border-default)]"
+      className="overflow-hidden rounded-lg border border-[var(--border)]"
     >
-      <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border-subtle)] bg-[var(--surface-2)] px-3 py-2 text-ui-meta">
+      <div className="flex flex-wrap items-center gap-2 border-b border-[var(--border)] bg-[var(--muted)] px-3 py-2 text-ui-meta">
         <h3 className="inline-flex items-center gap-1.5 rounded-md bg-[var(--status-danger-background)] px-2 py-1 font-semibold text-[var(--status-danger)]">
           <IconDiffDeleted size={14} aria-hidden="true" /> Your edits
         </h3>

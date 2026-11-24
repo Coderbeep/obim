@@ -326,6 +326,10 @@
   width: min(100%, 390px);
 }
 
+.design-graph-state-content > .app-dnd-overlay {
+  position: static;
+}
+
 .design-graph-state[data-design-component="drag-drop"] .design-graph-state-content {
   min-height: 178px;
 }

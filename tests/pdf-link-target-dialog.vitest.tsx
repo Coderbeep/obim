@@ -71,7 +71,7 @@ it("an older asynchronous choice never closes a newer chooser", async () => {
   expect(store.get(pdfLinkTargetRequestAtom)).toBe(next);
   store.set(pdfLinkTargetRequestAtom, { ...next, candidates: ["B/Other.pdf", "C/Other.pdf"] });
   await waitFor(() =>
-    expect((screen.getByRole("radio", { name: "B/Other.pdf" }) as HTMLInputElement).checked).toBe(true),
+    expect(screen.getByRole("radio", { name: "B/Other.pdf" }).getAttribute("aria-checked")).toBe("true"),
   );
   expect((screen.getByRole("button", { name: "Open PDF" }) as HTMLButtonElement).disabled).toBe(false);
 });

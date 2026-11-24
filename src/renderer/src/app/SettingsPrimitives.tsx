@@ -2,6 +2,16 @@ import type { ComponentProps, ReactNode } from "react";
 
 import { cn } from "@renderer/shared/classNames";
 import type { IconComponent } from "@renderer/shared/icons/types";
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+  FieldLegend,
+  FieldSet,
+  FieldTitle,
+} from "@renderer/shared/ui/field";
 
 export const SettingsPage = ({
   children,
@@ -29,8 +39,12 @@ export const SettingsGroup = ({
   ...props
 }: Omit<ComponentProps<"section">, "title"> & { title: ReactNode; headingId?: string }) => (
   <section className={cn("settings-group", className)} {...props}>
-    <h3 id={headingId}>{title}</h3>
-    <div className="settings-group-card">{children}</div>
+    <FieldSet>
+      <FieldLegend>
+        <h3 id={headingId}>{title}</h3>
+      </FieldLegend>
+      <FieldGroup className="settings-group-card">{children}</FieldGroup>
+    </FieldSet>
   </section>
 );
 
@@ -50,16 +64,13 @@ export const SettingsRow = ({
   htmlFor?: string;
   label: ReactNode;
   icon?: IconComponent;
-}) => {
-  const Copy = htmlFor ? "label" : "div";
-  return (
-    <div className={cn("settings-row", className)} {...props}>
-      <Copy className={cn("settings-row-copy", Icon && "settings-row-copy-with-icon")} htmlFor={htmlFor}>
-        {Icon ? <Icon size={14} aria-hidden="true" /> : null}
-        {typeof label === "string" ? <strong>{label}</strong> : label}
-        {typeof description === "string" ? <span>{description}</span> : description}
-      </Copy>
-      <div className={cn("settings-row-control", controlClassName)}>{children}</div>
-    </div>
-  );
-};
+}) => (
+  <Field className={cn("settings-row", className)} orientation="horizontal" {...props}>
+    <FieldContent className={cn("settings-row-copy", Icon && "settings-row-copy-with-icon")}>
+      {Icon ? <Icon size={16} aria-hidden="true" /> : null}
+      {htmlFor ? <FieldLabel htmlFor={htmlFor}>{label}</FieldLabel> : <FieldTitle>{label}</FieldTitle>}
+      {description ? <FieldDescription>{description}</FieldDescription> : null}
+    </FieldContent>
+    <div className={cn("settings-row-control", controlClassName)}>{children}</div>
+  </Field>
+);

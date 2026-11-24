@@ -1,3 +1,6 @@
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@renderer/shared/ui/empty";
+import { Alert, AlertDescription } from "@renderer/shared/ui/alert";
+import { Spinner } from "@renderer/shared/ui/spinner";
 import { useAtomValue, useStore } from "jotai";
 import { useEffect, useRef, type ReactNode } from "react";
 import { getWorkspacePath } from "@renderer/config";
@@ -57,23 +60,32 @@ export const FileBufferBoundary = ({ filePath, children }: { filePath: string; c
 
   if (buffer) return children;
   return (
-    <section className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
-      <h2 className="text-ui-body font-semibold">
-        {loadState?.phase === "loading" ? "Opening note…" : "Could not open note"}
-      </h2>
-      <p className="max-w-lg break-all text-ui-meta text-muted-foreground">{filePath}</p>
-      {loadState?.phase === "loading" ? (
-        <p role="status">Reading the file. Your note will appear when it is ready.</p>
-      ) : (
-        <>
-          <p role="alert" className="max-w-lg text-ui-control text-muted-foreground">
-            {loadState?.message ?? "The note has not loaded. Retry to read it, or close this tab."}
+    <Empty className="h-full">
+      <EmptyHeader>
+        <EmptyTitle>
+          <h2>{loadState?.phase === "loading" ? "Opening note…" : "Could not open note"}</h2>
+        </EmptyTitle>
+        <EmptyDescription className="break-all">{filePath}</EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        {loadState?.phase === "loading" ? (
+          <p role="status" className="flex items-center gap-2">
+            <Spinner aria-hidden="true" />
+            Reading the file. Your note will appear when it is ready.
           </p>
-          <Button type="button" onClick={() => void retry()}>
-            Retry opening note
-          </Button>
-        </>
-      )}
-    </section>
+        ) : (
+          <>
+            <Alert variant="destructive">
+              <AlertDescription>
+                {loadState?.message ?? "The note has not loaded. Retry to read it, or close this tab."}
+              </AlertDescription>
+            </Alert>
+            <Button type="button" onClick={() => void retry()}>
+              Retry opening note
+            </Button>
+          </>
+        )}
+      </EmptyContent>
+    </Empty>
   );
 };

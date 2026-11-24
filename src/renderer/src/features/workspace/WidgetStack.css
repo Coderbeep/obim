@@ -5,45 +5,44 @@
   height: 100%;
   min-height: 0;
   min-width: 0;
-  padding: 4px 6px 2px;
+  padding: 0 8px 8px 0;
 }
 
 .widget-pane {
   border: 0;
-  border-radius: 14px;
-  background: var(--surface-panel);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border-default) 55%, transparent);
+  border-radius: 0;
+  background: var(--sidebar);
 }
 
 .widget-pane-header {
-  height: 42px;
-  padding: 7px 9px 3px;
+  height: 40px;
+  padding: 4px;
   border-bottom: 0;
   background: transparent;
 }
 
 .widget-tab-list {
-  height: 30px;
+  height: 32px;
   gap: 4px;
   padding-inline-end: 2px;
 }
 
 .widget-tab {
   width: auto;
-  height: 28px;
+  height: 32px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--muted-foreground);
 }
 
 .widget-tab:has([aria-selected="true"]) {
-  background: color-mix(in srgb, var(--text-primary) 5%, transparent);
+  background: var(--accent);
   color: var(--foreground);
 }
 
 .widget-tab:hover {
-  background: var(--surface-hover);
+  background: var(--accent);
 }
 
 :root:not([data-app-drag-kind]):not([data-app-drag-just-ended]) .widget-tab:hover {
@@ -53,14 +52,14 @@
 .widget-tab-trigger {
   gap: 0;
   padding-inline: 8px;
-  border-radius: 8px;
-  color: var(--text-secondary);
+  border-radius: var(--radius-md);
+  color: var(--muted-foreground);
   transition: gap 180ms ease;
 }
 
 .widget-tab-trigger[aria-selected="true"] {
   gap: 7px;
-  color: var(--text-primary);
+  color: var(--foreground);
 }
 
 /* Keep the real label mounted so opening and closing interpolate naturally. */
@@ -105,7 +104,7 @@
   width: 28px;
   height: 3px;
   border-radius: 999px;
-  background: var(--border-subtle);
+  background: var(--border);
 }
 
 .widget-field-separator:hover::before,

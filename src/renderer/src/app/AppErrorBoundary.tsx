@@ -21,7 +21,7 @@ export class AppErrorBoundary extends Component<{ children: ReactNode }, AppErro
     if (!this.state.error) return this.props.children;
 
     return (
-      <main className="flex h-screen items-center justify-center bg-[var(--surface-canvas)] p-6">
+      <main className="flex h-screen items-center justify-center bg-sidebar p-6">
         <RecoveryState
           title="Obim couldn't display this workspace"
           description="Your files have not been removed. Reload the app to restore the interface; any note that had already saved remains on disk."

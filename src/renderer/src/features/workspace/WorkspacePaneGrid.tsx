@@ -12,6 +12,9 @@ import type { WorkspacePaneState } from "@renderer/store/editorPaneStore";
 import { getWorkspacePaneMoveBoundary, getWorkspacePaneMoveIndex } from "@renderer/store/workspaceTransitions";
 import { FILE_DRAG_DATA_MIME } from "@shared/drag-data";
 
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@renderer/shared/ui/empty";
+import { cn } from "@renderer/shared/classNames";
+
 import { PaneTabs } from "./PaneTabs";
 import { getPaneSplitTarget, normalizePaneSize } from "./paneLayout";
 import { usePaneResize } from "./usePaneResize";
@@ -58,7 +61,7 @@ const WorkspaceSplitTarget = ({ className, insertIndex, resolve, onHover, onDrop
   return (
     <div
       aria-hidden="true"
-      className={`pane-workspace-split-target ${className}`}
+      className={cn("pane-workspace-split-target", className)}
       data-workspace-split-index={insertIndex}
       {...zone.handlers}
     >
@@ -136,7 +139,7 @@ const WorkspacePane = ({
     <div
       onPointerDownCapture={() => activatePane(pane.id)}
       onFocusCapture={() => activatePane(pane.id)}
-      className={`pane-column ${isActive ? "pane-column-active" : ""}`}
+      className={cn("pane-column", isActive && "pane-column-active")}
       style={{ flex: `${isOnly ? 1 : normalizePaneSize(pane.size)} 1 0%` }}
       data-workspace-pane-id={pane.id}
       hidden={hidden}
@@ -185,7 +188,7 @@ const WorkspacePane = ({
           }
         />
       </div>
-      <section className={`pane-card ${isActive ? "pane-card-active" : ""}`}>
+      <section className={cn("pane-card", isActive && "pane-card-active")}>
         <div className="pane-navigation-header" hidden={Boolean(focusPaneId)} inert={Boolean(focusPaneId)}>
           {item && view?.renderHeader
             ? view.renderHeader(item, pane.id)
@@ -200,13 +203,20 @@ const WorkspacePane = ({
         >
           <div
             tabIndex={-1}
-            className={`pane-card-content${isEditorContent ? " pane-card-content-editor" : ""}${
-              managesOwnOverflow ? " pane-card-content-managed-overflow" : ""
-            }`}
+            className={cn(
+              "pane-card-content",
+              isEditorContent && "pane-card-content-editor",
+              managesOwnOverflow && "pane-card-content-managed-overflow",
+            )}
           >
             {!item
               ? (renderEmptyPaneContent?.(pane.id) ?? (
-                  <div className="pane-placeholder">Open a note to start editing in this pane.</div>
+                  <Empty className="h-full">
+                    <EmptyHeader>
+                      <EmptyTitle>No open note</EmptyTitle>
+                      <EmptyDescription>Open a note to start editing in this pane.</EmptyDescription>
+                    </EmptyHeader>
+                  </Empty>
                 ))
               : view?.render(item, pane.id, pane.activeTabId ?? undefined)}
           </div>

@@ -1,3 +1,4 @@
+import { Alert, AlertDescription } from "@renderer/shared/ui/alert";
 import {
   IconArchived,
   IconBook,
@@ -137,16 +138,18 @@ const SettingsNavButton = ({
   label: string;
   onClick(): void;
 }) => (
-  <button
+  <Button
     type="button"
+    variant="ghost"
+    size="sm"
     className="settings-nav-button"
     data-active={active ? "true" : undefined}
     aria-current={active ? "page" : undefined}
     onClick={onClick}
   >
-    <Icon size={15} aria-hidden="true" />
+    <Icon data-icon="inline-start" aria-hidden="true" />
     <span>{label}</span>
-  </button>
+  </Button>
 );
 
 type CreationDirectory = FileItem & { pdfTitle?: string };
@@ -585,7 +588,6 @@ export const SettingsDialog = () => {
               <IconSearch size={15} aria-hidden="true" />
               <Input
                 inset="leadingIcon"
-                className="hover:border-[var(--border-default)]"
                 type="search"
                 aria-label="Search settings"
                 placeholder="Search settings"
@@ -647,9 +649,11 @@ export const SettingsDialog = () => {
                   </Button>
                 </SettingsRow>
                 {workspaceStatus.status === "unavailable" ? (
-                  <p className="settings-message settings-message-warning" role="alert">
-                    This folder is unavailable. Choose another folder to reconnect Obim.
-                  </p>
+                  <Alert variant="destructive" className="my-3">
+                    <AlertDescription>
+                      This folder is unavailable. Choose another folder to reconnect Obim.
+                    </AlertDescription>
+                  </Alert>
                 ) : null}
               </SettingsGroup>
               {workspaceStatus.status === "ready" ? (
@@ -679,9 +683,9 @@ export const SettingsDialog = () => {
                     />
                   </SettingsRow>
                   {creationDirectoryMessage ? (
-                    <p className="settings-message settings-message-error" role="alert">
-                      {creationDirectoryMessage}
-                    </p>
+                    <Alert variant="destructive" className="my-3">
+                      <AlertDescription>{creationDirectoryMessage}</AlertDescription>
+                    </Alert>
                   ) : null}
                 </SettingsGroup>
               ) : null}
@@ -706,7 +710,7 @@ export const SettingsDialog = () => {
                       </Button>
                       <Button
                         type="button"
-                        variant="ghost-destructive"
+                        variant="ghost"
                         size="icon-sm"
                         aria-label={`Remove ${basename(workspacePath)} from recent workspaces`}
                         title="Remove from recent workspaces"
@@ -756,9 +760,9 @@ export const SettingsDialog = () => {
                   </DropdownMenu>
                 </SettingsRow>
                 {taskOpenModeError ? (
-                  <p role="alert" className="settings-message settings-message-error">
-                    Could not save this setting. Try again.
-                  </p>
+                  <Alert variant="destructive" className="my-3">
+                    <AlertDescription>Could not save this setting. Try again.</AlertDescription>
+                  </Alert>
                 ) : null}
                 <SettingsRow
                   icon={IconArchived}
@@ -805,9 +809,11 @@ export const SettingsDialog = () => {
                   </DropdownMenu>
                 </SettingsRow>
                 {completedTaskSaveError ? (
-                  <p role="alert" className="settings-message settings-message-error">
-                    Could not save this setting. Your previous choice is still selected. Try again.
-                  </p>
+                  <Alert variant="destructive" className="my-3">
+                    <AlertDescription>
+                      Could not save this setting. Your previous choice is still selected. Try again.
+                    </AlertDescription>
+                  </Alert>
                 ) : null}
               </SettingsGroup>
               {window.config.isMacOS ? (
@@ -844,9 +850,9 @@ export const SettingsDialog = () => {
                   />
                 </SettingsRow>
                 {themeSaveError ? (
-                  <p className="settings-message settings-message-error" role="alert">
-                    The theme changed for this session but couldn't be saved.
-                  </p>
+                  <Alert variant="destructive" className="my-3">
+                    <AlertDescription>The theme changed for this session but couldn't be saved.</AlertDescription>
+                  </Alert>
                 ) : null}
                 <SettingsRow icon={IconExpand} label="Zoom">
                   <div className="settings-stepper">
@@ -877,9 +883,9 @@ export const SettingsDialog = () => {
                   </div>
                 </SettingsRow>
                 {zoomMessage ? (
-                  <p className="settings-message settings-message-error" role="alert">
-                    {zoomMessage}
-                  </p>
+                  <Alert variant="destructive" className="my-3">
+                    <AlertDescription>{zoomMessage}</AlertDescription>
+                  </Alert>
                 ) : null}
               </SettingsGroup>
               <SettingsGroup title="Layout">
@@ -910,9 +916,11 @@ export const SettingsDialog = () => {
                   </SettingsRow>
                 ) : null}
                 {sidebarPlacementSaveError ? (
-                  <p className="settings-message settings-message-error" role="alert">
-                    The sidebars moved for this session but their placement could not be saved.
-                  </p>
+                  <Alert variant="destructive" className="my-3">
+                    <AlertDescription>
+                      The sidebars moved for this session but their placement could not be saved.
+                    </AlertDescription>
+                  </Alert>
                 ) : null}
                 <SettingsRow
                   icon={IconEye}
@@ -936,9 +944,11 @@ export const SettingsDialog = () => {
                   />
                 </SettingsRow>
                 {focusModeLayoutSaveError ? (
-                  <p role="alert" className="settings-message settings-message-error">
-                    Could not save the focus layout. Your previous choice is still selected. Try again.
-                  </p>
+                  <Alert variant="destructive" className="my-3">
+                    <AlertDescription>
+                      Could not save the focus layout. Your previous choice is still selected. Try again.
+                    </AlertDescription>
+                  </Alert>
                 ) : null}
               </SettingsGroup>
             </SettingsPage>
@@ -1023,9 +1033,9 @@ export const SettingsDialog = () => {
                 </SettingsRow>
               </SettingsGroup>
               {helpMessage ? (
-                <p className="settings-message settings-message-error" role="alert">
-                  {helpMessage}
-                </p>
+                <Alert variant="destructive" className="my-3">
+                  <AlertDescription>{helpMessage}</AlertDescription>
+                </Alert>
               ) : null}
             </SettingsPage>
           )}

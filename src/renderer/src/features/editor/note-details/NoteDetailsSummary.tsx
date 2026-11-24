@@ -1,3 +1,4 @@
+import { Badge } from "@renderer/shared/ui/badge";
 import { IconPlus, IconTag, IconWarningOctogonFill } from "@pierre/icons";
 
 import { frontmatterValueToText, type FrontmatterProperty } from "@shared/frontmatter";
@@ -64,9 +65,9 @@ export const NoteDetailsSummary = ({
           <IconTag aria-hidden="true" className="note-details-summary-icon" />
           {visibleTags.length > 0 ? (
             visibleTags.map((tag, index) => (
-              <span key={`${tag}-${index}`} className="note-details-summary-tag" title={tag}>
-                <span>{tag}</span>
-              </span>
+              <Badge key={`${tag}-${index}`} variant="secondary" title={tag}>
+                <span className="max-w-40 truncate">{tag}</span>
+              </Badge>
             ))
           ) : (
             <span className="note-details-summary-invalid">Invalid tags</span>
@@ -81,7 +82,11 @@ export const NoteDetailsSummary = ({
           ) : null}
         </span>
       ) : null}
-      {status ? <span className="note-details-summary-status" title={status}>{status}</span> : null}
+      {status ? (
+        <Badge variant="outline" className="max-w-36 truncate" title={status}>
+          {status}
+        </Badge>
+      ) : null}
       <span className="note-details-summary-fields" title={fieldNames.join(", ")}>
         {fieldCount} {fieldCount === 1 ? "field" : "fields"}
       </span>

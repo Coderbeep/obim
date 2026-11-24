@@ -3,13 +3,11 @@
   width: 100%;
   overflow: hidden;
   padding: 0 !important;
-  border: 1px solid var(--border-default);
+  border: 1px solid var(--border);
   border-radius: var(--radius-overlay);
-  background: var(--surface-raised);
-  box-shadow:
-    0 4px 16px rgb(0 0 0 / 10%),
-    0 1px 3px rgb(0 0 0 / 5%);
-  color: var(--text-primary);
+  background: var(--popover);
+  box-shadow: var(--shadow-2);
+  color: var(--popover-foreground);
   font-family: var(--font-sans);
   font-size: var(--text-ui-control);
   line-height: 20px;
@@ -26,8 +24,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 3px 8px 3px 12px;
-  background: var(--surface-raised);
+  padding: 8px 12px;
+  background: var(--popover);
 }
 .document-find-input-row.ui-field {
   outline-offset: -1px;
@@ -36,7 +34,7 @@
   width: 100%;
   min-width: 0;
   flex: 1;
-  height: 24px;
+  height: 32px;
   padding: 0;
   margin: 0;
   border: 0;
@@ -51,26 +49,10 @@
   display: none;
 }
 .document-find-bar input::placeholder {
-  color: var(--text-tertiary);
+  color: var(--muted-foreground);
 }
 .document-find-bar button {
-  flex: 0 0 28px;
-  width: 28px;
-  height: 24px;
-  margin: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--text-secondary);
-  font-size: 17px;
-  outline-offset: -1px;
-  transition: none;
-}
-.document-find-bar button:hover {
-  background: var(--surface-hover);
-}
-.document-find-bar button:disabled {
-  opacity: 0.4;
-  cursor: default;
+  flex: none;
 }
 .document-find-icon {
   display: block;
@@ -81,7 +63,7 @@
   mask: var(--find-icon) center / contain no-repeat;
 }
 .document-find-input-row > .document-find-icon {
-  color: var(--text-secondary);
+  color: var(--muted-foreground);
 }
 .document-find-icon-search {
   --find-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13Zm4.6-1.9L21 21'/%3E%3C/svg%3E");
@@ -119,7 +101,7 @@
   align-items: center;
   gap: 2px;
   padding: 3px 8px;
-  border-top: 1px solid var(--border-subtle);
+  border-top: 1px solid var(--border);
   opacity: 0;
   transform: translateY(calc(-1 * var(--motion-panel-offset)));
   transition:
@@ -135,7 +117,7 @@
 }
 .document-find-results-row > span {
   margin-left: auto;
-  color: var(--text-secondary);
+  color: var(--muted-foreground);
   font-size: var(--text-ui-meta);
   font-variant-numeric: tabular-nums;
   padding-right: 4px;

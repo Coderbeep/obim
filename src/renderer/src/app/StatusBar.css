@@ -3,13 +3,13 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
-  flex: 0 0 26px;
+  flex: 0 0 28px;
   min-width: 0;
-  padding: 0 10px;
+  padding: 0 12px;
   border-top: 1px solid transparent;
   background: transparent;
-  color: var(--text-secondary);
-  font-family: var(--font-mono, monospace);
+  color: var(--muted-foreground);
+  font-family: var(--font-sans);
   font-size: var(--text-ui-meta);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -33,7 +33,7 @@
   flex-shrink: 1;
 }
 .app-status-git svg {
-  color: var(--accent);
+  color: var(--muted-foreground);
   flex: none;
 }
 .app-status-save[data-attention] {
@@ -55,21 +55,21 @@
 }
 .app-status-bar button {
   height: 22px;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   padding: 0 5px;
   cursor: pointer;
 }
 .app-status-bar button:hover {
-  background: var(--surface-hover);
+  background: var(--accent);
   color: var(--foreground);
 }
 .app-status-bar button:focus-visible {
-  outline: 1px solid var(--focus-ring);
+  outline: 1px solid var(--ring);
   outline-offset: -1px;
 }
 .app-status-bar kbd {
   font: inherit;
-  color: var(--text-secondary);
+  color: var(--muted-foreground);
 }
 @media (max-width: 1000px) {
   .app-status-extra,

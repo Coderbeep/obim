@@ -1,3 +1,5 @@
+import { PlusIcon } from "lucide-react";
+
 import { Button } from "@renderer/shared/ui/button";
 
 import { BUTTON_SIZES, BUTTON_USAGE, BUTTON_VARIANTS, type ButtonVariant } from "./buttonInventory";
@@ -45,7 +47,7 @@ export const ButtonSchemeMatrix = () => {
                       aria-label={`${variant} ${size}`}
                       tabIndex={-1}
                     >
-                      {size.startsWith("icon") || size === "lg" ? null : "Aa"}
+                      {size.startsWith("icon") ? <PlusIcon aria-hidden="true" /> : "Aa"}
                     </Button>
                     <span className="button-matrix-count">{usage ? usage.uses : "—"}</span>
                   </td>

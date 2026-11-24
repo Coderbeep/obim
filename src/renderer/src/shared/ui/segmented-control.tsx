@@ -1,117 +1,79 @@
-import * as React from "react";
+import * as RadioGroupPrimitive from "@radix-ui/react-radio-group";
+import type { ComponentProps, ReactNode } from "react";
 
 import { cn } from "../classNames";
+import { Button } from "./button";
+import { Tabs, TabsList, TabsTrigger } from "./tabs";
 
 type SegmentedControlItem<T extends string | number> = {
   value: T;
-  label?: React.ReactNode;
-  icon?: React.ReactNode;
+  label?: ReactNode;
+  icon?: ReactNode;
   title?: string;
   "aria-label"?: string;
   disabled?: boolean;
   onClick?: () => void;
 };
 
-type SegmentedControlProps<T extends string | number> = {
+type SegmentedControlProps<T extends string | number> = Omit<
+  ComponentProps<typeof RadioGroupPrimitive.Root>,
+  "value" | "onValueChange" | "defaultValue" | "children" | "role"
+> & {
   role?: "tablist" | "radiogroup";
-  "aria-labelledby"?: string;
-  "aria-describedby"?: string;
-  "aria-busy"?: React.AriaAttributes["aria-busy"];
   value: T;
   items: SegmentedControlItem<T>[];
   onValueChange: (value: T) => void;
-  "aria-label"?: string;
-  className?: string;
 };
 
 export function SegmentedControl<T extends string | number>({
   role = "tablist",
-  "aria-labelledby": labelledBy,
-  "aria-describedby": describedBy,
-  "aria-busy": busy,
   value,
   items,
   onValueChange,
-  "aria-label": ariaLabel,
   className,
+  ...props
 }: SegmentedControlProps<T>) {
-  const buttonRefs = React.useRef<Array<HTMLButtonElement | null>>([]);
-  const activeIndex = Math.max(
-    0,
-    items.findIndex((item) => item.value === value),
-  );
+  const select = (next: string) => {
+    const item = items.find((item) => String(item.value) === next);
+    if (item) onValueChange(item.value);
+  };
+
+  if (role === "tablist") {
+    return (
+      <Tabs value={String(value)} onValueChange={select} orientation={props.orientation}>
+        <TabsList className={cn("w-full", className)} {...props}>
+          {items.map(({ value, label, icon, ...itemProps }) => (
+            <TabsTrigger key={value} value={String(value)} {...itemProps}>
+              {icon}
+              {label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
+    );
+  }
 
   return (
-    <div
-      className={cn("ui-segmented-control", className)}
-      role={role}
-      aria-labelledby={labelledBy}
-      aria-describedby={describedBy}
-      aria-busy={busy}
-      aria-label={ariaLabel}
+    <RadioGroupPrimitive.Root
+      value={String(value)}
+      onValueChange={select}
+      className={cn("ui-segmented-control inline-flex w-full items-center gap-0.5 rounded-lg bg-muted p-1", className)}
+      {...props}
     >
-      {items.map((item, index) => {
-        const isActive = item.value === value;
-
-        return (
-          <button
-            key={item.value}
-            type="button"
-            ref={(element) => {
-              buttonRefs.current[index] = element;
-            }}
-            tabIndex={
-              index ===
-              (items[activeIndex]?.disabled ? items.findIndex((candidate) => !candidate.disabled) : activeIndex)
-                ? 0
-                : -1
-            }
-            onKeyDown={(event) => {
-              const enabled = items
-                .map((candidate, candidateIndex) => (candidate.disabled ? -1 : candidateIndex))
-                .filter((candidateIndex) => candidateIndex !== -1);
-              if (!enabled.length) return;
-              const current = enabled.indexOf(index);
-              let next: number;
-              switch (event.key) {
-                case "ArrowRight":
-                case "ArrowDown":
-                  next = enabled[(current + 1) % enabled.length];
-                  break;
-                case "ArrowLeft":
-                case "ArrowUp":
-                  next = enabled[(current - 1 + enabled.length) % enabled.length];
-                  break;
-                case "Home":
-                  next = enabled[0];
-                  break;
-                case "End":
-                  next = enabled[enabled.length - 1];
-                  break;
-                default:
-                  return;
-              }
-              event.preventDefault();
-              buttonRefs.current[next]?.focus();
-              buttonRefs.current[next]?.click();
-            }}
-            role={role === "radiogroup" ? "radio" : "tab"}
-            aria-selected={role === "tablist" ? isActive : undefined}
-            aria-checked={role === "radiogroup" ? isActive : undefined}
-            data-selected={isActive ? "true" : undefined}
-            aria-label={item["aria-label"]}
-            title={item.title}
-            disabled={item.disabled}
-            onClick={() => {
-              item.onClick?.();
-              onValueChange(item.value);
-            }}
-          >
-            {item.icon}
-            {item.label}
-          </button>
-        );
-      })}
-    </div>
+      {items.map(({ value, label, icon, ...itemProps }) => (
+        <Button
+          key={value}
+          asChild
+          variant="ghost"
+          size="xs"
+          className="min-w-0 flex-1 aria-checked:bg-background aria-checked:text-foreground aria-checked:shadow-xs"
+        >
+          <RadioGroupPrimitive.Item value={String(value)} {...itemProps}>
+            {icon}
+            {label}
+          </RadioGroupPrimitive.Item>
+        </Button>
+      ))}
+    </RadioGroupPrimitive.Root>
   );
 }

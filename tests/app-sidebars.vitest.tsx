@@ -631,15 +631,19 @@ describe("application sidebars", () => {
   });
 
   it("navigates settings preference choices with arrows and keeps one tab stop", async () => {
+    const user = userEvent.setup();
     render(<LeftSidebar>Explorer</LeftSidebar>);
-    fireEvent.click(screen.getByRole("button", { name: "Open settings" }));
+    await user.click(screen.getByRole("button", { name: "Open settings" }));
     const light = screen.getByRole("radio", { name: "Light" });
-    expect(light.tabIndex).toBe(0);
-    fireEvent.keyDown(light, { key: "ArrowRight" });
+    await user.click(light);
+    expect(document.activeElement).toBe(light);
+    await user.keyboard("{ArrowRight}");
     const dark = screen.getByRole("radio", { name: "Dark" });
-    expect(document.activeElement).toBe(dark);
+    await waitFor(() => expect(document.activeElement).toBe(dark));
+    await user.keyboard(" ");
     expect(dark.getAttribute("aria-checked")).toBe("true");
     expect(light.tabIndex).toBe(-1);
+    expect(dark.tabIndex).toBe(0);
     await waitFor(() => expect(setTheme).toHaveBeenCalledWith("dark"));
   });
 

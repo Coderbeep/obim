@@ -14,7 +14,7 @@
   margin: 12px 2px 8px;
 }
 .task-agenda-group[aria-label="Overdue"] h3 {
-  color: var(--danger);
+  color: var(--destructive);
 }
 .task-agenda-list {
   list-style: none;
@@ -24,15 +24,15 @@
 .task-agenda-row {
   margin-bottom: 6px;
   padding: 8px 10px;
-  border: 1px solid transparent;
+  border: 1px solid var(--border);
   border-radius: var(--radius-card);
-  background: var(--surface-3);
+  background: var(--card);
   transition:
     background-color 40ms,
     border-color 40ms;
 }
 .task-agenda-row:hover {
-  border-color: var(--border-strong);
+  border-color: var(--ring);
 }
 .task-agenda-row-main {
   display: grid;
@@ -47,7 +47,7 @@
   border-radius: var(--radius-sm);
 }
 .task-agenda-open:focus-visible {
-  outline: 1px solid var(--focus-ring);
+  outline: 1px solid var(--ring);
   outline-offset: 0;
 }
 .task-agenda-task-title {
@@ -61,30 +61,14 @@
   row-gap: 4px;
   margin-top: 4px;
 }
-.task-agenda-project,
-.task-agenda-chip {
-  display: inline-flex;
-  min-height: 20px;
-  align-items: center;
-  gap: 4px;
-  padding: 1px 6px;
-  border-radius: var(--radius-control);
-  font-size: var(--text-ui-meta);
-  font-weight: 550;
-}
-.task-agenda-project {
-  border: 1px solid color-mix(in srgb, var(--task-agenda-project-color) 24%, transparent);
-  color: var(--foreground);
-  background: color-mix(in srgb, var(--task-agenda-project-color) 13%, transparent);
-}
 .task-agenda-stage {
   display: inline-flex;
   min-height: 20px;
   align-items: center;
   gap: 4px;
-  color: var(--text-secondary);
+  color: var(--muted-foreground);
   font-size: var(--text-ui-meta);
-  font-weight: 550;
+  font-weight: 500;
 }
 .task-agenda-stage-dot {
   width: 8px;
@@ -93,22 +77,18 @@
   border-radius: 50%;
   background: var(--task-agenda-stage-color);
 }
-.task-agenda-chip {
-  color: var(--text-secondary);
-  background: var(--chip-neutral);
-}
 .task-agenda-more {
   margin-left: 0;
 }
 .task-agenda-empty,
 .task-agenda-error {
   margin: 8px 2px;
-  color: var(--text-tertiary);
-  font-size: 12px;
+  color: var(--muted-foreground);
+  font-size: 0.875rem;
   line-height: 1.5;
 }
 .task-agenda-error {
-  color: var(--danger);
+  color: var(--destructive);
 }
 .task-agenda-error button {
   display: block;
@@ -151,16 +131,16 @@
   justify-content: space-between;
   margin: 8px 4px 7px;
   font-weight: 500;
-  color: var(--text-secondary);
+  color: var(--muted-foreground);
 }
 
 .task-board-inspector .task-agenda-group[aria-label="Overdue"]:has(.task-agenda-row) h3 {
-  color: var(--danger);
+  color: var(--destructive);
 }
 
 .task-board-inspector .task-agenda-row {
   padding: 10px 9px;
-  border-radius: 11px;
+  border-radius: var(--radius-lg);
 }
 
 .task-board-inspector .task-agenda-row-main {
@@ -168,6 +148,6 @@
 }
 
 .task-board-inspector .task-agenda-meta {
-  font-size: 11px;
+  font-size: 0.75rem;
   column-gap: 7px;
 }

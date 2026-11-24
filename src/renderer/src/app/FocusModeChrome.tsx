@@ -57,7 +57,7 @@ export const FocusModeChrome = () => {
       document.body.classList.contains("pane-resizing") ||
       Boolean(
         document.querySelector(
-          '[role="menu"], [role="dialog"], [role="alertdialog"], .menu-surface[data-state="open"]',
+          '[role="menu"], [role="dialog"], [role="alertdialog"], [data-slot="popover-content"][data-state="open"]',
         ),
       );
     const scheduleHide = () => {

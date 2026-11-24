@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@renderer/shared/ui/empty";
 import { IconBraces, IconCalendar, IconCheckbox, IconLink, IconListCheck, IconTag } from "@pierre/icons";
 import { useAtomValue } from "jotai";
 import { useEffect, useMemo, useState } from "react";
@@ -29,11 +30,15 @@ import { NoteTasks } from "./NoteTasks";
 const INSPECTOR_UPDATE_DELAY_MS = 120;
 
 const EmptyInspector = ({ title, detail }: { title: string; detail?: string }) => (
-  <div className="flex min-h-28 flex-col items-center justify-center gap-2 rounded-none border border-dashed border-border p-4 text-center text-muted-foreground">
-    <IconFileQuestion size={20} />
-    <div className="text-ui-body font-bold text-foreground">{title}</div>
-    {detail ? <div className="max-w-full break-words text-ui-meta">{detail}</div> : null}
-  </div>
+  <Empty className="min-h-28 p-4 md:p-4">
+    <EmptyHeader>
+      <EmptyMedia variant="icon">
+        <IconFileQuestion aria-hidden="true" />
+      </EmptyMedia>
+      <EmptyTitle>{title}</EmptyTitle>
+      {detail ? <EmptyDescription>{detail}</EmptyDescription> : null}
+    </EmptyHeader>
+  </Empty>
 );
 
 const calendarWidget = (

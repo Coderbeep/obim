@@ -1,3 +1,4 @@
+import { Button } from "@renderer/shared/ui/button";
 import { useAtomValue } from "jotai";
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 
@@ -125,7 +126,9 @@ export const FileBreadcrumbTitle = ({ file, isPaneActive }: { file: FileItem; is
           {parentParts.map((part, index) => (
             <span key={`${part}-${index}`} className="pane-card-breadcrumb-item">
               {index > 0 ? <span className="pane-card-breadcrumb-separator">/</span> : null}
-              <button
+              <Button
+                variant="ghost"
+                size="xs"
                 type="button"
                 className="pane-card-breadcrumb-part"
                 onClick={() => revealParent(index)}
@@ -133,7 +136,7 @@ export const FileBreadcrumbTitle = ({ file, isPaneActive }: { file: FileItem; is
                 tabIndex={editing ? -1 : 0}
               >
                 {part}
-              </button>
+              </Button>
             </span>
           ))}
           <span className="pane-card-breadcrumb-separator">/</span>
@@ -169,9 +172,15 @@ export const FileBreadcrumbTitle = ({ file, isPaneActive }: { file: FileItem; is
             aria-label="Rename current file"
           />
         ) : (
-          <button type="button" className="pane-card-breadcrumb-current" onClick={startEditing}>
+          <Button
+            variant="ghost"
+            size="xs"
+            type="button"
+            className="pane-card-breadcrumb-current"
+            onClick={startEditing}
+          >
             {currentTitle}
-          </button>
+          </Button>
         )}
       </span>
     </div>

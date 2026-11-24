@@ -1,191 +1,17 @@
-.task-completion-control {
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  -webkit-tap-highlight-color: transparent;
-}
-
-button.task-completion-control:not(:disabled) {
-  cursor: pointer;
-}
-
-.task-completion-bubble {
-  isolation: isolate;
-  overflow: visible;
-  color: inherit;
-  transform: scale(1);
-  transition:
-    color var(--motion-press-duration) ease-out,
-    transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-.task-completion-bubble::before {
-  position: absolute;
-  z-index: 1;
-  inset: 0;
-  border-radius: inherit;
-  background: var(--accent);
-  content: "";
-  opacity: 0;
-  pointer-events: none;
-  transform: scale(0.25);
-  transition:
-    opacity 100ms ease-out,
-    transform 220ms cubic-bezier(0.2, 0.9, 0.2, 1.15);
-}
-
-.task-completion-halo {
-  position: absolute;
-  z-index: 0;
-  inset: 0;
-  border: 1px solid var(--accent);
-  border-radius: inherit;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.task-completion-ring,
-.task-completion-check {
-  z-index: 2;
-  flex: none;
-  transition:
-    opacity var(--motion-press-duration) ease-out,
-    transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-.task-completion-ring {
-  position: absolute;
-  inset: 0;
-  border: 1.5px solid currentcolor;
-  border-radius: inherit;
-}
-
-.task-completion-check {
-  fill: none;
-  opacity: 0;
-  stroke: currentcolor;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 1.8;
-  transform: scale(0.94);
-  transform-origin: center;
-}
-
-.task-completion-check path {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 0;
-}
-
-.task-completion-bubble[data-state="preview"] {
-  color: var(--accent);
-  transform: scale(1.03);
-}
-
-.task-completion-bubble[data-state="preview"] .task-completion-check {
-  opacity: 0.68;
-  transform: scale(0.9);
-}
-
-button.task-completion-control:not(:disabled):active .task-completion-bubble {
-  transform: scale(0.78);
-  transition-duration: 70ms;
-}
-
-.task-completion-bubble[data-state="checked"] {
-  color: var(--accent-foreground);
-}
-
-.task-completion-bubble[data-state="checked"]::before {
-  opacity: 1;
-  transform: scale(1);
-}
-
-.task-completion-bubble[data-state="checked"] .task-completion-ring {
-  opacity: 0;
-  transform: scale(0.75);
-}
-
-.task-completion-bubble[data-state="checked"] .task-completion-check {
-  opacity: 1;
-  transform: scale(1);
-}
-
-.task-completion-bubble[data-state="checked"][data-celebrate="true"]::before {
-  animation: task-completion-seal-stamp 360ms cubic-bezier(0.2, 0.9, 0.25, 1.15) both;
-}
-
-.task-completion-bubble[data-state="checked"][data-celebrate="true"] .task-completion-halo {
-  animation: task-completion-seal-halo 460ms 80ms ease-out both;
-}
-
-.task-completion-bubble[data-state="checked"][data-celebrate="true"] .task-completion-check path {
-  animation: task-completion-check-draw 240ms 70ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-}
-
-@keyframes task-completion-seal-stamp {
-  0% {
-    transform: scale(1.12);
-  }
-
-  42% {
-    transform: scale(0.76);
-  }
-
-  74% {
-    transform: scale(1.07);
-  }
-
-  100% {
-    transform: scale(1);
-  }
-}
-
-@keyframes task-completion-seal-halo {
-  0% {
-    opacity: 0.48;
-    transform: scale(0.86);
-  }
-
-  100% {
-    opacity: 0;
-    transform: scale(1.72);
-  }
-}
-
-@keyframes task-completion-check-draw {
-  0% {
-    stroke-dashoffset: 1;
-  }
-
-  100% {
-    stroke-dashoffset: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .task-completion-bubble,
-  .task-completion-halo,
-  .task-completion-ring,
-  .task-completion-check,
-  .task-completion-bubble::before {
-    animation: none !important;
-    transition-duration: 0.01ms !important;
-  }
-
-  .task-completion-bubble {
-    transform: none !important;
-  }
+.task-completion-placeholder {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  margin: 4px;
+  border: 1px solid var(--input);
+  border-radius: 4px;
+  background: var(--background);
 }
 
 .task-board-task-title {
   transition:
     color 180ms ease-out,
     opacity 180ms ease-out;
-}
-
-.dark .task-board-task-title:not([data-completed="true"]):not([data-checked="true"]) {
-  color: color-mix(in srgb, var(--foreground) 70%, white);
 }
 
 .task-board-task-title[data-completed="true"] {
@@ -206,7 +32,7 @@ button.task-completion-control:not(:disabled):active .task-completion-bubble {
 }
 
 .task-board-tags-trigger:focus-visible {
-  outline: 1px solid var(--focus-ring);
+  outline: 1px solid var(--ring);
   outline-offset: 0;
 }
 
@@ -220,13 +46,13 @@ button.task-completion-control:not(:disabled):active .task-completion-bubble {
   border-radius: var(--radius-control);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
-  color: var(--text-secondary);
+  color: var(--muted-foreground);
 }
 .task-board-children-toggle:hover {
-  background: var(--surface-hover);
+  background: var(--accent);
 }
 .task-board-children-toggle:focus-visible {
-  outline: 1px solid var(--focus-ring);
+  outline: 1px solid var(--ring);
 }
 .task-board-children-toggle-icon {
   position: relative;
@@ -274,27 +100,17 @@ button.task-completion-control:not(:disabled):active .task-completion-bubble {
   gap: 8px;
   margin-bottom: 6px;
   padding: 8px 10px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-card);
-  background: var(--surface-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--card);
   transition:
     background-color 40ms,
     border-color 40ms;
 }
 .task-board-task-hover:hover,
 .task-board-note-subtask:hover {
-  background: color-mix(in srgb, var(--text-primary) 3%, var(--surface-3));
-  border-color: var(--border-strong);
-}
-.dark [data-task-layout="board"]:not([data-editing="true"]),
-.dark .task-board-note-subtask {
-  background: color-mix(in srgb, var(--text-primary) 5%, var(--surface-3));
-  border-color: var(--border-subtle);
-}
-.dark [data-task-layout="board"].task-board-task-hover:hover,
-.dark .task-board-note-subtask:hover {
-  background: color-mix(in srgb, var(--text-primary) 9%, var(--surface-3));
-  border-color: var(--border-default);
+  background: var(--accent);
+  border-color: var(--border);
 }
 .task-board-note-subtask-title {
   text-align: left;
@@ -305,7 +121,7 @@ button.task-completion-control:not(:disabled):active .task-completion-bubble {
 }
 .task-board-note-subtask-title[data-checked="true"] {
   text-decoration: line-through;
-  color: var(--text-tertiary);
+  color: var(--muted-foreground);
 }
 .task-board-note-subtask-form {
   display: grid;
@@ -314,26 +130,21 @@ button.task-completion-control:not(:disabled):active .task-completion-bubble {
   column-gap: 8px;
   margin: 0 0 6px 24px;
   padding: 12px;
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border);
   border-radius: var(--radius-card);
-  background: var(--surface-3);
+  background: var(--card);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  [data-priority-indicator] {
-    transition: none !important;
-  }
-}
 [data-task-editor-mode="create"] .task-board-composer-metadata {
   margin-top: 10px;
   gap: 6px;
 }
 
 .task-note-detail-window {
-  border-color: var(--border-default);
+  border-color: var(--border);
   border-radius: var(--radius-overlay);
-  background: var(--surface-raised);
-  box-shadow: var(--shadow-3);
+  background: var(--popover);
+  box-shadow: var(--shadow-2);
 }
 
 .task-note-detail-window > header {
@@ -362,7 +173,7 @@ button.task-completion-control:not(:disabled):active .task-completion-bubble {
   border: 0;
   border-bottom-right-radius: var(--radius-overlay);
   background: transparent;
-  color: var(--text-tertiary);
+  color: var(--muted-foreground);
   cursor: nwse-resize;
   touch-action: none;
 }
@@ -380,17 +191,17 @@ button.task-completion-control:not(:disabled):active .task-completion-bubble {
 
 .task-note-window-resize-handle:hover,
 .task-note-window-resize-handle:focus-visible {
-  color: var(--text-primary);
-  background: var(--surface-hover);
+  color: var(--foreground);
+  background: var(--accent);
 }
 
 .task-note-window-resize-handle:focus-visible {
-  outline: 1px solid var(--focus-ring);
+  outline: 1px solid var(--ring);
   outline-offset: -1px;
 }
 
 .task-board-project-trigger {
-  border: 1px solid var(--border-default);
+  border: 1px solid var(--border);
 }
 
 .task-board-project-chevron,

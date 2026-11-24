@@ -1,3 +1,4 @@
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@renderer/shared/ui/empty";
 import { focusEditorLine } from "@obim/editor/editorNavigation";
 import { EditorView } from "@obim/editor/codemirror-view";
 import { IconChevron, IconChevronsClose, IconExpandAll } from "@pierre/icons";
@@ -5,7 +6,10 @@ import { memo, useEffect, useMemo, useState } from "react";
 
 import { cn } from "@renderer/shared/classNames";
 import { Button } from "@renderer/shared/ui/button";
-import { OUTLINE_ACTIVE_LINE_EVENT, type OutlineActiveLineDetail } from "@obim/editor/extensions/OutlineNavigationExtension";
+import {
+  OUTLINE_ACTIVE_LINE_EVENT,
+  type OutlineActiveLineDetail,
+} from "@obim/editor/extensions/OutlineNavigationExtension";
 import type { MarkdownHeading } from "./documentInfo";
 
 interface OutlineNode {
@@ -82,7 +86,7 @@ function OutlineList({
   onToggle(key: string, open: boolean): void;
 }) {
   return (
-    <ol className={cn("space-y-0", depth > 0 && "outline-tree-children")}>
+    <ol className={depth > 0 ? "outline-tree-children" : undefined}>
       {nodes.map((node) => {
         const hasChildren = node.children.length > 0;
         const open = expanded.has(node.key);
@@ -97,24 +101,28 @@ function OutlineList({
               data-active={active || undefined}
             >
               {hasChildren ? (
-                <button
+                <Button
+                  variant="ghost"
+                  size="xs"
                   type="button"
-                  className="flex h-6 w-6 flex-none items-center justify-center rounded-none text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-[var(--focus-ring)]"
+                  className="flex h-6 w-6 flex-none items-center justify-center rounded-none text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-[var(--ring)]"
                   aria-label={`${open ? "Collapse" : "Expand"} ${node.heading.text}`}
                   aria-expanded={open}
                   onClick={() => onToggle(node.key, !open)}
                 >
                   <IconChevron size={12} className={open ? "" : "-rotate-90"} />
-                </button>
+                </Button>
               ) : (
                 <span className="w-6 flex-none" />
               )}
-              <button
+              <Button
+                variant="ghost"
+                size="xs"
                 type="button"
                 aria-current={active ? "location" : undefined}
                 aria-label={`${node.heading.text} ${node.heading.line}, heading level ${node.heading.level}`}
                 className={cn(
-                  "flex min-h-6 min-w-0 flex-1 items-center gap-1.5 rounded-none px-1 py-0.5 text-left text-ui-body focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-[var(--focus-ring)]",
+                  "flex min-h-6 min-w-0 flex-1 items-center gap-1.5 rounded-none px-1 py-0.5 text-left text-ui-body focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-[var(--ring)]",
                   active ? "font-semibold text-foreground" : "text-muted-foreground",
                 )}
                 title={`${node.heading.text} (line ${node.heading.line})`}
@@ -140,7 +148,7 @@ function OutlineList({
                 >
                   L{node.heading.line}
                 </span>
-              </button>
+              </Button>
             </div>
             {hasChildren && open ? (
               <OutlineList
@@ -230,10 +238,12 @@ function DocumentOutlineView({ headings, outline }: { headings: MarkdownHeading[
           />
         </nav>
       ) : (
-        <div className="outline-empty px-3 py-4 text-center">
-          <div className="text-ui-body font-medium text-foreground">No headings</div>
-          <div className="mt-1 text-ui-meta text-muted-foreground">Add a Markdown heading to build an outline.</div>
-        </div>
+        <Empty className="px-3 py-4 md:p-4">
+          <EmptyHeader>
+            <EmptyTitle>No headings</EmptyTitle>
+            <EmptyDescription>Add a Markdown heading to build an outline.</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       )}
     </div>
   );

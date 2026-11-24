@@ -2,7 +2,7 @@
   --task-tree-indent: 1.5rem;
   --task-tree-checkbox-center: calc(0.375rem + 0.49em);
   --task-tree-row-center: calc(0.25rem + 0.5lh);
-  --task-tree-connector: color-mix(in srgb, var(--border-strong) 62%, var(--surface-1));
+  --task-tree-connector: color-mix(in srgb, var(--border-strong) 62%, var(--background));
   --task-tree-elbow-radius: 0.25rem;
 
   font-size: var(--text-ui-body);

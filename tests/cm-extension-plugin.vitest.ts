@@ -23,10 +23,7 @@ import {
   OutlineNavigationExtension,
   showOutlineLineHighlightEffect,
 } from "@obim/editor/extensions/OutlineNavigationExtension";
-import {
-  moveDownIntoTargetLine,
-  moveUpIntoTargetLine,
-} from "@obim/editor/extensions/shared/lineNavigation";
+import { moveDownIntoTargetLine, moveUpIntoTargetLine } from "@obim/editor/extensions/shared/lineNavigation";
 import { obimMarkdown } from "@obim/editor/language";
 import { installCodeMirrorDomPolyfills } from "./cm-extension-test-utils";
 
@@ -218,7 +215,7 @@ test("the note header keeps supported frontmatter behind note details", async ()
   assert.match(syntaxTree(view.state).toString(), /Frontmatter/);
   assert.equal(view.dom.querySelector(".cm-note-header-title")?.textContent, "Meeting notes");
   assert.deepEqual(
-    Array.from(view.dom.querySelectorAll(".note-details-summary-tag"), (tag) => tag.textContent),
+    Array.from(view.dom.querySelectorAll(".note-details-summary-tags [data-slot=badge]"), (tag) => tag.textContent),
     ["one", "two"],
   );
   const disclosure = view.dom.querySelector<HTMLButtonElement>("button[aria-label='Show note details']");

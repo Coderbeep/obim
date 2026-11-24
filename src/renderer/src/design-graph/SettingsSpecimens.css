@@ -295,12 +295,12 @@
   transition: transform var(--motion-press-duration) ease;
 }
 .settings-study-switch:checked {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--primary);
+  border-color: var(--primary);
 }
 .settings-study-switch:checked::before {
   transform: translateX(14px);
-  background: var(--accent-foreground);
+  background: var(--primary-foreground);
 }
 .settings-study-switch:hover {
   border-color: var(--border-strong);
@@ -348,7 +348,7 @@
 .settings-study-range input {
   min-width: 0;
   width: 100%;
-  accent-color: var(--accent);
+  accent-color: var(--primary);
 }
 .settings-study-range output {
   font-size: var(--text-ui-control);
@@ -414,7 +414,7 @@
 }
 .settings-study-radio-list input {
   margin-top: 3px;
-  accent-color: var(--accent);
+  accent-color: var(--primary);
 }
 .settings-study-radio-list b {
   font-size: var(--text-ui-control);
@@ -435,7 +435,7 @@
   min-height: 32px;
 }
 .settings-study-checks input {
-  accent-color: var(--accent);
+  accent-color: var(--primary);
   width: 14px;
   height: 14px;
 }

@@ -1,3 +1,4 @@
+import { Checkbox } from "@renderer/shared/ui/checkbox";
 /**
  * Value editing controls for Note Details.
  */
@@ -252,12 +253,11 @@ const BooleanValueEditor = ({
   onEdit: ApplyEdit;
   property: FrontmatterProperty;
 }) => (
-  <input
+  <Checkbox
     data-note-details-primary
-    type="checkbox"
     aria-label={`Edit ${property.key} value`}
     checked={property.value.kind === "boolean" && property.value.value}
-    onChange={(event) => onEdit({ type: "upsert", key: property.key, value: event.currentTarget.checked })}
+    onCheckedChange={(checked) => onEdit({ type: "upsert", key: property.key, value: checked === true })}
     onKeyDown={(event) => {
       if (event.key !== "Enter") return;
       event.preventDefault();
@@ -393,7 +393,7 @@ const DatetimeValueEditor = ({
                     setDraft(pickerValue);
                     if (commit(pickerValue)) setOpen(false);
                   }}
-                  className="note-details-time-input hover:border-[var(--border-default)] focus-visible:outline-offset-[-1px]"
+                  className="note-details-time-input hover:border-[var(--border)] focus-visible:outline-offset-[-1px]"
                 />
               </label>
               <Button

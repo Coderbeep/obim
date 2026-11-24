@@ -1,18 +1,15 @@
 .shortcut-help-card {
   position: fixed;
+  gap: 0;
+  padding: 0;
   z-index: 70;
   left: 50%;
   bottom: 18px;
   width: min(32rem, calc(100vw - 32px));
   transform: translateX(-50%);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-overlay);
-  background: color-mix(in srgb, var(--surface-raised) 94%, transparent);
   box-shadow: var(--shadow-2);
-  color: var(--text-primary);
   max-height: calc(100vh - 60px);
   overflow: auto;
-  backdrop-filter: blur(12px);
 }
 
 .shortcut-help-header,
@@ -60,33 +57,12 @@
   font-size: var(--text-ui-control);
 }
 
-.shortcut-help-card kbd {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  flex: none;
-  min-height: 20px;
-  padding: 1px 6px;
-  border: 1px solid var(--border-default);
-  border-bottom-color: var(--border-strong);
-  border-radius: var(--radius-control);
-  background: var(--surface-2);
-  color: var(--text-secondary);
-  font: inherit;
-  line-height: 1;
-}
-
 .shortcut-help-footer {
   justify-content: center;
   gap: 6px;
   padding: 7px 12px;
   border-top: 1px solid var(--border-subtle);
   background: var(--surface-2);
-}
-
-.shortcut-help-footer kbd {
-  min-height: 18px;
-  padding-inline: 5px;
 }
 
 @media (max-width: 520px) {

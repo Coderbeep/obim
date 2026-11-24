@@ -68,9 +68,11 @@ export function DocumentProperties({ text }: { text: string }) {
                 <PropertyRow key={property.key} icon={<IconTag size={15} />} label={property.key}>
                   <div className="note-property-tags">
                     {tags.map((tag, index) => (
-                      <Badge key={index} variant="category" className="note-property-tag" title={tag}>
+                      <Badge key={index} variant="secondary" className="note-property-tag" title={tag}>
                         <span>{tag}</span>
-                        <button
+                        <Button
+                          variant="ghost"
+                          size="xs"
                           type="button"
                           aria-label={`Remove tag ${tag}`}
                           onClick={() =>
@@ -81,7 +83,7 @@ export function DocumentProperties({ text }: { text: string }) {
                           }
                         >
                           <IconX size={12} />
-                        </button>
+                        </Button>
                       </Badge>
                     ))}
                     {!tags.length && (
@@ -107,7 +109,7 @@ export function DocumentProperties({ text }: { text: string }) {
                       </PopoverTrigger>
                       <PopoverContent align="end" className="w-60 p-3">
                         <form
-                          className="space-y-2"
+                          className="flex flex-col gap-2"
                           onSubmit={(event) => {
                             event.preventDefault();
                             if (draft.trim() && save(TAGS_FIELD_KEY, normalizeTags([...tags, draft])))
@@ -160,7 +162,7 @@ export function DocumentProperties({ text }: { text: string }) {
                     </PopoverTrigger>
                     <PopoverContent align="end" className="w-60 p-3">
                       <form
-                        className="space-y-2"
+                        className="flex flex-col gap-2"
                         onSubmit={(event) => {
                           event.preventDefault();
                           if (save("status", draft.trim())) setStatusOpen(false);
@@ -193,7 +195,7 @@ export function DocumentProperties({ text }: { text: string }) {
                 {property.value.kind === "list" ? (
                   <div className="note-property-tags">
                     {property.value.value.map((value, index) => (
-                      <Badge key={index} variant="compact" title={frontmatterValueToText(value)}>
+                      <Badge key={index} variant="outline" title={frontmatterValueToText(value)}>
                         {frontmatterValueToText(value) || "null"}
                       </Badge>
                     ))}

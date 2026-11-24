@@ -1,6 +1,5 @@
 /* Ordinary production CSS: vendors, foundations, shared recipes, feature owners, focus states. */
 @import "tailwindcss";
-@import "react-day-picker/style.css";
 @import "./globals.css";
 @import "./motion.css";
 @import "./controls.css";
@@ -8,9 +7,7 @@
 @import "./find.css";
 @import "./dnd.css";
 @import "../shared/ui/command-surface.css";
-@import "../shared/ui/switch.css";
 @import "../shared/ui/color-swatches.css";
-@import "../shared/ui/calendar.css";
 @import "../app/AppShell.css";
 @import "../features/workspace/Workspace.css";
 @import "../app/AppSidebars.css";

@@ -1,0 +1,35 @@
+# Obim interface design system
+
+Implemented 2026-11-24 from `dev` at `0bb627b`.
+
+## Purpose
+
+Give Obim one visual language for writing, browsing, planning and reviewing changes. The scope includes the window and workspace, file explorer, editor and inspectors, settings, search, command surfaces, notifications, tasks, daily notes, image and PDF viewers, and source control. Keep the existing entry points, persisted data, shortcuts, drag and drop, editing behavior and native integrations.
+
+## Design rules
+
+- **Foundation.** Use shadcn New York for Radix with Tailwind v4 and the Neutral palette. `components.json` identifies the registry, aliases and token stylesheet. The app follows the saved or system appearance through the root `.dark` class.
+- **Surfaces.** Use `background` for the work area, `sidebar` for navigation and inspector rails, `muted` for inset groups, `card` for grouped content, and `popover` for menus and anchored tools. Edges use `border`; reserve stronger shadows for floating surfaces. Prefer one border between adjacent regions.
+- **Color.** Use `primary` for the leading action, `accent` for interaction fills, and the matching foreground token for text. Reserve destructive and status colors for meaning. Project labels, calendar events, PDF highlights, diffs, and syntax can use their content colors, with text or icons to communicate meaning independently.
+- **Type and spacing.** Use system sans for the interface and Markdown prose. Use monospace for code, JSON and technical values. Start with the default component type and radius. Use a 4 px spacing rhythm and put spacing on the parent. Choose 24 px for dense inline actions, 32 px for toolbars, 36 px for standard inputs and actions, and 40 px where a larger target is useful.
+- **Composition.** Use Button for actions, Field and Input or Textarea for forms, Tabs for panel navigation, a selection group for exclusive controls, Card for grouped content, Empty for empty states, Alert for callouts, Badge for labels and Separator for structural boundaries. Use Dialog for modal tools, Alert Dialog for consequential confirmation, Dropdown Menu for anchored action lists and Popover for anchored interactive content. Give overlays a title. Place options in their primitive's group. Pair Field's `data-invalid` with the control's `aria-invalid` and give each item a visible label or an accessible name.
+- **Interaction.** The primitive owns its hover, focus, selected, disabled and invalid states. Use built-in variants first. Use `className` for layout and `cn()` for conditional styles. Keep visible keyboard focus and honor reduced motion. The Neutral focus ring is adjusted to retain contrast on both light and dark surfaces. Keep command search ordering, contextual shortcuts and focus restoration intact. Settings toggle groups move focus with arrow keys and select with Space. Task priority uses a radio group and follows radio keyboard behavior.
+- **Desktop adaptations.** Workspace tabs, the file tree, split panes, the calendar grid, CodeMirror, and PDF canvases keep their existing interaction model. Style each host with the same public tokens and reuse the standard primitives for its controls. Preserve user-chosen document colors and native window controls.
+- **Icons.** Use consistent 16 px line icons for chrome. Registry icons use Lucide. Keep file-type glyphs and existing product and platform symbols where they carry meaning. Pass decorative inline icons with `data-icon` and name standalone icon buttons.
+
+Use the official [skill](https://ui.shadcn.com/docs/skills), [theme reference](https://ui.shadcn.com/docs/theming), and [component configuration reference](https://ui.shadcn.com/docs/components-json) when extending the system.
+
+## Verification
+
+- [x] Apply the rules across production entry points and the design graph, including empty, loading, error, disabled and selection states.
+- [x] Run type checking, lint, the standalone editor and consumer checks, and all 272 app test files. The seven expected failures in each test project remain expected.
+- [x] Build the Electron renderer and inspect the synthetic workspace offscreen. Reviewed the shell, Markdown editor, settings, search, context menu, task board and composer, calendar, PDF and image viewers, and Git in both themes. Also checked the compact task board at 820 px and the design graph and its companion previews in Chromium.
+- [x] Independently review keyboard behavior, focus, PDF checkbox contrast, and document and task row wrapping.
+
+The visual pass uses a synthetic workspace. Visible operating-system chrome and live Apple Reminders permissions are outside that pass.
+
+## Decisions
+
+**D-001 · Official neutral New York, 2026-11-24.** The current renderer already uses Tailwind v4 and individual Radix packages. Keep that base and bring the shared recipes back to the registry style. Existing visual tokens used by specialist renderers derive from the public shadcn tokens. Keep the standalone editor's color contract usable independently.
+
+**D-002 · Isolated branch, 2026-11-24.** The worktree uses the committed tip of local `dev`. The original checkout contains staged and unstaged Calendar development.

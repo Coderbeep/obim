@@ -6,7 +6,7 @@
   min-height: 0;
   flex-direction: column;
   overflow: hidden;
-  background: var(--surface-canvas);
+  background: var(--sidebar);
 }
 
 .window-title-bar {
@@ -21,7 +21,7 @@
   background: transparent;
   color: var(--muted-foreground);
   font-size: var(--text-ui-control);
-  font-weight: 600;
+  font-weight: 500;
   -webkit-app-region: drag;
 }
 
@@ -35,16 +35,16 @@
   height: 100%;
   overflow: hidden;
   margin: 0;
-  background: var(--surface-canvas);
+  background: var(--sidebar);
 
   padding: 0;
   box-sizing: border-box;
-  gap: var(--space-panel-gap);
+  gap: 0;
 }
 
 .content {
   flex: 1;
-  padding: 4px 0 2px;
+  padding: 0 8px 8px;
   min-width: 0;
   min-height: 0;
   display: flex;

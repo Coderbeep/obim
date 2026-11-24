@@ -12,6 +12,8 @@ import { WorkspacePaneGrid } from "@renderer/features/workspace/WorkspacePaneGri
 import { usePaneWorkspace } from "@renderer/features/workspace/usePaneWorkspace";
 import type { WorkspaceItemViewMap } from "@renderer/features/workspace/workspaceItemView";
 import { Button } from "@renderer/shared/ui/button";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@renderer/shared/ui/empty";
+import { Kbd } from "@renderer/shared/ui/kbd";
 import { fileTreeAtom, recentFilesAtom } from "@renderer/store/fileExplorerStore";
 import { isVisibleAtom } from "@renderer/store/SearchWindowStore";
 import { activateWorkspacePaneAtom } from "@renderer/store/workspaceActionStore";
@@ -93,41 +95,48 @@ export const WorkspaceContainer = () => {
       renderEmptyPaneContent={(paneId) => {
         const recent = recentFiles[0];
         return (
-          <div className="pane-empty-state">
-            <div className="pane-empty-state-copy">
-              <strong>Start writing</strong>
-              <span>Create a note, find an existing one, or drop a file into this pane.</span>
-            </div>
-            <div className="pane-empty-state-actions">
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => {
-                  activatePane(paneId);
-                  void createNewFile();
-                }}
-              >
-                <IconFilePlus size={16} aria-hidden="true" />
-                New note
-                <kbd>{window.config.isMacOS ? "⌘N" : "Ctrl+N"}</kbd>
-              </Button>
-              <Button type="button" size="sm" variant="outline" onClick={() => setSearchVisible(true)}>
-                <IconSearch size={16} aria-hidden="true" />
-                Search files
-                <kbd>{window.config.isMacOS ? "⌘P" : "Ctrl+P"}</kbd>
-              </Button>
-            </div>
-            {recent ? (
-              <button
-                type="button"
-                className="pane-empty-recent"
-                onClick={() => void open(recent, { paneId, focusEditor: true })}
-                title={recent.relativePath}
-              >
-                Reopen <span>{recent.filename}</span>
-              </button>
-            ) : null}
-          </div>
+          <Empty className="h-full">
+            <EmptyHeader>
+              <EmptyMedia variant="icon">
+                <IconFilePlus aria-hidden="true" />
+              </EmptyMedia>
+              <EmptyTitle>Start writing</EmptyTitle>
+              <EmptyDescription>Create a note, find an existing one, or drop a file into this pane.</EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    activatePane(paneId);
+                    void createNewFile();
+                  }}
+                >
+                  <IconFilePlus data-icon="inline-start" aria-hidden="true" />
+                  New note
+                  <Kbd>{window.config.isMacOS ? "⌘N" : "Ctrl+N"}</Kbd>
+                </Button>
+                <Button type="button" size="sm" variant="outline" onClick={() => setSearchVisible(true)}>
+                  <IconSearch data-icon="inline-start" aria-hidden="true" />
+                  Search files
+                  <Kbd>{window.config.isMacOS ? "⌘P" : "Ctrl+P"}</Kbd>
+                </Button>
+              </div>
+              {recent ? (
+                <Button
+                  type="button"
+                  variant="link"
+                  size="sm"
+                  className="max-w-full truncate"
+                  onClick={() => void open(recent, { paneId, focusEditor: true })}
+                  title={recent.relativePath}
+                >
+                  Reopen <span>{recent.filename}</span>
+                </Button>
+              ) : null}
+            </EmptyContent>
+          </Empty>
         );
       }}
       renderEmptyPaneHeader={(paneId) => (

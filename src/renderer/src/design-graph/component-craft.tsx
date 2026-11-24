@@ -60,7 +60,7 @@ function PreviousPass({ number }: { number: string }) {
           <div className="before-metadata">
             <span>Tags⌄</span>
             <span>DD-MM-YYYY</span>
-            <span className="before-wide">⚑ High ·  ⚑ Medium ·  ⚑ Low ·  None</span>
+            <span className="before-wide">⚑ High · ⚑ Medium · ⚑ Low · None</span>
             <span className="before-wide">Research⌄</span>
           </div>
           <footer>
@@ -184,23 +184,27 @@ function Preview() {
         <Specimen
           number="02"
           title="Metadata chips"
-          description="Pills → compact rounded rectangles. Metadata reads as fields, rather than a collection of buttons."
+          description="Badges identify metadata. Filter controls expose a pressed state."
         >
           <div className="craft-row">
-            <Badge variant="category">research</Badge>
-            <Badge variant="compact">
+            <Badge variant="secondary">research</Badge>
+            <Badge variant="outline">
               <IconCalendar />
               14-09-2026
             </Badge>
-            <Badge variant="warning">Due today</Badge>
-            <Badge variant="disabled">Unavailable</Badge>
+            <Badge variant="outline">Due today</Badge>
+            <Badge variant="ghost">Unavailable</Badge>
           </div>
           <div className="craft-row">
-            <Badge asChild variant={filter ? "selected" : "interactive"}>
-              <button type="button" aria-pressed={filter} onClick={() => setFilter(!filter)}>
-                Reading {filter ? "×" : "+"}
-              </button>
-            </Badge>
+            <Button
+              type="button"
+              size="xs"
+              variant={filter ? "secondary" : "outline"}
+              aria-pressed={filter}
+              onClick={() => setFilter(!filter)}
+            >
+              Reading {filter ? "×" : "+"}
+            </Button>
             <span className="craft-caption">Toggle filter</span>
           </div>
         </Specimen>
@@ -255,7 +259,7 @@ function Preview() {
         >
           {draft ? (
             <TaskBoardTaskEditor
-                showProjectChooser
+              showProjectChooser
               draft={draft}
               setDraft={setDraft}
               projects={[
@@ -300,8 +304,8 @@ function Preview() {
               </header>
               <div className="craft-detail-body">
                 <div className="craft-row">
-                  <Badge variant="category">reading</Badge>
-                  <Badge variant="warning">Due today</Badge>
+                  <Badge variant="secondary">reading</Badge>
+                  <Badge variant="outline">Due today</Badge>
                 </div>
                 <p>Compare the sampling strategy, assumptions, and limitations in both papers.</p>
                 <label>

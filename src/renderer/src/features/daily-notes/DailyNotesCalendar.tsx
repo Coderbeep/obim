@@ -1,14 +1,18 @@
 import { useAtomValue } from "jotai";
 import { createContext, useContext, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { DayButton, type DayButtonProps } from "react-day-picker";
+import { type DayButtonProps } from "react-day-picker";
 import { parseDueDate, toDateInputValue } from "@renderer/shared/date";
 import { useTaskBoardWorkspace } from "@renderer/features/task-board/taskBoardWorkspace";
 import { type TaskBoardTask } from "@renderer/features/task-board/taskBoardModel";
 
 import { APP_CONFIG_CHANGED_EVENT, getDailyNoteCreationDirectory } from "@renderer/config";
 import { useFileOpen } from "@renderer/features/files/fileActions";
-import { Calendar } from "@renderer/shared/ui/calendar";
+import { Calendar, CalendarDayButton } from "@renderer/shared/ui/calendar";
+import { Badge } from "@renderer/shared/ui/badge";
+import { Button } from "@renderer/shared/ui/button";
+import { Empty, EmptyDescription } from "@renderer/shared/ui/empty";
+import { cn } from "@renderer/shared/classNames";
 import { workspaceFilesAtom } from "@renderer/store/fileExplorerStore";
 import { currentWorkspaceItemAtom } from "@renderer/store/workspaceResourceStore";
 import { isFileWorkspaceItem } from "@shared/workspace";
@@ -23,8 +27,9 @@ function TaskDayButton(props: DayButtonProps) {
   const summary = tasks.length ? `${tasks.length} open ${tasks.length === 1 ? "task" : "tasks"} due` : "";
   const note = props.modifiers.hasDailyNote ? "Daily note exists" : "";
   return (
-    <DayButton
+    <CalendarDayButton
       {...props}
+      className={cn("daily-note-day-button", props.className)}
       aria-label={[props["aria-label"], note, summary].filter(Boolean).join(", ")}
       title={[note, summary, ...tasks.map((task) => task.title)].filter(Boolean).join("\n")}
     >
@@ -33,7 +38,7 @@ function TaskDayButton(props: DayButtonProps) {
         {props.modifiers.hasDailyNote && <span className="daily-note-dot" />}
         {tasks.length > 0 && <span className="daily-note-task-count">{tasks.length > 9 ? "9+" : tasks.length}</span>}
       </span>
-    </DayButton>
+    </CalendarDayButton>
   );
 }
 
@@ -177,7 +182,7 @@ export const DailyNotesCalendar = ({
       <section className="daily-note-day-tasks" aria-label="Tasks due on selected day">
         <h3>
           {taskDate.toLocaleDateString(undefined, { month: "short", day: "numeric" })} · Tasks due{" "}
-          <span>{dayTasks.length}</span>
+          <Badge variant="secondary">{dayTasks.length}</Badge>
         </h3>
         {taskError ? (
           <p role="status">Tasks could not be loaded.</p>
@@ -187,19 +192,23 @@ export const DailyNotesCalendar = ({
           <ul>
             {dayTasks.map((task) => (
               <li key={task.path}>
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="daily-note-task-link"
                   onClick={() => void open(task, { focusEditor: true, openInNewTab: true })}
                   title={task.title}
                 >
                   <span aria-hidden="true">○</span>
-                  {task.title}
-                </button>
+                  <span className="min-w-0 truncate">{task.title}</span>
+                </Button>
               </li>
             ))}
           </ul>
         ) : (
-          <p>No open tasks due.</p>
+          <Empty className="px-0 py-4">
+            <EmptyDescription>No open tasks due.</EmptyDescription>
+          </Empty>
         )}
       </section>
     </section>

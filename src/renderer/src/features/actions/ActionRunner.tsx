@@ -27,6 +27,8 @@ import { SearchHighlightedText, SearchKeyHint } from "@renderer/features/search/
 import { useListKeyboardNavigation } from "@renderer/features/search/useListKeyboardNavigation";
 import { Button } from "@renderer/shared/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@renderer/shared/ui/dialog";
+import { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyMedia } from "@renderer/shared/ui/empty";
+import { Kbd } from "@renderer/shared/ui/kbd";
 import { Input } from "@renderer/shared/ui/input";
 import { actionRunnerRequestAtom } from "@renderer/store/actionRunnerStore";
 import {
@@ -762,7 +764,7 @@ const ActionRunner = () => {
             <SearchHighlightedText query={query} text={command.description} />
           </span>
         </span>
-        {command.shortcut ? <kbd className="action-runner-shortcut">{command.shortcut}</kbd> : null}
+        {command.shortcut ? <Kbd className="action-runner-shortcut">{command.shortcut}</Kbd> : null}
       </Button>
     );
   };
@@ -794,7 +796,7 @@ const ActionRunner = () => {
                   <Button
                     variant="ghost"
                     type="button"
-                    className="search-panel-icon-button action-runner-back p-0"
+                    size="icon-xs"
                     onClick={goBackOrClose}
                     aria-label="Back to actions"
                   >
@@ -846,7 +848,7 @@ const ActionRunner = () => {
             <Button
               variant="ghost"
               type="button"
-              className="search-panel-icon-button p-0"
+              size="icon-xs"
               onClick={() => {
                 setQuery("");
                 setCurrentlySelected(0);
@@ -927,15 +929,19 @@ const ActionRunner = () => {
               </div>
             </>
           ) : (
-            <div className="search-panel-empty action-runner-empty">
-              {isMoveView ? <IconFolder aria-hidden="true" /> : <IconTerminal aria-hidden="true" />}
-              <strong>{isMoveView ? "No folders found" : "No actions found"}</strong>
-              <span>
-                {isMoveView
-                  ? "Try another folder name or path. Invalid destinations are hidden."
-                  : "Try a command name or a related word."}
-              </span>
-            </div>
+            <Empty>
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  {isMoveView ? <IconFolder aria-hidden="true" /> : <IconTerminal aria-hidden="true" />}
+                </EmptyMedia>
+                <EmptyTitle>{isMoveView ? "No folders found" : "No actions found"}</EmptyTitle>
+                <EmptyDescription>
+                  {isMoveView
+                    ? "Try another folder name or path. Invalid destinations are hidden."
+                    : "Try a command name or a related word."}
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
           )}
         </div>
 

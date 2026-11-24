@@ -1,3 +1,4 @@
+import { Button } from "@renderer/shared/ui/button";
 import { useAtomValue, useSetAtom } from "jotai";
 
 import { cn } from "@renderer/shared/classNames";
@@ -45,7 +46,9 @@ export const FileSaveStatus = ({ className, path }: { className?: string; path: 
   );
 
   return presentation.phase === "conflict" ? (
-    <button
+    <Button
+      variant="ghost"
+      size="xs"
       type="button"
       className={cn("file-save-status", className)}
       data-save-phase={presentation.phase}
@@ -53,7 +56,7 @@ export const FileSaveStatus = ({ className, path }: { className?: string; path: 
       title={presentation.message ?? "Review the editor and disk versions"}
     >
       {content}
-    </button>
+    </Button>
   ) : (
     <span
       className={cn("file-save-status", className)}

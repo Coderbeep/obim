@@ -1,3 +1,16 @@
+import { Alert, AlertDescription } from "@renderer/shared/ui/alert";
+import { Spinner } from "@renderer/shared/ui/spinner";
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldGroup,
+  FieldLegend,
+  FieldSet,
+  FieldTitle,
+} from "@renderer/shared/ui/field";
+import { Input } from "@renderer/shared/ui/input";
+import { Slider } from "@renderer/shared/ui/slider";
 import { IconDesktop, IconFileExport, IconMoon, IconSun } from "@pierre/icons";
 import { useAtom, useSetAtom, useStore } from "jotai";
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
@@ -29,28 +42,20 @@ const numberValue = (value: string, fallback: number) => {
 };
 
 const ExportGroup = ({ children, title }: { children: ReactNode; title: string }) => (
-  <section className="note-pdf-export-group">
-    <h3>{title}</h3>
-    <div>{children}</div>
-  </section>
+  <FieldSet className="note-pdf-export-group">
+    <FieldLegend>{title}</FieldLegend>
+    <FieldGroup>{children}</FieldGroup>
+  </FieldSet>
 );
 
-const ExportRow = ({
-  children,
-  description,
-  label,
-}: {
-  children: ReactNode;
-  description: string;
-  label: string;
-}) => (
-  <div className="note-pdf-export-row">
-    <div className="note-pdf-export-row-copy">
-      <strong>{label}</strong>
-      <span>{description}</span>
-    </div>
+const ExportRow = ({ children, description, label }: { children: ReactNode; description: string; label: string }) => (
+  <Field orientation="responsive" className="note-pdf-export-row">
+    <FieldContent>
+      <FieldTitle>{label}</FieldTitle>
+      <FieldDescription>{description}</FieldDescription>
+    </FieldContent>
     <div className="note-pdf-export-row-control">{children}</div>
-  </div>
+  </Field>
 );
 
 export const NotePdfExportDialog = () => {
@@ -245,7 +250,12 @@ export const NotePdfExportDialog = () => {
                   value={options.theme}
                   onValueChange={(value) => update("theme", value)}
                   items={[
-                    { value: "current", label: "Editor", icon: <IconDesktop size={14} aria-hidden="true" />, disabled: busy },
+                    {
+                      value: "current",
+                      label: "Editor",
+                      icon: <IconDesktop size={14} aria-hidden="true" />,
+                      disabled: busy,
+                    },
                     { value: "light", label: "Light", icon: <IconSun size={14} aria-hidden="true" />, disabled: busy },
                     { value: "dark", label: "Dark", icon: <IconMoon size={14} aria-hidden="true" />, disabled: busy },
                   ]}
@@ -253,27 +263,26 @@ export const NotePdfExportDialog = () => {
               </ExportRow>
               <ExportRow label="Scale" description="Fit more or less of the note on every page.">
                 <div className="note-pdf-scale-control">
-                  <input
+                  <Slider
                     id="note-pdf-scale"
                     aria-label="PDF content scale"
-                    type="range"
                     min={50}
                     max={150}
                     step={5}
-                    value={options.scalePercent}
+                    value={[options.scalePercent]}
                     disabled={busy}
-                    onChange={(event) =>
-                      update("scalePercent", numberValue(event.currentTarget.value, options.scalePercent))
-                    }
+                    onValueChange={([value]) => update("scalePercent", value)}
                   />
                   <output htmlFor="note-pdf-scale">{Math.round(options.scalePercent)}%</output>
-                  <button
+                  <Button
+                    variant="ghost"
+                    size="xs"
                     type="button"
                     disabled={busy || options.scalePercent === 100}
                     onClick={() => update("scalePercent", 100)}
                   >
                     Reset
-                  </button>
+                  </Button>
                 </div>
               </ExportRow>
             </ExportGroup>
@@ -281,7 +290,7 @@ export const NotePdfExportDialog = () => {
             <ExportGroup title="Spacing and content">
               <ExportRow label="Page margins" description="Keep content away from the outer edge of each page.">
                 <span className="note-pdf-number-input">
-                  <input
+                  <Input
                     aria-label="PDF page margins"
                     type="number"
                     min={5}
@@ -296,7 +305,7 @@ export const NotePdfExportDialog = () => {
               </ExportRow>
               <ExportRow label="Column gap" description="Set the space between reading columns.">
                 <span className="note-pdf-number-input">
-                  <input
+                  <Input
                     aria-label="PDF column gap"
                     type="number"
                     min={4}
@@ -304,7 +313,9 @@ export const NotePdfExportDialog = () => {
                     step={1}
                     value={options.columnGapMm}
                     disabled={busy || options.columns === 1}
-                    onChange={(event) => update("columnGapMm", numberValue(event.currentTarget.value, options.columnGapMm))}
+                    onChange={(event) =>
+                      update("columnGapMm", numberValue(event.currentTarget.value, options.columnGapMm))
+                    }
                   />
                   <small>mm</small>
                 </span>
@@ -330,7 +341,12 @@ export const NotePdfExportDialog = () => {
             </header>
             <div className="note-pdf-preview-theme" data-theme={previewTheme}>
               <div className="note-pdf-preview-frame" style={previewFrameStyle} aria-busy={previewLoading}>
-                {previewLoading ? <span className="note-pdf-preview-loading">Preparing preview…</span> : null}
+                {previewLoading ? (
+                  <span className="note-pdf-preview-loading" role="status">
+                    <Spinner aria-hidden="true" />
+                    Preparing preview…
+                  </span>
+                ) : null}
                 <article className="note-pdf-document note-pdf-preview-document" style={previewDocumentStyle}>
                   <div className="note-pdf-scaled-content">
                     {options.includeTitle ? <h1 className="note-pdf-title">{previewTitle}</h1> : null}
@@ -347,9 +363,9 @@ export const NotePdfExportDialog = () => {
         </div>
 
         {error ? (
-          <p role="alert" className="note-pdf-export-error">
-            {error}
-          </p>
+          <Alert variant="destructive">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
         ) : null}
 
         <DialogFooter>

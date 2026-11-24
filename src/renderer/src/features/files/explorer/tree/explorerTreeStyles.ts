@@ -12,13 +12,13 @@ export const EXPLORER_TREE_SHADOW_CSS = `
     --trees-bg: transparent !important;
     --trees-bg-muted: transparent !important;
     --trees-bg-muted-override: transparent !important;
-    --trees-accent-override: var(--accent);
-    --trees-fg-override: var(--text-primary);
-    --trees-fg-muted-override: var(--text-secondary);
+    --trees-accent-override: var(--primary);
+    --trees-fg-override: var(--foreground);
+    --trees-fg-muted-override: var(--muted-foreground);
     --trees-focus-ring-color-override: var(--border-strong);
-    --trees-focus-ring-width-override: 0px;
+    --trees-focus-ring-width-override: 2px;
     --trees-focus-ring-offset-override: 0px;
-    --trees-selected-bg-override: var(--surface-selected-subtle);
+    --trees-selected-bg-override: var(--accent);
 
     --trees-icon-width-override: ${FILE_GLYPH_SIZE}px;
     --trees-item-margin-x-override: 5px;
@@ -61,8 +61,8 @@ export const EXPLORER_TREE_SHADOW_CSS = `
     background: linear-gradient(
       to right,
       transparent calc(50% - 0.5px),
-      var(--border-default) calc(50% - 0.5px),
-      var(--border-default) calc(50% + 0.5px),
+      var(--border) calc(50% - 0.5px),
+      var(--border) calc(50% + 0.5px),
       transparent calc(50% + 0.5px)
     );
   }
@@ -92,8 +92,8 @@ export const EXPLORER_TREE_SHADOW_CSS = `
     background: transparent !important;
     background-color: transparent !important;
     border-left: 2px solid transparent !important;
-    border-radius: 7px !important;
-    color: var(--text-primary) !important;
+    border-radius: var(--radius-md) !important;
+    color: var(--foreground) !important;
     box-sizing: border-box !important;
     --truncate-marker-background-color: transparent !important;
     --truncate-marker-background-overlay-color: transparent !important;
@@ -130,7 +130,7 @@ export const EXPLORER_TREE_SHADOW_CSS = `
   [data-type='item']:focus-visible::before,
   [role='tree']:focus-visible [data-type='item'][data-item-focused='true']::before {
     border-radius: inherit;
-    outline: 1px solid var(--focus-ring) !important;
+    outline: 1px solid var(--ring) !important;
     outline-offset: -1px !important;
   }
 
@@ -168,9 +168,9 @@ export const EXPLORER_TREE_SHADOW_CSS = `
   }
 
   [data-item-drag-target='true'] {
-    background-color: var(--surface-selected) !important;
+    background-color: var(--accent) !important;
     box-shadow: inset 0 0 0 1px var(--border-selected);
-    --truncate-marker-background-overlay-color: var(--surface-selected) !important;
+    --truncate-marker-background-overlay-color: var(--accent) !important;
   }
   [data-icon-name='file-tree-icon-file'] {
     width: ${FILE_GLYPH_SIZE}px;
@@ -233,20 +233,20 @@ export const EXPLORER_TREE_SHADOW_CSS = `
     padding: 0 5px;
     border-radius: 4px;
     font: 500 10px/1 var(--font-sans);
-    color: var(--text-secondary);
-    background: var(--surface-2);
-    box-shadow: inset 0 0 0 1px var(--border-subtle);
+    color: var(--muted-foreground);
+    background: var(--muted);
+    box-shadow: inset 0 0 0 1px var(--border);
   }
 
   [data-obim-pdf-notes-toggle]:hover {
-    color: var(--text-primary);
-    background: var(--surface-hover);
+    color: var(--foreground);
+    background: var(--accent);
   }
 
   [aria-expanded='true'] > [data-obim-pdf-notes-toggle] {
-    color: var(--text-primary);
-    background: var(--surface-selected);
-    box-shadow: inset 0 0 0 1px var(--border-default);
+    color: var(--foreground);
+    background: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--border);
   }
 
   [data-obim-pdf-group='true']:has([data-item-rename-input]) > [data-obim-pdf-notes-toggle] {
@@ -264,8 +264,8 @@ export const EXPLORER_TREE_SHADOW_CSS = `
   }
 
   [data-item-rename-input]::selection {
-    color: var(--text-primary);
-    background-color: var(--surface-selected);
+    color: var(--foreground);
+    background-color: var(--accent);
   }
 
   [data-type='item']:is(
@@ -294,27 +294,27 @@ export const EXPLORER_TREE_SHADOW_CSS = `
   }
 
   [data-type='item'].obim-external-drop-target {
-    background-color: var(--surface-selected) !important;
+    background-color: var(--accent) !important;
     box-shadow: none !important;
-    --truncate-marker-background-overlay-color: var(--surface-selected) !important;
+    --truncate-marker-background-overlay-color: var(--accent) !important;
   }
 
   [data-type='item'][data-pdf-note-drop='valid'] {
-    background-color: var(--surface-selected) !important;
+    background-color: var(--accent) !important;
     outline: 1px dashed var(--border-selected);
     outline-offset: -2px;
-    --truncate-marker-background-overlay-color: var(--surface-selected) !important;
+    --truncate-marker-background-overlay-color: var(--accent) !important;
   }
 
   [data-type='item'][data-pdf-note-drop='invalid'] {
-    outline: 1px dashed var(--border-default);
+    outline: 1px dashed var(--border);
     outline-offset: -2px;
   }
 
   :host(.obim-external-drop-root) [data-file-tree-virtualized-wrapper='true'],
   :host(.obim-external-drop-root) [data-file-tree-virtualized-root='true'],
   :host(.obim-external-drop-root) [data-file-tree-virtualized-scroll='true'] {
-    background-color: var(--surface-selected) !important;
+    background-color: var(--accent) !important;
     box-shadow: inset 0 0 0 2px var(--border-selected);
   }
 `;
