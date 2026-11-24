@@ -252,7 +252,7 @@ export const LeftSidebar = ({ className, children, style, ...props }: ComponentP
               {collapsed ? <IconSidebarLeftOpen size={16} /> : <IconSidebarLeft size={16} />}
             </span>
           </Button>
-          <Separator className="my-2" />
+          <Separator className="my-0.5 self-center data-[orientation=horizontal]:w-8" />
           <Button
             type="button"
             variant="ghost"
@@ -311,7 +311,6 @@ export const LeftSidebar = ({ className, children, style, ...props }: ComponentP
           </Button>
         </div>
         <div className="sidebar-actions-group mt-auto">
-          <Separator className="my-2" />
           <SettingsDialog />
         </div>
       </div>

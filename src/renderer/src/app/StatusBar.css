@@ -6,9 +6,8 @@
   flex: none;
   height: 32px;
   min-width: 0;
-  padding: 0 12px;
-  border-top: 1px solid var(--shell-border);
-  background: var(--sidebar);
+  margin: 0 var(--workspace-gutter) var(--space-1);
+  padding: 0 var(--space-2);
   color: var(--muted-foreground);
   font-family: var(--font-sans);
   font-size: var(--text-ui-meta);

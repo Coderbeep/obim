@@ -25,18 +25,12 @@
 }
 
 .app-shell[data-focus-mode="true"] .root-layout {
-  gap: 0;
   padding: 0;
-  background: var(--background);
 }
 
-.app-shell[data-focus-mode="true"] .content,
+.app-shell[data-focus-mode="true"] .app-content,
 .app-shell[data-focus-mode="true"] .pane-workspace {
   padding: 0;
-}
-
-.app-shell[data-focus-mode="true"] .app-content {
-  padding-top: 0;
 }
 
 .app-shell[data-focus-mode="true"] .pane-card-header,
@@ -50,13 +44,9 @@
   display: none;
 }
 
-.app-shell[data-focus-mode-layout="active-pane"] .pane-column {
+.app-shell[data-focus-mode-layout="active-pane"] .pane-workspace {
   border: 0;
   border-radius: 0;
-}
-
-.app-shell[data-focus-mode-layout="active-pane"] .pane-workspace {
-  gap: 0;
 }
 
 .app-shell[data-focus-mode-layout="active-pane"] .pane-column {
@@ -69,14 +59,17 @@
 }
 
 /* Chrome floats above content, so revealing a bar never changes pane geometry. */
-.app-shell[data-focus-mode="true"] .sidebar-shell,
-.app-shell[data-focus-mode="true"] .right-sidebar-shell {
+.app-shell[data-focus-mode="true"] :is(.sidebar-shell, .right-sidebar-shell) {
+  --workspace-gutter: 0px;
+
   position: absolute;
   z-index: 40;
   inset-block: 0;
   height: auto;
   max-width: calc(100% - 16px);
   margin: 0;
+  background: var(--sidebar);
+  outline: 1px solid var(--shell-border);
   box-shadow: var(--shadow-2);
   -webkit-app-region: no-drag;
 }
@@ -91,14 +84,19 @@
   transform: translateX(calc(100% + 24px));
 }
 
-.app-shell[data-focus-mode="true"] :is(.sidebar-shell, .right-sidebar-shell)::after {
-  border-top: 0;
+.app-shell[data-focus-mode="true"] :is(.sidebar-actions-pane, .sidebar-inner, .right-sidebar-inner) {
+  border-color: transparent;
+  border-radius: 0;
+  box-shadow: none;
 }
 
 .app-shell[data-focus-mode="true"] .app-status-bar {
   position: absolute;
   z-index: 41;
   inset: auto 0 0;
+  margin: 0;
+  border-top: 1px solid var(--shell-border);
+  background: var(--sidebar);
   transform: translateY(calc(100% + 18px));
   box-shadow: var(--shadow-2);
   -webkit-app-region: no-drag;

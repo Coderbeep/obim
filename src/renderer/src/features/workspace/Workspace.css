@@ -299,15 +299,21 @@
   pointer-events: auto;
 }
 
+.pane-workspace,
+.pane-column:where(:not(.pane-workspace > .pane-column)) {
+  border: 1px solid var(--border);
+  border-radius: var(--workspace-panel-radius, var(--radius-lg));
+}
+
 .pane-workspace {
   position: relative;
   min-width: 0;
   height: 100%;
   min-height: 0;
   display: flex;
-  overflow-x: hidden;
-  overflow-y: hidden;
+  overflow: hidden;
   padding: 0;
+  background: var(--background);
 }
 
 .pane-column {
@@ -317,16 +323,24 @@
   display: flex;
   flex-direction: column;
   gap: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
   background: var(--pane-card-background);
   overflow: hidden;
 }
 
 .pane-resize-divider {
-  flex: 0 0 var(--space-panel-gap);
+  flex: 0 0 1px;
   position: relative;
   min-height: 0;
+  background: var(--border);
+}
+
+.pane-resize-divider:has(> .pane-workspace-split-target-internal[data-drop-active]) {
+  flex-basis: var(--space-panel-gap);
+  background: transparent;
+
+  & > .pane-resize-handle::before {
+    visibility: hidden;
+  }
 }
 
 .pane-workspace-split-target {
@@ -392,16 +406,17 @@
 }
 
 .pane-workspace-split-target-edge .pane-workspace-split-indicator {
+  inset-block: var(--space-1);
   width: var(--dnd-split-size) !important;
   min-width: var(--dnd-split-size) !important;
 }
 
 .pane-workspace-split-target-start .pane-workspace-split-indicator {
-  inset-inline-start: calc(50% + (var(--dnd-split-size) + var(--space-panel-gap)) / 2);
+  inset-inline-start: calc(50% + (var(--dnd-split-size) + var(--space-panel-gap)) / 2 + 1px);
 }
 
 .pane-workspace-split-target-end .pane-workspace-split-indicator {
-  inset-inline-start: calc(50% - (var(--dnd-split-size) + var(--space-panel-gap)) / 2);
+  inset-inline-start: calc(50% - (var(--dnd-split-size) + var(--space-panel-gap)) / 2 - 1px);
 }
 
 @keyframes app-dnd-workspace-split-enter {
