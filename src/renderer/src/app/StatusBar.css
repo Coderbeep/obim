@@ -6,7 +6,7 @@
   flex: none;
   height: 32px;
   min-width: 0;
-  margin: 0 var(--workspace-gutter) var(--space-1);
+  margin: 0 var(--workspace-inset) var(--space-1);
   padding: 0 var(--space-2);
   color: var(--muted-foreground);
   font-family: var(--font-sans);
