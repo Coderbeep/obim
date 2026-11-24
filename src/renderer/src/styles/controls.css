@@ -109,8 +109,6 @@
 
 .ui-resize-handle {
   --resize-hit-size: 16px;
-  --resize-line-color: transparent;
-  --resize-line-size: 1px;
 
   position: relative;
   outline: none;
@@ -118,42 +116,55 @@
   -webkit-app-region: no-drag;
 
   &::before {
+    --resize-grip-ink: var(--muted-foreground);
+
     content: "";
     position: absolute;
+    inset: 50% auto auto 50%;
+    width: 28px;
+    height: 10px;
+    translate: -50% -50%;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-pill);
+    background:
+      radial-gradient(circle at calc(50% - 5px) 50%, var(--resize-grip-ink) 1px, transparent 1.5px),
+      radial-gradient(circle at 50% 50%, var(--resize-grip-ink) 1px, transparent 1.5px),
+      radial-gradient(circle at calc(50% + 5px) 50%, var(--resize-grip-ink) 1px, transparent 1.5px), var(--background);
     pointer-events: none;
-    background: var(--resize-line-color);
-    transition: background-color var(--motion-press-duration) ease;
+    transition:
+      background-color var(--motion-press-duration) ease,
+      border-color var(--motion-press-duration) ease;
   }
 
   &[aria-orientation="vertical"] {
     cursor: col-resize;
 
     &::before {
-      inset: 0 auto 0 50%;
-      width: var(--resize-line-size);
-      transform: translateX(-50%);
+      rotate: 90deg;
     }
   }
 
   &[aria-orientation="horizontal"] {
-    --resize-line-color: var(--border);
-
     cursor: row-resize;
-
-    &::before {
-      inset: 50% 8px auto;
-      height: var(--resize-line-size);
-      transform: translateY(-50%);
-    }
   }
 
-  &:hover::before {
-    --resize-line-color: color-mix(in oklch, var(--ring) 65%, transparent);
+  &:is(:hover, [data-separator="hover"])::before {
+    --resize-grip-ink: var(--foreground);
+
+    border-color: var(--ring);
+    background-color: var(--accent);
   }
 
-  &:is(:focus-visible, [data-resizing="true"], [data-separator="active"])::before {
-    --resize-line-color: var(--ring);
-    --resize-line-size: 2px;
+  &:focus-visible::before {
+    outline: 2px solid var(--ring);
+    outline-offset: 1px;
+  }
+
+  &:is([data-resizing="true"], [data-separator="active"])::before {
+    --resize-grip-ink: var(--primary-foreground);
+
+    border-color: var(--primary);
+    background-color: var(--primary);
   }
 
   &:is([aria-disabled="true"], [data-drop-active="valid"])::before {
