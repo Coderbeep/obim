@@ -230,7 +230,7 @@ export const LeftSidebar = ({ className, children, style, ...props }: ComponentP
       inert={focused && !revealed}
       aria-hidden={(focused && !revealed) || undefined}
     >
-      <div className="sidebar-actions-pane bg-sidebar">
+      <div className="sidebar-actions-pane">
         <div className="sidebar-actions-group">
           <Button
             ref={sidebar.toggleRef}
@@ -433,7 +433,7 @@ export const InspectorSidebar = ({ className, children, style, ...props }: Compo
       <div
         id={sidebar.contentId}
         className={cn(
-          "right-sidebar-inner flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-sidebar",
+          "right-sidebar-inner flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden",
           collapsed && "right-sidebar-inner-collapsed",
         )}
         aria-hidden={collapsed}

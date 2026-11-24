@@ -365,7 +365,7 @@
 }
 
 .editor-comp > .cm-editor > .cm-scroller > .cm-content {
-  font-family: var(--font-sans) !important;
+  font-family: var(--editor-content-font, var(--font-sans)) !important;
   font-weight: 400;
   font-size: 15px;
   line-height: 1.65;

@@ -1,12 +1,14 @@
 @reference "tailwindcss";
 
 .app-shell {
+  --shell-border: color-mix(in oklch, var(--sidebar-border), var(--foreground) 10%);
+
   display: flex;
   height: 100vh;
   min-height: 0;
   flex-direction: column;
   overflow: hidden;
-  background: var(--sidebar);
+  background: var(--background);
 }
 
 .window-title-bar {
@@ -35,7 +37,7 @@
   height: 100%;
   overflow: hidden;
   margin: 0;
-  background: var(--sidebar);
+  background: var(--background);
 
   padding: 0;
   box-sizing: border-box;

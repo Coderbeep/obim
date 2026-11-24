@@ -3,11 +3,12 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
-  flex: 0 0 28px;
+  flex: none;
+  height: 32px;
   min-width: 0;
   padding: 0 12px;
-  border-top: 1px solid transparent;
-  background: transparent;
+  border-top: 1px solid var(--shell-border);
+  background: var(--sidebar);
   color: var(--muted-foreground);
   font-family: var(--font-sans);
   font-size: var(--text-ui-meta);
@@ -54,7 +55,7 @@
   }
 }
 .app-status-bar button {
-  height: 22px;
+  height: 24px;
   border-radius: var(--radius-md);
   padding: 0 5px;
   cursor: pointer;

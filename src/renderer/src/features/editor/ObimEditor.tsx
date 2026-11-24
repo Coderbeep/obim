@@ -1,4 +1,5 @@
 import { getWorkspacePath } from "@renderer/config";
+import { cn } from "@renderer/shared/classNames";
 import { dailyNoteDateFromPath } from "@renderer/features/daily-notes/dailyNotes";
 import { useDailyNoteDirectory } from "@renderer/features/daily-notes/useDailyNoteDirectory";
 import { DailyNoteFileNavigation } from "@renderer/features/daily-notes/DailyNoteFileNavigation";
@@ -597,7 +598,11 @@ const ObimEditor = memo((props: ObimEditorProps) => {
             basicSetup={isJson ? jsonEditorBasicSetup : editorBasicSetup}
             extensions={configuredExtensions}
             theme="none"
-            className={isJson ? "editor-comp json-editor-comp" : "editor-comp"}
+            className={cn(
+              "editor-comp",
+              isJson && "json-editor-comp",
+              isMarkdown && "[--editor-content-font:var(--font-mono)]",
+            )}
           />
         </div>
       </div>

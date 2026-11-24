@@ -10,7 +10,6 @@
   overflow: visible;
   position: relative;
   border: 0;
-  background: var(--sidebar);
   border-radius: 0;
   transition: width var(--motion-panel-duration) var(--motion-panel-ease);
 }
@@ -22,6 +21,26 @@
 
 .root-layout > .right-sidebar-shell[data-side="left"] {
   order: -1;
+}
+
+:is(.sidebar-shell, .right-sidebar-shell) {
+  background: var(--sidebar);
+}
+
+:is(.sidebar-shell, .right-sidebar-shell):not([data-collapsed="true"])::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-top: 1px solid var(--shell-border);
+  pointer-events: none;
+}
+
+:is(.sidebar-shell, .right-sidebar-shell)[data-side="left"]::after {
+  border-right: 1px solid var(--shell-border);
+}
+
+:is(.sidebar-shell, .right-sidebar-shell)[data-side="right"]::after {
+  border-left: 1px solid var(--shell-border);
 }
 
 .sidebar-shell[data-side="right"] .sidebar-actions-pane {
@@ -192,7 +211,6 @@ body.pane-resizing .right-sidebar-shell {
 }
 
 .right-sidebar-inner {
-  background: var(--sidebar);
   border-color: transparent;
   opacity: 1;
   transform: translateX(0);
