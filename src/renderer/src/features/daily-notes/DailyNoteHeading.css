@@ -1,17 +1,30 @@
 .daily-note-heading {
-  position: relative;
-  padding-bottom: 24px;
+  display: grid;
+  gap: var(--space-1);
   color: var(--foreground);
   font-family: var(--font-sans);
 }
 
-.daily-note-heading-eyebrow,
-.daily-note-heading-meta,
-.daily-note-heading-compact .daily-note-heading-title {
+.daily-note-heading-title {
+  margin: 0;
   font-size: 1.5rem;
+  font-weight: 650;
+  line-height: 1.4;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+
+.daily-note-heading-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--muted-foreground);
+  font-size: var(--text-ui-control);
 }
 
 .cm-note-header-daily .cm-note-header-bar {
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--border);
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border-subtle);
 }

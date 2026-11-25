@@ -139,7 +139,7 @@ describe("Calendar app daily-note lifecycle", () => {
     await screen.findByRole("button", { name: "Create daily note" });
     fireEvent.click(screen.getByRole("button", { name: "Next day" }));
     await waitFor(() => expect(store.get(calendarSelectedDateAtom)).toEqual(new Date(2026, 9, 23)));
-    expect(screen.getByRole("heading", { name: "October 23, 2026" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Friday, October 23, 2026" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Saturday, October 24/u }));
     await waitFor(() => expect(store.get(calendarSelectedDateAtom)).toEqual(new Date(2026, 9, 24)));
     expect(fileActions.createMarkdownFile).not.toHaveBeenCalled();

@@ -4,7 +4,7 @@
   justify-content: space-between;
   gap: var(--space-4);
   flex: none;
-  height: 32px;
+  height: 28px;
   min-width: 0;
   margin: 0 var(--workspace-inset) var(--space-1);
   padding: 0 var(--space-2);

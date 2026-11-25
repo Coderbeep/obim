@@ -57,7 +57,7 @@ const setup = () => {
 describe("empty daily-note day view", () => {
   it("shows the selected date and Create action without opening a file or allocating an editable buffer", () => {
     const { store } = setup();
-    expect(screen.getByRole("heading", { name: "October 23, 2026" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Friday, October 23, 2026" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Create daily note" })).toBeTruthy();
     expect(screen.getByRole("navigation", { name: "Day navigation" })).toBeTruthy();
     expect(screen.queryByRole("textbox")).toBeNull();
@@ -112,7 +112,7 @@ describe("empty daily-note day view", () => {
     setup();
     fireEvent.click(screen.getByRole("button", { name: "Create daily note" }));
     expect((await screen.findByRole("alert")).textContent).toContain("could not be created");
-    expect(screen.getByRole("heading", { name: "October 23, 2026" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Friday, October 23, 2026" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Create daily note" }));
     await waitFor(() => expect(open.dailyNote).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());

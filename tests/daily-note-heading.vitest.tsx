@@ -27,16 +27,14 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-test("uses a local calendar date, colored weekday, Today badge, and ISO week metadata", () => {
+test("uses a local calendar title with the weekday, Today badge, and ISO week metadata", () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(2026, 9, 22, 12));
   const { container } = render(<DailyNoteHeading date={new Date(2026, 9, 22)} />);
-  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("October 22, 2026");
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Thursday, October 22, 2026");
   expect(container.querySelector("time")?.getAttribute("datetime")).toBe("2026-10-22");
-  expect(container.querySelector("[data-weekday]")?.getAttribute("data-weekday")).toBe("4");
-  expect(screen.getByText("Thursday")).toBeTruthy();
   expect(screen.getByText("Today")).toBeTruthy();
-  expect(screen.getByText("Week 43 · 2026")).toBeTruthy();
+  expect(screen.getByText("Week 43")).toBeTruthy();
   expect(screen.getByText("Daily note")).toBeTruthy();
 });
 
@@ -60,7 +58,9 @@ test("daily editor header preserves authored source and properties without a fil
     }),
   });
   views.push(view);
-  await waitFor(() => expect(within(view.dom).getByRole("heading", { name: "October 22, 2026" })).toBeTruthy());
+  await waitFor(() =>
+    expect(within(view.dom).getByRole("heading", { name: "Thursday, October 22, 2026" })).toBeTruthy(),
+  );
   expect(within(view.dom).queryByRole("button", { name: /Rename/ })).toBeNull();
   expect(within(view.dom).queryByRole("button", { name: /Note type:/ })).toBeNull();
   expect(within(view.dom).getByRole("group", { name: "Note details" })).toBeTruthy();
