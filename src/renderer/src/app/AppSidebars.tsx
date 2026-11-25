@@ -1,7 +1,6 @@
 import { IconGitBranch } from "@renderer/shared/icons/IconGitBranch";
-import { IconCalendar } from "@renderer/shared/icons/IconCalendar";
 import { IconTaskBoard } from "@renderer/shared/icons/IconTaskBoard";
-import { IconFolders, IconSidebarLeft, IconSidebarLeftOpen } from "@pierre/icons";
+import { IconCalendar, IconFolders, IconSidebarLeft, IconSidebarLeftOpen } from "@pierre/icons";
 import { useAtomValue } from "jotai";
 import { ComponentProps, createContext, useCallback, useContext, useEffect, useId, useRef, useState } from "react";
 import type { CSSProperties, ReactNode, RefObject } from "react";

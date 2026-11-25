@@ -72,15 +72,22 @@ describe("file explorer presentation components", () => {
     const create = screen.getByRole("button", { name: "Create" });
     create.focus();
     await user.keyboard("{Enter}");
-    const newNote = await screen.findByRole("menuitem", { name: "New note" });
+    const newNote = await screen.findByRole("button", { name: "New note" });
     await waitFor(() => expect(document.activeElement).toBe(newNote));
     await user.keyboard("{Enter}");
     expect(state.createNewFile).toHaveBeenCalledWith();
     await waitFor(() => expect(document.activeElement).toBe(create));
 
-    await user.click(create);
-    await user.click(screen.getByRole("menuitem", { name: "New folder" }));
+    await user.hover(create);
+    await user.click(screen.getByRole("button", { name: "New folder" }));
     expect(state.createDirectory).toHaveBeenCalledWith();
+
+    await user.keyboard("{Enter}");
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "New folder" }));
+    await user.keyboard("{Escape}");
+    expect(document.activeElement).toBe(create);
+    expect(screen.queryByRole("button", { name: "New folder" })).toBeNull();
 
     const sort = screen.getByRole("button", { name: "Sort files" });
     await user.click(sort);

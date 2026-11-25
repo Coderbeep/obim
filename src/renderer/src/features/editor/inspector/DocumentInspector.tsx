@@ -1,10 +1,11 @@
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@renderer/shared/ui/empty";
-import { IconBraces, IconCalendar, IconCheckbox, IconLink, IconListCheck, IconTag } from "@pierre/icons";
+import { IconBraces, IconCalendar, IconCheckbox, IconInfo, IconLink, IconListCheck, IconTag } from "@pierre/icons";
 import { useAtomValue } from "jotai";
 import { useEffect, useMemo, useState } from "react";
 
 import { DailyNotesCalendar } from "@renderer/features/daily-notes/DailyNotesCalendar";
 import { TaskBoardInspector } from "@renderer/features/task-board/TaskBoardInspector";
+import { getFileGlyph } from "@renderer/shared/icons/FileGlyphs";
 import { IconFileQuestion } from "@renderer/shared/icons/IconFileQuestion";
 import { fileBuffersByPathAtom } from "@renderer/store/fileBufferStore";
 import { currentWorkspaceItemAtom } from "@renderer/store/workspaceResourceStore";
@@ -29,11 +30,11 @@ import { NoteTasks } from "./NoteTasks";
 
 const INSPECTOR_UPDATE_DELAY_MS = 120;
 
-const EmptyInspector = ({ title, detail }: { title: string; detail?: string }) => (
+const EmptyInspector = ({ title, detail, filePath }: { title: string; detail?: string; filePath?: string }) => (
   <Empty className="min-h-28 p-4 md:p-4">
     <EmptyHeader>
       <EmptyMedia variant="icon">
-        <IconFileQuestion aria-hidden="true" />
+        {filePath ? getFileGlyph(filePath) : <IconFileQuestion aria-hidden="true" />}
       </EmptyMedia>
       <EmptyTitle>{title}</EmptyTitle>
       {detail ? <EmptyDescription>{detail}</EmptyDescription> : null}
@@ -146,9 +147,17 @@ export function DocumentInspector() {
   ) : !file ? (
     <EmptyInspector title={title} detail="No file metadata" />
   ) : isLargeTextFile(file) ? (
-    <EmptyInspector title="Large-file preview" detail="Outline and statistics are unavailable." />
+    <EmptyInspector
+      title="Large-file preview"
+      detail="Outline and statistics are unavailable."
+      filePath={file.relativePath}
+    />
   ) : (
-    <EmptyInspector title="No markdown outline" detail={file.mimeType || "Unsupported file type"} />
+    <EmptyInspector
+      title="No markdown outline"
+      detail={file.mimeType || "Unsupported file type"}
+      filePath={file.relativePath}
+    />
   );
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col text-sidebar-foreground">
@@ -171,7 +180,7 @@ export function DocumentInspector() {
         <JsonInspector text={text} sourcePath={file.path} />
       ) : (
         <RightSidebarWidgetStack autoSaveId="default-right-sidebar-widget-stack">
-          <RightSidebarWidget id="info" title="File information" icon={IconFileQuestion}>
+          <RightSidebarWidget id="info" title="File information" icon={IconInfo}>
             {empty}
           </RightSidebarWidget>
           {calendarWidget}

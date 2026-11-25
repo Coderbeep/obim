@@ -53,11 +53,8 @@ type ExplorerSectionKey = "files" | "bookmarks" | "recent";
 const EMPTY_GIT_CHANGES = [] as const;
 const EXPLORER_SECTION_KEYS: readonly ExplorerSectionKey[] = ["files", "bookmarks", "recent"];
 const COLLAPSED_SECTION_SIZE = "32px";
-const COLLAPSED_GROUP_HEIGHT = `calc(${COLLAPSED_SECTION_SIZE} * ${EXPLORER_SECTION_KEYS.length} + var(--space-1) * ${EXPLORER_SECTION_KEYS.length - 1})`;
 const sectionPanelId = (section: ExplorerSectionKey) => `file-explorer-${section}`;
-const COLLAPSED_SECTION_LAYOUT = Object.fromEntries(
-  EXPLORER_SECTION_KEYS.map((section) => [sectionPanelId(section), 100 / EXPLORER_SECTION_KEYS.length]),
-);
+const SECTION_SPACER_ID = "file-explorer-section-spacer";
 const sameSectionSizes = (
   left: Record<ExplorerSectionKey, number>,
   right: Record<ExplorerSectionKey, number>,
@@ -240,6 +237,7 @@ export const FileExplorer = memo(({ onSearch }: { onSearch: () => void }) => {
       [sectionPanelId("files")]: sectionSizes.files,
       [sectionPanelId("bookmarks")]: sectionSizes.bookmarks,
       [sectionPanelId("recent")]: sectionSizes.recent,
+      [SECTION_SPACER_ID]: 0,
     }),
     [sectionSizes.bookmarks, sectionSizes.files, sectionSizes.recent],
   );
@@ -429,12 +427,11 @@ export const FileExplorer = memo(({ onSearch }: { onSearch: () => void }) => {
       <Group
         id="file-explorer-sections"
         orientation="vertical"
-        defaultLayout={allSectionsCollapsed ? COLLAPSED_SECTION_LAYOUT : defaultSectionLayout}
+        defaultLayout={defaultSectionLayout}
         groupRef={sectionGroupRef}
         onLayoutChanged={saveSectionLayout}
         resizeTargetMinimumSize={{ coarse: 20, fine: 8 }}
         className="file-explorer-sections"
-        style={allSectionsCollapsed ? { flex: "none", height: COLLAPSED_GROUP_HEIGHT } : undefined}
       >
         <Panel
           id={sectionPanelId("files")}
@@ -544,6 +541,8 @@ export const FileExplorer = memo(({ onSearch }: { onSearch: () => void }) => {
             />
           </ExplorerSection>
         </Panel>
+        {/* Absorb unused height without resizing the group during a collapse. */}
+        <Panel id={SECTION_SPACER_ID} maxSize={allSectionsCollapsed ? undefined : "0px"} disabled aria-hidden="true" />
       </Group>
     </div>
   );

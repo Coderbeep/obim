@@ -1,8 +1,7 @@
-import { IconDiffSplit } from "@pierre/icons";
+import { IconCalendar, IconDiffSplit } from "@pierre/icons";
 import { LazyObimEditor as ObimEditor } from "@renderer/features/editor/editorLoader";
 import { FileBufferBoundary } from "@renderer/features/files/FileBufferBoundary";
 import { IconGitBranch } from "@renderer/shared/icons/IconGitBranch";
-import { IconCalendar } from "@renderer/shared/icons/IconCalendar";
 import { CalendarApp } from "@renderer/features/daily-notes/CalendarApp";
 import { DailyNoteDayView } from "@renderer/features/daily-notes/DailyNoteDayView";
 import { IconTaskBoard } from "@renderer/shared/icons/IconTaskBoard";

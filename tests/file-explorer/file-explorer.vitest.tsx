@@ -461,6 +461,7 @@ describe("FileExplorer", () => {
       "file-explorer-files": 2,
       "file-explorer-bookmarks": 0.8,
       "file-explorer-recent": 1.2,
+      "file-explorer-section-spacer": 0,
     });
   });
 
@@ -477,6 +478,7 @@ describe("FileExplorer", () => {
         "file-explorer-files": 2,
         "file-explorer-bookmarks": 1,
         "file-explorer-recent": 1,
+        "file-explorer-section-spacer": 0,
       }),
     );
     const onLayoutChanged = state.layoutProps.mock.lastCall?.[0].onLayoutChanged as (
@@ -518,6 +520,7 @@ describe("FileExplorer", () => {
           "file-explorer-files": 2,
           "file-explorer-bookmarks": 0.8,
           "file-explorer-recent": 1.2,
+          "file-explorer-section-spacer": 0,
         }),
       );
       expect(store.get(explorerSectionSizesAtom)).toEqual(sizes);
@@ -561,6 +564,7 @@ describe("FileExplorer", () => {
         "file-explorer-files": 5,
         "file-explorer-bookmarks": 2,
         "file-explorer-recent": 3,
+        "file-explorer-section-spacer": 0,
       }),
     );
   });

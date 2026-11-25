@@ -1,15 +1,9 @@
 import { IconFilePlus, IconFolderPlus, IconPlus, IconSearch } from "@pierre/icons";
-import { memo, type JSX } from "react";
+import { memo, useId, useLayoutEffect, useRef, useState, type JSX } from "react";
 
 import { useDirectoryCreate, useFileCreate } from "../fileActions";
 import { ACTION_LABELS } from "@renderer/shared/actionLabels";
 import { IconButton } from "@renderer/shared/ui/IconButton";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@renderer/shared/ui/dropdown-menu";
 
 import { WorkspaceSwitcher } from "./WorkspaceSwitcher";
 import { ExplorerSortMenu } from "./ExplorerSortMenu";
@@ -56,23 +50,89 @@ export const FileExplorerHeader = memo(function FileExplorerHeader({
 export const FileExplorerActions = () => {
   const { createNewFile } = useFileCreate();
   const { createDirectory } = useDirectoryCreate();
+  const [open, setOpen] = useState(false);
+  const optionsId = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const firstAction = useRef<HTMLButtonElement>(null);
+  const focusFirstAction = useRef(false);
+  const restoreFocus = useRef(false);
+
+  useLayoutEffect(() => {
+    if (open) {
+      if (focusFirstAction.current) firstAction.current?.focus();
+      focusFirstAction.current = false;
+    } else if (restoreFocus.current) {
+      restoreFocus.current = false;
+      trigger.current?.focus();
+    }
+  }, [open]);
+
+  const close = () => {
+    restoreFocus.current = true;
+    setOpen(false);
+  };
+
   return (
-    <div className="file-explorer-section-actions" role="group" aria-label="File actions">
-      <DropdownMenu modal={false}>
-        <DropdownMenuTrigger asChild>
-          <IconButton variant="ghost" icon={IconPlus} label="Create" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={() => void createNewFile()}>
-            <IconFilePlus aria-hidden="true" />
-            {ACTION_LABELS.newNote}
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => void createDirectory()}>
-            <IconFolderPlus aria-hidden="true" />
-            {ACTION_LABELS.newFolder}
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+    <div
+      className="file-explorer-section-actions"
+      role="group"
+      aria-label="File actions"
+      data-open={open}
+      onPointerEnter={(event) => {
+        if (event.pointerType === "mouse" && !open) {
+          focusFirstAction.current = trigger.current === document.activeElement;
+          setOpen(true);
+        }
+      }}
+      onPointerLeave={(event) => {
+        if (!event.currentTarget.contains(document.activeElement)) setOpen(false);
+      }}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+      onKeyDown={(event) => {
+        if (open && event.key === "Escape") {
+          event.stopPropagation();
+          close();
+        }
+      }}
+    >
+      <span inert={open} aria-hidden={open}>
+        <IconButton
+          ref={trigger}
+          variant="ghost"
+          icon={IconPlus}
+          label="Create"
+          className="file-explorer-create-trigger"
+          aria-expanded={open}
+          aria-controls={optionsId}
+          onClick={() => {
+            focusFirstAction.current = true;
+            setOpen(true);
+          }}
+        />
+      </span>
+      <div id={optionsId} className="file-explorer-create-options" inert={!open} aria-hidden={!open}>
+        <IconButton
+          ref={firstAction}
+          variant="ghost"
+          icon={IconFilePlus}
+          label={ACTION_LABELS.newNote}
+          onClick={() => {
+            close();
+            void createNewFile();
+          }}
+        />
+        <IconButton
+          variant="ghost"
+          icon={IconFolderPlus}
+          label={ACTION_LABELS.newFolder}
+          onClick={() => {
+            close();
+            void createDirectory();
+          }}
+        />
+      </div>
     </div>
   );
 };
