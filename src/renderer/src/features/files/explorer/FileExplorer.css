@@ -2,6 +2,7 @@
 
 .file-explorer {
   --scrollbar-track-line: none;
+  --scrollbar-visibility: hidden;
   --trees-scrollbar-thumb-override: var(--scrollbar-thumb);
 
   width: 100%;

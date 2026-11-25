@@ -42,6 +42,7 @@ import { RESET_LAYOUT_EVENT } from "@renderer/app/layoutPreferences";
 
 import { FileExplorerTree, type FileExplorerTreeHandle } from "./FileExplorerTree";
 import { FileExplorerActions, FileExplorerHeader } from "./FileExplorerTreeHeader";
+import { autoHideExplorerScrollbar } from "./autoHideExplorerScrollbar";
 import {
   buildExplorerTreeLookup,
   buildTreeLookup,
@@ -100,7 +101,7 @@ const FileShortcutSection = ({
 
   return (
     <div className="file-explorer-shortcut-section">
-      <div className="file-explorer-shortcuts">
+      <div className="file-explorer-shortcuts" ref={autoHideExplorerScrollbar}>
         {items.length ? (
           items.map((file) => (
             <Button

@@ -25,6 +25,7 @@ import {
 } from "./fileExplorerTreeUtils";
 import { useFileExplorerDnd } from "./useFileExplorerTreeDnd";
 import { useFileExplorerModel } from "./useFileExplorerModel";
+import { autoHideExplorerScrollbar } from "./autoHideExplorerScrollbar";
 import { ExplorerTree } from "./tree/ExplorerTree";
 import {
   getExplorerTreeEventTarget,
@@ -340,7 +341,9 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
       eventTarget.addEventListener("blur", handleRenameBlur, true);
       eventTarget.addEventListener("mousedown", handleMouseDown);
       eventTarget.addEventListener("paste", handlePaste);
+      const releaseScrollbar = autoHideExplorerScrollbar(eventTarget);
       cleanup = () => {
+        releaseScrollbar?.();
         eventTarget.removeEventListener("contextmenu", handleContextMenu);
         eventTarget.removeEventListener("copy", handleCopy);
         eventTarget.removeEventListener("keydown", handleKeyDown);
