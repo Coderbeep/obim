@@ -1,5 +1,5 @@
-import { IconChevron, IconFolder, IconFolderOpen, IconTrash } from "@pierre/icons";
 import { useStore } from "jotai";
+import { ChevronDownIcon, FolderIcon, FolderOpenIcon, Trash2Icon } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { Button } from "@renderer/shared/ui/button";
@@ -136,7 +136,7 @@ export const WorkspaceSwitcher = ({
           disabled={isBusy}
         >
           <span className="file-explorer-workspace-name">{isSwitching ? "Switching…" : workspaceName}</span>
-          <IconChevron className="file-explorer-workspace-chevron" aria-hidden="true" />
+          <ChevronDownIcon className="file-explorer-workspace-chevron" aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" sideOffset={6} className="file-explorer-workspace-menu">
@@ -154,11 +154,10 @@ export const WorkspaceSwitcher = ({
                 <DropdownMenuRadioItem
                   value={choicePath}
                   disabled={isBusy}
-                  className="menu-option min-w-0 flex-1 items-start py-1.5"
-                  data-density="default"
+                  className="min-w-0 flex-1"
                   title={choicePath}
                 >
-                  <IconFolder className="mt-0.5" aria-hidden="true" />
+                  <FolderIcon className="text-muted-foreground" aria-hidden="true" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate">{basename(choicePath)}</span>
                     <span className="block truncate text-ui-meta text-muted-foreground">{choicePath}</span>
@@ -175,7 +174,7 @@ export const WorkspaceSwitcher = ({
                       void removeWorkspace(choicePath);
                     }}
                   >
-                    <IconTrash aria-hidden="true" />
+                    <Trash2Icon aria-hidden="true" />
                   </DropdownMenuItem>
                 )}
               </div>
@@ -183,12 +182,11 @@ export const WorkspaceSwitcher = ({
           </DropdownMenuRadioGroup>
           <div className="file-explorer-workspace-footer">
             <DropdownMenuItem
-              className="menu-option"
-              data-density="default"
+              inset
               disabled={isBusy}
               onSelect={() => void switchWorkspace(() => window.config.initializeConfig())}
             >
-              <IconFolderOpen aria-hidden="true" />
+              <FolderOpenIcon aria-hidden="true" />
               Choose another folder…
             </DropdownMenuItem>
           </div>
