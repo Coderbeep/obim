@@ -278,6 +278,7 @@
 .file-explorer-shortcut {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 7px;
   width: 100%;
   height: 28px;
