@@ -53,7 +53,11 @@ type ExplorerSectionKey = "files" | "bookmarks" | "recent";
 const EMPTY_GIT_CHANGES = [] as const;
 const EXPLORER_SECTION_KEYS: readonly ExplorerSectionKey[] = ["files", "bookmarks", "recent"];
 const COLLAPSED_SECTION_SIZE = "32px";
+const COLLAPSED_GROUP_HEIGHT = `calc(${COLLAPSED_SECTION_SIZE} * ${EXPLORER_SECTION_KEYS.length} + var(--space-1) * ${EXPLORER_SECTION_KEYS.length - 1})`;
 const sectionPanelId = (section: ExplorerSectionKey) => `file-explorer-${section}`;
+const COLLAPSED_SECTION_LAYOUT = Object.fromEntries(
+  EXPLORER_SECTION_KEYS.map((section) => [sectionPanelId(section), 100 / EXPLORER_SECTION_KEYS.length]),
+);
 const sameSectionSizes = (
   left: Record<ExplorerSectionKey, number>,
   right: Record<ExplorerSectionKey, number>,
@@ -228,6 +232,7 @@ export const FileExplorer = memo(({ onSearch }: { onSearch: () => void }) => {
     setExpandedSections((current) => ({ ...current, [section]: !current[section] }));
   }, []);
   const expandedSectionKeys = EXPLORER_SECTION_KEYS.filter((section) => expandedSections[section]);
+  const allSectionsCollapsed = expandedSectionKeys.length === 0;
   const layoutKey = expandedSectionKeys.join(":");
   const appliedSectionLayoutKeyRef = useRef(layoutKey);
   const defaultSectionLayout = useMemo<Layout>(
@@ -424,11 +429,12 @@ export const FileExplorer = memo(({ onSearch }: { onSearch: () => void }) => {
       <Group
         id="file-explorer-sections"
         orientation="vertical"
-        defaultLayout={defaultSectionLayout}
+        defaultLayout={allSectionsCollapsed ? COLLAPSED_SECTION_LAYOUT : defaultSectionLayout}
         groupRef={sectionGroupRef}
         onLayoutChanged={saveSectionLayout}
         resizeTargetMinimumSize={{ coarse: 20, fine: 8 }}
         className="file-explorer-sections"
+        style={allSectionsCollapsed ? { flex: "none", height: COLLAPSED_GROUP_HEIGHT } : undefined}
       >
         <Panel
           id={sectionPanelId("files")}

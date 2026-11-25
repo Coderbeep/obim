@@ -232,11 +232,6 @@
   gap: 1px;
 }
 
-.settings-dropdown-menu::-webkit-scrollbar,
-.settings-folder-picker-list::-webkit-scrollbar {
-  width: 8px;
-}
-
 .settings-folder-picker-menu {
   display: flex;
   flex-direction: column;

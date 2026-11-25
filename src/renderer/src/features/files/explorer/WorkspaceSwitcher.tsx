@@ -1,5 +1,5 @@
+import { IconChevron, IconFolder, IconFolderOpen, IconTrash } from "@pierre/icons";
 import { useStore } from "jotai";
-import { ChevronDownIcon, FolderIcon, FolderOpenIcon, Trash2Icon } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { Button } from "@renderer/shared/ui/button";
@@ -136,7 +136,7 @@ export const WorkspaceSwitcher = ({
           disabled={isBusy}
         >
           <span className="file-explorer-workspace-name">{isSwitching ? "Switching…" : workspaceName}</span>
-          <ChevronDownIcon className="file-explorer-workspace-chevron" aria-hidden="true" />
+          <IconChevron className="file-explorer-workspace-chevron" aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" sideOffset={6} className="file-explorer-workspace-menu">
@@ -157,7 +157,7 @@ export const WorkspaceSwitcher = ({
                   className="min-w-0 flex-1"
                   title={choicePath}
                 >
-                  <FolderIcon className="text-muted-foreground" aria-hidden="true" />
+                  <IconFolder className="text-muted-foreground" aria-hidden="true" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate">{basename(choicePath)}</span>
                     <span className="block truncate text-ui-meta text-muted-foreground">{choicePath}</span>
@@ -174,7 +174,7 @@ export const WorkspaceSwitcher = ({
                       void removeWorkspace(choicePath);
                     }}
                   >
-                    <Trash2Icon aria-hidden="true" />
+                    <IconTrash aria-hidden="true" />
                   </DropdownMenuItem>
                 )}
               </div>
@@ -186,7 +186,7 @@ export const WorkspaceSwitcher = ({
               disabled={isBusy}
               onSelect={() => void switchWorkspace(() => window.config.initializeConfig())}
             >
-              <FolderOpenIcon aria-hidden="true" />
+              <IconFolderOpen aria-hidden="true" />
               Choose another folder…
             </DropdownMenuItem>
           </div>

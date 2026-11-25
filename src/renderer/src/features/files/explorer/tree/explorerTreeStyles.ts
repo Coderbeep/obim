@@ -1,4 +1,5 @@
 import { FILE_GLYPH_SIZE } from "@renderer/shared/icons/FileGlyphs";
+import scrollbarsCss from "@renderer/styles/scrollbars.css?raw";
 
 import { ITEM_HOVER_COLOR, ITEM_SELECTED_COLOR, OPEN_FILE_HIGHLIGHT_COLOR } from "./explorerTreeConfig";
 
@@ -38,54 +39,7 @@ export const EXPLORER_TREE_SHADOW_CSS = `
     overscroll-behavior: contain;
   }
 
-  [data-file-tree-virtualized-scroll='true']::-webkit-scrollbar {
-    width: 12px;
-    height: 12px;
-  }
-
-  [data-file-tree-virtualized-scroll='true']::-webkit-scrollbar-thumb {
-    min-width: 8px;
-    min-height: 8px;
-    border: 2px solid transparent;
-    border-radius: 999px;
-    background-color: var(--scrollbar-thumb);
-    background-clip: content-box;
-  }
-
-  [data-file-tree-virtualized-scroll='true']::-webkit-scrollbar-thumb:hover {
-    background-color: var(--scrollbar-thumb-hover);
-  }
-
-  [data-file-tree-virtualized-scroll='true']::-webkit-scrollbar-track {
-    background: linear-gradient(
-      to right,
-      transparent calc(50% - 0.5px),
-      var(--border) calc(50% - 0.5px),
-      var(--border) calc(50% + 0.5px),
-      transparent calc(50% + 0.5px)
-    );
-  }
-
-  [data-file-tree-virtualized-scroll='true']::-webkit-scrollbar-button:single-button {
-    display: block;
-    width: 12px;
-    height: 12px;
-    background-color: var(--scrollbar-thumb);
-  }
-
-  [data-file-tree-virtualized-scroll='true']::-webkit-scrollbar-button:single-button:hover {
-    background-color: var(--scrollbar-thumb-hover);
-  }
-
-  [data-file-tree-virtualized-scroll='true']::-webkit-scrollbar-button:single-button:vertical:decrement {
-    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M5 2 9 8H1z'/%3E%3C/svg%3E") center / 8px 8px no-repeat;
-    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M5 2 9 8H1z'/%3E%3C/svg%3E") center / 8px 8px no-repeat;
-  }
-
-  [data-file-tree-virtualized-scroll='true']::-webkit-scrollbar-button:single-button:vertical:increment {
-    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='m5 8 4-6H1z'/%3E%3C/svg%3E") center / 8px 8px no-repeat;
-    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='m5 8 4-6H1z'/%3E%3C/svg%3E") center / 8px 8px no-repeat;
-  }
+  ${scrollbarsCss}
 
   [data-type='item'] {
     background: transparent !important;
