@@ -23,7 +23,6 @@ export const EXPLORER_TREE_SHADOW_CSS = `
     --trees-icon-width-override: ${FILE_GLYPH_SIZE}px;
     --trees-item-margin-x-override: 5px;
     --trees-padding-inline-override: 0px;
-    --trees-git-lane-width-override: var(--git-status-marker-width);
     --trees-git-added-color-override: var(--git-status-added);
     --trees-git-deleted-color-override: var(--git-status-deleted);
     --trees-git-modified-color-override: var(--git-status-modified);
@@ -193,18 +192,9 @@ export const EXPLORER_TREE_SHADOW_CSS = `
     color: inherit !important;
   }
 
-  [data-item-git-status] > [data-item-section='git'] {
-    font-family: var(--font-mono);
-    font-size: var(--git-status-marker-font-size) !important;
-    font-weight: var(--git-status-marker-font-weight) !important;
-    line-height: 1;
+  [data-item-section='git'] {
+    display: none;
   }
-
-  [data-item-type='folder'][data-item-contains-git-change='true'] > [data-item-section='git'] {
-    visibility: hidden;
-  }
-
-  [data-obim-pdf-group='true'][data-item-git-status] > [data-item-section='git'] { visibility: visible; }
 
   [data-obim-pdf-group='true'] > [data-item-section='icon'] > :not([data-obim-pdf-glyph]) {
     display: none;

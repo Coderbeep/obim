@@ -142,7 +142,6 @@ const ExplorerSection = ({
   actions,
   children,
   className,
-  count,
   expanded,
   onToggle,
   title,
@@ -150,7 +149,6 @@ const ExplorerSection = ({
   actions?: React.ReactNode;
   children: React.ReactNode;
   className?: string;
-  count: number;
   expanded: boolean;
   onToggle: () => void;
   title: string;
@@ -171,7 +169,6 @@ const ExplorerSection = ({
           onClick={onToggle}
         >
           <span className="min-w-0 truncate">{title}</span>
-          <span className="file-explorer-section-count ui-count">{count}</span>
           <IconChevron className="file-explorer-section-chevron size-3" aria-hidden="true" />
         </Button>
         {actions}
@@ -219,7 +216,6 @@ export const FileExplorer = memo(({ onSearch }: { onSearch: () => void }) => {
   treePathsRef.current = new Set(treeLookup.paths.map((treePath) => normalizeTreePath(treePath).replace(/\/+$/u, "")));
   const visibleLookup = useMemo(() => buildExplorerTreeLookup(fileTree), [fileTree]);
   const directoryPaths = visibleLookup.directoryTreePaths.map(toRelativeDirectoryPath);
-  const fileCount = treeLookup.paths.length - treeLookup.directoryTreePaths.length;
   const allDirectoriesExpanded =
     directoryPaths.length > 0 && directoryPaths.every((path) => expandedDirectories.has(path));
   const gitChanges = gitStatus.status === "ready" ? gitStatus.changes : EMPTY_GIT_CHANGES;
@@ -410,7 +406,13 @@ export const FileExplorer = memo(({ onSearch }: { onSearch: () => void }) => {
 
   return (
     <div className="file-explorer h-full flex flex-col flex-1 min-h-0">
-      <FileExplorerHeader onSearch={onSearch} workspaceName={basename(directoryPath)} workspacePath={directoryPath} />
+      <FileExplorerHeader
+        onSearch={onSearch}
+        workspaceName={basename(directoryPath)}
+        workspacePath={directoryPath}
+        allDirectoriesExpanded={allDirectoriesExpanded}
+        onToggleAllDirectories={toggleAllDirectories}
+      />
       {loadError ? (
         <RecoveryState
           compact
@@ -438,13 +440,7 @@ export const FileExplorer = memo(({ onSearch }: { onSearch: () => void }) => {
           <ExplorerSection
             className="file-explorer-section-files"
             title="Files"
-            actions={
-              <FileExplorerActions
-                allDirectoriesExpanded={allDirectoriesExpanded}
-                onToggleAllDirectories={toggleAllDirectories}
-              />
-            }
-            count={fileCount}
+            actions={<FileExplorerActions />}
             expanded={expandedSections.files}
             onToggle={() => toggleSection("files")}
           >
@@ -501,7 +497,6 @@ export const FileExplorer = memo(({ onSearch }: { onSearch: () => void }) => {
           <ExplorerSection
             className="file-explorer-section-shortcuts"
             title="Bookmarks"
-            count={bookmarks.length}
             expanded={expandedSections.bookmarks}
             onToggle={() => toggleSection("bookmarks")}
           >
@@ -530,7 +525,6 @@ export const FileExplorer = memo(({ onSearch }: { onSearch: () => void }) => {
           <ExplorerSection
             className="file-explorer-section-shortcuts"
             title="Recent"
-            count={recentFiles.length}
             expanded={expandedSections.recent}
             onToggle={() => toggleSection("recent")}
           >

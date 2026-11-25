@@ -1,5 +1,5 @@
 import { Provider, createStore } from "jotai";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -13,12 +13,6 @@ const state = vi.hoisted(() => ({
   openSearchWindow: vi.fn(),
 }));
 
-vi.mock("@renderer/shared/ui/IconButton", () => ({
-  IconButton: ({ label, onClick }: { label: string; onClick: () => void }) => (
-    <button onClick={onClick}>{label}</button>
-  ),
-}));
-
 vi.mock("@pierre/icons", () => ({
   IconCheck: () => null,
   IconChevron: () => null,
@@ -29,6 +23,7 @@ vi.mock("@pierre/icons", () => ({
   IconFolder: () => null,
   IconFolderOpen: () => null,
   IconFolderPlus: () => null,
+  IconPlus: () => null,
   IconSearch: () => null,
   IconSortDown: () => null,
   IconSortUp: () => null,
@@ -60,32 +55,46 @@ describe("file explorer presentation components", () => {
   });
   afterEach(cleanup);
 
-  it("connects every stable header command", async () => {
+  it("routes search, creation, and folder commands through the toolbar controls", async () => {
     const user = userEvent.setup();
     const toggle = vi.fn();
+    const headerProps = { onSearch: state.openSearchWindow, onToggleAllDirectories: toggle };
     const { rerender } = render(
       <>
-        <FileExplorerHeader onSearch={state.openSearchWindow} />
-        <FileExplorerActions allDirectoriesExpanded={false} onToggleAllDirectories={toggle} />
+        <FileExplorerHeader {...headerProps} />
+        <FileExplorerActions />
       </>,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Search files" }));
-    await user.click(screen.getByRole("button", { name: "New note" }));
-    await user.click(screen.getByRole("button", { name: "New folder" }));
-    await user.click(screen.getByRole("button", { name: "Expand all directories" }));
+    await user.click(screen.getByRole("button", { name: "Search files" }));
     expect(state.openSearchWindow).toHaveBeenCalledTimes(1);
+
+    const create = screen.getByRole("button", { name: "Create" });
+    create.focus();
+    await user.keyboard("{Enter}");
+    const newNote = await screen.findByRole("menuitem", { name: "New note" });
+    await waitFor(() => expect(document.activeElement).toBe(newNote));
+    await user.keyboard("{Enter}");
     expect(state.createNewFile).toHaveBeenCalledWith();
+    await waitFor(() => expect(document.activeElement).toBe(create));
+
+    await user.click(create);
+    await user.click(screen.getByRole("menuitem", { name: "New folder" }));
     expect(state.createDirectory).toHaveBeenCalledWith();
+
+    const sort = screen.getByRole("button", { name: "Sort files" });
+    await user.click(sort);
+    await user.click(screen.getByRole("menuitem", { name: "Expand all folders" }));
     expect(toggle).toHaveBeenCalledTimes(1);
 
     rerender(
       <>
-        <FileExplorerHeader onSearch={state.openSearchWindow} />
-        <FileExplorerActions allDirectoriesExpanded onToggleAllDirectories={toggle} />
+        <FileExplorerHeader {...headerProps} allDirectoriesExpanded />
+        <FileExplorerActions />
       </>,
     );
-    await user.click(screen.getByRole("button", { name: "Collapse all directories" }));
+    await user.click(sort);
+    await user.click(screen.getByRole("menuitem", { name: "Collapse all folders" }));
     expect(toggle).toHaveBeenCalledTimes(2);
   });
 

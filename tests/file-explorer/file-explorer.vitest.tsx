@@ -25,7 +25,7 @@ import type { FileItem } from "../../src/shared/file-item";
 type Store = ReturnType<typeof createStore>;
 
 const state = vi.hoisted(() => ({
-  actionsProps: vi.fn(),
+  headerProps: vi.fn(),
   importExternalFiles: vi.fn(),
   layoutProps: vi.fn(),
   open: vi.fn(),
@@ -67,15 +67,15 @@ vi.mock("react-resizable-panels", () => ({
 }));
 
 vi.mock("../../src/renderer/src/features/files/explorer/FileExplorerTreeHeader", () => ({
-  FileExplorerHeader: () => <div data-testid="file-explorer-header" />,
-  FileExplorerActions: (props: { allDirectoriesExpanded: boolean; onToggleAllDirectories: () => void }) => {
-    state.actionsProps(props);
+  FileExplorerHeader: (props: { allDirectoriesExpanded: boolean; onToggleAllDirectories: () => void }) => {
+    state.headerProps(props);
     return (
-      <button data-testid="file-explorer-actions" onClick={props.onToggleAllDirectories}>
+      <button data-testid="file-explorer-header" onClick={props.onToggleAllDirectories}>
         Toggle
       </button>
     );
   },
+  FileExplorerActions: () => null,
 }));
 
 vi.mock("../../src/renderer/src/features/files/explorer/FileExplorerTree", () => ({
@@ -191,7 +191,6 @@ describe("FileExplorer", () => {
     await waitFor(() => expect(screen.getByTestId("file-tree").textContent).toContain(loaded.path));
     expect(window.api.getFilesRecursiveAsTree).toHaveBeenCalledWith("/notes-root");
     expect(window.api.upsertFile).not.toHaveBeenCalled();
-    expect(screen.getByText("2")).toBeTruthy();
     expect(state.treeProps).toHaveBeenLastCalledWith(
       expect.objectContaining({
         enableFileMove: true,
@@ -222,7 +221,6 @@ describe("FileExplorer", () => {
     const { container } = renderExplorer();
 
     await waitFor(() => expect(latestTreeProps().gitStatus).toEqual([{ path: "Folder/note.md", status: "modified" }]));
-    expect(container.querySelector(".file-explorer-section-count")?.textContent).toBe("1");
     expect(container.querySelector(".file-explorer-git-count")).toBeNull();
     expect(latestTreeProps().gitStatus.some((entry) => entry.path === "Folder" || entry.path === "Folder/")).toBe(
       false,
@@ -575,13 +573,13 @@ describe("FileExplorer", () => {
     renderExplorer(store);
 
     await waitFor(() =>
-      expect(state.actionsProps).toHaveBeenLastCalledWith(expect.objectContaining({ allDirectoriesExpanded: false })),
+      expect(state.headerProps).toHaveBeenLastCalledWith(expect.objectContaining({ allDirectoriesExpanded: false })),
     );
     store.set(expandedDirectoriesAtom, new Set(["A", "A/B"]));
     await waitFor(() =>
-      expect(state.actionsProps).toHaveBeenLastCalledWith(expect.objectContaining({ allDirectoriesExpanded: true })),
+      expect(state.headerProps).toHaveBeenLastCalledWith(expect.objectContaining({ allDirectoriesExpanded: true })),
     );
-    fireEvent.click(screen.getByTestId("file-explorer-actions"));
+    fireEvent.click(screen.getByTestId("file-explorer-header"));
     expect(state.toggleAllDirectories).toHaveBeenCalledTimes(1);
   });
 

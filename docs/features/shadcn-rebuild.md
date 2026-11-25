@@ -17,7 +17,7 @@ Give Obim one visual language for writing, browsing, planning and reviewing chan
 - **Interaction.** The primitive owns its hover, focus, selected, disabled and invalid states. Use built-in variants first. Use `className` for layout and `cn()` for conditional styles. Keep visible keyboard focus and honor reduced motion. The Neutral focus ring is adjusted to retain contrast on both light and dark surfaces. Keep command search ordering, contextual shortcuts and focus restoration intact. Settings toggle groups move focus with arrow keys and select with Space. Task priority uses a radio group and follows radio keyboard behavior.
 - **Desktop adaptations.** Workspace tabs, the file tree, split panes, the calendar grid, CodeMirror, and PDF canvases keep their existing interaction model. Style each host with the same public tokens and reuse the standard primitives for its controls. Preserve user-chosen document colors and native window controls. Keep resize hit areas centered on the gutter. Give each enabled resize handle a short, dotted grip aligned with its boundary, visible at rest. Highlight the grip on hover, outline it on keyboard focus, and fill it during resize. Static separators use an unadorned rule. Hide the grip when resizing is disabled or a split drop target takes over. Split panes use arrow keys to resize and Enter or double-click to reset. If resizing collapses a sidebar, move focus to its expand button. Let editor insets follow the pane width.
 - **Icons.** Use consistent 16 px line icons for chrome. Registry icons use Lucide. Keep file-type glyphs and existing product and platform symbols where they carry meaning. Pass decorative inline icons with `data-icon` and name standalone icon buttons.
-- **Explorer sections.** Use left-aligned 14 px section labels and put the disclosure chevron at the trailing edge of its button. On pointer layouts, reveal the chevron on hover and keyboard focus. On touch layouts, keep it visible. Leave space for it so counts do not shift on hover.
+- **Explorer.** Align Workspace, Search, and Order on a 32 px toolbar row. Use the shared Dropdown Menu for switching workspaces, sorting and expanding folders, and creating notes and folders. Put Create in the Files section beneath Order. Use left-aligned 14 px section labels with trailing disclosure chevrons that appear on hover and keyboard focus. Keep the chevrons visible on touch layouts. Use names and file-type icons in the tree, keep the PDF Notes control with its file, and show Git details in Version History. Keep Bookmarks and Recent as secondary sections for reopening files.
 
 Use the official [skill](https://ui.shadcn.com/docs/skills), [theme reference](https://ui.shadcn.com/docs/theming), and [component configuration reference](https://ui.shadcn.com/docs/components-json) when extending the system.
 
@@ -46,6 +46,11 @@ The visual pass uses a synthetic workspace. Visible operating-system chrome and 
 - Verified the production build in light and dark at 1920 × 1200 and 1600 × 1000 at 100% zoom. Checked icon-only button names and titles, left and right sidebar placement, pointer and keyboard resizing, collapse, drag-to-split, and both Focus Mode layouts.
 - At 760 × 560, the toolbar and 220 px editor frame remain available with both sidebars open. The Calendar workspace reclaims the absent Inspector's gutter.
 - All 272 app test files passed across the main run and a loopback-enabled rerun of the two integration suites. The seven expected failures remain expected.
+
+### Explorer toolbar and menus
+
+- Verified toolbar alignment and the Workspace, Order, and Create menus in both themes at 1920 × 1200 and 1600 × 1000 at 100% zoom. Checked sorting, folder expansion, keyboard dismissal, and focus in the new note and folder rename fields with normal animations.
+- All 271 Explorer tests passed, along with web and test type checks and the design graph build.
 
 ## Decisions
 

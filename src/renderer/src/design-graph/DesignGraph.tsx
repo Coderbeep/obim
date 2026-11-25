@@ -295,9 +295,9 @@ const BadgeSpecimens = () => (
 );
 
 const fileExplorerSections = [
-  ["files", "Files", 12],
-  ["bookmarks", "Bookmarks", 3],
-  ["recent", "Recent", 8],
+  ["files", "Files"],
+  ["bookmarks", "Bookmarks"],
+  ["recent", "Recent"],
 ] as const;
 
 type FileExplorerSection = (typeof fileExplorerSections)[number][0];
@@ -307,7 +307,7 @@ const FileExplorerSections = ({ initialExpanded }: { initialExpanded: FileExplor
 
   return (
     <div className="file-explorer-sections h-36 w-60 border border-[var(--border-default)]">
-      {fileExplorerSections.map(([section, label, count]) => {
+      {fileExplorerSections.map(([section, label]) => {
         const open = section === expanded;
         return (
           <section
@@ -324,7 +324,6 @@ const FileExplorerSections = ({ initialExpanded }: { initialExpanded: FileExplor
               onClick={() => setExpanded(section)}
             >
               <span className="min-w-0 truncate">{label}</span>
-              <span className="file-explorer-section-count ui-count">{count.toString().padStart(2, "0")}</span>
               <IconChevron className="file-explorer-section-chevron size-3" aria-hidden="true" />
             </button>
             <div className="file-explorer-section-content p-2 text-ui-meta" hidden={!open}>
