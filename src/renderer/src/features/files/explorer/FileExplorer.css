@@ -66,15 +66,17 @@
   display: flex;
   flex: none;
   align-items: center;
+  justify-content: flex-start;
   gap: 8px;
   width: 100%;
   height: 32px;
-  padding: 0 8px;
+  padding-block: 0;
+  padding-inline: 6px 8px;
   border: 0;
   background: transparent;
   color: var(--muted-foreground);
   font-family: var(--font-sans);
-  font-size: var(--text-ui-control);
+  font-size: var(--text-ui-section);
   font-weight: 500;
   letter-spacing: 0;
   text-align: left;
@@ -94,8 +96,9 @@
 
 .file-explorer-section-chevron {
   flex: none;
-  transform: rotate(0deg);
-  transition: transform 100ms ease-out;
+  transition:
+    opacity 100ms ease-out,
+    transform 100ms ease-out;
 }
 
 .file-explorer-section[data-expanded="false"] .file-explorer-section-chevron {
@@ -103,8 +106,19 @@
 }
 
 .file-explorer-section-count {
-  margin-left: auto;
+  flex: none;
+  margin-inline-start: auto;
   letter-spacing: 0.04em;
+}
+
+@media (hover: hover) {
+  .file-explorer-section-chevron {
+    opacity: 0;
+  }
+
+  .file-explorer-section-heading:is(:hover, :focus-visible) .file-explorer-section-chevron {
+    opacity: 1;
+  }
 }
 
 .file-explorer-section-content {

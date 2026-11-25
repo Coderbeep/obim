@@ -170,9 +170,9 @@ const ExplorerSection = ({
           aria-label={`${title} section`}
           onClick={onToggle}
         >
-          <IconChevron className="file-explorer-section-chevron" size={12} aria-hidden="true" />
-          <span>{title}</span>
+          <span className="min-w-0 truncate">{title}</span>
           <span className="file-explorer-section-count ui-count">{count}</span>
+          <IconChevron className="file-explorer-section-chevron size-3" aria-hidden="true" />
         </Button>
         {actions}
       </div>

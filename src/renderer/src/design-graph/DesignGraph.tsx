@@ -323,9 +323,9 @@ const FileExplorerSections = ({ initialExpanded }: { initialExpanded: FileExplor
               aria-expanded={open}
               onClick={() => setExpanded(section)}
             >
-              <IconChevron className="file-explorer-section-chevron" size={12} aria-hidden="true" />
-              <span>{label}</span>
-              <span className="file-explorer-section-count">{count.toString().padStart(2, "0")}</span>
+              <span className="min-w-0 truncate">{label}</span>
+              <span className="file-explorer-section-count ui-count">{count.toString().padStart(2, "0")}</span>
+              <IconChevron className="file-explorer-section-chevron size-3" aria-hidden="true" />
             </button>
             <div className="file-explorer-section-content p-2 text-ui-meta" hidden={!open}>
               {label} content
