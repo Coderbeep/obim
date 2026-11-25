@@ -136,9 +136,33 @@
   background: var(--background);
 }
 
-[data-task-editor-mode="create"] .task-board-composer-metadata {
-  margin-top: 10px;
-  gap: 6px;
+.task-board-composer {
+  container: task-editor / inline-size;
+}
+
+.task-board-composer-metadata {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.task-board-composer-metadata > .task-board-project-trigger,
+.task-board-composer-priority {
+  grid-column: 1 / -1;
+}
+
+.task-board-composer-priority {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@container task-editor (min-width: 20rem) {
+  .task-board-composer-priority {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@container task-editor (min-width: 21rem) {
+  .task-board-composer-metadata {
+    grid-template-columns: minmax(0, 1fr) 10rem;
+  }
 }
 
 .task-note-detail-window {

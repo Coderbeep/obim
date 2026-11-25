@@ -210,7 +210,8 @@ export const PropertyRow = ({
               icon={TypeIcon}
               label={`Open ${property.key} field menu`}
               title={requiredType ? `${property.key} is a built-in ${fieldTypeLabel(requiredType)} field` : undefined}
-              className="note-details-field-icon note-details-type-trigger focus-visible:ring-0 focus-visible:ring-offset-0"
+              variant="ghost"
+              className="note-details-field-icon"
               data-note-details-type
               onContextMenu={(event) => {
                 event.preventDefault();

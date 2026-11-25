@@ -103,6 +103,7 @@ export const NewPropertyForm = ({
         <IconButton
           icon={IconParagraph}
           label="New fields use an observed workspace type or Text"
+          variant="ghost"
           disabled
           className="note-details-field-icon"
         />

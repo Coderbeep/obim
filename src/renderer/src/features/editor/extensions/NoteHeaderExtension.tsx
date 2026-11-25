@@ -1,4 +1,5 @@
 import { undo } from "@codemirror/commands";
+import { IconChevron } from "@pierre/icons";
 import {
   EditorState,
   Prec,
@@ -288,15 +289,14 @@ const NoteTypeSelector = ({ properties, view }: Pick<NoteHeaderState, "propertie
       <DropdownMenuTrigger asChild>
         <Button
           type="button"
-          variant="outline"
-          size="xs"
+          variant="ghost"
+          size="sm"
           aria-label={`Note type: ${label}`}
-          className="cm-note-header-type h-7 gap-1.5 overflow-hidden px-2 data-[state=open]:border-[var(--border-strong)] data-[state=open]:text-primary"
+          className="cm-note-header-type -ms-1.5 gap-1.5 px-1.5 has-[>svg]:px-1.5"
         >
-          <span className="cm-note-header-type-main flex h-full items-center gap-1.5">
-            {noteType.kind === "task" ? <IconTask aria-hidden="true" /> : getFileGlyph("note.md")}
-            {label}
-          </span>
+          {noteType.kind === "task" ? <IconTask aria-hidden="true" /> : getFileGlyph("note.md")}
+          {label}
+          <IconChevron className="size-3 text-muted-foreground" aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">

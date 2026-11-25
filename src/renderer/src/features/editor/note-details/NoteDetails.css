@@ -12,6 +12,7 @@
 
 .editor-comp .note-details-toolbar {
   display: flex;
+  min-height: 2rem;
   max-width: 100%;
   align-items: center;
 }
@@ -463,10 +464,6 @@
   .note-details-key-input {
     margin-inline: 0;
   }
-}
-
-.editor-comp .note-details-type-trigger {
-  flex: 0 0 auto;
 }
 
 .editor-comp .note-details-actions {

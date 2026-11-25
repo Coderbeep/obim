@@ -32,19 +32,14 @@ import {
 import { Input } from "@renderer/shared/ui/input";
 import { Field, FieldGroup, FieldLabel, FieldError } from "@renderer/shared/ui/field";
 import { InputGroup, InputGroupInput, InputGroupAddon, InputGroupButton } from "@renderer/shared/ui/input-group";
-import { RadioGroup, RadioGroupItem } from "@renderer/shared/ui/radio-group";
+import { SegmentedControl } from "@renderer/shared/ui/segmented-control";
 import { MenuOption } from "@renderer/shared/ui/MenuOption";
 import { Popover, PopoverContent, PopoverTrigger } from "@renderer/shared/ui/popover";
-import {
-  TASK_PRIORITIES,
-  getTaskProject,
-  taskBoardProjectNameKey,
-  type TaskBoardProject,
-} from "@renderer/shared/taskBoard";
+import { getTaskProject, taskBoardProjectNameKey, type TaskBoardProject } from "@renderer/shared/taskBoard";
 import {
   getTaskBoardProjectColorTheme,
   getTaskNameValidationMessage,
-  TASK_PRIORITY_PRESENTATION,
+  PRIORITY_OPTIONS,
   type CreateTaskInput,
   type DraftTaskState,
   normalizeTaskTag,
@@ -101,7 +96,6 @@ export const TaskBoardTaskEditor = ({
   const titleErrorId = useId();
   const dateErrorId = useId();
   const editing = mode === "edit";
-  const creating = !editing;
   const submitLabel = editing ? "Save changes" : "Add task";
   const taskName = draft.taskName.trim();
   const parsedDueDate = parseDueDate(draft.dueDate);
@@ -207,7 +201,88 @@ export const TaskBoardTaskEditor = ({
             className="task-board-name-input"
           />
         </Field>
-        <div className="task-board-composer-metadata grid grid-cols-[minmax(0,1fr)_8.5rem] gap-2">
+        <div className="task-board-composer-metadata grid gap-2">
+          <TaskTagSelector
+            selected={draft.tags}
+            onChange={(tags) => updateDraft({ tags })}
+            loadTags={loadTags}
+            onOpenChange={(open) => {
+              setTagsMenuOpen(open);
+            }}
+            emptyLabel="Tags"
+          />
+
+          <Field data-invalid={Boolean(dateError)} className="min-w-0 gap-1">
+            <InputGroup>
+              <InputGroupInput
+                type="text"
+                inputMode="numeric"
+                ref={dateInputRef}
+                aria-label="Task date"
+                autoComplete="off"
+                placeholder="DD-MM-YYYY"
+                spellCheck={false}
+                value={formatDueDate(draft.dueDate)}
+                aria-invalid={draft.dueDate !== "" && !parsedDueDate}
+                aria-describedby={dateError ? dateErrorId : undefined}
+                onChange={(event) => {
+                  const input = event.currentTarget;
+                  const native = event.nativeEvent as InputEvent;
+                  if (native.isComposing) return;
+                  const next = assistDateInput(
+                    input.value,
+                    input.selectionStart ?? input.value.length,
+                    native.inputType?.startsWith("delete"),
+                  );
+                  dateCaret.current = next.caret;
+                  input.value = next.value;
+                  input.setSelectionRange(next.caret, next.caret);
+                  updateDraft({ dueDate: dateInputToStorage(next.value) });
+                }}
+                className="task-board-date-input min-w-0 tabular-nums"
+              />
+              <InputGroupAddon align="inline-end">
+                <Popover open={datePickerOpen} onOpenChange={setDatePickerOpen}>
+                  <PopoverTrigger asChild>
+                    <InputGroupButton size="icon-xs" aria-label="Choose date">
+                      <IconCalendar aria-hidden="true" />
+                    </InputGroupButton>
+                  </PopoverTrigger>
+                  <PopoverContent size="auto" padding="none" align="start">
+                    <Calendar
+                      autoFocus
+                      mode="single"
+                      selected={parsedDueDate}
+                      defaultMonth={parsedDueDate}
+                      onSelect={(date) => {
+                        updateDraft({ dueDate: date ? toDateInputValue(date) : "" });
+                        setDatePickerOpen(false);
+                      }}
+                    />
+                  </PopoverContent>
+                </Popover>
+              </InputGroupAddon>
+            </InputGroup>
+          </Field>
+
+          <SegmentedControl
+            role="radiogroup"
+            aria-label="Choose priority"
+            onKeyDownCapture={(event) => {
+              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                void submitTask();
+              }
+            }}
+            value={draft.priority ?? "none"}
+            onValueChange={(value) => updateDraft({ priority: value === "none" ? undefined : value })}
+            className="task-board-composer-priority grid"
+            items={PRIORITY_OPTIONS.map(({ value, label, flagClassName }) => ({
+              value,
+              label,
+              icon: value === "none" ? undefined : <IconFlagFill className={flagClassName} aria-hidden="true" />,
+            }))}
+          />
           {showProjectChooser ? (
             <DropdownMenu modal={false} open={projectMenuOpen} onOpenChange={setProjectMenuOpen}>
               <DropdownMenuTrigger asChild>
@@ -216,12 +291,9 @@ export const TaskBoardTaskEditor = ({
                   size="sm"
                   aria-label="Choose project"
                   title={getTaskProject(draft.project)}
-                  className={cn(
-                    "task-board-project-trigger gap-0 overflow-hidden px-0 tabular-nums",
-                    creating && "col-span-full row-start-3 w-full",
-                  )}
+                  className="task-board-project-trigger w-full gap-0 overflow-hidden px-0 tabular-nums"
                 >
-                  <span className={cn("inline-flex h-full min-w-0 items-center gap-1 px-2", creating && "flex-1")}>
+                  <span className="inline-flex h-full min-w-0 flex-1 items-center gap-1 px-2">
                     <ProjectColorDot
                       colorId={
                         projects.find(
@@ -278,110 +350,6 @@ export const TaskBoardTaskEditor = ({
               </DropdownMenuContent>
             </DropdownMenu>
           ) : null}
-
-          <div
-            className={cn("flex min-w-0 flex-wrap items-center gap-1", "col-start-1 row-start-1 w-full flex-nowrap")}
-          >
-            <TaskTagSelector
-              selected={draft.tags}
-              onChange={(tags) => updateDraft({ tags })}
-              loadTags={loadTags}
-              onOpenChange={(open) => {
-                setTagsMenuOpen(open);
-              }}
-              emptyLabel="Tags"
-              className={cn("w-full min-w-0")}
-            />
-          </div>
-
-          <div className={cn("flex flex-wrap items-center gap-1", "col-start-2 row-start-1 w-full")}>
-            <Field data-invalid={Boolean(dateError)} className="gap-1">
-              <InputGroup>
-                <InputGroupInput
-                  type="text"
-                  inputMode="numeric"
-                  ref={dateInputRef}
-                  aria-label="Task date"
-                  autoComplete="off"
-                  placeholder="DD-MM-YYYY"
-                  spellCheck={false}
-                  value={formatDueDate(draft.dueDate)}
-                  aria-invalid={draft.dueDate !== "" && !parsedDueDate}
-                  aria-describedby={dateError ? dateErrorId : undefined}
-                  onChange={(event) => {
-                    const input = event.currentTarget;
-                    const native = event.nativeEvent as InputEvent;
-                    if (native.isComposing) return;
-                    const next = assistDateInput(
-                      input.value,
-                      input.selectionStart ?? input.value.length,
-                      native.inputType?.startsWith("delete"),
-                    );
-                    dateCaret.current = next.caret;
-                    input.value = next.value;
-                    input.setSelectionRange(next.caret, next.caret);
-                    updateDraft({ dueDate: dateInputToStorage(next.value) });
-                  }}
-                  className="task-board-date-input min-w-0 tabular-nums"
-                />
-                <InputGroupAddon align="inline-end">
-                  <Popover open={datePickerOpen} onOpenChange={setDatePickerOpen}>
-                    <PopoverTrigger asChild>
-                      <InputGroupButton size="icon-xs" aria-label="Choose date">
-                        <IconCalendar aria-hidden="true" />
-                      </InputGroupButton>
-                    </PopoverTrigger>
-                    <PopoverContent size="auto" padding="none" align="start">
-                      <Calendar
-                        autoFocus
-                        mode="single"
-                        selected={parsedDueDate}
-                        defaultMonth={parsedDueDate}
-                        onSelect={(date) => {
-                          updateDraft({ dueDate: date ? toDateInputValue(date) : "" });
-                          setDatePickerOpen(false);
-                        }}
-                      />
-                    </PopoverContent>
-                  </Popover>
-                </InputGroupAddon>
-              </InputGroup>
-            </Field>
-          </div>
-
-          <RadioGroup
-            aria-label="Choose priority"
-            onKeyDownCapture={(event) => {
-              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-                event.preventDefault();
-                void submitTask();
-              }
-            }}
-            value={draft.priority ?? "none"}
-            onValueChange={(value) => updateDraft({ priority: TASK_PRIORITIES.find((priority) => priority === value) })}
-            className="col-span-2 grid-cols-2 gap-2"
-          >
-            {TASK_PRIORITIES.map((priority) => (
-              <Field key={priority} orientation="horizontal" className="gap-2">
-                <RadioGroupItem
-                  id={titleErrorId + priority}
-                  value={priority}
-                  aria-label={TASK_PRIORITY_PRESENTATION[priority].label}
-                />
-                <FieldLabel htmlFor={titleErrorId + priority}>
-                  <IconFlagFill
-                    className={cn("size-3 fill-current", TASK_PRIORITY_PRESENTATION[priority].className)}
-                    aria-hidden="true"
-                  />
-                  {TASK_PRIORITY_PRESENTATION[priority].label}
-                </FieldLabel>
-              </Field>
-            ))}
-            <Field orientation="horizontal" className="gap-2">
-              <RadioGroupItem id={titleErrorId + "none"} value="none" aria-label="None" />
-              <FieldLabel htmlFor={titleErrorId + "none"}>None</FieldLabel>
-            </Field>
-          </RadioGroup>
         </div>
       </FieldGroup>
       {titleError || dateError ? (
