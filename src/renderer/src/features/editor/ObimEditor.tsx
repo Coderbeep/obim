@@ -14,7 +14,8 @@ import { canLinkToSections, SECTION_LINK_FILENAME_MESSAGE } from "@shared/sectio
 import { forEachDiagnostic, forceLinting, setDiagnosticsEffect } from "@codemirror/lint";
 import CodeMirror from "@uiw/react-codemirror";
 import { useAtomValue, useSetAtom, useStore } from "jotai";
-import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { EditorSelection } from "@codemirror/state";
 import {
   useWorkspaceViewPosition,
@@ -230,6 +231,11 @@ const ObimEditor = memo((props: ObimEditorProps) => {
       return undefined;
     }
   }, [dailyNoteDirectory, filePath, isMarkdown]);
+  // Mount the daily header in the editor's commit so its first paint reserves the full header.
+  const [dailyHeader, setDailyHeader] = useState<{ target: HTMLElement; content: ReactNode } | null>(null);
+  const renderDailyHeader = useCallback((target: HTMLElement, content: ReactNode) => {
+    setDailyHeader((current) => (content ? { target, content } : current?.target === target ? null : current));
+  }, []);
   const noteHeader = useMemo(
     () =>
       createNoteHeaderExtension(
@@ -237,8 +243,9 @@ const ObimEditor = memo((props: ObimEditorProps) => {
         renameTitle,
         consumeTitleEditRequest,
         dailyNoteDate,
+        dailyNoteDate ? renderDailyHeader : undefined,
       ),
-    [consumeTitleEditRequest, dailyNoteDate, filePath, renameTitle],
+    [consumeTitleEditRequest, dailyNoteDate, filePath, renameTitle, renderDailyHeader],
   );
   const overlay = useMemo<EditorOverlayPort>(
     () => ({
@@ -575,6 +582,7 @@ const ObimEditor = memo((props: ObimEditorProps) => {
       {dailyNoteDate && dailyNoteDirectory !== null && dailyNoteNavigation && (
         <DailyNoteFileNavigation date={dailyNoteDate} directory={dailyNoteDirectory} paneId={paneId} tabId={tabId} />
       )}
+      {dailyHeader && createPortal(dailyHeader.content, dailyHeader.target)}
       {imageViewer}
       <div className="editor-pane-shell">
         {isJson ? (

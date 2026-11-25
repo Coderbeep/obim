@@ -1,7 +1,7 @@
 import { IconCalendar } from "@pierre/icons";
 import { format, isSameDay } from "date-fns";
 import { useAtom, useAtomValue, useStore } from "jotai";
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { getWorkspacePath } from "@renderer/config";
 import { LazyObimEditor } from "@renderer/features/editor/editorLoader";
@@ -36,7 +36,7 @@ import {
   calendarDirectoryAtom,
   calendarSelectedDateAtom,
 } from "@renderer/store/calendarStore";
-import { DailyNoteEmptyState } from "./DailyNoteEmptyState";
+import { DailyNoteEmptyState, DailyNoteLoadingState } from "./DailyNoteEmptyState";
 import { DailyNotesCalendar } from "./DailyNotesCalendar";
 import { DailyNoteNavigation } from "./DailyNoteNavigation";
 import { dailyNoteDateFromPath, dailyNoteFilename, dailyNoteInitialContent, dailyNoteRelativePath } from "./dailyNotes";
@@ -45,18 +45,20 @@ import { useDailyNoteDirectory } from "./useDailyNoteDirectory";
 const calendarKey = createCalendarWorkspaceItem().key;
 
 function CalendarNoteEditor({
+  date,
   file,
   paneId,
   tabId,
   openLinkedFile,
 }: {
+  date: Date;
   file: FileItem;
   paneId: string;
   tabId?: string;
   openLinkedFile: (path: string, sourceFilePath?: string) => void | Promise<void>;
 }) {
   const store = useStore();
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (isLargeTextFile(file) || store.get(fileBuffersByPathAtom)[file.path] || isWorkspaceTransitionActive()) return;
     let cancelled = false;
     const generation = getWorkspaceTransitionGeneration();
@@ -85,15 +87,10 @@ function CalendarNoteEditor({
   }, [file.path, store]);
 
   if (isLargeTextFile(file)) return <LargeFilePreview file={file} />;
+  const loading = <DailyNoteLoadingState date={date} />;
   return (
-    <FileBufferBoundary filePath={file.path}>
-      <Suspense
-        fallback={
-          <p className="calendar-app-status" role="status">
-            Opening daily note…
-          </p>
-        }
-      >
+    <FileBufferBoundary filePath={file.path} loadingFallback={loading}>
+      <Suspense fallback={loading}>
         <LazyObimEditor
           fileId={file.id}
           filePath={file.path}
@@ -267,6 +264,7 @@ export function CalendarApp({
           ) : selectedFile ? (
             <CalendarNoteEditor
               key={selectedFile.path}
+              date={date}
               file={selectedFile}
               paneId={paneId}
               tabId={tabId}

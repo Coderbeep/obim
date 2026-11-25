@@ -70,6 +70,8 @@ vi.mock("../src/renderer/src/app/sidebarPlacement", () => ({
 }));
 
 vi.mock("@renderer/config", () => ({
+  APP_CONFIG_CHANGED_EVENT: "obim-app-config-changed",
+  getDailyNoteCreationDirectory: async () => "Daily",
   getWorkspacePath: () => "/notes",
 }));
 

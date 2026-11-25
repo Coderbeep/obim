@@ -8,16 +8,10 @@ import {
   type Extension,
   type Transaction,
 } from "@obim/editor/codemirror-state";
-import {
-  Decoration,
-  EditorView,
-  keymap,
-  WidgetType,
-  type DecorationSet,
-} from "@obim/editor/codemirror-view";
+import { Decoration, EditorView, keymap, WidgetType, type DecorationSet } from "@obim/editor/codemirror-view";
 import { DailyNoteHeading, DailyNoteLabel } from "@renderer/features/daily-notes/DailyNoteHeading";
 import { IconTask } from "@renderer/shared/icons/IconTask";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 
 import { shakeElement } from "@renderer/features/files/shake";
@@ -59,6 +53,7 @@ interface NoteHeaderState {
 }
 
 type RenameNoteTitle = (title: string) => Promise<boolean>;
+type RenderNoteHeader = (target: HTMLElement, content: ReactNode) => void;
 
 const roots = new WeakMap<HTMLElement, Root>();
 const resizeObservers = new WeakMap<HTMLElement, ResizeObserver>();
@@ -513,27 +508,29 @@ class NoteHeaderWidget extends WidgetType {
     private readonly onRenameTitle?: RenameNoteTitle,
     private readonly onTitleEditRequestStarted?: () => void,
     private readonly dailyNoteDate?: Date,
+    private readonly renderInEditor?: RenderNoteHeader,
   ) {
     super();
     this.renderKey = noteHeaderRenderKey(headerState);
   }
 
-  private render(root: Root, view: EditorView) {
-    root.render(
+  private render(dom: HTMLElement, view: EditorView) {
+    const header = (
       <NoteHeader
         {...this.headerState}
         dailyNoteDate={this.dailyNoteDate}
         onRenameTitle={this.onRenameTitle}
         onTitleEditRequestStarted={this.onTitleEditRequestStarted}
         view={view}
-      />,
+      />
     );
+    if (this.renderInEditor) this.renderInEditor(dom, header);
+    else roots.get(dom)?.render(header);
   }
 
   toDOM(view: EditorView) {
     const dom = document.createElement("div");
-    const root = createRoot(dom);
-    roots.set(dom, root);
+    if (!this.renderInEditor) roots.set(dom, createRoot(dom));
     if (typeof ResizeObserver !== "undefined") {
       const observer = new ResizeObserver(() => {
         if (dom.isConnected && view.dom.isConnected) view.requestMeasure();
@@ -541,7 +538,7 @@ class NoteHeaderWidget extends WidgetType {
       observer.observe(dom);
       resizeObservers.set(dom, observer);
     }
-    this.render(root, view);
+    this.render(dom, view);
     requestHeaderMeasure(view, dom);
     return dom;
   }
@@ -551,20 +548,20 @@ class NoteHeaderWidget extends WidgetType {
       this.renderKey === other.renderKey &&
       this.onRenameTitle === other.onRenameTitle &&
       this.onTitleEditRequestStarted === other.onTitleEditRequestStarted &&
-      this.dailyNoteDate?.getTime() === other.dailyNoteDate?.getTime()
+      this.dailyNoteDate?.getTime() === other.dailyNoteDate?.getTime() &&
+      this.renderInEditor === other.renderInEditor
     );
   }
 
-  updateDOM(dom: HTMLElement, view: EditorView) {
-    const root = roots.get(dom);
-    if (!root) return false;
-
-    this.render(root, view);
+  updateDOM(dom: HTMLElement, view: EditorView, previous: NoteHeaderWidget) {
+    if (this.renderInEditor !== previous.renderInEditor) return false;
+    this.render(dom, view);
     requestHeaderMeasure(view, dom);
     return true;
   }
 
   destroy(dom: HTMLElement) {
+    this.renderInEditor?.(dom, null);
     const root = roots.get(dom);
     resizeObservers.get(dom)?.disconnect();
     roots.delete(dom);
@@ -579,6 +576,7 @@ const createNoteHeaderDecorations = (
   onRenameTitle?: RenameNoteTitle,
   onTitleEditRequestStarted?: () => void,
   dailyNoteDate?: Date,
+  renderInEditor?: RenderNoteHeader,
 ) =>
   Decoration.set([
     Decoration.widget({
@@ -589,6 +587,7 @@ const createNoteHeaderDecorations = (
         onRenameTitle,
         onTitleEditRequestStarted,
         dailyNoteDate,
+        renderInEditor,
       ),
     }).range(0),
   ]);
@@ -598,10 +597,18 @@ export const createNoteHeaderExtension = (
   onRenameTitle?: RenameNoteTitle,
   onTitleEditRequestStarted?: () => void,
   dailyNoteDate?: Date,
+  renderInEditor?: RenderNoteHeader,
 ): Extension => {
   const noteHeaderField = StateField.define<DecorationSet>({
     create: (state) =>
-      createNoteHeaderDecorations(state, title, onRenameTitle, onTitleEditRequestStarted, dailyNoteDate),
+      createNoteHeaderDecorations(
+        state,
+        title,
+        onRenameTitle,
+        onTitleEditRequestStarted,
+        dailyNoteDate,
+        renderInEditor,
+      ),
     update(decorations, transaction) {
       if (noteHeaderStateChanged(transaction, title)) {
         return createNoteHeaderDecorations(
@@ -610,6 +617,7 @@ export const createNoteHeaderExtension = (
           onRenameTitle,
           onTitleEditRequestStarted,
           dailyNoteDate,
+          renderInEditor,
         );
       }
       return decorations;

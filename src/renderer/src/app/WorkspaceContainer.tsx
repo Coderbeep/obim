@@ -4,6 +4,7 @@ import { useCallback, useMemo } from "react";
 
 import { useInspectorSidebarControls } from "@renderer/app/AppSidebars";
 import { getWorkspacePath } from "@renderer/config";
+import { useDailyNoteDirectory } from "@renderer/features/daily-notes/useDailyNoteDirectory";
 import { WorkspacePaneHeader } from "@renderer/features/workspace/WorkspacePaneHeader";
 import { useFileCreate, useFileOpen } from "@renderer/features/files/fileActions";
 import { useNoteTabMenu } from "@renderer/features/files/menus/useNoteTabMenu";
@@ -55,6 +56,8 @@ const InspectorToggle = ({ side }: { side: "left" | "right" }) => {
 export const WorkspaceContainer = () => {
   useAppleRemindersSync();
   useAgentTaskAccess();
+  // Keep the directory available across editor remounts when switching days.
+  useDailyNoteDirectory();
   const store = useStore();
   const workspacePath = getWorkspacePath();
   const sidebarPlacement = useSidebarPlacement();

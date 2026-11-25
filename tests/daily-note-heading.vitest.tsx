@@ -85,6 +85,9 @@ test("a slow initial directory read cannot overwrite a newer config change", asy
     window.dispatchEvent(new CustomEvent(APP_CONFIG_CHANGED_EVENT, { detail: { key: "dailyNoteCreationDirectory" } })),
   );
   await waitFor(() => expect(result.current).toBe("Journal/Daily"));
+  const nextEditor = renderHook(useDailyNoteDirectory);
+  expect(nextEditor.result.current).toBe("Journal/Daily");
+  expect(getConfigValue).toHaveBeenCalledTimes(2);
   await act(async () => finishInitial("Old"));
   expect(result.current).toBe("Journal/Daily");
 });

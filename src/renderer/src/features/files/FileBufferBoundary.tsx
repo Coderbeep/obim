@@ -15,7 +15,15 @@ import {
 import { readTextFile } from "./workspaceFileService";
 
 /** A missing buffer is never an editable empty document. Retry hydrates the same file and tab. */
-export const FileBufferBoundary = ({ filePath, children }: { filePath: string; children: ReactNode }) => {
+export const FileBufferBoundary = ({
+  filePath,
+  children,
+  loadingFallback,
+}: {
+  filePath: string;
+  children: ReactNode;
+  loadingFallback?: ReactNode;
+}) => {
   const store = useStore();
   const buffer = useAtomValue(fileBuffersByPathAtom)[filePath];
   const loadState = useAtomValue(fileLoadStatesByPathAtom)[filePath];
@@ -59,6 +67,7 @@ export const FileBufferBoundary = ({ filePath, children }: { filePath: string; c
   };
 
   if (buffer) return children;
+  if (loadState?.phase === "loading" && loadingFallback) return loadingFallback;
   return (
     <Empty className="h-full">
       <EmptyHeader>

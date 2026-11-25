@@ -1,4 +1,8 @@
 import { IconCalendar, IconDiffSplit } from "@pierre/icons";
+import { DailyNoteLoadingState } from "@renderer/features/daily-notes/DailyNoteEmptyState";
+import { DailyNoteFileNavigation } from "@renderer/features/daily-notes/DailyNoteFileNavigation";
+import { dailyNoteDateFromPath } from "@renderer/features/daily-notes/dailyNotes";
+import { useDailyNoteDirectory } from "@renderer/features/daily-notes/useDailyNoteDirectory";
 import { LazyObimEditor as ObimEditor } from "@renderer/features/editor/editorLoader";
 import { FileBufferBoundary } from "@renderer/features/files/FileBufferBoundary";
 import { IconGitBranch } from "@renderer/shared/icons/IconGitBranch";
@@ -57,19 +61,41 @@ const MarkdownFilePane = ({
   tabId?: string;
 }) => {
   const openResource = useCallback((path: string) => openLinkedFile(path, file.path), [file.path, openLinkedFile]);
+  const directory = useDailyNoteDirectory();
+  const date = isMarkdown && directory !== null ? dailyNoteDateFromPath(file.relativePath, directory) : null;
+  const dailyLoading = date && <DailyNoteLoadingState date={date} />;
 
   return (
-    <FileBufferBoundary filePath={file.path}>
-      <ObimEditor
-        tabId={tabId}
-        paneId={paneId}
-        fileId={file.id}
-        filePath={file.path}
-        isJson={isJson}
-        isMarkdown={isMarkdown}
-        openResource={openResource}
-      />
-    </FileBufferBoundary>
+    <div className={date ? "daily-note-editor h-full" : "h-full"}>
+      {date && directory !== null && (
+        <DailyNoteFileNavigation date={date} directory={directory} paneId={paneId} tabId={tabId} />
+      )}
+      <Suspense
+        fallback={
+          dailyLoading ?? (
+            <div
+              className="flex h-full items-center justify-center text-ui-control text-muted-foreground"
+              role="status"
+            >
+              Opening file…
+            </div>
+          )
+        }
+      >
+        <FileBufferBoundary filePath={file.path} loadingFallback={dailyLoading}>
+          <ObimEditor
+            tabId={tabId}
+            paneId={paneId}
+            fileId={file.id}
+            filePath={file.path}
+            isJson={isJson}
+            isMarkdown={isMarkdown}
+            dailyNoteNavigation={false}
+            openResource={openResource}
+          />
+        </FileBufferBoundary>
+      </Suspense>
+    </div>
   );
 };
 
@@ -151,26 +177,15 @@ export const createWorkspaceItemViews = ({
         if (isLargeTextFile(item.file)) return <LargeFilePreview key={item.file.path} file={item.file} />;
         if (handlingMode === "markdown" || handlingMode === "json" || handlingMode === "text") {
           return (
-            <Suspense
-              fallback={
-                <div
-                  className="flex h-full items-center justify-center text-ui-control text-muted-foreground"
-                  role="status"
-                >
-                  Opening file…
-                </div>
-              }
-            >
-              <MarkdownFilePane
-                key={tabId ? JSON.stringify([tabId, item.key]) : undefined}
-                file={item.file}
-                paneId={paneId}
-                tabId={tabId}
-                isJson={handlingMode === "json"}
-                isMarkdown={handlingMode === "markdown"}
-                openLinkedFile={openLinkedFile}
-              />
-            </Suspense>
+            <MarkdownFilePane
+              key={tabId ? JSON.stringify([tabId, item.key]) : undefined}
+              file={item.file}
+              paneId={paneId}
+              tabId={tabId}
+              isJson={handlingMode === "json"}
+              isMarkdown={handlingMode === "markdown"}
+              openLinkedFile={openLinkedFile}
+            />
           );
         }
         if (handlingMode === "image" && !item.file.isDirectory) {

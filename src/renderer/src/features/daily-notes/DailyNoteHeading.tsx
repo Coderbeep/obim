@@ -3,10 +3,12 @@ import { format, getISOWeek, getISOWeekYear, isToday } from "date-fns";
 import { Badge } from "@renderer/shared/ui/badge";
 
 export const DailyNoteLabel = () => (
-  <Badge variant="secondary" className="daily-note-label">
-    <IconCalendar aria-hidden="true" />
-    Daily note
-  </Badge>
+  <span className="daily-note-label-slot">
+    <Badge variant="secondary" className="daily-note-label">
+      <IconCalendar aria-hidden="true" />
+      Daily note
+    </Badge>
+  </span>
 );
 
 /** The date is the identity of a daily note, independent of its editable Markdown body. */

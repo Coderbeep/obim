@@ -113,7 +113,9 @@ describe("Calendar app daily-note lifecycle", () => {
     const { store } = renderCalendar();
     await waitFor(() => expect(io.readTextFile).toHaveBeenCalledWith(note.path));
     expect(screen.queryByTestId("daily-editor")).toBeNull();
-    expect(screen.getByText("Reading the file. Your note will appear when it is ready.")).toBeTruthy();
+    expect(await screen.findByText("Opening daily note…")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Thursday, October 22, 2026" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Previous day" })).toBeTruthy();
     await act(async () => finishRead({ success: true, content: "Loaded from disk", version }));
     expect((await screen.findByTestId("daily-editor")).textContent).toBe("Loaded from disk");
     expect(store.get(fileBuffersByPathAtom)[note.path]).toEqual({
