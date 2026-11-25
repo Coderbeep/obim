@@ -110,13 +110,15 @@ body.pane-resizing .sidebar-shell {
 }
 
 .sidebar-inner {
+  --sidebar-content-inset: 10px;
+
   flex: 1 1 auto;
   min-width: 0;
   height: 100%;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: 0 10px 8px;
+  padding: 0 var(--sidebar-content-inset) 8px;
   overflow: hidden;
   background: var(--sidebar);
   opacity: 1;
@@ -137,6 +139,11 @@ body.pane-resizing .sidebar-shell {
   min-width: 0;
   min-height: 0;
   overflow: hidden;
+}
+
+.sidebar-view-content-files {
+  --file-explorer-scroll-outset: calc(var(--sidebar-content-inset) - var(--space-1));
+  margin-inline-end: calc(-1 * var(--file-explorer-scroll-outset));
 }
 
 .sidebar-view-content[hidden] {

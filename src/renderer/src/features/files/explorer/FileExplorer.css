@@ -271,6 +271,7 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   padding: 3px 5px 5px;
 }
 
@@ -339,6 +340,13 @@
   flex: none;
   min-width: 0;
 }
+
+.file-explorer-toolbar,
+.file-explorer-section-header,
+.file-explorer-section-resizer {
+  margin-inline-end: var(--file-explorer-scroll-outset, 0px);
+}
+
 .file-explorer-section-header > .file-explorer-section-heading {
   flex: 1;
   min-width: 0;

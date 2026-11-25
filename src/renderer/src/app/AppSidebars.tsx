@@ -320,7 +320,7 @@ export const LeftSidebar = ({ className, children, style, ...props }: ComponentP
         inert={collapsed}
       >
         <div
-          className="sidebar-view-content"
+          className="sidebar-view-content sidebar-view-content-files"
           aria-hidden={activeView !== "files"}
           hidden={activeView !== "files"}
           inert={activeView !== "files"}
