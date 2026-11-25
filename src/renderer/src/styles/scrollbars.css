@@ -1,5 +1,12 @@
+@property --scrollbar-opacity {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 100%;
+}
+
 [data-scrollbar-active] {
-  --scrollbar-visibility: visible;
+  --scrollbar-opacity: 100%;
+  --scrollbar-fade-duration: 0ms;
 }
 
 *::-webkit-scrollbar {
@@ -9,12 +16,18 @@
 
 *::-webkit-scrollbar-thumb,
 *::-webkit-scrollbar-button {
-  visibility: var(--scrollbar-visibility, visible);
+  --scrollbar-ink: var(--scrollbar-thumb);
+  --scrollbar-paint: color-mix(in oklch, var(--scrollbar-ink) var(--scrollbar-opacity), transparent);
+}
+
+*::-webkit-scrollbar-thumb:hover,
+*::-webkit-scrollbar-button:hover {
+  --scrollbar-ink: var(--scrollbar-thumb-hover);
 }
 
 *::-webkit-scrollbar-thumb:active,
 *::-webkit-scrollbar-button:active {
-  visibility: visible;
+  --scrollbar-opacity: 100%;
 }
 
 *::-webkit-scrollbar-thumb {
@@ -22,12 +35,8 @@
   min-height: 8px;
   border: 2px solid transparent;
   border-radius: 999px;
-  background-color: var(--scrollbar-thumb);
+  background-color: var(--scrollbar-paint);
   background-clip: content-box;
-}
-
-*::-webkit-scrollbar-thumb:hover {
-  background-color: var(--scrollbar-thumb-hover);
 }
 
 *::-webkit-scrollbar-track {
@@ -43,20 +52,15 @@
 }
 
 *::-webkit-scrollbar-button {
-  --scrollbar-arrow-color: var(--scrollbar-thumb);
   display: block;
   width: 12px;
   height: 12px;
   background: conic-gradient(
       from var(--scrollbar-arrow-angle) at var(--scrollbar-arrow-origin),
-      var(--scrollbar-arrow-color) 90deg,
+      var(--scrollbar-paint) 90deg,
       transparent 0
     )
     center / var(--scrollbar-arrow-size) no-repeat;
-}
-
-*::-webkit-scrollbar-button:hover {
-  --scrollbar-arrow-color: var(--scrollbar-thumb-hover);
 }
 
 *::-webkit-scrollbar-button:start:increment,

@@ -41,6 +41,10 @@ export const EXPLORER_TREE_SHADOW_CSS = `
 
   ${scrollbarsCss}
 
+  [data-file-tree-virtualized-scroll='true'] {
+    transition: --scrollbar-opacity var(--scrollbar-fade-duration, var(--motion-panel-duration)) ease-out;
+  }
+
   [data-type='item'] {
     background: transparent !important;
     background-color: transparent !important;
