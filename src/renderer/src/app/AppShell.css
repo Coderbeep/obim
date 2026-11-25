@@ -2,7 +2,7 @@
 
 .app-shell {
   --workspace-gutter: var(--space-2);
-  --workspace-inset: var(--space-4);
+  --workspace-inset: var(--space-2);
   --workspace-panel-radius: calc(var(--radius) + var(--space-2));
   --shell-border: color-mix(in oklch, var(--sidebar-border), var(--foreground) 10%);
 
@@ -42,7 +42,7 @@
 }
 
 .app-content:has(> .root-layout) {
-  padding-block: var(--space-3);
+  padding-block: var(--space-2) var(--space-1);
 }
 
 .root-layout {
@@ -77,6 +77,6 @@
 
 @media (max-width: 1000px) {
   .app-shell {
-    --workspace-inset: var(--space-2);
+    --workspace-inset: var(--space-1);
   }
 }
