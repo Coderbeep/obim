@@ -166,8 +166,8 @@
   transform: translateX(-50%);
 }
 
-.app-shell[data-focus-mode-layout="active-pane"] .editor-comp .cm-scroller {
-  padding: 32px max(24px, calc((100% - 76ch) / 2)) 0;
+.app-shell[data-focus-mode-layout="active-pane"] :is(.editor-comp .cm-scroller, .daily-note-empty-scroll) {
+  padding: 32px max(24px, calc((100% - 40rem) / 2)) 0;
 }
 
 .focus-mode-controls {
@@ -194,7 +194,7 @@
 }
 
 @media (max-width: 600px) {
-  .app-shell[data-focus-mode-layout="active-pane"] .editor-comp .cm-scroller {
+  .app-shell[data-focus-mode-layout="active-pane"] :is(.editor-comp .cm-scroller, .daily-note-empty-scroll) {
     padding-inline: 18px;
   }
 

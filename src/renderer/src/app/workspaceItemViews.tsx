@@ -216,6 +216,7 @@ export const createWorkspaceItemViews = ({
       getTitle: (item) => (isDailyNoteDayWorkspaceItem(item) ? item.title : "Daily note"),
       getTabIcon: () => IconCalendar,
       managesOwnOverflow: () => true,
+      renderHeader,
       render: (item, paneId, tabId) =>
         isDailyNoteDayWorkspaceItem(item) ? <DailyNoteDayView item={item} paneId={paneId} tabId={tabId} /> : null,
     },

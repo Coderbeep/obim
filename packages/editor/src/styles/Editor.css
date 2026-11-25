@@ -1,3 +1,11 @@
+:root {
+  --editor-page-inline-padding: clamp(0.75rem, 7.5cqi, 3rem);
+  --editor-page-top-padding: 1.5rem;
+  --editor-page-width: 825px;
+  --editor-header-top-padding: clamp(1.25rem, 3vh, 2.25rem);
+  --editor-header-bottom-padding: 1.25rem;
+}
+
 .editor-comp .cm-selectionMatch {
   background-color: transparent;
 }
@@ -68,7 +76,7 @@
   display: flex !important;
   overflow: auto;
   scrollbar-gutter: stable;
-  padding: 1.5rem clamp(0.75rem, 7.5cqi, 3rem) 0;
+  padding: var(--editor-page-top-padding) var(--editor-page-inline-padding) 0;
   align-items: flex-start;
 }
 
@@ -371,8 +379,8 @@
   line-height: 1.65;
   color: var(--foreground);
   box-sizing: border-box;
-  flex: 0 1 55em;
-  width: 55em;
+  flex: 0 1 var(--editor-page-width);
+  width: var(--editor-page-width);
   min-width: 0;
   margin-inline: auto;
   max-width: 100%;
@@ -387,7 +395,7 @@
 .editor-comp .cm-note-header {
   box-sizing: border-box;
   width: 100%;
-  padding: clamp(1.25rem, 3vh, 2.25rem) 0 1.25rem;
+  padding: var(--editor-header-top-padding) 0 var(--editor-header-bottom-padding);
   color: var(--foreground);
   font-family: var(--font-sans) !important;
 }

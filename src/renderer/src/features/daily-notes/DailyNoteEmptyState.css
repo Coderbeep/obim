@@ -1,23 +1,27 @@
 .daily-note-empty-day {
-  max-width: 784px;
+  height: 100%;
+  min-height: 0;
+  container-type: inline-size;
+}
+
+.daily-note-empty-scroll {
+  height: 100%;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  padding: var(--editor-page-top-padding) var(--editor-page-inline-padding) 0;
+}
+
+.daily-note-empty-column {
+  max-width: var(--editor-page-width);
   margin-inline: auto;
-  padding: 72px 48px 48px;
+  padding-block: 4px;
+}
+
+.daily-note-empty-column > .cm-note-header-daily {
+  padding: var(--editor-header-top-padding) 0 var(--editor-header-bottom-padding);
 }
 
 .daily-note-empty-prompt {
-  margin-top: 32px;
   min-height: 280px;
   border: 1px dashed var(--border);
-}
-
-@container (max-width: 760px) {
-  .daily-note-empty-day {
-    padding-inline: 24px;
-  }
-}
-
-@container (max-width: 600px) {
-  .daily-note-empty-prompt {
-    margin-top: 24px;
-  }
 }

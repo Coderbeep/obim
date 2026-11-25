@@ -138,8 +138,8 @@
 .calendar-app-day .cm-editor {
   background: transparent;
 }
-.calendar-app-day .cm-note-header {
-  padding-top: 10px;
+.calendar-app-day :is(.editor-comp, .daily-note-empty-day) {
+  --editor-header-top-padding: 10px;
 }
 @container (max-width: 760px) {
   .calendar-app-sidebar {
