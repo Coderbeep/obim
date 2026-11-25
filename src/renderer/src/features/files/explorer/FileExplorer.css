@@ -1,6 +1,7 @@
 @reference "tailwindcss";
 
 .file-explorer {
+  --scrollbar-track-line: none;
   --trees-scrollbar-thumb-override: var(--scrollbar-thumb);
 
   width: 100%;
@@ -159,7 +160,6 @@
   gap: var(--space-1);
   margin: 0 0 8px;
   padding: 4px 0;
-  box-shadow: inset 0 -1px var(--border);
 }
 
 .file-explorer-workspace {

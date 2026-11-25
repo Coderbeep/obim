@@ -16,12 +16,12 @@
   background-color: var(--scrollbar-thumb-hover);
 }
 
-*::-webkit-scrollbar-track:vertical {
-  background: linear-gradient(var(--border), var(--border)) center / 1px 100% no-repeat;
+*::-webkit-scrollbar-track {
+  background: var(--scrollbar-track-line, linear-gradient(var(--border), var(--border))) center / 1px 100% no-repeat;
 }
 
 *::-webkit-scrollbar-track:horizontal {
-  background: linear-gradient(var(--border), var(--border)) center / 100% 1px no-repeat;
+  background-size: 100% 1px;
 }
 
 *::-webkit-scrollbar-corner {
@@ -37,7 +37,8 @@
       from var(--scrollbar-arrow-angle) at var(--scrollbar-arrow-origin),
       var(--scrollbar-arrow-color) 90deg,
       transparent 0
-    ) center / var(--scrollbar-arrow-size) no-repeat;
+    )
+    center / var(--scrollbar-arrow-size) no-repeat;
 }
 
 *::-webkit-scrollbar-button:hover {
