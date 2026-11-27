@@ -9,6 +9,7 @@ import type { WorkspaceSession } from "@shared/workspace-session";
 import type { WorkspaceFileChange } from "@shared/workspace-change";
 import type { ZoomShortcut } from "@shared/zoom-shortcuts";
 import type { AppleRemindersChangeEvent } from "@shared/apple-reminders";
+import type { AppleCalendarChangeEvent, AppleCalendarRequest } from "@shared/apple-calendar";
 import type { AgentTaskEnvelope, AgentTaskResult } from "@shared/agent-tasks";
 
 if (!process.contextIsolated) {
@@ -26,6 +27,14 @@ const serializeExternalFiles = (files: readonly File[]) =>
   );
 
 contextBridge.exposeInMainWorld("api", {
+  appleCalendar: (request: AppleCalendarRequest, workspacePath?: string) =>
+    ipcRenderer.invoke("apple-calendar", request, workspacePath),
+  setAppleCalendarWatching: (watching: boolean) => ipcRenderer.invoke("set-apple-calendar-watching", watching),
+  onAppleCalendarChanged: (callback: (event: AppleCalendarChangeEvent) => void) => {
+    const listener = (_event: Electron.IpcRendererEvent, event: AppleCalendarChangeEvent) => callback(event);
+    ipcRenderer.on("apple-calendar-changed", listener);
+    return () => ipcRenderer.removeListener("apple-calendar-changed", listener);
+  },
   getAgentTaskAccess: () => ipcRenderer.invoke("get-agent-task-access"),
   setAgentTaskAccess: (workspace: string, enabled: boolean) =>
     ipcRenderer.invoke("set-agent-task-access", workspace, enabled),

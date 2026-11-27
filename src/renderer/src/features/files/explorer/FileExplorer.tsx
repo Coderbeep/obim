@@ -32,6 +32,7 @@ import { currentFilePathAtom } from "@renderer/store/workspaceResourceStore";
 import { getWorkspaceTransitionGeneration, workspaceTransitionAtom } from "@renderer/store/workspaceTransitionStore";
 import { getWorkspacePath } from "@renderer/config";
 import { RecoveryState } from "@renderer/shared/ui/RecoveryState";
+import { autoHideScrollbar } from "@renderer/shared/ui/autoHideScrollbar";
 import { Button } from "@renderer/shared/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@renderer/shared/ui/empty";
 import { cn } from "@renderer/shared/classNames";
@@ -42,7 +43,6 @@ import { RESET_LAYOUT_EVENT } from "@renderer/app/layoutPreferences";
 
 import { FileExplorerTree, type FileExplorerTreeHandle } from "./FileExplorerTree";
 import { FileExplorerActions, FileExplorerHeader } from "./FileExplorerTreeHeader";
-import { autoHideExplorerScrollbar } from "./autoHideExplorerScrollbar";
 import {
   buildExplorerTreeLookup,
   buildTreeLookup,
@@ -101,7 +101,7 @@ const FileShortcutSection = ({
 
   return (
     <div className="file-explorer-shortcut-section">
-      <div className="file-explorer-shortcuts" ref={autoHideExplorerScrollbar}>
+      <div className="file-explorer-shortcuts scrollbar-auto-hide" ref={autoHideScrollbar}>
         {items.length ? (
           items.map((file) => (
             <Button

@@ -662,3 +662,15 @@
     gap: 2px;
   }
 }
+.design-graph-calendar-preview {
+  display: block;
+  width: 100%;
+  height: 680px;
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-card);
+}
+.design-graph-calendar-link {
+  display: inline-block;
+  margin-top: 8px;
+  color: var(--foreground);
+}

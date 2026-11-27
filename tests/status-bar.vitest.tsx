@@ -13,7 +13,6 @@ import { shortcutHelpOpenAtom } from "../src/renderer/src/store/appSessionStore"
 import { appleRemindersSyncAtom, initialAppleRemindersSnapshot } from "../src/renderer/src/store/appleRemindersStore";
 import { indexedNoteFileTypesAtom } from "../src/renderer/src/store/noteFileTypeStore";
 import {
-  createCalendarWorkspaceItem,
   createFileHistoryWorkspaceItem,
   createFileWorkspaceItem,
   createTaskBoardWorkspaceItem,
@@ -143,7 +142,7 @@ it("shows configured Reminders on Task Board and hides it in unrelated views, in
     isDirectory: false,
     mimeType: "application/pdf",
   });
-  for (const other of [item, createCalendarWorkspaceItem(), createFileHistoryWorkspaceItem(item.file), pdf]) {
+  for (const other of [item, createFileHistoryWorkspaceItem(item.file), pdf]) {
     act(() => activateItem(store, other));
     expect(screen.queryByRole("button", { name: /Open Reminders settings/ })).toBeNull();
   }

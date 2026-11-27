@@ -12,10 +12,11 @@ import {
 } from "../src/renderer/src/app/AppSidebars";
 import { SidebarResizer } from "../src/renderer/src/app/SidebarResizer";
 import { APP_THEME_STORAGE_KEY } from "../src/renderer/src/app/theme";
+import { useWidgetVisibility } from "../src/renderer/src/features/workspace/WidgetVisibility";
 import { WindowTitleBar } from "../src/renderer/src/app/WindowTitleBar";
 import {
+  integrationsSettingsOpenRequestAtom,
   settingsDialogOpenRequestAtom,
-  taskBoardSettingsOpenRequestAtom,
   versionHistoryOpenRequestAtom,
 } from "../src/renderer/src/store/appSessionStore";
 import { RemindersSyncStatus } from "../src/renderer/src/app/RemindersSyncStatus";
@@ -27,7 +28,7 @@ import { fileTreeAtom } from "../src/renderer/src/store/fileExplorerStore";
 import { fileSaveStatesByPathAtom } from "../src/renderer/src/store/fileSaveStore";
 import { focusModeRevealedEdgeAtom, toggleFocusModeAtom } from "../src/renderer/src/store/focusModeStore";
 import { openWorkspaceItemsByKeyAtom } from "../src/renderer/src/store/workspaceResourceStore";
-import { createCalendarWorkspaceItem, createTaskBoardWorkspaceItem } from "../src/shared/workspace";
+import { createTaskBoardWorkspaceItem } from "../src/shared/workspace";
 
 vi.mock("@renderer/features/workspace/usePaneWorkspace", () => ({
   usePaneTabActivation: () => ({ activateResource: vi.fn() }),
@@ -270,6 +271,8 @@ const InspectorToggle = () => {
   );
 };
 
+const InspectorVisibility = () => <output data-testid="inspector-visibility">{String(useWidgetVisibility())}</output>;
+
 describe("application sidebars", () => {
   it("makes sidebars inaccessible during focus mode without changing widths or stored preferences", () => {
     const store = createStore();
@@ -324,6 +327,7 @@ describe("application sidebars", () => {
           <InspectorSidebarProvider>
             <InspectorSidebar>
               <input aria-label="Inspector content" />
+              <InspectorVisibility />
             </InspectorSidebar>
           </InspectorSidebarProvider>
         </Provider>,
@@ -332,19 +336,23 @@ describe("application sidebars", () => {
       const inspector = container.querySelector<HTMLElement>(".right-sidebar-shell")!;
       const widths = [explorer.style.width, inspector.style.width];
       const saved = Object.entries(window.localStorage);
+      expect(screen.getByTestId("inspector-visibility").textContent).toBe("false");
       act(() => store.set(toggleFocusModeAtom));
       act(() => store.set(focusModeRevealedEdgeAtom, placement === "explorer-right" ? "right" : "left"));
       expect(screen.getByRole("textbox", { name: "Files content" })).toBeTruthy();
       expect(explorer.style.width).toContain("370px");
       expect(inspector.hasAttribute("inert")).toBe(true);
+      expect(screen.getByTestId("inspector-visibility").textContent).toBe("false");
       fireEvent.click(screen.getByRole("button", { name: "Close sidebar" }));
       expect(store.get(focusModeRevealedEdgeAtom)).toBeNull();
       act(() => store.set(focusModeRevealedEdgeAtom, placement === "explorer-right" ? "left" : "right"));
       expect(screen.getByRole("textbox", { name: "Inspector content" })).toBeTruthy();
       expect(inspector.style.width).toBe("410px");
+      expect(screen.getByTestId("inspector-visibility").textContent).toBe("true");
       expect(explorer.hasAttribute("inert")).toBe(true);
       expect(Object.entries(window.localStorage)).toEqual(saved);
       act(() => store.set(toggleFocusModeAtom));
+      expect(screen.getByTestId("inspector-visibility").textContent).toBe("false");
       expect([explorer.style.width, inspector.style.width]).toEqual(widths);
       expect(Object.entries(window.localStorage)).toEqual(saved);
       expect(container.querySelector(".sidebar-inner")!.hasAttribute("inert")).toBe(true);
@@ -366,35 +374,33 @@ describe("application sidebars", () => {
     );
   });
 
-  it.each([createTaskBoardWorkspaceItem, createCalendarWorkspaceItem])(
-    "shows app launchers with open and active indicators",
-    (createItem) => {
-      const store = createStore();
-      const taskBoard = createItem();
-      const tab = createEditorTab("app-tab", taskBoard.key);
-      store.set(workspacePanesAtom, [{ id: "pane-1", tabs: [tab.id], activeTabId: tab.id, size: 1 }]);
-      store.set(workspaceTabsByIdAtom, { [tab.id]: tab });
-      store.set(openWorkspaceItemsByKeyAtom, { [taskBoard.key]: taskBoard });
+  it("shows Task Board with an open and active indicator and omits the Calendar launcher", () => {
+    const store = createStore();
+    const taskBoard = createTaskBoardWorkspaceItem();
+    const tab = createEditorTab("app-tab", taskBoard.key);
+    store.set(workspacePanesAtom, [{ id: "pane-1", tabs: [tab.id], activeTabId: tab.id, size: 1 }]);
+    store.set(workspaceTabsByIdAtom, { [tab.id]: tab });
+    store.set(openWorkspaceItemsByKeyAtom, { [taskBoard.key]: taskBoard });
 
-      render(
-        <Provider store={store}>
-          <LeftSidebar>Files content</LeftSidebar>
-        </Provider>,
-      );
+    render(
+      <Provider store={store}>
+        <LeftSidebar>Files content</LeftSidebar>
+      </Provider>,
+    );
 
-      const filesButton = screen.getByRole("button", { name: "Files" });
-      const taskBoardButton = screen.getByRole("button", { name: `Show ${taskBoard.title} in workspace` });
-      expect(filesButton.getAttribute("aria-pressed")).toBe("true");
-      expect(taskBoardButton.getAttribute("aria-current")).toBe("page");
-      expect(taskBoardButton.querySelector(".sidebar-workspace-open-indicator")?.getAttribute("data-current")).toBe(
-        "true",
-      );
+    expect(screen.queryByRole("button", { name: /Calendar in workspace/ })).toBeNull();
+    const filesButton = screen.getByRole("button", { name: "Files" });
+    const taskBoardButton = screen.getByRole("button", { name: `Show ${taskBoard.title} in workspace` });
+    expect(filesButton.getAttribute("aria-pressed")).toBe("true");
+    expect(taskBoardButton.getAttribute("aria-current")).toBe("page");
+    expect(taskBoardButton.querySelector(".sidebar-workspace-open-indicator")?.getAttribute("data-current")).toBe(
+      "true",
+    );
 
-      fireEvent.click(screen.getByRole("button", { name: "Version History" }));
-      expect(screen.getByRole("button", { name: "Version History" }).getAttribute("aria-pressed")).toBe("true");
-      expect(taskBoardButton.getAttribute("aria-current")).toBe("page");
-    },
-  );
+    fireEvent.click(screen.getByRole("button", { name: "Version History" }));
+    expect(screen.getByRole("button", { name: "Version History" }).getAttribute("aria-pressed")).toBe("true");
+    expect(taskBoardButton.getAttribute("aria-current")).toBe("page");
+  });
 
   it("preserves the resized sidebar width while switching between Files and Source Control", () => {
     render(<LeftSidebar data-testid="navigation-sidebar">Files content</LeftSidebar>);
@@ -454,49 +460,20 @@ describe("application sidebars", () => {
     expect(screen.getByLabelText("Explorer filter").closest(".sidebar-inner")?.hasAttribute("inert")).toBe(false);
   });
 
-  it("hides the global inspector for Calendar and restores its saved layout on other tabs", () => {
-    window.localStorage.setItem(
-      "obim.layout.inspector",
-      JSON.stringify({ collapsed: false, width: 380, lastExpandedWidth: 380 }),
-    );
-    const store = createStore();
-    const calendar = createCalendarWorkspaceItem();
-    const board = createTaskBoardWorkspaceItem();
-    store.set(workspacePanesAtom, [{ id: "pane-1", tabs: ["app"], activeTabId: "app", size: 1 }]);
-    store.set(workspaceTabsByIdAtom, { app: createEditorTab("app", board.key) });
-    store.set(openWorkspaceItemsByKeyAtom, { [calendar.key]: calendar, [board.key]: board });
-    render(
-      <Provider store={store}>
-        <InspectorSidebarProvider>
-          <InspectorToggle />
-          <InspectorSidebar data-testid="calendar-inspector">Global widgets</InspectorSidebar>
-        </InspectorSidebarProvider>
-      </Provider>,
-    );
-    expect(screen.getByTestId("calendar-inspector").style.width).toBe("380px");
-    const preference = window.localStorage.getItem("obim.layout.inspector");
-    act(() => store.set(workspaceTabsByIdAtom, { app: createEditorTab("app", calendar.key) }));
-    expect(screen.queryByTestId("calendar-inspector")).toBeNull();
-    expect(screen.queryByText("Global widgets")).toBeNull();
-    expect(window.localStorage.getItem("obim.layout.inspector")).toBe(preference);
-    expect(screen.getByRole("button", { name: "Collapse inspector" })).toBeTruthy();
-    act(() => store.set(workspaceTabsByIdAtom, { app: createEditorTab("app", board.key) }));
-    expect(screen.getByTestId("calendar-inspector").style.width).toBe("380px");
-    expect(window.localStorage.getItem("obim.layout.inspector")).toBe(preference);
-  });
-
   it("moves focus to the inspector toggle when keyboard resizing collapses it", async () => {
     render(
       <InspectorSidebarProvider>
         <InspectorToggle />
         <InspectorSidebar data-testid="inspector" className="custom-inspector">
           <input aria-label="Inspector field" defaultValue="preserved" />
+          <InspectorVisibility />
         </InspectorSidebar>
       </InspectorSidebarProvider>,
     );
 
     const field = screen.getByLabelText<HTMLInputElement>("Inspector field");
     field.value = "edited";
+    expect(screen.getByTestId("inspector-visibility").textContent).toBe("true");
     expect(screen.getByTestId("inspector").classList.contains("undefined")).toBe(false);
     expect(screen.getByTestId("inspector").classList.contains("custom-inspector")).toBe(true);
 
@@ -515,6 +492,7 @@ describe("application sidebars", () => {
     expect(screen.getByLabelText("Inspector field")).toBe(field);
     expect(field.value).toBe("edited");
     expect(field.closest(".right-sidebar-inner")?.hasAttribute("inert")).toBe(true);
+    expect(screen.getByTestId("inspector-visibility").textContent).toBe("false");
 
     await userEvent.setup().keyboard("{Enter}");
 
@@ -522,6 +500,7 @@ describe("application sidebars", () => {
     expect(screen.getByTestId("inspector").dataset.collapsed).toBeUndefined();
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     expect(field.closest(".right-sidebar-inner")?.hasAttribute("inert")).toBe(false);
+    expect(screen.getByTestId("inspector-visibility").textContent).toBe("true");
   });
 
   it("restores sidebar widths after the component is mounted again", () => {
@@ -600,7 +579,7 @@ describe("application sidebars", () => {
     await waitFor(() => expect(setTheme).toHaveBeenLastCalledWith("light"));
   });
 
-  it("opens Task Board settings from Reminders regardless of the last page or search", async () => {
+  it("opens Integrations settings from Reminders regardless of the last page or search", async () => {
     const store = createStore();
     store.set(appleRemindersSyncAtom, {
       ...initialAppleRemindersSnapshot(),
@@ -619,13 +598,14 @@ describe("application sidebars", () => {
     fireEvent.change(screen.getByRole("searchbox", { name: "Search settings" }), { target: { value: "backup" } });
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     fireEvent.click(screen.getByRole("button", { name: /Open Reminders settings/ }));
-    expect(await screen.findByRole("region", { name: "Task Board" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Task Board" }).getAttribute("aria-current")).toBe("page");
+    expect(await screen.findByRole("region", { name: "Integrations" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Integrations" }).getAttribute("aria-current")).toBe("page");
     expect((screen.getByRole("searchbox", { name: "Search settings" }) as HTMLInputElement).value).toBe("");
     expect(screen.getByRole("heading", { name: "Apple Reminders" })).toBeTruthy();
+    expect(screen.queryByRole("switch", { name: "Allow agents to manage tasks" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Appearance" }));
-    act(() => store.set(taskBoardSettingsOpenRequestAtom, (request) => request + 1));
-    expect(await screen.findByRole("region", { name: "Task Board" })).toBeTruthy();
+    act(() => store.set(integrationsSettingsOpenRequestAtom, (request) => request + 1));
+    expect(await screen.findByRole("region", { name: "Integrations" })).toBeTruthy();
     expect(screen.getByRole("dialog", { name: "Settings" })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Appearance" }));
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
@@ -675,9 +655,7 @@ describe("application sidebars", () => {
     const opening = screen.getByRole("button", { name: "Open tasks in" });
     expect(screen.getByRole("button", { name: "Hide completed tasks after" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Behavior", level: 3 })).toBeTruthy();
-    const integrations = screen.getByRole("heading", { name: "Integrations", level: 3 }).closest("section")!;
-    expect(integrations.querySelector('[aria-labelledby="agent-task-heading"]')).toBeNull();
-    expect(integrations.querySelector('[aria-labelledby="apple-reminders-heading"]')).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Apple Reminders" })).toBeNull();
     expect(screen.queryByText("Changes save automatically")).toBeNull();
     expect(screen.queryByText(/archive completed tasks/i)).toBeNull();
     await user.click(opening);

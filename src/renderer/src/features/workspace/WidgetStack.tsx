@@ -1,4 +1,14 @@
-import { Children, isValidElement, useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { handleChoiceNavigation } from "@renderer/shared/ui/menu-navigation";
+import {
+  Children,
+  cloneElement,
+  isValidElement,
+  useEffect,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import { Group, Panel, useDefaultLayout } from "react-resizable-panels";
 
 import { cn } from "@renderer/shared/classNames";
@@ -7,9 +17,12 @@ import { getHorizontalInsertIndex } from "@renderer/shared/dnd/geometry";
 import { useAppDropZone } from "@renderer/shared/dnd/useAppDropZone";
 import { useAppDraggable } from "@renderer/shared/dnd/useAppDraggable";
 import type { IconComponent } from "@renderer/shared/icons/types";
+import { autoHideScrollbar } from "@renderer/shared/ui/autoHideScrollbar";
 import type { WorkspacePaneState } from "@renderer/store/editorPaneStore";
 import { moveWorkspaceTab, splitWorkspaceTab } from "@renderer/store/workspaceTransitions";
 import { WIDGET_TAB_DRAG_DATA_MIME } from "@shared/drag-data";
+
+import { WidgetVisibilityProvider } from "./WidgetVisibility";
 
 export interface RightSidebarWidgetProps {
   actions?: ReactNode;
@@ -124,7 +137,12 @@ export const RightSidebarWidget = (props: RightSidebarWidgetProps) => {
   const { children, className, contentClassName, id, title } = props;
   return (
     <section className={cn("flex h-full min-h-0 min-w-0 flex-col", className)} data-widget-id={id} aria-label={title}>
-      <div className={cn("min-h-0 min-w-0 flex-1 overflow-y-auto px-3 pb-3 pt-2", contentClassName)}>{children}</div>
+      <div
+        ref={autoHideScrollbar}
+        className={cn("scrollbar-auto-hide min-h-0 min-w-0 flex-1 overflow-y-auto px-3 pb-3 pt-2", contentClassName)}
+      >
+        {children}
+      </div>
     </section>
   );
 };
@@ -176,11 +194,7 @@ const WidgetTab = ({
     >
       <VerticalInsertionLine side="before" active={dragInsertIndex === index} />
       {index === tabCount - 1 ? (
-        <VerticalInsertionLine
-          side="after"
-          active={dragInsertIndex === tabCount}
-          data-widget-tab-end-insert-marker
-        />
+        <VerticalInsertionLine side="after" active={dragInsertIndex === tabCount} data-widget-tab-end-insert-marker />
       ) : null}
       <button
         id={tabId}
@@ -194,6 +208,7 @@ const WidgetTab = ({
         tabIndex={active ? 0 : -1}
         className="widget-tab-trigger flex h-full min-w-0 flex-1 items-center justify-center overflow-hidden text-ui-control font-semibold focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-[var(--focus-ring)]"
         title={`${label} — drag to rearrange`}
+        onKeyDown={handleChoiceNavigation}
         onClick={activate}
       >
         <Icon size={15} className="flex-none" aria-hidden="true" />
@@ -341,7 +356,9 @@ const WidgetPane = ({
                 className="h-full min-h-0 min-w-0"
                 hidden={!active}
               >
-                {widget}
+                <WidgetVisibilityProvider visible={active}>
+                  {cloneElement(widget, { key: widgetId })}
+                </WidgetVisibilityProvider>
               </div>
             ) : null;
           })}
@@ -405,11 +422,7 @@ const WidgetFieldZone = ({
   });
   if (edge)
     return (
-      <div
-        className="widget-stack-outer-drop-slot"
-        data-widget-outer-drop-edge={edge}
-        {...zone.handlers}
-      >
+      <div className="widget-stack-outer-drop-slot" data-widget-outer-drop-edge={edge} {...zone.handlers}>
         {active ? <SplitDropIndicator orientation="horizontal" data-widget-field-placeholder={edge} /> : null}
       </div>
     );

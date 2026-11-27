@@ -1,0 +1,363 @@
+<div id="obim-compact-event" class="viz-dotted-background" aria-label="Compact calendar event editor">
+  <div class="compact-stage">
+    <form aria-label="Edit calendar event">
+      <label class="event-title">
+        <span class="visually-hidden">Event title</span>
+        <input class="event-input" name="title" value="Spotkanie promotorskie" required>
+      </label>
+      <div class="event-meta">
+        <label class="calendar-field">
+          <span>Calendar</span>
+          <span class="calendar-select">
+            <select class="event-input" name="calendar">
+              <option>Praca</option>
+              <option>Personal</option>
+              <option>Study</option>
+            </select>
+          </span>
+        </label>
+        <label class="all-day">
+          All day
+          <input name="allDay" type="checkbox" role="switch" checked>
+        </label>
+      </div>
+      <fieldset class="event-schedule">
+        <legend class="visually-hidden">Schedule</legend>
+        <div class="schedule-row">
+          <label class="schedule-label" for="compact-start-date">Starts</label>
+          <input class="event-input event-date" id="compact-start-date" name="start" type="date" value="2026-12-02" required>
+          <input class="event-input event-time" name="startTime" type="time" value="19:00" aria-label="Start time" required>
+          <div class="event-steps" role="group" aria-label="Adjust start">
+            <button type="button" data-edge="start" data-direction="-1" aria-label="Start 1 day earlier">−1d</button>
+            <button type="button" data-edge="start" data-direction="1" aria-label="Start 1 day later">+1d</button>
+          </div>
+        </div>
+        <div class="schedule-row">
+          <label class="schedule-label" for="compact-end-date">Ends</label>
+          <input class="event-input event-date" id="compact-end-date" name="end" type="date" value="2026-12-03" required>
+          <input class="event-input event-time" name="endTime" type="time" value="07:00" aria-label="End time" required>
+          <div class="event-steps" role="group" aria-label="Adjust end">
+            <button type="button" data-edge="end" data-direction="-1" aria-label="End 1 day earlier">−1d</button>
+            <button type="button" data-edge="end" data-direction="1" aria-label="End 1 day later">+1d</button>
+          </div>
+        </div>
+      </fieldset>
+      <footer class="event-actions">
+        <output class="event-result" aria-live="polite"></output>
+        <button type="reset">Cancel</button>
+        <button type="submit" disabled>Save</button>
+      </footer>
+    </form>
+    <aside class="event-agenda" aria-label="Day agenda">
+      <div class="agenda-date">Wed, 2 Dec</div>
+      <div class="agenda-row selected"><strong data-event-title>Spotkanie promotorskie</strong><small data-event-time>All day</small></div>
+      <div class="agenda-row personal"><strong>Seminar</strong><small>14:00–15:30</small></div>
+      <div class="agenda-row study"><strong>Reading group</strong><small>16:00–17:00</small></div>
+    </aside>
+  </div>
+</div>
+
+<style>
+  #obim-compact-event {
+    --obim-shell: light-dark(#f7f7f7, #181818);
+    --obim-popover: light-dark(#fff, #202020);
+    --obim-field: light-dark(#fff, #262626);
+    --obim-muted: light-dark(#f2f2f2, #2a2a2a);
+    --obim-hover: light-dark(#e8e8e8, #373737);
+    --obim-text: light-dark(#171717, #fafafa);
+    --obim-meta: light-dark(#686868, #a8a8a8);
+    --obim-border: light-dark(#dcdcdc, #414141);
+    --obim-divider: light-dark(#ededed, #333);
+    --obim-primary: light-dark(#171717, #eee);
+    --obim-on-primary: light-dark(#fff, #171717);
+    --obim-work: light-dark(#376dc5, #498cf5);
+    --obim-personal: light-dark(#9e3b80, #ca60ab);
+    --obim-study: light-dark(#b45131, #e5815b);
+    --obim-calendar: var(--obim-work);
+    --obim-control-sm: 2rem;
+    --obim-control-xs: 1.5rem;
+    --obim-radius-md: 0.5rem;
+    --obim-space-3: 0.75rem;
+    color: var(--obim-text);
+    font: 14px/1.4 Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  }
+  #obim-compact-event * { box-sizing: border-box; }
+  #obim-compact-event .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  #obim-compact-event .compact-stage {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+    padding: 54px 16px 30px;
+  }
+  #obim-compact-event form {
+    container-type: inline-size;
+    display: grid;
+    flex: 1 1 428px;
+    max-width: 428px;
+    min-width: 0;
+    gap: var(--obim-space-3);
+    padding: var(--obim-space-3);
+    border: 1px solid var(--obim-border);
+    border-radius: var(--obim-radius-md);
+    background: var(--obim-popover);
+    box-shadow: 0 5px 18px light-dark(#0002, #0005);
+  }
+  #obim-compact-event .event-input {
+    width: 100%;
+    min-width: 0;
+    height: var(--obim-control-sm);
+    padding: 0 8px;
+    border: 1px solid var(--obim-border);
+    border-radius: var(--obim-radius-md);
+    background: var(--obim-field);
+    color: var(--obim-text);
+    font: inherit;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+  #obim-compact-event .event-title .event-input { padding-inline: 10px; font-size: 14px; }
+  #obim-compact-event .event-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+  }
+  #obim-compact-event .calendar-field, #obim-compact-event .all-day {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--obim-meta);
+    font-size: 13px;
+  }
+  #obim-compact-event .calendar-select { position: relative; }
+  #obim-compact-event .calendar-select .event-input { min-width: 106px; padding-inline-start: 20px; font-size: 14px; }
+  #obim-compact-event .calendar-select::before {
+    position: absolute;
+    z-index: 1;
+    top: calc(50% - 3px);
+    left: 9px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--obim-calendar);
+    content: "";
+    pointer-events: none;
+  }
+  #obim-compact-event .all-day input {
+    appearance: none;
+    display: flex;
+    flex: none;
+    align-items: center;
+    width: var(--obim-control-xs);
+    height: 0.875rem;
+    padding: 0;
+    margin: 0;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    background: var(--obim-muted);
+  }
+  #obim-compact-event .all-day input::before {
+    width: 0.75rem;
+    height: 0.75rem;
+    border-radius: 50%;
+    background: light-dark(var(--obim-popover), var(--obim-text));
+    content: "";
+  }
+  #obim-compact-event .all-day input:checked { justify-content: flex-end; background: var(--obim-primary); }
+  #obim-compact-event .all-day input:checked::before { background: var(--obim-on-primary); }
+  #obim-compact-event .event-schedule {
+    display: grid;
+    gap: 8px;
+    min-width: 0;
+    margin: 0;
+    padding: var(--obim-space-3) 0 0;
+    border: 0;
+    border-top: 1px solid var(--obim-divider);
+  }
+  #obim-compact-event .schedule-row {
+    display: grid;
+    grid-template-columns: 44px minmax(118px, 1fr) 94px 96px;
+    align-items: center;
+    gap: 6px;
+  }
+  #obim-compact-event .schedule-label { color: var(--obim-meta); font-size: 12px; }
+  #obim-compact-event form:has([name=allDay]:checked) .event-time { display: none; }
+  #obim-compact-event form:has([name=allDay]:checked) .event-date { grid-column: span 2; }
+  #obim-compact-event .event-steps {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: stretch;
+    background: var(--obim-muted);
+    border-radius: var(--obim-radius-md);
+  }
+  #obim-compact-event button {
+    min-height: var(--obim-control-sm);
+    border: 0;
+    border-radius: var(--obim-radius-md);
+    background: transparent;
+    padding: 0 var(--obim-space-3);
+    color: var(--obim-text);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
+  }
+  #obim-compact-event .event-steps button {
+    min-height: var(--obim-control-xs);
+    padding: 0 4px;
+    color: var(--obim-meta);
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  #obim-compact-event button:not(:disabled):hover { background: var(--obim-hover); }
+  #obim-compact-event button:disabled { opacity: 0.48; }
+  #obim-compact-event button[type=submit] { background: var(--obim-primary); color: var(--obim-on-primary); }
+  #obim-compact-event button[type=submit]:not(:disabled):hover { background: color-mix(in oklab, var(--obim-primary) 88%, var(--obim-popover)); }
+  #obim-compact-event .event-actions {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--obim-divider);
+  }
+  #obim-compact-event .event-result { margin-right: auto; color: var(--obim-meta); font-size: 12px; }
+  #obim-compact-event .event-agenda {
+    flex: 0 0 156px;
+    padding: 8px;
+    border: 1px solid var(--obim-border);
+    border-radius: 10px;
+    background: var(--obim-shell);
+  }
+  #obim-compact-event .agenda-date { padding: 4px 7px 8px; font-weight: 600; }
+  #obim-compact-event .agenda-row {
+    --row-color: var(--obim-calendar);
+    position: relative;
+    display: grid;
+    gap: 2px;
+    padding: 7px 7px 7px 13px;
+    border-radius: 8px;
+  }
+  #obim-compact-event .agenda-row::before {
+    position: absolute;
+    inset: 6px auto 6px 5px;
+    width: 3px;
+    border-radius: 3px;
+    background: var(--row-color);
+    content: "";
+  }
+  #obim-compact-event .agenda-row.selected { background: var(--obim-muted); }
+  #obim-compact-event .agenda-row.personal { --row-color: var(--obim-personal); }
+  #obim-compact-event .agenda-row.study { --row-color: var(--obim-study); }
+  #obim-compact-event .agenda-row strong { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+  #obim-compact-event .agenda-row small { color: var(--obim-meta); font-size: 12px; }
+  @media (max-width: 585px) {
+    #obim-compact-event .event-agenda { display: none; }
+    #obim-compact-event .compact-stage { padding-inline: 8px; }
+  }
+  @container (max-width: 375px) {
+    #obim-compact-event .schedule-row { grid-template-columns: minmax(0, 1fr) 86px 88px; }
+    #obim-compact-event .schedule-label { grid-column: 1 / -1; }
+  }
+  @container (max-width: 330px) {
+    #obim-compact-event .schedule-row { grid-template-columns: minmax(0, 1fr) 94px; }
+    #obim-compact-event form:not(:has([name=allDay]:checked)) .event-steps { grid-column: 1 / -1; justify-self: end; min-width: 88px; }
+    #obim-compact-event form:has([name=allDay]:checked) .event-date { grid-column: auto; }
+  }
+  @media (pointer: coarse) {
+    #obim-compact-event .event-input,
+    #obim-compact-event .event-title .event-input,
+    #obim-compact-event .calendar-select .event-input { min-height: 44px; font-size: 16px; }
+    #obim-compact-event button, #obim-compact-event .event-steps button, #obim-compact-event .all-day { min-height: 44px; }
+  }
+</style>
+
+<script>
+  (() => {
+    const preview = document.getElementById("obim-compact-event");
+    const form = preview.querySelector("form");
+    const field = (name) => form.elements.namedItem(name);
+    const save = form.querySelector("[type=submit]");
+    const feedback = form.querySelector("output");
+    const steps = [...form.querySelectorAll("[data-direction]")];
+    const calendars = { Praca: "--obim-work", Personal: "--obim-personal", Study: "--obim-study" };
+    const read = () => ({
+      ...Object.fromEntries(new FormData(form)),
+      allDay: field("allDay").checked,
+      startTime: field("startTime").value,
+      endTime: field("endTime").value,
+    });
+    let saved = read();
+
+    const rangeTimes = (event) => {
+      const time = (date, clock) => Date.parse(date + "T" + clock + ":00Z");
+      return [
+        time(event.start, event.allDay ? "00:00" : event.startTime),
+        time(event.end, event.allDay ? "00:00" : event.endTime),
+      ];
+    };
+
+    const delta = (button, allDay) => Number(button.dataset.direction) * (allDay ? 86400000 : 900000);
+    const setEdge = (edge, value) => {
+      const timestamp = new Date(value).toISOString();
+      field(edge).value = timestamp.slice(0, 10);
+      if (!field("allDay").checked) field(edge + "Time").value = timestamp.slice(11, 16);
+    };
+
+    const update = () => {
+      const draft = read();
+      const [start, end] = rangeTimes(draft);
+      const valid = Number.isFinite(start) && Number.isFinite(end) && end >= start;
+      field("startTime").disabled = draft.allDay;
+      field("endTime").disabled = draft.allDay;
+      field("end").setCustomValidity(valid ? "" : "Check the date range");
+      preview.style.setProperty("--obim-calendar", "var(" + calendars[draft.calendar] + ")");
+      save.disabled = !valid || !draft.title.trim() || !form.checkValidity()
+        || !Object.keys(draft).some((key) => draft[key] !== saved[key] && (!draft.allDay || !key.endsWith("Time")));
+      feedback.textContent = valid ? "" : "Check the date range";
+      for (const button of steps) {
+        const direction = Number(button.dataset.direction);
+        const amount = draft.allDay ? "1 day" : "15 minutes";
+        button.textContent = (direction < 0 ? "−" : "+") + (draft.allDay ? "1d" : "15m");
+        button.setAttribute("aria-label", (button.dataset.edge === "start" ? "Start " : "End ") + amount + (direction < 0 ? " earlier" : " later"));
+        button.disabled = !valid || (button.dataset.edge === "end" && end + delta(button, draft.allDay) < start);
+      }
+    };
+
+    form.addEventListener("input", update);
+    for (const button of steps) {
+      button.addEventListener("click", () => {
+        const draft = read();
+        const [start, end] = rangeTimes(draft);
+        const offset = delta(button, draft.allDay);
+        if (button.dataset.edge === "start") setEdge("start", start + offset);
+        setEdge("end", end + offset);
+        update();
+      });
+    }
+    form.addEventListener("reset", (event) => {
+      event.preventDefault();
+      for (const name of ["title", "calendar", "start", "end", "startTime", "endTime"]) field(name).value = saved[name];
+      field("allDay").checked = saved.allDay;
+      update();
+    });
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      saved = { ...saved, ...read() };
+      preview.querySelector("[data-event-title]").textContent = saved.title;
+      preview.querySelector("[data-event-time]").textContent = saved.allDay ? "All day" : saved.startTime + "–" + saved.endTime;
+      update();
+      feedback.textContent = "Saved";
+    });
+    update();
+  })();
+</script>

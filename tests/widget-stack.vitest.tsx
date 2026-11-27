@@ -1,5 +1,5 @@
 import { cleanup, createEvent, fireEvent, render, screen, within } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("react-resizable-panels", () => ({
@@ -16,6 +16,7 @@ vi.mock("react-resizable-panels", () => ({
 }));
 
 import { RightSidebarWidget, RightSidebarWidgetStack } from "../src/renderer/src/features/workspace/WidgetStack";
+import { useWidgetVisibility, WidgetVisibilityProvider } from "../src/renderer/src/features/workspace/WidgetVisibility";
 import { AppDndProvider } from "../src/renderer/src/shared/dnd/AppDndProvider";
 
 const TestIcon = () => <svg aria-hidden="true" />;
@@ -92,7 +93,142 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
+it("shows a widget scrollbar on scroll and hides it after scrolling stops", () => {
+  vi.useFakeTimers();
+  try {
+    const { unmount } = render(
+      <RightSidebarWidget id="links" title="Links" icon={TestIcon}>
+        <span>Links content</span>
+      </RightSidebarWidget>,
+    );
+    const scrollArea = screen.getByText("Links content").parentElement!;
+    expect(scrollArea.hasAttribute("data-scrollbar-active")).toBe(false);
+
+    fireEvent.scroll(scrollArea);
+    expect(scrollArea.hasAttribute("data-scrollbar-active")).toBe(true);
+    vi.advanceTimersByTime(750);
+    fireEvent.scroll(scrollArea);
+    vi.advanceTimersByTime(750);
+    expect(scrollArea.hasAttribute("data-scrollbar-active")).toBe(true);
+    vi.advanceTimersByTime(250);
+    expect(scrollArea.hasAttribute("data-scrollbar-active")).toBe(false);
+
+    fireEvent.scroll(scrollArea);
+    unmount();
+    expect(scrollArea.hasAttribute("data-scrollbar-active")).toBe(false);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 describe("RightSidebarWidgetStack", () => {
+  it("keeps widget content mounted when preceding siblings are removed or added", () => {
+    const mounted = vi.fn();
+    const unmounted = vi.fn();
+    const CalendarContent = () => {
+      useEffect(() => {
+        mounted();
+        return unmounted;
+      }, []);
+      return <input aria-label="Calendar draft" defaultValue="initial" />;
+    };
+    const calendar = (
+      <RightSidebarWidget id="calendar" title="Calendar" icon={TestIcon}>
+        <CalendarContent />
+      </RightSidebarWidget>
+    );
+    const stack = (includeInfo: boolean) => (
+      <AppDndProvider>
+        <RightSidebarWidgetStack autoSaveId="dynamic-widget-stack">
+          {includeInfo
+            ? [
+                <RightSidebarWidget id="info" title="File information" icon={TestIcon}>
+                  File information
+                </RightSidebarWidget>,
+                calendar,
+              ]
+            : [calendar]}
+        </RightSidebarWidgetStack>
+      </AppDndProvider>
+    );
+    const { container, rerender } = render(stack(true));
+    fireEvent.click(screen.getByRole("tab", { name: "Calendar" }));
+    const panel = screen.getByRole("tabpanel");
+    const draft = screen.getByLabelText<HTMLInputElement>("Calendar draft");
+    const content = draft.parentElement!;
+    const paneId = panel.closest<HTMLElement>("[data-widget-pane]")!.dataset.widgetPane;
+    fireEvent.change(draft, { target: { value: "retained" } });
+    content.scrollTop = 48;
+
+    for (const includeInfo of [false, true]) {
+      rerender(stack(includeInfo));
+      expect(screen.getByRole("tabpanel")).toBe(panel);
+      expect(screen.getByLabelText("Calendar draft")).toBe(draft);
+      expect(draft.value).toBe("retained");
+      expect(content.scrollTop).toBe(48);
+      expect(container.querySelector<HTMLElement>("[data-widget-pane]")!.dataset.widgetPane).toBe(paneId);
+      const saved = JSON.parse(window.localStorage.getItem("dynamic-widget-stack:dock-layout:1")!);
+      expect(saved[0]).toMatchObject({ id: paneId, activeTabId: "calendar", size: 1 });
+      expect(saved[0].tabs).toEqual(includeInfo ? ["calendar", "info"] : ["calendar"]);
+    }
+    expect(mounted).toHaveBeenCalledOnce();
+    expect(unmounted).not.toHaveBeenCalled();
+  });
+
+  it("reports active and inherited visibility while preserving mounted widget state", () => {
+    const mounted = vi.fn();
+    const unmounted = vi.fn();
+    const Content = ({ name }: { name: string }) => {
+      const visible = useWidgetVisibility();
+      useEffect(() => {
+        mounted(name);
+        return () => unmounted(name);
+      }, [name]);
+      return (
+        <>
+          <output data-testid={`${name}-visibility`}>{String(visible)}</output>
+          <input aria-label={`${name} draft`} defaultValue={name} />
+        </>
+      );
+    };
+    const stack = (visible: boolean) => (
+      <WidgetVisibilityProvider visible={visible}>
+        <AppDndProvider>
+          <RightSidebarWidgetStack autoSaveId="visibility-widget-stack">
+            <RightSidebarWidget id="outline" title="Outline" icon={TestIcon}>
+              <Content name="outline" />
+            </RightSidebarWidget>
+            <RightSidebarWidget id="calendar" title="Calendar" icon={TestIcon}>
+              <Content name="calendar" />
+            </RightSidebarWidget>
+          </RightSidebarWidgetStack>
+        </AppDndProvider>
+      </WidgetVisibilityProvider>
+    );
+    const { rerender } = render(stack(true));
+    const draft = screen.getByLabelText<HTMLInputElement>("calendar draft");
+    fireEvent.change(draft, { target: { value: "retained" } });
+    expect(screen.getByTestId("outline-visibility").textContent).toBe("true");
+    expect(screen.getByTestId("calendar-visibility").textContent).toBe("false");
+
+    fireEvent.click(screen.getByRole("tab", { name: "Calendar" }));
+    expect(screen.getByTestId("outline-visibility").textContent).toBe("false");
+    expect(screen.getByTestId("calendar-visibility").textContent).toBe("true");
+
+    rerender(stack(false));
+    expect(screen.getByTestId("outline-visibility").textContent).toBe("false");
+    expect(screen.getByTestId("calendar-visibility").textContent).toBe("false");
+    rerender(stack(true));
+    expect(screen.getByTestId("calendar-visibility").textContent).toBe("true");
+    fireEvent.click(screen.getByRole("tab", { name: "Outline" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Calendar" }));
+
+    expect(screen.getByLabelText("calendar draft")).toBe(draft);
+    expect(draft.value).toBe("retained");
+    expect(mounted).toHaveBeenCalledTimes(2);
+    expect(unmounted).not.toHaveBeenCalled();
+  });
+
   it("locks widget scrolling during a drag and restores it afterward", () => {
     const { container } = renderStack();
     const content = screen.getByText("Outline content");
@@ -137,11 +273,16 @@ describe("RightSidebarWidgetStack", () => {
 
     const tasks = screen.getByRole("tab", { name: "Tasks" });
     tasks.focus();
-    for (const key of ["ArrowLeft", "ArrowRight", "Home", "End"]) {
-      expect(fireEvent.keyDown(tasks, { key })).toBe(true);
-      expect(document.activeElement).toBe(tasks);
-      expect(tasks.getAttribute("aria-selected")).toBe("true");
-    }
+    fireEvent.keyDown(tasks, { key: "ArrowRight" });
+    const links = screen.getByRole("tab", { name: "Links" });
+    expect(document.activeElement).toBe(links);
+    expect(links.getAttribute("aria-selected")).toBe("true");
+    fireEvent.keyDown(links, { key: "Home" });
+    const outline = screen.getByRole("tab", { name: "Outline" });
+    expect(document.activeElement).toBe(outline);
+    expect(outline.getAttribute("aria-selected")).toBe("true");
+    fireEvent.keyDown(outline, { key: "End" });
+    expect(document.activeElement).toBe(links);
   });
 
   it("reorders tabs and splits a dragged widget into a new vertical field", () => {

@@ -49,7 +49,7 @@ const calendarWidget = (
     icon={IconCalendar}
     contentClassName="px-1 pb-2 pt-0 [scrollbar-gutter:stable]"
   >
-    <DailyNotesCalendar context="inspector" />
+    <DailyNotesCalendar />
   </RightSidebarWidget>
 );
 
@@ -171,7 +171,7 @@ export function DocumentInspector() {
             icon={IconCalendar}
             contentClassName="px-1 pb-2 pt-0 [scrollbar-gutter:stable]"
           >
-            <DailyNotesCalendar context="inspector" selectedDate={new Date(`${currentItem.date}T12:00:00`)} />
+            <DailyNotesCalendar selectedDate={new Date(`${currentItem.date}T12:00:00`)} />
           </RightSidebarWidget>
         </RightSidebarWidgetStack>
       ) : markdown && file && !isLargeTextFile(file) ? (

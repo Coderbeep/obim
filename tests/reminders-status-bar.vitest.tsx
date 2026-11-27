@@ -7,7 +7,7 @@ import {
   initialAppleRemindersSnapshot,
   type AppleRemindersSyncSnapshot,
 } from "../src/renderer/src/store/appleRemindersStore";
-import { taskBoardSettingsOpenRequestAtom } from "../src/renderer/src/store/appSessionStore";
+import { integrationsSettingsOpenRequestAtom } from "../src/renderer/src/store/appSessionStore";
 
 const previousConfig = window.config;
 afterEach(() => {
@@ -35,7 +35,7 @@ it("adds no status clutter before Reminders is configured", () => {
   expect(screen.queryByRole("status")).toBeNull();
 });
 
-it("shows configured sync states and opens the existing settings dialog", () => {
+it("shows configured sync states and requests Integrations settings", () => {
   const store = setup({ loaded: true, sourceId: "icloud" });
   expect(screen.getByRole("button", { name: "Reminders paused Open Reminders settings" })).toBeTruthy();
   act(() => store.set(appleRemindersSyncAtom, (sync) => ({ ...sync, enabled: true })));
@@ -48,8 +48,9 @@ it("shows configured sync states and opens the existing settings dialog", () => 
   act(() => store.set(appleRemindersSyncAtom, (sync) => ({ ...sync, busy: false, lastSyncedAt: 1_794_165_600_000 })));
   const synced = screen.getByRole("button", { name: "Reminders synced Open Reminders settings" });
   expect(synced.title).toContain("Last synced");
+  expect(synced.title).toContain("Settings → Integrations → Apple Reminders");
   fireEvent.click(synced);
-  expect(store.get(taskBoardSettingsOpenRequestAtom)).toBe(1);
+  expect(store.get(integrationsSettingsOpenRequestAtom)).toBe(1);
 });
 
 it("keeps the visible label and button stable while the accessible status changes", () => {

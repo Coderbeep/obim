@@ -1,0 +1,151 @@
+<div id="calendar-adjustment-styles" data-adjustment-preview class="viz-carousel viz-dotted-background" aria-label="Calendar quick adjustment styles">
+  <section data-variant="Soft group" aria-label="Soft group">
+    <div class="step-specimen"></div>
+  </section>
+  <section data-variant="Split group" aria-label="Split group" hidden>
+    <div class="step-specimen"></div>
+  </section>
+  <section data-variant="Outlined group" aria-label="Outlined group" hidden>
+    <div class="step-specimen"></div>
+  </section>
+</div>
+
+<template id="calendar-adjustment-example">
+  <div class="step-example" data-example="timed">
+    <span class="step-label">Timed</span>
+    <div class="step-row">
+      <output class="step-field" aria-label="Start date">26-11-2026</output>
+      <output class="step-field step-time" aria-label="Start time">09:30</output>
+      <div class="step-pair" role="group" aria-label="Adjust time">
+        <button class="cursor-interaction" type="button" data-minutes="-15" aria-label="15 minutes earlier">−15m</button>
+        <button class="cursor-interaction" type="button" data-minutes="15" aria-label="15 minutes later">+15m</button>
+      </div>
+    </div>
+  </div>
+  <div class="step-example" data-example="all-day">
+    <span class="step-label">All day</span>
+    <div class="step-row">
+      <output class="step-field" aria-label="Start date">26-11-2026</output>
+      <div class="step-pair" role="group" aria-label="Adjust date">
+        <button class="cursor-interaction" type="button" data-minutes="-1440" aria-label="1 day earlier">−1d</button>
+        <button class="cursor-interaction" type="button" data-minutes="1440" aria-label="1 day later">+1d</button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style>
+  [data-adjustment-preview] {
+    --step-surface: light-dark(#fff, #202020);
+    --step-field: light-dark(#fff, #262626);
+    --step-foreground: light-dark(#171717, #fafafa);
+    --step-secondary: light-dark(#6f6f6f, #a6a6a6);
+    --step-border: light-dark(#ddd, #414141);
+    --step-fill: light-dark(#f3f3f3, #303030);
+    --step-hover: light-dark(#e5e5e5, #444);
+    --step-active: light-dark(#d9d9d9, #535353);
+    color: var(--step-foreground);
+    font: 14px/1.4 Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  }
+  [data-adjustment-preview] * { box-sizing: border-box; }
+  [data-adjustment-preview] section[hidden] { display: none; }
+  [data-adjustment-preview] section { display: grid; place-items: center; padding: 40px 10px 26px; }
+  [data-adjustment-preview] .step-specimen {
+    display: grid;
+    width: min(100%, 340px);
+    gap: 16px;
+    padding: 12px;
+    border: 1px solid var(--step-border);
+    border-radius: 8px;
+    background: var(--step-surface);
+    box-shadow: 0 4px 14px light-dark(#0001, #0004);
+  }
+  [data-adjustment-preview] .step-example { display: grid; gap: 4px; }
+  [data-adjustment-preview] .step-label { font-size: 12px; color: var(--step-secondary); }
+  [data-adjustment-preview] .step-row { display: flex; align-items: center; gap: 6px; }
+  [data-adjustment-preview] .step-field {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    height: 32px;
+    padding: 0 8px;
+    border: 1px solid var(--step-border);
+    border-radius: 8px;
+    background: var(--step-field);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  [data-adjustment-preview] .step-time { flex: 0 0 64px; }
+  [data-adjustment-preview] .step-pair {
+    display: flex;
+    flex: 0 0 96px;
+    border-radius: 8px;
+    background: var(--step-fill);
+  }
+  [data-adjustment-preview] .step-pair button {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--step-foreground);
+    font: 500 12px/1 Inter, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+  }
+  [data-adjustment-preview] .step-pair button:first-child { border-start-start-radius: 8px; border-end-start-radius: 8px; }
+  [data-adjustment-preview] .step-pair button:last-child { border-start-end-radius: 8px; border-end-end-radius: 8px; }
+  [data-adjustment-preview] .step-pair button:not(:disabled):hover { background: var(--step-hover); }
+  [data-adjustment-preview] .step-pair button:not(:disabled):active { background: var(--step-active); }
+  [data-adjustment-preview] .step-pair button:disabled { opacity: 0.5; }
+  [data-adjustment-preview] .step-pair button:focus-visible { outline-offset: 1px; z-index: 1; }
+  [data-adjustment-preview] [data-variant="Split group"] button + button::before {
+    position: absolute;
+    inset: 5px auto 5px 0;
+    width: 1px;
+    background: var(--step-border);
+    content: "";
+  }
+  [data-adjustment-preview] [data-variant="Outlined group"] .step-pair {
+    background: var(--step-surface);
+    box-shadow: inset 0 0 0 1px var(--step-border);
+  }
+  [data-adjustment-preview] [data-variant="Outlined group"] button + button { border-inline-start: 1px solid var(--step-border); }
+  @media (pointer: coarse) {
+    [data-adjustment-preview] .step-pair button { height: 44px; }
+  }
+</style>
+
+<script>
+  (() => {
+    const root = document.getElementById("calendar-adjustment-styles");
+    const template = document.getElementById("calendar-adjustment-example");
+    for (const specimen of root.querySelectorAll(".step-specimen")) {
+      specimen.append(template.content.cloneNode(true));
+      for (const row of specimen.querySelectorAll("[data-example]")) {
+        const [date, clock] = row.querySelectorAll("output");
+        let timestamp = Date.UTC(2026, 10, 26, 9, 30);
+        for (const button of row.querySelectorAll("button")) {
+          button.addEventListener("click", () => {
+            timestamp += Number(button.dataset.minutes) * 60_000;
+            const [day, time] = new Date(timestamp).toISOString().split("T");
+            date.textContent = day.split("-").reverse().join("-");
+            if (clock) clock.textContent = time.slice(0, 5);
+          });
+        }
+      }
+      const state = { disabled: false };
+      if (globalThis.Tweak) {
+        const tweak = new Tweak({
+          container: specimen.closest("section"),
+          onChange: () => {
+            for (const button of specimen.querySelectorAll("button")) button.disabled = state.disabled;
+          },
+        });
+        tweak.addToggle(state, "disabled", { label: "Disabled" });
+      }
+    }
+  })();
+</script>

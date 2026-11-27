@@ -11,8 +11,8 @@
   gap: 8px;
   flex: none;
   align-items: center;
-  min-height: 56px;
-  padding: 12px 16px;
+  min-height: var(--control-height-large);
+  padding: 2px var(--space-1);
   border-bottom: 1px solid var(--border);
   background: var(--background);
 }
@@ -73,8 +73,8 @@
   box-sizing: border-box;
   display: flex;
   min-height: 0;
-  min-width: 16.5rem;
-  flex: 1 0 16.5rem;
+  min-width: 24rem;
+  flex: 1 0 24rem;
   flex-direction: row;
   align-self: flex-start;
 }
@@ -341,8 +341,8 @@
   width: 100%;
   min-width: 0;
   justify-content: flex-start;
-  gap: 8px;
-  padding-inline: 12px;
+  gap: var(--space-2);
+  padding-inline: var(--space-2);
 }
 
 .task-tag-selector-trigger-icon,

@@ -113,7 +113,7 @@ export function NoteLinks({ links, sourcePath }: { links: readonly MarkdownLink[
                 variant="ghost"
                 size="xs"
                 type="button"
-                className={`grid min-w-0 flex-1 gap-x-2 rounded-md px-1.5 py-1 text-left hover:bg-[var(--accent)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)] ${hasWebsiteThumbnail ? "grid-cols-1" : "grid-cols-[2rem_minmax(0,1fr)]"}`}
+                className={`grid h-auto min-w-0 flex-1 gap-x-2 rounded-md px-1.5 py-1 text-left hover:bg-[var(--accent)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)] ${hasWebsiteThumbnail ? "grid-cols-1" : "grid-cols-[2rem_minmax(0,1fr)]"}`}
                 title={`${link.destination} (line ${link.line})`}
                 onClick={() => focusActiveEditorLine(link.line)}
               >

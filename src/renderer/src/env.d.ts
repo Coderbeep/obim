@@ -24,6 +24,7 @@ import type { WorkspaceSession } from "@shared/workspace-session";
 import type { WorkspaceFileChange } from "@shared/workspace-change";
 import type { ZoomShortcut } from "@shared/zoom-shortcuts";
 import type { AppleRemindersRequest, AppleRemindersResponse, AppleRemindersChangeEvent } from "@shared/apple-reminders";
+import type { AppleCalendarRequest, AppleCalendarResponse, AppleCalendarChangeEvent } from "@shared/apple-calendar";
 import type { RemindersAccountOwnership } from "@shared/reminders-ownership";
 import type { RemindersSectionSyncState } from "@shared/reminders-section-sync";
 import type { RemindersSyncState } from "@shared/reminders-sync";
@@ -92,6 +93,9 @@ type WorkspaceTreeSnapshot = {
 declare global {
   interface Window {
     api: {
+      appleCalendar: (request: AppleCalendarRequest, workspacePath?: string) => Promise<AppleCalendarResponse>;
+      setAppleCalendarWatching: (watching: boolean) => Promise<void>;
+      onAppleCalendarChanged: (callback: (event: AppleCalendarChangeEvent) => void) => () => void;
       appleReminders: (request: AppleRemindersRequest, workspacePath: string) => Promise<AppleRemindersResponse>;
       setAppleRemindersWatching: (workspacePath: string, watching: boolean) => Promise<void>;
       onAppleRemindersChanged: (callback: (event: AppleRemindersChangeEvent) => void) => () => void;

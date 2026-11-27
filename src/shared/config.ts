@@ -2,9 +2,12 @@ import type { GitSyncOutcome } from "./git";
 import type { ShortcutOverrides } from "./keyboard-shortcuts";
 import { isValidFilename } from "./pathUtils";
 import type { AgentTaskAccess } from "./agent-tasks";
+import { isCalendarIdList } from "./apple-calendar";
 
 export interface AppConfig {
   agentTaskAccess?: AgentTaskAccess;
+  appleCalendarEnabled?: boolean;
+  appleCalendarPreferences?: AppleCalendarPreferences;
   taskBoardOpenMode?: "tab" | "hover";
   taskBoardHideCompletedAfterDays?: TaskBoardHideCompletedAfterDays;
   keyboardShortcuts?: ShortcutOverrides;
@@ -47,6 +50,33 @@ export const normalizeGitAutoSyncInterval = (value: unknown) =>
     : null;
 
 export type ConfigKey = keyof AppConfig;
+
+export interface AppleCalendarPreferences {
+  visibleCalendarIds: string[] | null;
+  showMonthDots: boolean;
+  allowEditing: boolean;
+  defaultCalendarId: string | null;
+}
+
+export const DEFAULT_APPLE_CALENDAR_PREFERENCES: AppleCalendarPreferences = {
+  visibleCalendarIds: null,
+  showMonthDots: true,
+  allowEditing: true,
+  defaultCalendarId: null,
+};
+
+export function isAppleCalendarPreferences(value: unknown): value is AppleCalendarPreferences {
+  if (!value || typeof value !== "object") return false;
+  const p = value as Partial<AppleCalendarPreferences>;
+  const id = (v: unknown) => typeof v === "string" && v.length > 0 && v.length <= 4096;
+  return (
+    Object.keys(p).every((key) => Object.hasOwn(DEFAULT_APPLE_CALENDAR_PREFERENCES, key)) &&
+    typeof p.showMonthDots === "boolean" &&
+    typeof p.allowEditing === "boolean" &&
+    (p.defaultCalendarId === null || id(p.defaultCalendarId)) &&
+    (p.visibleCalendarIds === null || isCalendarIdList(p.visibleCalendarIds))
+  );
+}
 
 export type TaskBoardHideCompletedAfterDays = 0 | 1 | 7 | 30;
 

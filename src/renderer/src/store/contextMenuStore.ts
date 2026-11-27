@@ -1,5 +1,7 @@
 import { atom } from "jotai";
 
+import { getDeepActiveElement } from "@renderer/shared/ui/menu-navigation";
+
 import type { ContextMenuRequest } from "@renderer/shared/contextMenu";
 
 /** Current menu request, or `null` when no application context menu is open. */
@@ -18,7 +20,20 @@ export const openContextMenuAtom = atom(null, (get, set, request: ContextMenuReq
     return;
   }
 
+  const active = getDeepActiveElement();
+  const anchor = request.anchor;
+  const focusable = "button, a[href], input, textarea, select, [tabindex]";
+  const origin =
+    anchor &&
+    active &&
+    (anchor.contains(active) ||
+      (anchor.getRootNode() instanceof ShadowRoot && anchor.getRootNode() === active.getRootNode()))
+      ? active
+      : anchor?.matches(focusable)
+        ? anchor
+        : (anchor?.querySelector<HTMLElement>(focusable) ?? active);
   set(contextMenuRequestAtom, {
+    origin,
     key: request.key,
     anchor: request.anchor,
     position: request.position,

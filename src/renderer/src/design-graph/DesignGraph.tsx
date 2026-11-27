@@ -1,3 +1,11 @@
+import { useSetAtom } from "jotai";
+import { openContextMenuAtom } from "@renderer/store/contextMenuStore";
+import { SegmentedControl } from "@renderer/shared/ui/segmented-control";
+import { handleMenuTriggerKeyDown } from "@renderer/shared/ui/menu-navigation";
+import { TaskBoardTaskEditor } from "@renderer/features/task-board/TaskBoardTaskEditor";
+import { createDraftTaskState, type DraftTaskState } from "@renderer/features/task-board/taskBoardModel";
+import { GitSyncOutcomeFeedback } from "@renderer/features/git/GitSyncOutcomeStatus";
+import type { GitSyncOutcome } from "@shared/git";
 import { createTaskSpecimenActions } from "./taskSpecimenActions";
 import {
   IconBan,
@@ -210,7 +218,9 @@ const SpecimenSection = ({
         <h2>{entry.label}</h2>
         <p>{description}</p>
       </div>
-      <Badge variant="outline">{entry.states.length} states</Badge>
+      <Badge variant="outline">
+        {entry.states.length} {entry.states.length === 1 ? "state" : "states"}
+      </Badge>
     </div>
     {children}
   </section>
@@ -378,37 +388,141 @@ const NavigationSpecimens = () => (
   </div>
 );
 
-const MenuSpecimens = () => (
+const MenuSpecimens = () => {
+  const open = useSetAtom(openContextMenuAtom);
+  return (
+    <div className="design-graph-state-grid design-graph-state-grid-wide">
+      <StateNode
+        component="context-menu"
+        state="keyboard-opening"
+        label="Live menu · arrows, nested Escape, focus return"
+      >
+        <Button
+          variant="outline"
+          aria-haspopup="menu"
+          onKeyDown={handleMenuTriggerKeyDown}
+          onClick={(event) => {
+            const anchor = event.currentTarget;
+            const bounds = anchor.getBoundingClientRect();
+            open({
+              key: "design-graph-live-menu",
+              anchor,
+              position: { x: bounds.left, y: bounds.bottom },
+              entries: [
+                { kind: "action", id: "selected", label: "Selected action", checked: true, onSelect: noop },
+                ...fileMenuEntries,
+                { kind: "action", id: "disabled", label: "Unavailable action", disabled: true, onSelect: noop },
+              ],
+            });
+          }}
+        >
+          Open file actions
+        </Button>
+      </StateNode>
+      <StateNode component="context-menu" state="file-actions">
+        <div className="design-graph-menu" role="menu">
+          <ContextMenuItems entries={fileMenuEntries} run={noop} />
+        </div>
+      </StateNode>
+      <StateNode component="context-menu" state="directory-actions">
+        <div className="design-graph-menu" role="menu">
+          <ContextMenuItems entries={directoryMenuEntries} run={noop} />
+        </div>
+      </StateNode>
+      <StateNode component="context-menu" state="workspace-root-actions">
+        <div className="design-graph-menu" role="menu">
+          <ContextMenuItems entries={rootMenuEntries} run={noop} />
+        </div>
+      </StateNode>
+      <StateNode component="context-menu" state="note-tab-actions">
+        <div className="design-graph-menu" role="menu">
+          <ContextMenuItems entries={noteTabMenuEntries} run={noop} />
+        </div>
+      </StateNode>
+      <StateNode component="context-menu" state="task-actions">
+        <div className="design-graph-menu" role="menu">
+          <ContextMenuItems entries={taskMenuEntries} run={noop} />
+        </div>
+      </StateNode>
+      <StateNode component="context-menu" state="unavailable-actions">
+        <div className="design-graph-menu" role="menu">
+          <ContextMenuItems entries={unavailableMenuEntries} run={noop} />
+        </div>
+      </StateNode>
+    </div>
+  );
+};
+
+const ChoiceSpecimens = () => {
+  const [theme, setTheme] = useState("system");
+  const [draft, setDraft] = useState<DraftTaskState | null>(null);
+  return (
+    <div className="design-graph-state-grid design-graph-state-grid-wide">
+      <StateNode component="choice-controls" state="settings-theme" label="Settings theme · one Tab entry">
+        <SegmentedControl
+          role="radiogroup"
+          aria-label="Color theme"
+          value={theme}
+          onValueChange={setTheme}
+          items={[
+            { value: "system", label: "System" },
+            { value: "light", label: "Light" },
+            { value: "dark", label: "Dark" },
+          ]}
+        />
+      </StateNode>
+      <StateNode component="choice-controls" state="task-priority" label="Task priority · arrows retain the draft">
+        {draft ? (
+          <TaskBoardTaskEditor
+            draft={draft}
+            setDraft={setDraft}
+            projects={taskProjects}
+            loadTags={async () => []}
+            onSubmit={async () => false}
+          />
+        ) : (
+          <Button
+            variant="outline"
+            onClick={() => setDraft({ ...createDraftTaskState(), taskName: "Compare choice controls" })}
+          >
+            Open task draft
+          </Button>
+        )}
+      </StateNode>
+    </div>
+  );
+};
+
+const syncOutcome: GitSyncOutcome = {
+  workspacePath: "/design-graph",
+  source: "manual",
+  phase: "succeeded",
+  startedAt: 0,
+  localCommitCreated: false,
+  uncommittedChanges: false,
+  failureCount: 0,
+};
+const SyncSpecimens = () => (
   <div className="design-graph-state-grid design-graph-state-grid-wide">
-    <StateNode component="context-menu" state="file-actions">
-      <div className="design-graph-menu" role="menu">
-        <ContextMenuItems entries={fileMenuEntries} run={noop} />
-      </div>
-    </StateNode>
-    <StateNode component="context-menu" state="directory-actions">
-      <div className="design-graph-menu" role="menu">
-        <ContextMenuItems entries={directoryMenuEntries} run={noop} />
-      </div>
-    </StateNode>
-    <StateNode component="context-menu" state="workspace-root-actions">
-      <div className="design-graph-menu" role="menu">
-        <ContextMenuItems entries={rootMenuEntries} run={noop} />
-      </div>
-    </StateNode>
-    <StateNode component="context-menu" state="note-tab-actions">
-      <div className="design-graph-menu" role="menu">
-        <ContextMenuItems entries={noteTabMenuEntries} run={noop} />
-      </div>
-    </StateNode>
-    <StateNode component="context-menu" state="task-actions">
-      <div className="design-graph-menu" role="menu">
-        <ContextMenuItems entries={taskMenuEntries} run={noop} />
-      </div>
-    </StateNode>
-    <StateNode component="context-menu" state="unavailable-actions">
-      <div className="design-graph-menu" role="menu">
-        <ContextMenuItems entries={unavailableMenuEntries} run={noop} />
-      </div>
+    {(["running", "failed", "succeeded"] as const).map((phase) => (
+      <StateNode key={phase} component="git-sync" state={phase}>
+        <GitSyncOutcomeFeedback
+          outcome={{
+            ...syncOutcome,
+            phase,
+            ...(phase === "failed" ? { error: "The remote could not be reached." } : {}),
+          }}
+          onRetry={noop}
+          onCancel={noop}
+        />
+      </StateNode>
+    ))}
+    <StateNode component="git-sync" state="success-with-pending-work">
+      <GitSyncOutcomeFeedback
+        outcome={{ ...syncOutcome, localRevision: "new", uploadedRevision: "previous", uncommittedChanges: true }}
+        onRetry={noop}
+        onCancel={noop}
+      />
     </StateNode>
   </div>
 );
@@ -582,6 +696,22 @@ const OverlaySpecimens = () => (
 );
 
 const sectionRenderers: Record<string, { description: string; render: () => ReactNode }> = {
+  "calendar-events": {
+    description: "Select Design review in the sidebar to edit it in place. Changes last until you reload the preview.",
+    render: () => (
+      <div data-design-component="calendar-events" data-design-state="sidebar-agenda">
+        <iframe
+          className="design-graph-calendar-preview"
+          title="Calendar sidebar widget"
+          src="./daily-calendar.html"
+          loading="lazy"
+        />
+        <a className="design-graph-calendar-link" href="./daily-calendar.html">
+          Open full workspace
+        </a>
+      </div>
+    ),
+  },
   settings: {
     description:
       "Proposed Settings system: consistent rows, input types, and live interactions. Preview values are not persisted.",
@@ -611,6 +741,15 @@ const sectionRenderers: Record<string, { description: string; render: () => Reac
   navigation: {
     description: "Copied navigation markup and tab studies, not a production layout or interaction baseline.",
     render: NavigationSpecimens,
+  },
+  "choice-controls": {
+    description:
+      "Production Settings choice and task editor share keyboard navigation while retaining their own layout.",
+    render: ChoiceSpecimens,
+  },
+  "git-sync": {
+    description: "Production outcome feedback distinguishes synchronization results and pending local work.",
+    render: SyncSpecimens,
   },
   "context-menu": {
     description: "Production menu renderer with illustrative file, directory, workspace, note-tab, and task entries.",

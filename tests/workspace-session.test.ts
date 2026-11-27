@@ -4,7 +4,6 @@ import { describe, test } from "vitest";
 import { loadRestoredTextFileBuffers, restoreWorkspaceSession } from "../src/renderer/src/app/useWorkspaceSession";
 import type { FileItem } from "../src/shared/file-item";
 import {
-  createCalendarWorkspaceItem,
   createDailyNoteDayWorkspaceItem,
   createFileWorkspaceItemKey,
   createTaskBoardWorkspaceItem,
@@ -328,13 +327,15 @@ describe("workspace session", () => {
     assert.equal(restored.taskBoard.lifecycleView, "closed");
   });
 
-  test("restores the Calendar app as a tab without requiring a backing file", () => {
+  test("drops retired Calendar tabs and history from saved sessions", () => {
     const saved = session();
-    const calendar = createCalendarWorkspaceItem();
+    const calendarKey = "calendar:calendar";
+    saved.tabs[0].backStack.unshift(calendarKey);
+    saved.tabs[0].forwardStack.push(calendarKey);
     saved.tabs.push({
       id: "tab-calendar",
-      currentResourceKey: calendar.key,
-      backStack: [calendar.key],
+      currentResourceKey: calendarKey,
+      backStack: [calendarKey],
       forwardStack: [],
     });
     saved.panes[1].tabs.push("tab-calendar");
@@ -342,9 +343,12 @@ describe("workspace session", () => {
     const parsed = parseWorkspaceSession(JSON.parse(JSON.stringify(saved)));
     assert.ok(parsed);
     const restored = restoreWorkspaceSession(parsed, tree);
-    assert.equal(restored.tabsById["tab-calendar"].currentResourceKey, calendar.key);
-    assert.equal(restored.panes[1].activeTabId, "tab-calendar");
-    assert.deepEqual(restored.itemsByKey[calendar.key], calendar);
+    assert.equal(restored.tabsById["tab-calendar"], undefined);
+    assert.equal(restored.panes[1].activeTabId, "tab-board");
+    assert.deepEqual(restored.panes[1].tabs, ["tab-board", "tab-missing"]);
+    assert.equal(restored.itemsByKey[calendarKey], undefined);
+    assert.deepEqual(restored.tabsById["tab-note"].backStack, [createFileWorkspaceItemKey(note.path)]);
+    assert.deepEqual(restored.tabsById["tab-note"].forwardStack, []);
   });
 
   test("restores empty daily dates and their file/date navigation history without reading nonexistent files", async () => {

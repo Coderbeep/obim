@@ -17,7 +17,7 @@ const TargetChoice = ({ request, close }: { request: PdfLinkTargetRequest; close
   const current = () => store.get(pdfLinkTargetRequestAtom) === request;
   const [error, setError] = useState<string | null>(null);
   const run = async (repair: boolean) => {
-    if (!validChoice || !current()) return;
+    if (busy || !validChoice || !current()) return;
     setBusy(true);
     setError(null);
     try {
@@ -39,64 +39,57 @@ const TargetChoice = ({ request, close }: { request: PdfLinkTargetRequest; close
     }
   };
   return (
-    <>
-      <DialogTitle>Choose the intended PDF</DialogTitle>
-      <DialogDescription>
-        Choose the PDF this link should refer to. Opening a choice leaves your note unchanged. Repairing writes an
-        explicit path; the note saves when all pending PDF choices are repaired.
-      </DialogDescription>
-      <FieldSet disabled={busy}>
-        <FieldLegend className="sr-only">PDF destination</FieldLegend>
-        <RadioGroup aria-label="PDF destination" value={chosen} onValueChange={setChosen} disabled={busy}>
-          {request.candidates.map((path, index) => (
-            <Field key={path} orientation="horizontal">
-              <RadioGroupItem id={`pdf-target-${index}`} value={path} />
-              <FieldLabel htmlFor={`pdf-target-${index}`} className="min-w-0 break-all">
-                {path}
-              </FieldLabel>
-            </Field>
-          ))}
-        </RadioGroup>
-      </FieldSet>
-      {error ? (
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      ) : null}
-      <DialogFooter>
-        <Button variant="outline" disabled={busy} onClick={close}>
-          Cancel
-        </Button>
-        {request.sourcePath ? (
-          <Button variant="outline" disabled={busy || !validChoice} onClick={() => void run(true)}>
-            Repair this link
-          </Button>
+    <Dialog open onOpenChange={(open) => !open && !busy && close()}>
+      <DialogContent>
+        <DialogTitle>Choose the intended PDF</DialogTitle>
+        <DialogDescription>
+          Choose the PDF this link should refer to. Opening a choice leaves your note unchanged. Repairing writes an
+          explicit path; the note saves when all pending PDF choices are repaired.
+        </DialogDescription>
+        <FieldSet disabled={busy}>
+          <FieldLegend className="sr-only">PDF destination</FieldLegend>
+          <RadioGroup aria-label="PDF destination" value={chosen} onValueChange={setChosen} disabled={busy}>
+            {request.candidates.map((path, index) => (
+              <Field key={path} orientation="horizontal">
+                <RadioGroupItem id={`pdf-target-${index}`} value={path} />
+                <FieldLabel htmlFor={`pdf-target-${index}`} className="min-w-0 break-all">
+                  {path}
+                </FieldLabel>
+              </Field>
+            ))}
+          </RadioGroup>
+        </FieldSet>
+        {error ? (
+          <Alert variant="destructive">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
         ) : null}
-        <Button disabled={busy || !validChoice} onClick={() => void run(false)}>
-          Open PDF
-        </Button>
-      </DialogFooter>
-    </>
+        <DialogFooter>
+          <Button variant="ghost" disabled={busy} onClick={close}>
+            Cancel
+          </Button>
+          {request.sourcePath ? (
+            <Button variant="outline" disabled={busy || !validChoice} onClick={() => void run(true)}>
+              Repair this link
+            </Button>
+          ) : null}
+          <Button disabled={busy || !validChoice} onClick={() => void run(false)}>
+            Open PDF
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 };
 export const PdfLinkTargetDialog = () => {
   const [request, setRequest] = useAtom(pdfLinkTargetRequestAtom);
   const owner = useRef({ request, key: 0 });
   if (owner.current.request !== request) owner.current = { request, key: owner.current.key + 1 };
-  return (
-    <Dialog
-      open={Boolean(request)}
-      onOpenChange={(open) => !open && setRequest((current) => (current === request ? null : current))}
-    >
-      <DialogContent>
-        {request ? (
-          <TargetChoice
-            key={owner.current.key}
-            request={request}
-            close={() => setRequest((current) => (current === request ? null : current))}
-          />
-        ) : null}
-      </DialogContent>
-    </Dialog>
-  );
+  return request ? (
+    <TargetChoice
+      key={owner.current.key}
+      request={request}
+      close={() => setRequest((current) => (current === request ? null : current))}
+    />
+  ) : null;
 };

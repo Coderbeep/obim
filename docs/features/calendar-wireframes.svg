@@ -1,0 +1,258 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="1120" viewBox="0 0 1120 1120" role="img" aria-labelledby="title desc"><title id="title">Calendar widget: current appearance with dots and day list</title><desc id="desc">Source-based proposal preserving obim calendar month caption, chevrons, 40 pixel day rows and compact list style. Light and dark variants add small circular event dots below day numbers and a selected-day events and tasks list. One click selects the day; double-click opens the note. All content is synthetic.</desc>
+<style>text{font-family:Lato,"Segoe UI",sans-serif;fill:#211a1c;font-size:12px}.title{font-size:20px;font-weight:600}.heading{font-size:15px;font-weight:600}.label{font-size:12px;font-weight:600}.meta{font-size:11px}.muted{fill:#69575b}.dark{fill:#eeeded}.darkmuted{fill:#b9b3b5}.caption{font-size:12px;font-weight:650}.count{font-size:10px;font-weight:650}</style>
+<rect x="0" y="0" width="1120" height="1120" rx="0" fill="#e9e9e6" stroke="none"/>
+<text x="24" y="35" class="title">Calendar · focused additions to the current widget</text>
+<text x="24" y="61" class="meta muted">Source-based layout proposal · existing caption, arrows, date sizing and compact rows · synthetic content</text>
+<text x="24" y="102" class="heading">Light theme</text>
+<text x="344" y="102" class="heading">Dark theme</text>
+<rect x="24" y="118" width="296" height="658" rx="0" fill="#fdfdfb" stroke="#d8d8d5"/>
+<rect x="24" y="118" width="96" height="28" rx="0" fill="#f4f4f1" stroke="#d8d8d5"/>
+<rect x="34" y="127" width="12" height="11" rx="1" fill="none" stroke="#69575b"/>
+<path d="M34,130h12" stroke="#69575b"/>
+<path d="M37,125v4 M43,125v4" stroke="#69575b"/>
+<text x="54" y="136" class="label" style="fill:#211a1c">Calendar</text>
+<text x="172.0" y="173" class="caption" style="fill:#211a1c" text-anchor="middle">November 2026</text>
+<text x="98.0" y="173" class="heading" style="fill:#69575b" text-anchor="middle">‹</text>
+<text x="246.0" y="173" class="heading" style="fill:#69575b" text-anchor="middle">›</text>
+<text x="52.0" y="202" class="meta" style="fill:#69575b" text-anchor="middle">Mo</text>
+<text x="92.0" y="202" class="meta" style="fill:#69575b" text-anchor="middle">Tu</text>
+<text x="132.0" y="202" class="meta" style="fill:#69575b" text-anchor="middle">We</text>
+<text x="172.0" y="202" class="meta" style="fill:#69575b" text-anchor="middle">Th</text>
+<text x="212.0" y="202" class="meta" style="fill:#69575b" text-anchor="middle">Fr</text>
+<text x="252.0" y="202" class="meta" style="fill:#69575b" text-anchor="middle">Sa</text>
+<text x="292.0" y="202" class="meta" style="fill:#69575b" text-anchor="middle">Su</text>
+<text x="52.0" y="233" class="" style="fill:#bdb9b9" text-anchor="middle">26</text>
+<text x="92.0" y="233" class="" style="fill:#bdb9b9" text-anchor="middle">27</text>
+<text x="132.0" y="233" class="" style="fill:#bdb9b9" text-anchor="middle">28</text>
+<text x="172.0" y="233" class="" style="fill:#bdb9b9" text-anchor="middle">29</text>
+<text x="212.0" y="233" class="" style="fill:#bdb9b9" text-anchor="middle">30</text>
+<text x="252.0" y="233" class="" style="fill:#bdb9b9" text-anchor="middle">31</text>
+<text x="292.0" y="233" class="" style="fill:#211a1c" text-anchor="middle">1</text>
+<text x="52.0" y="273" class="" style="fill:#211a1c" text-anchor="middle">2</text>
+<circle cx="52.0" cy="285" r="2" fill="#a54a48"/>
+<text x="92.0" y="273" class="" style="fill:#211a1c" text-anchor="middle">3</text>
+<circle cx="92.0" cy="285" r="2" fill="#4385be"/>
+<text x="132.0" y="273" class="" style="fill:#211a1c" text-anchor="middle">4</text>
+<text x="172.0" y="273" class="" style="fill:#211a1c" text-anchor="middle">5</text>
+<text x="212.0" y="273" class="" style="fill:#211a1c" text-anchor="middle">6</text>
+<circle cx="208.5" cy="285" r="2" fill="#a54a48"/>
+<circle cx="215.5" cy="285" r="2" fill="#b74583"/>
+<text x="252.0" y="273" class="" style="fill:#211a1c" text-anchor="middle">7</text>
+<text x="292.0" y="273" class="" style="fill:#211a1c" text-anchor="middle">8</text>
+<text x="52.0" y="313" class="" style="fill:#211a1c" text-anchor="middle">9</text>
+<circle cx="48.5" cy="325" r="2" fill="#a54a48"/>
+<circle cx="55.5" cy="325" r="2" fill="#4385be"/>
+<rect x="73.0" y="294" width="38" height="38" rx="5" fill="#e4c8c6" stroke="#bb9390"/>
+<text x="92.0" y="313" class="label" style="fill:#211a1c" text-anchor="middle">10</text>
+<circle cx="80.5" cy="325" r="2" fill="#a54a48"/>
+<circle cx="87.5" cy="325" r="2" fill="#4385be"/>
+<circle cx="94.5" cy="325" r="2" fill="#b74583"/>
+<text x="102.5" y="329" class="count" style="fill:#211a1c" text-anchor="middle">2</text>
+<text x="132.0" y="313" class="" style="fill:#211a1c" text-anchor="middle">11</text>
+<circle cx="132.0" cy="325" r="2" fill="#4385be"/>
+<text x="172.0" y="313" class="" style="fill:#211a1c" text-anchor="middle">12</text>
+<circle cx="172.0" cy="325" r="2" fill="#b74583"/>
+<text x="212.0" y="313" class="" style="fill:#211a1c" text-anchor="middle">13</text>
+<text x="252.0" y="313" class="" style="fill:#211a1c" text-anchor="middle">14</text>
+<text x="292.0" y="313" class="" style="fill:#211a1c" text-anchor="middle">15</text>
+<text x="52.0" y="353" class="" style="fill:#211a1c" text-anchor="middle">16</text>
+<text x="92.0" y="353" class="" style="fill:#211a1c" text-anchor="middle">17</text>
+<circle cx="88.5" cy="365" r="2" fill="#4385be"/>
+<circle cx="95.5" cy="365" r="2" fill="#b74583"/>
+<text x="132.0" y="353" class="" style="fill:#211a1c" text-anchor="middle">18</text>
+<circle cx="127.5" cy="365" r="2" fill="#a54a48"/>
+<text x="135.5" y="369" class="count" style="fill:#211a1c" text-anchor="middle">1</text>
+<text x="172.0" y="353" class="" style="fill:#211a1c" text-anchor="middle">19</text>
+<circle cx="172.0" cy="365" r="2" fill="#4385be"/>
+<text x="212.0" y="353" class="" style="fill:#211a1c" text-anchor="middle">20</text>
+<text x="252.0" y="353" class="" style="fill:#211a1c" text-anchor="middle">21</text>
+<text x="292.0" y="353" class="" style="fill:#211a1c" text-anchor="middle">22</text>
+<text x="52.0" y="393" class="" style="fill:#211a1c" text-anchor="middle">23</text>
+<text x="92.0" y="393" class="" style="fill:#211a1c" text-anchor="middle">24</text>
+<circle cx="84.0" cy="405" r="2" fill="#a54a48"/>
+<circle cx="91.0" cy="405" r="2" fill="#b74583"/>
+<text x="99.0" y="409" class="count" style="fill:#211a1c" text-anchor="middle">1</text>
+<text x="132.0" y="393" class="" style="fill:#211a1c" text-anchor="middle">25</text>
+<circle cx="132.0" cy="405" r="2" fill="#4385be"/>
+<text x="172.0" y="393" class="" style="fill:#211a1c" text-anchor="middle">26</text>
+<text x="212.0" y="393" class="" style="fill:#211a1c" text-anchor="middle">27</text>
+<text x="252.0" y="393" class="" style="fill:#211a1c" text-anchor="middle">28</text>
+<text x="292.0" y="393" class="" style="fill:#211a1c" text-anchor="middle">29</text>
+<text x="52.0" y="433" class="" style="fill:#211a1c" text-anchor="middle">30</text>
+<circle cx="52.0" cy="445" r="2" fill="#4385be"/>
+<text x="92.0" y="433" class="" style="fill:#bdb9b9" text-anchor="middle">1</text>
+<text x="132.0" y="433" class="" style="fill:#bdb9b9" text-anchor="middle">2</text>
+<text x="172.0" y="433" class="" style="fill:#bdb9b9" text-anchor="middle">3</text>
+<text x="212.0" y="433" class="" style="fill:#bdb9b9" text-anchor="middle">4</text>
+<text x="252.0" y="433" class="" style="fill:#bdb9b9" text-anchor="middle">5</text>
+<text x="292.0" y="433" class="" style="fill:#bdb9b9" text-anchor="middle">6</text>
+<circle cx="38" cy="465" r="2" fill="#a54a48"/>
+<text x="45" y="469" class="meta" style="fill:#69575b">Daily note</text>
+<text x="308" y="469" class="meta" style="fill:#69575b" text-anchor="end">4 tasks due this month</text>
+<path d="M24,484h296" stroke="#ececea"/>
+<text x="36" y="506" class="label" style="fill:#211a1c">Nov 10 · Events and tasks</text>
+<text x="308" y="506" class="meta" style="fill:#69575b" text-anchor="end">6</text>
+<text x="36" y="531" class="label" style="fill:#211a1c">Events</text>
+<text x="308" y="531" class="meta" style="fill:#69575b" text-anchor="end">4</text>
+<circle cx="43" cy="550" r="2" fill="#879a39"/>
+<text x="52" y="554" class="" style="fill:#211a1c">Shared holiday</text>
+<text x="304" y="554" class="meta" style="fill:#69575b" text-anchor="end">All day</text>
+<circle cx="43" cy="576" r="2" fill="#4385be"/>
+<text x="52" y="580" class="" style="fill:#211a1c">Design review</text>
+<text x="304" y="580" class="meta" style="fill:#69575b" text-anchor="end">09:00–09:45</text>
+<circle cx="43" cy="602" r="2" fill="#b74583"/>
+<text x="52" y="606" class="" style="fill:#211a1c">Research call</text>
+<text x="304" y="606" class="meta" style="fill:#69575b" text-anchor="end">14:00–14:30</text>
+<circle cx="43" cy="628" r="2" fill="#4385be"/>
+<text x="52" y="632" class="" style="fill:#211a1c">Team planning</text>
+<text x="304" y="632" class="meta" style="fill:#69575b" text-anchor="end">16:30–17:00</text>
+<text x="36" y="664" class="label" style="fill:#211a1c">Tasks</text>
+<text x="308" y="664" class="meta" style="fill:#69575b" text-anchor="end">2</text>
+<text x="40" y="689" class="" style="fill:#211a1c">○</text>
+<text x="54" y="689" class="" style="fill:#211a1c">Send proposal</text>
+<text x="304" y="689" class="meta" style="fill:#69575b" text-anchor="end">Due</text>
+<text x="40" y="715" class="" style="fill:#211a1c">○</text>
+<text x="54" y="715" class="" style="fill:#211a1c">Review paper</text>
+<text x="304" y="715" class="meta" style="fill:#69575b" text-anchor="end">Due</text>
+<rect x="344" y="118" width="296" height="658" rx="0" fill="#1c1c1c" stroke="#444"/>
+<rect x="344" y="118" width="96" height="28" rx="0" fill="#232323" stroke="#444"/>
+<rect x="354" y="127" width="12" height="11" rx="1" fill="none" stroke="#b9b3b5"/>
+<path d="M354,130h12" stroke="#b9b3b5"/>
+<path d="M357,125v4 M363,125v4" stroke="#b9b3b5"/>
+<text x="374" y="136" class="label" style="fill:#eeeded">Calendar</text>
+<text x="492.0" y="173" class="caption" style="fill:#eeeded" text-anchor="middle">November 2026</text>
+<text x="418.0" y="173" class="heading" style="fill:#b9b3b5" text-anchor="middle">‹</text>
+<text x="566.0" y="173" class="heading" style="fill:#b9b3b5" text-anchor="middle">›</text>
+<text x="372.0" y="202" class="meta" style="fill:#b9b3b5" text-anchor="middle">Mo</text>
+<text x="412.0" y="202" class="meta" style="fill:#b9b3b5" text-anchor="middle">Tu</text>
+<text x="452.0" y="202" class="meta" style="fill:#b9b3b5" text-anchor="middle">We</text>
+<text x="492.0" y="202" class="meta" style="fill:#b9b3b5" text-anchor="middle">Th</text>
+<text x="532.0" y="202" class="meta" style="fill:#b9b3b5" text-anchor="middle">Fr</text>
+<text x="572.0" y="202" class="meta" style="fill:#b9b3b5" text-anchor="middle">Sa</text>
+<text x="612.0" y="202" class="meta" style="fill:#b9b3b5" text-anchor="middle">Su</text>
+<text x="372.0" y="233" class="" style="fill:#716d70" text-anchor="middle">26</text>
+<text x="412.0" y="233" class="" style="fill:#716d70" text-anchor="middle">27</text>
+<text x="452.0" y="233" class="" style="fill:#716d70" text-anchor="middle">28</text>
+<text x="492.0" y="233" class="" style="fill:#716d70" text-anchor="middle">29</text>
+<text x="532.0" y="233" class="" style="fill:#716d70" text-anchor="middle">30</text>
+<text x="572.0" y="233" class="" style="fill:#716d70" text-anchor="middle">31</text>
+<text x="612.0" y="233" class="" style="fill:#eeeded" text-anchor="middle">1</text>
+<text x="372.0" y="273" class="" style="fill:#eeeded" text-anchor="middle">2</text>
+<circle cx="372.0" cy="285" r="2" fill="#d89490"/>
+<text x="412.0" y="273" class="" style="fill:#eeeded" text-anchor="middle">3</text>
+<circle cx="412.0" cy="285" r="2" fill="#4385be"/>
+<text x="452.0" y="273" class="" style="fill:#eeeded" text-anchor="middle">4</text>
+<text x="492.0" y="273" class="" style="fill:#eeeded" text-anchor="middle">5</text>
+<text x="532.0" y="273" class="" style="fill:#eeeded" text-anchor="middle">6</text>
+<circle cx="528.5" cy="285" r="2" fill="#d89490"/>
+<circle cx="535.5" cy="285" r="2" fill="#b74583"/>
+<text x="572.0" y="273" class="" style="fill:#eeeded" text-anchor="middle">7</text>
+<text x="612.0" y="273" class="" style="fill:#eeeded" text-anchor="middle">8</text>
+<text x="372.0" y="313" class="" style="fill:#eeeded" text-anchor="middle">9</text>
+<circle cx="368.5" cy="325" r="2" fill="#d89490"/>
+<circle cx="375.5" cy="325" r="2" fill="#4385be"/>
+<rect x="393.0" y="294" width="38" height="38" rx="5" fill="#543d3d" stroke="#966664"/>
+<text x="412.0" y="313" class="label" style="fill:#eeeded" text-anchor="middle">10</text>
+<circle cx="400.5" cy="325" r="2" fill="#d89490"/>
+<circle cx="407.5" cy="325" r="2" fill="#4385be"/>
+<circle cx="414.5" cy="325" r="2" fill="#b74583"/>
+<text x="422.5" y="329" class="count" style="fill:#eeeded" text-anchor="middle">2</text>
+<text x="452.0" y="313" class="" style="fill:#eeeded" text-anchor="middle">11</text>
+<circle cx="452.0" cy="325" r="2" fill="#4385be"/>
+<text x="492.0" y="313" class="" style="fill:#eeeded" text-anchor="middle">12</text>
+<circle cx="492.0" cy="325" r="2" fill="#b74583"/>
+<text x="532.0" y="313" class="" style="fill:#eeeded" text-anchor="middle">13</text>
+<text x="572.0" y="313" class="" style="fill:#eeeded" text-anchor="middle">14</text>
+<text x="612.0" y="313" class="" style="fill:#eeeded" text-anchor="middle">15</text>
+<text x="372.0" y="353" class="" style="fill:#eeeded" text-anchor="middle">16</text>
+<text x="412.0" y="353" class="" style="fill:#eeeded" text-anchor="middle">17</text>
+<circle cx="408.5" cy="365" r="2" fill="#4385be"/>
+<circle cx="415.5" cy="365" r="2" fill="#b74583"/>
+<text x="452.0" y="353" class="" style="fill:#eeeded" text-anchor="middle">18</text>
+<circle cx="447.5" cy="365" r="2" fill="#d89490"/>
+<text x="455.5" y="369" class="count" style="fill:#eeeded" text-anchor="middle">1</text>
+<text x="492.0" y="353" class="" style="fill:#eeeded" text-anchor="middle">19</text>
+<circle cx="492.0" cy="365" r="2" fill="#4385be"/>
+<text x="532.0" y="353" class="" style="fill:#eeeded" text-anchor="middle">20</text>
+<text x="572.0" y="353" class="" style="fill:#eeeded" text-anchor="middle">21</text>
+<text x="612.0" y="353" class="" style="fill:#eeeded" text-anchor="middle">22</text>
+<text x="372.0" y="393" class="" style="fill:#eeeded" text-anchor="middle">23</text>
+<text x="412.0" y="393" class="" style="fill:#eeeded" text-anchor="middle">24</text>
+<circle cx="404.0" cy="405" r="2" fill="#d89490"/>
+<circle cx="411.0" cy="405" r="2" fill="#b74583"/>
+<text x="419.0" y="409" class="count" style="fill:#eeeded" text-anchor="middle">1</text>
+<text x="452.0" y="393" class="" style="fill:#eeeded" text-anchor="middle">25</text>
+<circle cx="452.0" cy="405" r="2" fill="#4385be"/>
+<text x="492.0" y="393" class="" style="fill:#eeeded" text-anchor="middle">26</text>
+<text x="532.0" y="393" class="" style="fill:#eeeded" text-anchor="middle">27</text>
+<text x="572.0" y="393" class="" style="fill:#eeeded" text-anchor="middle">28</text>
+<text x="612.0" y="393" class="" style="fill:#eeeded" text-anchor="middle">29</text>
+<text x="372.0" y="433" class="" style="fill:#eeeded" text-anchor="middle">30</text>
+<circle cx="372.0" cy="445" r="2" fill="#4385be"/>
+<text x="412.0" y="433" class="" style="fill:#716d70" text-anchor="middle">1</text>
+<text x="452.0" y="433" class="" style="fill:#716d70" text-anchor="middle">2</text>
+<text x="492.0" y="433" class="" style="fill:#716d70" text-anchor="middle">3</text>
+<text x="532.0" y="433" class="" style="fill:#716d70" text-anchor="middle">4</text>
+<text x="572.0" y="433" class="" style="fill:#716d70" text-anchor="middle">5</text>
+<text x="612.0" y="433" class="" style="fill:#716d70" text-anchor="middle">6</text>
+<circle cx="358" cy="465" r="2" fill="#d89490"/>
+<text x="365" y="469" class="meta" style="fill:#b9b3b5">Daily note</text>
+<text x="628" y="469" class="meta" style="fill:#b9b3b5" text-anchor="end">4 tasks due this month</text>
+<path d="M344,484h296" stroke="#333"/>
+<text x="356" y="506" class="label" style="fill:#eeeded">Nov 10 · Events and tasks</text>
+<text x="628" y="506" class="meta" style="fill:#b9b3b5" text-anchor="end">6</text>
+<text x="356" y="531" class="label" style="fill:#eeeded">Events</text>
+<text x="628" y="531" class="meta" style="fill:#b9b3b5" text-anchor="end">4</text>
+<circle cx="363" cy="550" r="2" fill="#879a39"/>
+<text x="372" y="554" class="" style="fill:#eeeded">Shared holiday</text>
+<text x="624" y="554" class="meta" style="fill:#b9b3b5" text-anchor="end">All day</text>
+<circle cx="363" cy="576" r="2" fill="#4385be"/>
+<text x="372" y="580" class="" style="fill:#eeeded">Design review</text>
+<text x="624" y="580" class="meta" style="fill:#b9b3b5" text-anchor="end">09:00–09:45</text>
+<circle cx="363" cy="602" r="2" fill="#b74583"/>
+<text x="372" y="606" class="" style="fill:#eeeded">Research call</text>
+<text x="624" y="606" class="meta" style="fill:#b9b3b5" text-anchor="end">14:00–14:30</text>
+<circle cx="363" cy="628" r="2" fill="#4385be"/>
+<text x="372" y="632" class="" style="fill:#eeeded">Team planning</text>
+<text x="624" y="632" class="meta" style="fill:#b9b3b5" text-anchor="end">16:30–17:00</text>
+<text x="356" y="664" class="label" style="fill:#eeeded">Tasks</text>
+<text x="628" y="664" class="meta" style="fill:#b9b3b5" text-anchor="end">2</text>
+<text x="360" y="689" class="" style="fill:#eeeded">○</text>
+<text x="374" y="689" class="" style="fill:#eeeded">Send proposal</text>
+<text x="624" y="689" class="meta" style="fill:#b9b3b5" text-anchor="end">Due</text>
+<text x="360" y="715" class="" style="fill:#eeeded">○</text>
+<text x="374" y="715" class="" style="fill:#eeeded">Review paper</text>
+<text x="624" y="715" class="meta" style="fill:#b9b3b5" text-anchor="end">Due</text>
+<text x="674" y="143" class="heading">Keep the widget as it is</text>
+<text x="674" y="173" class="meta muted">Same header, centered month and ghost chevrons.</text>
+<text x="674" y="197" class="meta muted">Same day geometry and today/selection styling.</text>
+<text x="674" y="221" class="meta muted">Small circular dots added below the day number.</text>
+<text x="674" y="245" class="meta muted">List extends the current compact task-row style.</text>
+<text x="674" y="269" class="meta muted">No extra toolbar, cards or colored event bars.</text>
+<text x="674" y="319" class="heading">One click</text>
+<text x="674" y="347" class="meta muted">Focus and select that date immediately.</text>
+<text x="674" y="371" class="meta muted">Show its events and tasks/reminders below.</text>
+<text x="674" y="395" class="meta muted">Keep the current note and workspace tab open.</text>
+<text x="674" y="445" class="heading">Double-click</text>
+<text x="674" y="473" class="meta muted">Open or reuse that day&#x27;s daily note.</text>
+<text x="674" y="497" class="meta muted">Missing note → current empty-day view.</text>
+<text x="674" y="521" class="meta muted">File creation remains an explicit action there.</text>
+<text x="674" y="571" class="heading">Keyboard and data</text>
+<text x="674" y="599" class="meta muted">Arrows navigate. Enter/Space selects.</text>
+<text x="674" y="623" class="meta muted">Option + Enter opens the note; menu alternative.</text>
+<text x="674" y="647" class="meta muted">Task rows include already-synced reminders once.</text>
+<text x="674" y="671" class="meta muted">Event rows show times; due-only tasks show Due.</text>
+<text x="674" y="695" class="meta muted">All rows remain reachable in the existing scroll area.</text>
+<text x="24" y="829" class="heading">List states use existing muted text / inline errors</text>
+<path d="M24,849h328" stroke="#ececea"/>
+<text x="24" y="873" class="label">Loading</text>
+<text x="24" y="899" class="meta muted">Loading events…</text>
+<path d="M384,849h328" stroke="#ececea"/>
+<text x="384" y="873" class="label">Empty day</text>
+<text x="384" y="899" class="meta muted">No events or open tasks due.</text>
+<path d="M744,849h328" stroke="#ececea"/>
+<text x="744" y="873" class="label">Disconnected</text>
+<text x="744" y="899" class="meta muted">Connect Apple Calendar; local tasks remain.</text>
+<text x="24" y="949" class="meta muted">Save failures keep the event-editor draft. Permission/read-only states retain browsing and existing note/task behavior.</text>
+<text x="24" y="979" class="meta muted">Proposal only: the current source CSS is authoritative. No application code or native data changed.</text>
+</svg>

@@ -299,3 +299,234 @@ describe("context-menu actions", () => {
     expect(store.get(contextMenuRequestAtom)).toBeNull();
   });
 });
+
+it("navigates enabled menu levels and returns Escape focus to the originating control", async () => {
+  const user = userEvent.setup();
+  const store = createStore();
+  const run = vi.fn();
+  const ancestorEscape = vi.fn();
+  const view = render(
+    <Provider store={store}>
+      <div onKeyDown={ancestorEscape}>
+        <button>Origin</button>
+        <ContextMenuHost />
+      </div>
+    </Provider>,
+  );
+  const origin = screen.getByRole("button", { name: "Origin" });
+  origin.focus();
+  act(() =>
+    store.set(openContextMenuAtom, {
+      key: "nested",
+      anchor: origin,
+      position: { x: 10, y: 20 },
+      entries: [
+        { kind: "action", id: "disabled", label: "Disabled", disabled: true, onSelect: run },
+        {
+          kind: "action",
+          id: "parent",
+          label: "Move",
+          onSelect: run,
+          children: [
+            { kind: "action", id: "first", label: "First", onSelect: run },
+            { kind: "action", id: "last", label: "Last", onSelect: run },
+          ],
+        },
+        { kind: "action", id: "end", label: "End action", onSelect: run },
+      ],
+    }),
+  );
+  const parent = screen.getByRole("menuitem", { name: "Move" });
+  expect(document.activeElement).toBe(parent);
+  await user.keyboard("{End}");
+  expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "End action" }));
+  await user.keyboard("{ArrowDown}{ArrowRight}");
+  expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "First" }));
+  await user.keyboard("{End}{Escape}");
+  expect(document.activeElement).toBe(parent);
+  expect(screen.getAllByRole("menu")).toHaveLength(1);
+  await user.keyboard("{ArrowRight}{ArrowLeft}");
+  expect(document.activeElement).toBe(parent);
+  const before = ancestorEscape.mock.calls.length;
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("menu")).toBeNull();
+  expect(document.activeElement).toBe(origin);
+  expect(ancestorEscape.mock.calls.length).toBe(before);
+  expect(run).not.toHaveBeenCalled();
+  view.unmount();
+});
+
+it("preserves menu focus across availability refreshes and keeps outside/action destination focus", async () => {
+  const user = userEvent.setup();
+  const store = createStore();
+  const view = render(
+    <Provider store={store}>
+      <button>Origin</button>
+      <input aria-label="Destination" />
+      <ContextMenuHost />
+    </Provider>,
+  );
+  const origin = screen.getByRole("button", { name: "Origin" });
+  const destination = screen.getByRole("textbox", { name: "Destination" });
+  const entries = [
+    { kind: "action" as const, id: "one", label: "One", onSelect: vi.fn() },
+    { kind: "action" as const, id: "two", label: "Open destination", onSelect: () => destination.focus() },
+  ];
+  origin.focus();
+  const request = { key: "stable", anchor: origin, position: { x: 10, y: 20 }, entries };
+  act(() => store.set(openContextMenuAtom, request));
+  await user.keyboard("{ArrowDown}");
+  const second = screen.getByRole("menuitem", { name: "Open destination" });
+  act(() => store.set(contextMenuRequestAtom, (current) => current && { ...current, entries: [...entries] }));
+  expect(document.activeElement).toBe(second);
+  await user.keyboard("{Enter}");
+  expect(document.activeElement).toBe(destination);
+  expect(screen.queryByRole("menu")).toBeNull();
+  act(() => store.set(openContextMenuAtom, request));
+  await user.click(destination);
+  expect(document.activeElement).toBe(destination);
+  expect(screen.queryByRole("menu")).toBeNull();
+  view.unmount();
+});
+
+it("opens with Shift+F10 and restores focus inside an Explorer-like ShadowRoot", async () => {
+  const store = createStore();
+  const user = userEvent.setup();
+  const view = render(
+    <Provider store={store}>
+      <div data-testid="shadow-host" />
+      <ContextMenuHost />
+    </Provider>,
+  );
+  const shadow = screen.getByTestId("shadow-host").attachShadow({ mode: "open" });
+  const tree = document.createElement("div");
+  tree.tabIndex = 0;
+  tree.setAttribute("role", "tree");
+  shadow.append(tree);
+  tree.addEventListener("contextmenu", (event) => {
+    event.preventDefault();
+    store.set(openContextMenuAtom, {
+      key: "shadow",
+      anchor: tree,
+      position: { x: 10, y: 20 },
+      entries: [{ kind: "action", id: "open", label: "Open", onSelect: vi.fn() }],
+    });
+  });
+  tree.focus();
+  fireEvent.keyDown(tree, { key: "F10", shiftKey: true });
+  expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Open" }));
+  await user.keyboard("{Escape}");
+  expect(shadow.activeElement).toBe(tree);
+  view.unmount();
+});
+
+it("switches sibling submenus immediately and keeps keyboard focus in the menu", async () => {
+  const user = userEvent.setup();
+  const store = createStore();
+  const run = vi.fn();
+  const view = render(
+    <Provider store={store}>
+      <ContextMenuHost />
+    </Provider>,
+  );
+  act(() =>
+    store.set(openContextMenuAtom, {
+      key: "task-move",
+      anchor: null,
+      position: { x: 10, y: 20 },
+      entries: [
+        {
+          kind: "action",
+          id: "move",
+          label: "Move to",
+          onSelect: run,
+          children: [{ kind: "action", id: "project", label: "Project", onSelect: run }],
+        },
+        {
+          kind: "action",
+          id: "move-stage",
+          label: "Move to stage",
+          onSelect: run,
+          children: [{ kind: "action", id: "doing", label: "Doing", onSelect: run }],
+        },
+      ],
+    }),
+  );
+  const project = screen.getByRole("menuitem", { name: "Move to" });
+  const stage = screen.getByRole("menuitem", { name: "Move to stage" });
+
+  await user.hover(project);
+  expect(screen.getByRole("menuitem", { name: "Project" })).toBeTruthy();
+  await user.hover(stage);
+  expect(project.getAttribute("aria-expanded")).toBe("false");
+  expect(stage.getAttribute("aria-expanded")).toBe("true");
+  expect(screen.getAllByRole("menu")).toHaveLength(2);
+
+  await user.hover(project);
+  await user.keyboard("{ArrowRight}");
+  expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Project" }));
+  await user.hover(stage);
+  expect(document.activeElement).toBe(stage);
+  await user.keyboard("{ArrowRight}");
+  expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Doing" }));
+  await user.keyboard("{Escape}");
+  expect(screen.getAllByRole("menu")).toHaveLength(1);
+  expect(document.activeElement).toBe(stage);
+  view.unmount();
+});
+
+it("dismisses pointer-open submenus one level at a time when focus remains in the root", async () => {
+  const user = userEvent.setup();
+  const store = createStore();
+  const run = vi.fn();
+  const view = render(
+    <Provider store={store}>
+      <button>Origin</button>
+      <ContextMenuHost />
+    </Provider>,
+  );
+  const origin = screen.getByRole("button", { name: "Origin" });
+  origin.focus();
+  act(() =>
+    store.set(openContextMenuAtom, {
+      key: "mixed-input",
+      anchor: origin,
+      position: { x: 10, y: 20 },
+      entries: [
+        { kind: "action", id: "open", label: "Open", onSelect: run },
+        {
+          kind: "action",
+          id: "copy",
+          label: "Copy",
+          onSelect: run,
+          children: [
+            {
+              kind: "action",
+              id: "copy-as",
+              label: "Copy as",
+              onSelect: run,
+              children: [{ kind: "action", id: "path", label: "Absolute path", onSelect: run }],
+            },
+          ],
+        },
+      ],
+    }),
+  );
+  const rootItem = screen.getByRole("menuitem", { name: "Open" });
+  expect(document.activeElement).toBe(rootItem);
+  await user.hover(screen.getByRole("menuitem", { name: "Copy" }));
+  await user.hover(screen.getByRole("menuitem", { name: "Copy as" }));
+  expect(screen.getAllByRole("menu")).toHaveLength(3);
+  expect(document.activeElement).toBe(rootItem);
+  await user.keyboard("{Escape}");
+  expect(screen.getAllByRole("menu")).toHaveLength(2);
+  expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Copy as" }));
+  await user.keyboard("{Escape}");
+  expect(screen.getAllByRole("menu")).toHaveLength(1);
+  expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Copy" }));
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("menu")).toBeNull();
+  expect(document.activeElement).toBe(origin);
+  expect(run).not.toHaveBeenCalled();
+  view.unmount();
+});

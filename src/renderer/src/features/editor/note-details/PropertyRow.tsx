@@ -50,7 +50,7 @@ const PropertyKey = ({
 }: {
   fieldType: SupportedFrontmatterFieldType;
   onRename: (property: FrontmatterProperty, newKey: string, focus: PropertyFocusTarget | null) => boolean;
-  onValidationError: (message: string) => void;
+  onValidationError: (message: string | null) => void;
   properties: readonly FrontmatterProperty[];
   property: FrontmatterProperty;
 }) => {
@@ -93,6 +93,7 @@ const PropertyKey = ({
 
   const suggestions = useSuggestions<FieldOption>({
     query,
+    autoHighlight: false,
     loadOptions: async () => {
       const workspaceFields = await loadWorkspaceFields().catch(() => []);
       return getFieldOptions({
@@ -141,6 +142,7 @@ const PropertyKey = ({
             const value = event.currentTarget.value;
             setDraft(value);
             setQuery(value);
+            if (invalid) onValidationError(null);
             setInvalid(false);
             suggestions.refreshSuggestions(value);
           }}
@@ -153,6 +155,7 @@ const PropertyKey = ({
               setDraft(property.key);
               setQuery("");
               setInvalid(false);
+              if (invalid) onValidationError(null);
               event.currentTarget.closest<HTMLElement>("[data-property-key]")?.focus();
               return;
             }
@@ -180,7 +183,7 @@ export const PropertyRow = ({
   onEdit: ApplyEdit;
   onRename: (property: FrontmatterProperty, newKey: string, focus: PropertyFocusTarget | null) => boolean;
   onTypeChange: (property: FrontmatterProperty, type: SupportedFrontmatterFieldType) => boolean;
-  onValidationError: (message: string) => void;
+  onValidationError: (message: string | null) => void;
   properties: readonly FrontmatterProperty[];
   property: FrontmatterProperty;
 }) => {

@@ -1,0 +1,22 @@
+.git-sync-outcome {
+  margin: 0;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--surface-panel);
+  color: var(--text-tertiary);
+  font-size: var(--text-ui-meta);
+  line-height: 1.45;
+}
+
+.git-sync-outcome[data-phase="failed"] > strong,
+.git-sync-outcome-error {
+  color: var(--status-danger);
+}
+
+.git-sync-outcome[data-phase="succeeded"] > strong {
+  color: var(--status-success);
+}
+
+.git-sync-outcome-warning {
+  color: var(--status-warning);
+}

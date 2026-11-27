@@ -1,3 +1,4 @@
+import { handleMenuTriggerKeyDown } from "@renderer/shared/ui/menu-navigation";
 import * as Tooltip from "@radix-ui/react-tooltip";
 import { IconChevron, IconEllipsisSm, IconPin, IconRefresh, IconTag } from "@pierre/icons";
 import { useAtomValue, useSetAtom } from "jotai";
@@ -254,7 +255,7 @@ export const TaskBoardTask = ({
         "group/task-card relative w-full min-w-0 max-w-full transition-[background-color,border-color,opacity] duration-[40ms] focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-[var(--ring)] motion-reduce:transition-none",
         "mb-3 gap-0 overflow-hidden px-3 py-3",
         editDraft
-          ? "cursor-default border-ring"
+          ? "task-board-editor-card cursor-default"
           : isCompleting
             ? "cursor-default"
             : "task-board-task-hover cursor-pointer",
@@ -565,6 +566,9 @@ const TaskBoardTaskContent = ({
             "opacity-0 group-hover/task-card:opacity-100 group-focus-within/task-card:opacity-100",
             isContextMenuOpen && "opacity-100",
           )}
+          aria-haspopup="menu"
+          aria-expanded={isContextMenuOpen}
+          onKeyDown={handleMenuTriggerKeyDown}
           onClick={onOpenActions}
         >
           <IconEllipsisSm />

@@ -45,4 +45,6 @@ export type ContextMenuRequest = {
   entries: ContextMenuEntry[];
   /** Closes the same menu when its anchor requests it again. */
   toggleOnRepeat?: boolean;
+  /** Focus captured before the menu opens, retained across entry updates. */
+  origin?: HTMLElement | null;
 };

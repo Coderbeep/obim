@@ -31,6 +31,10 @@ export const convertFieldValue = (
   }
   if (target === "text") return frontmatterValueToText(value);
   if (target === "list") return [frontmatterValueToText(value)];
+  if (target === "number" && value.kind === "string") {
+    const number = Number(value.value);
+    if (Number.isFinite(number) && String(number) === value.value) return number;
+  }
   if (target === "datetime" && value.kind === "date" && value.dateOnly) return datetimeInput(value);
   return undefined;
 };

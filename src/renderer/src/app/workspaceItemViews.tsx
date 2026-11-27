@@ -6,7 +6,6 @@ import { useDailyNoteDirectory } from "@renderer/features/daily-notes/useDailyNo
 import { LazyObimEditor as ObimEditor } from "@renderer/features/editor/editorLoader";
 import { FileBufferBoundary } from "@renderer/features/files/FileBufferBoundary";
 import { IconGitBranch } from "@renderer/shared/icons/IconGitBranch";
-import { CalendarApp } from "@renderer/features/daily-notes/CalendarApp";
 import { DailyNoteDayView } from "@renderer/features/daily-notes/DailyNoteDayView";
 import { IconTaskBoard } from "@renderer/shared/icons/IconTaskBoard";
 import { useSetAtom } from "jotai";
@@ -220,12 +219,6 @@ export const createWorkspaceItemViews = ({
       getTabIcon: () => IconTaskBoard,
       isEditorContent: () => true,
       render: () => <TaskBoard />,
-    },
-    [WORKSPACE_ITEM_KINDS.calendar]: {
-      getTitle: () => "Calendar",
-      getTabIcon: () => IconCalendar,
-      managesOwnOverflow: () => true,
-      render: (_item, paneId, tabId) => <CalendarApp paneId={paneId} tabId={tabId} openLinkedFile={openLinkedFile} />,
     },
     [WORKSPACE_ITEM_KINDS.dailyNoteDay]: {
       getTitle: (item) => (isDailyNoteDayWorkspaceItem(item) ? item.title : "Daily note"),

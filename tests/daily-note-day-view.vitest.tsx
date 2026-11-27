@@ -60,13 +60,15 @@ describe("empty daily-note day view", () => {
     expect(screen.getByRole("heading", { name: "Friday, October 23, 2026" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Create daily note" })).toBeTruthy();
     expect(screen.getByRole("navigation", { name: "Day navigation" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Today" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Show agenda for this day" })).toBeNull();
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(store.get(fileBuffersByPathAtom)).toEqual({});
     expect(store.get(currentFileAtom)).toBeNull();
     expect(open.dailyNote).not.toHaveBeenCalled();
   });
 
-  it("moves previous, next, and Today in the current tab without requesting creation", async () => {
+  it("moves to the previous or next date in the current tab without requesting creation", async () => {
     setup();
     fireEvent.click(screen.getByRole("button", { name: "Previous day" }));
     await waitFor(() =>
@@ -76,11 +78,6 @@ describe("empty daily-note day view", () => {
     fireEvent.click(screen.getByRole("button", { name: "Next day" }));
     await waitFor(() =>
       expect(open.dailyNote).toHaveBeenNthCalledWith(2, new Date(2026, 9, 24, 12), "Journal", options),
-    );
-    await waitFor(() => expect(screen.getByRole("button", { name: "Today" }).hasAttribute("disabled")).toBe(false));
-    fireEvent.click(screen.getByRole("button", { name: "Today" }));
-    await waitFor(() =>
-      expect(open.dailyNote).toHaveBeenNthCalledWith(3, new Date(2026, 9, 22, 10), "Journal", options),
     );
   });
 

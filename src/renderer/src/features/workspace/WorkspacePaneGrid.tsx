@@ -17,6 +17,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@renderer/shar
 import { cn } from "@renderer/shared/classNames";
 
 import { PaneTabs } from "./PaneTabs";
+import { WidgetVisibilityProvider } from "./WidgetVisibility";
 import { getPaneSplitTarget, normalizePaneSize } from "./paneLayout";
 import type { usePaneWorkspace } from "./usePaneWorkspace";
 import type { WorkspaceItemResolver } from "./workspaceItemOperations";
@@ -225,7 +226,11 @@ const WorkspacePane = ({
                     </EmptyHeader>
                   </Empty>
                 ))
-              : view?.render(item, pane.id, pane.activeTabId ?? undefined)}
+              : (
+                <WidgetVisibilityProvider visible={!hidden}>
+                  {view?.render(item, pane.id, pane.activeTabId ?? undefined)}
+                </WidgetVisibilityProvider>
+              )}
           </div>
         </div>
       </section>

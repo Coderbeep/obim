@@ -8,6 +8,7 @@ export type DesignGraphEntry = {
 };
 
 export const DESIGN_GRAPH_INDEX = [
+  { id: "calendar-events", label: "Calendar event popover", group: "Compositions", states: ["sidebar-agenda"] },
   {
     id: "settings",
     label: "Settings · proposal",
@@ -73,10 +74,23 @@ export const DESIGN_GRAPH_INDEX = [
     ],
   },
   {
+    id: "choice-controls",
+    label: "Single-choice controls",
+    group: "Compositions",
+    states: ["settings-theme", "task-priority"],
+  },
+  {
+    id: "git-sync",
+    label: "Git synchronization outcomes",
+    group: "Compositions",
+    states: ["running", "failed", "succeeded", "success-with-pending-work"],
+  },
+  {
     id: "context-menu",
     label: "Context menus",
     group: "Compositions",
     states: [
+      "keyboard-opening",
       "file-actions",
       "directory-actions",
       "workspace-root-actions",

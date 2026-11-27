@@ -18,8 +18,7 @@ import { Kbd } from "@renderer/shared/ui/kbd";
 import { fileTreeAtom, recentFilesAtom } from "@renderer/store/fileExplorerStore";
 import { isVisibleAtom } from "@renderer/store/SearchWindowStore";
 import { activateWorkspacePaneAtom } from "@renderer/store/workspaceActionStore";
-import { currentWorkspaceItemAtom } from "@renderer/store/workspaceResourceStore";
-import { isCalendarWorkspaceItem, isFileWorkspaceItem } from "@shared/workspace";
+import { isFileWorkspaceItem } from "@shared/workspace";
 import { WORKSPACE_ITEM_KINDS } from "@shared/workspace";
 
 import { createWorkspaceItemViews } from "./workspaceItemViews";
@@ -29,8 +28,6 @@ import { useAgentTaskAccess } from "@renderer/features/task-board/useAgentTaskAc
 
 const InspectorToggle = ({ side }: { side: "left" | "right" }) => {
   const { contentId, isSidebarCollapsed, toggleRef, toggleSidebar } = useInspectorSidebarControls();
-  const currentItem = useAtomValue(currentWorkspaceItemAtom);
-  if (isCalendarWorkspaceItem(currentItem)) return null;
 
   return (
     <Button

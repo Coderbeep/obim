@@ -1,9 +1,11 @@
+import { handleMenuTriggerKeyDown } from "@renderer/shared/ui/menu-navigation";
 import { IconChevron, IconEllipsisSm } from "@pierre/icons";
 import { useAtomValue } from "jotai";
 
 import { FileBreadcrumbTitle } from "@renderer/features/files/FileBreadcrumbTitle";
 import { useFileHeaderMenu } from "@renderer/features/files/menus/useFileHeaderMenu";
 import { IconButton } from "@renderer/shared/ui/IconButton";
+import { contextMenuRequestAtom } from "@renderer/store/contextMenuStore";
 import { activePaneIdAtom, workspacePanesAtom } from "@renderer/store/editorPaneStore";
 import { workspaceTabsByIdAtom } from "@renderer/store/editorTabStore";
 import { isFileWorkspaceItem, type WorkspaceItem } from "@shared/workspace";
@@ -27,6 +29,7 @@ export const WorkspacePaneHeader = ({
   resolveWorkspaceItem,
   views,
 }: WorkspacePaneHeaderProps) => {
+  const menu = useAtomValue(contextMenuRequestAtom);
   const activePaneId = useAtomValue(activePaneIdAtom);
   const panes = useAtomValue(workspacePanesAtom);
   const tabsById = useAtomValue(workspaceTabsByIdAtom);
@@ -77,6 +80,11 @@ export const WorkspacePaneHeader = ({
           variant="ghost"
           icon={IconEllipsisSm}
           label="Current file options"
+          aria-haspopup="menu"
+          aria-expanded={Boolean(
+            currentFile && menu?.key === `file-header:${currentFile.path}:${paneId}:${activeTabId}`,
+          )}
+          onKeyDown={handleMenuTriggerKeyDown}
           disabled={!currentFile}
           className={`text-muted-foreground${
             paneId !== activePaneId ? " opacity-80" : ""

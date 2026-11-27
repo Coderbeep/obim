@@ -29,6 +29,8 @@ import { ShortcutHelpCard } from "./app/ShortcutHelpCard";
 import ActionRunner from "./features/actions/ActionRunner";
 import { NoteFileTypeSync } from "./features/files/NoteFileTypeSync";
 import { NotePdfExportDialog } from "./features/files/NotePdfExportDialog";
+import { CalendarEventEditorHost } from "./features/daily-notes/CalendarEventEditor";
+import { CalendarTaskActionsHost } from "./features/daily-notes/CalendarTaskActions";
 
 const WorkspaceSessionCoordinator = () => {
   useWorkspaceSession();
@@ -59,6 +61,8 @@ function App() {
         <FileConflictDialog />
         <PdfLinkTargetDialog />
         <NotePdfExportDialog />
+        <CalendarEventEditorHost />
+        <CalendarTaskActionsHost />
         <SearchWindow />
         <ActionRunner />
         <LeftSidebar>

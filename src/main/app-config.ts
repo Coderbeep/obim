@@ -7,6 +7,7 @@ import { trustedIpcMain as ipcMain } from "./trusted-ipc";
 
 import {
   DEFAULT_DAILY_NOTE_CREATION_DIRECTORY,
+  DEFAULT_APPLE_CALENDAR_PREFERENCES,
   DEFAULT_FOCUS_MODE_LAYOUT,
   DEFAULT_GIT_AUTO_SYNC_CONFLICT_RESOLUTION,
   DEFAULT_GIT_AUTO_SYNC_INTERVAL_MINUTES,
@@ -58,6 +59,10 @@ class ConfigManager {
 
   private static getDefaultConfigValue<K extends ConfigKey>(key: K): AppConfig[K] | undefined {
     switch (key) {
+      case "appleCalendarEnabled":
+        return true as AppConfig[K];
+      case "appleCalendarPreferences":
+        return DEFAULT_APPLE_CALENDAR_PREFERENCES as AppConfig[K];
       case "focusModeLayout":
         return DEFAULT_FOCUS_MODE_LAYOUT as AppConfig[K];
       case "keyboardShortcuts":

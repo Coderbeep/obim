@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { assertRendererConfigKey, validateRendererConfigUpdate } from "../src/main/renderer-config";
+import { DEFAULT_APPLE_CALENDAR_PREFERENCES as prefs } from "../src/shared/config";
 it.each([
   "mainDirectory",
   "recentWorkspaces",
@@ -24,6 +25,10 @@ it.each([
   ["taskBoardHideCompletedAfterDays", 1],
   ["taskBoardHideCompletedAfterDays", 7],
   ["taskBoardHideCompletedAfterDays", 30],
+  ["appleCalendarEnabled", true],
+  ["appleCalendarEnabled", false],
+  ["appleCalendarPreferences", prefs],
+  ["appleCalendarPreferences", { ...prefs, visibleCalendarIds: [], allowEditing: false }],
   ["sidebarPlacement", "explorer-left"],
   ["zoomFactor", 1.5],
 ])("validates public setting %s", (key, value) => expect(validateRendererConfigUpdate(key, value)).toBe(key));
@@ -40,7 +45,16 @@ it.each([
   ["taskCreationDirectory", "/outside"],
   ["zoomFactor", {}],
   ["showWindowControls", 1],
+  ["appleCalendarEnabled", "false"],
+  ["appleCalendarEnabled", 1],
+  ["appleCalendarPreferences", { ...prefs, allowEditing: "false" }],
+  ["appleCalendarPreferences", { ...prefs, visibleCalendarIds: ["same", "same"] }],
+  ["appleCalendarPreferences", { ...prefs, defaultCalendarId: "" }],
 ])("rejects malformed setting %s", (key, value) => expect(() => validateRendererConfigUpdate(key, value)).toThrow());
+
+it("exposes the persisted Apple Calendar switch to the renderer", () => {
+  expect(() => assertRendererConfigKey("appleCalendarEnabled")).not.toThrow();
+});
 
 it("accepts only supported task opening modes", () => {
   expect(validateRendererConfigUpdate("taskBoardOpenMode", "tab")).toBe("taskBoardOpenMode");

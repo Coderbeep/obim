@@ -52,80 +52,206 @@
   line-height: 11px;
 }
 
-.daily-note-calendar-legend {
-  display: flex;
+.daily-notes-widget-inspector {
+  container-type: inline-size;
+  width: 100%;
+  padding: var(--space-2);
+  color: var(--foreground);
+}
+.daily-notes-widget-inspector .daily-notes-calendar {
+  padding: 0;
+}
+.daily-notes-widget-inspector .rdp-month {
+  gap: var(--space-2);
+}
+.daily-notes-widget-inspector .rdp-month_caption {
+  height: auto;
+  min-height: 2rem;
   justify-content: space-between;
-  gap: 8px;
-  padding: 0 12px 8px;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding-inline: var(--space-1);
+}
+.daily-notes-widget-inspector .rdp-caption_label {
+  font-size: var(--text-ui-body);
+  font-weight: 600;
+}
+.daily-note-month-nav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-inline-start: auto;
+}
+.daily-notes-widget-inspector .rdp-month_grid {
+  table-layout: fixed;
+}
+.daily-notes-widget-inspector :is(.rdp-weekdays, .rdp-week) {
+  column-gap: 2px;
+}
+.daily-notes-widget-inspector .rdp-week {
+  margin-top: var(--space-1);
+}
+.daily-notes-widget-inspector .rdp-day {
+  aspect-ratio: auto;
+}
+.daily-notes-widget-inspector .rdp-weekday {
+  font-size: var(--text-ui-meta);
+}
+.daily-notes-widget-inspector .rdp-day_button {
+  height: 2rem;
+  padding-bottom: var(--space-1);
+  font-size: var(--text-ui-control);
+  font-variant-numeric: tabular-nums;
+}
+.daily-notes-widget-inspector .daily-note-day-indicators {
+  bottom: 1px;
+  height: 7px;
+  gap: 2px;
+}
+.daily-notes-widget-inspector .daily-note-dot {
+  width: 3px;
+  height: 3px;
+  flex-basis: 3px;
+}
+.daily-notes-widget-inspector .daily-note-task-count {
+  font-size: 8px;
+  line-height: 8px;
+}
+.daily-note-agenda {
+  margin-top: var(--space-3);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
+}
+.daily-note-agenda-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  padding-inline: var(--space-1);
+}
+.daily-note-agenda-heading h3 > button {
+  margin-inline-start: calc(-1 * var(--space-1));
+  padding-inline: var(--space-1);
+  font-size: var(--text-ui-body);
+  font-weight: 600;
+}
+.daily-note-agenda-heading h3 svg {
+  color: var(--muted-foreground);
+}
+.daily-note-agenda-tasks h4 {
+  padding-inline: var(--space-1);
+  color: var(--muted-foreground);
+  font-size: var(--text-ui-control);
+  font-weight: 500;
+}
+.daily-note-day-agenda p {
+  padding: var(--space-2) var(--space-1);
   color: var(--muted-foreground);
   font-size: var(--text-ui-meta);
 }
-
-.daily-note-calendar-legend > span {
-  display: inline-flex;
+.daily-note-event-row > button {
+  display: grid;
+  grid-template-columns: 3px minmax(0, 1fr) fit-content(40%);
   align-items: center;
-  gap: 4px;
-}
-
-.daily-note-day-tasks {
-  padding: 8px 12px;
-  border-top: 1px solid var(--border);
-  font-size: var(--text-ui-control);
-}
-
-.daily-note-day-tasks h3 {
-  display: flex;
-  justify-content: space-between;
-  font-weight: 600;
-}
-
-.daily-note-day-tasks h3 span,
-.daily-note-day-tasks p {
-  color: var(--muted-foreground);
-}
-
-.daily-note-day-tasks p {
-  margin-top: 6px;
-}
-.daily-note-day-tasks ul {
-  margin-top: 6px;
-  max-height: 160px;
-  overflow-y: auto;
-}
-.daily-note-task-link {
+  gap: var(--space-2);
   width: 100%;
-  justify-content: flex-start;
+  height: auto;
+  padding: 6px var(--space-1);
+  line-height: var(--text-ui-body--line-height);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.daily-note-event-bar {
+  align-self: stretch;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.daily-note-event-copy {
+  display: grid;
+  gap: 1px;
+  font-size: var(--text-ui-body);
+  font-weight: 500;
+}
+.daily-note-event-copy small,
+.daily-note-event-time {
+  color: var(--muted-foreground);
+  font-size: var(--text-ui-meta);
+  font-weight: 400;
+}
+.daily-note-event-time {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  text-wrap: balance;
+}
+@container (width > 250px) {
+  .daily-note-event-row > button {
+    align-items: baseline;
+    row-gap: 1px;
+  }
+  .daily-note-event-bar {
+    grid-row: 1 / 3;
+  }
+  .daily-note-event-copy {
+    display: contents;
+  }
+  .daily-note-event-copy small {
+    grid-column: 2 / -1;
+    grid-row: 2;
+  }
+  .daily-note-event-time {
+    grid-column: 3;
+    grid-row: 1;
+  }
+}
+.daily-note-agenda-tasks:not(:first-child) {
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
+}
+.daily-note-agenda-tasks li {
+  min-height: 34px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+@media (hover: hover) and (pointer: fine) {
+  .calendar-task-row:not(:hover):not(:focus-within) .calendar-task-action:not([data-state="open"]) {
+    opacity: 0;
+  }
+}
+@container (max-width: 250px) {
+  .daily-note-event-row > button {
+    grid-template-columns: 3px minmax(0, 1fr);
+    gap: 2px 8px;
+  }
+  .daily-note-event-bar {
+    grid-row: span 2;
+  }
+  .daily-note-event-time {
+    grid-column: 2;
+    text-align: start;
+  }
+  .calendar-task-row .calendar-task-title {
+    flex-basis: calc(100% - 32px);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .calendar-task-row:not(:hover):not(:focus-within):not(:has([data-state="open"])) .calendar-task-action {
+      display: none;
+    }
+  }
+}
+@media (pointer: coarse) {
+  .daily-notes-widget-inspector .rdp-day_button,
+  .daily-note-month-nav button,
+  .daily-note-agenda-heading button {
+    min-height: 44px;
+  }
 }
 
-.daily-notes-widget-sidebar .daily-notes-calendar.task-calendar {
-  padding-inline: 2px;
-}
-.daily-notes-widget-sidebar .daily-note-calendar-legend {
-  padding: 8px 6px 16px;
-  font-size: 0.75rem;
-}
-.daily-notes-widget-sidebar .daily-note-day-tasks {
-  padding: 18px 8px;
-}
-.daily-notes-widget-sidebar .daily-note-day-tasks h3 {
-  font-size: 0.75rem;
-}
-.daily-notes-widget-sidebar .daily-note-day-tasks ul {
-  max-height: 220px;
-}
-.daily-notes-widget-sidebar .daily-note-day-tasks p {
-  padding-block: 8px;
-  font-size: 0.75rem;
-}
 .daily-note-day-button[data-selected-single="true"] .daily-note-task-count {
   color: var(--primary-foreground);
 }
 .daily-note-day-button[data-selected-single="true"] .daily-note-dot {
   background: var(--primary-foreground);
-}
-@container (max-width: 600px) {
-  .daily-notes-widget-sidebar {
-    max-width: 340px;
-    margin-inline: auto;
-  }
 }

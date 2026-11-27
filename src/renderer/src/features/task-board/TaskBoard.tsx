@@ -5,6 +5,7 @@ import { taskBoardProjectNameKey, type TaskBoardProject } from "@renderer/shared
 import { useLocalDay } from "@renderer/shared/useLocalDay";
 import { Button } from "@renderer/shared/ui/button";
 import { Badge } from "@renderer/shared/ui/badge";
+import { Card } from "@renderer/shared/ui/card";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@renderer/shared/ui/empty";
 import { Spinner } from "@renderer/shared/ui/spinner";
 import { CompactToolbarSearch } from "@renderer/shared/ui/CompactToolbarSearch";
@@ -474,15 +475,17 @@ export const TaskBoardColumn = ({
         <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3" data-task-board-column-scroll>
           <div ref={draftTop} className="relative rounded-[var(--radius-control)]">
             {canCreate && draft ? (
-              <TaskBoardTaskEditor
-                draft={draft}
-                loadTags={taskCardProps.taskActions.loadTags}
-                onFloatingMenuOpenChange={setIsFloatingMenuOpen}
-                onOpenManageProjects={onOpenManageProjects}
-                onSubmit={(input) => addTask(input, { kind: "board", project, stage: column.stage, index: 0 })}
-                projects={projects}
-                setDraft={setDraft}
-              />
+              <Card className="task-board-editor-card mb-3 gap-0">
+                <TaskBoardTaskEditor
+                  draft={draft}
+                  loadTags={taskCardProps.taskActions.loadTags}
+                  onFloatingMenuOpenChange={setIsFloatingMenuOpen}
+                  onOpenManageProjects={onOpenManageProjects}
+                  onSubmit={(input) => addTask(input, { kind: "board", project, stage: column.stage, index: 0 })}
+                  projects={projects}
+                  setDraft={setDraft}
+                />
+              </Card>
             ) : null}
             {column.tasks.length === 0 && draft ? placeholder(0) : null}
           </div>

@@ -15,10 +15,7 @@
 }
 
 .app-shell:has(.root-layout) {
-  background: light-dark(
-    color-mix(in oklch, var(--muted) 76%, var(--sidebar-border)),
-    color-mix(in oklch, var(--background) 82%, black)
-  );
+  background: light-dark(color-mix(in oklch, var(--muted) 76%, var(--sidebar-border)), var(--surface-canvas));
 }
 
 .window-title-bar {

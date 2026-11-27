@@ -15,6 +15,23 @@
   box-shadow: none;
 }
 
+.date-time-field {
+  height: 2rem;
+}
+
+.date-time-field > [data-slot="input-group-control"] {
+  height: 100%;
+  padding-inline: var(--space-2) var(--space-1);
+  font-size: var(--text-ui-control);
+  font-variant-numeric: tabular-nums;
+}
+
+.date-time-field > [data-slot="input-group-addon"] {
+  margin: 0;
+  padding: 0;
+  padding-inline-end: var(--space-1);
+}
+
 .ui-search-field {
   display: block;
   position: relative;

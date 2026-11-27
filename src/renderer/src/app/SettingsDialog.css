@@ -375,6 +375,42 @@
   flex: none;
 }
 
+.apple-calendar-options {
+  min-width: 0;
+  margin: 14px 0 0;
+  margin-inline-start: var(--settings-icon-indent, 28px);
+  padding: 0;
+  border: 0;
+}
+
+.apple-calendar-options > legend {
+  padding: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-ui-control);
+  font-weight: 600;
+}
+
+.apple-calendar-options .settings-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-height: 34px;
+  gap: var(--space-3);
+}
+
+.apple-calendar-options .settings-row-control {
+  width: auto;
+}
+
+.apple-calendar-options .settings-dropdown-button {
+  width: clamp(105px, 33cqi, 148px);
+}
+
+@container (max-width: 300px) {
+  .apple-calendar-options .settings-row:has(.settings-dropdown-button) {
+    grid-template-columns: 1fr;
+    gap: var(--space-1);
+  }
+}
+
 .settings-dropdown-button {
   display: inline-flex;
   justify-content: space-between;

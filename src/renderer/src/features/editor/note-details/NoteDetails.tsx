@@ -120,10 +120,13 @@ export const NoteDetailsEditor = ({
   const errorId = useId();
   const detailsRef = useRef<HTMLDivElement>(null);
   const addButtonRef = useRef<HTMLButtonElement>(null);
+  const disclosureRef = useRef<HTMLButtonElement>(null);
+  const rowKeys = useRef(new Map<string, string>());
+  const renameSequence = useRef(0);
   const visibleProperties = properties.filter((property) => !predefinedField(property.key)?.hiddenFromDetails);
-  const pendingFocus = useRef<{ focus?: PropertyFocusTarget; key: string; type: "property" } | { type: "add" } | null>(
-    null,
-  );
+  const pendingFocus = useRef<
+    { focus?: PropertyFocusTarget; key: string; type: "property" } | { type: "add" | "disclosure" } | null
+  >(null);
   const empty = visibleProperties.length === 0;
   const detailsExpanded = expanded && !editingYaml;
   const wasEmpty = useRef(empty);
@@ -167,15 +170,15 @@ export const NoteDetailsEditor = ({
     const destination = pendingFocus.current;
     if (!destination || adding) return;
     let focusTarget: HTMLElement | null = null;
-    if (destination.type === "add") {
-      focusTarget = addButtonRef.current;
-    } else {
+    if (destination.type === "property") {
       const row = Array.from(detailsRef.current?.querySelectorAll<HTMLElement>("[data-property-key]") ?? []).find(
         (candidate) => candidate.dataset.propertyKey === destination.key,
       );
       if (!row) return;
       focusTarget =
         destination.focus === "type" ? row.querySelector<HTMLElement>("[data-note-details-type]") : primaryControl(row);
+    } else {
+      focusTarget = destination.type === "add" ? addButtonRef.current : disclosureRef.current;
     }
     focusTarget?.focus();
     const frame = window.requestAnimationFrame(() => focusTarget?.focus());
@@ -184,7 +187,7 @@ export const NoteDetailsEditor = ({
   }, [adding, properties]);
 
   const cancelAdding = () => {
-    pendingFocus.current = empty ? null : { type: "add" };
+    pendingFocus.current = { type: empty ? "disclosure" : "add" };
     setError(null);
     setAdding(false);
     if (empty) setExpanded(false);
@@ -245,6 +248,9 @@ export const NoteDetailsEditor = ({
     }
     if (focus) pendingFocus.current = { type: "property", key: normalizedKey, focus };
     if (applyEdit({ type: "rename", key: property.key, newKey: normalizedKey })) {
+      // Keep the row mounted through the rename so its controls can finish the active interaction.
+      rowKeys.current.set(normalizedKey, rowKeys.current.get(property.key) ?? `field:${property.key}`);
+      rowKeys.current.set(property.key, `renamed:${++renameSequence.current}`);
       return true;
     }
     if (focus) pendingFocus.current = null;
@@ -297,7 +303,7 @@ export const NoteDetailsEditor = ({
         if (!detailsRef.current) return;
         handlePropertyRowKeyDown({
           addButton: addButtonRef.current,
-          disclosure: event.currentTarget.querySelector<HTMLElement>(".note-details-disclosure"),
+          disclosure: disclosureRef.current,
           event,
           onReturnToEditor: returnToEditor,
           root: detailsRef.current,
@@ -307,6 +313,7 @@ export const NoteDetailsEditor = ({
       <div className="note-details-toolbar">
         {!editingYaml ? (
           <Button
+            ref={disclosureRef}
             variant="ghost"
             size="xs"
             type="button"
@@ -372,7 +379,7 @@ export const NoteDetailsEditor = ({
           <dl className="note-details-table">
             {visibleProperties.map((property) => (
               <PropertyRow
-                key={property.key}
+                key={rowKeys.current.get(property.key) ?? `field:${property.key}`}
                 property={property}
                 onEdit={applyEdit}
                 onRename={renameProperty}
@@ -385,6 +392,7 @@ export const NoteDetailsEditor = ({
 
           {adding ? (
             <NewPropertyForm
+              errorId={errorId}
               onAbandonEmpty={abandonEmptyField}
               onCancel={cancelAdding}
               onEdit={applyEdit}

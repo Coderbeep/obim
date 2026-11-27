@@ -2,13 +2,14 @@ import { Checkbox } from "@renderer/shared/ui/checkbox";
 /**
  * Value editing controls for Note Details.
  */
-import { IconCalendar } from "@pierre/icons";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 import { parseDueDate, toDateInputValue } from "@renderer/shared/date";
+import { IconCalendar } from "@renderer/shared/icons/IconCalendar";
 import { Button } from "@renderer/shared/ui/button";
-import { Input } from "@renderer/shared/ui/input";
 import { Calendar } from "@renderer/shared/ui/calendar";
+import { Input } from "@renderer/shared/ui/input";
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@renderer/shared/ui/input-group";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@renderer/shared/ui/popover";
 import { frontmatterValueToText, type FrontmatterProperty } from "@shared/frontmatter";
 
@@ -92,10 +93,15 @@ const DateValueEditor = ({
   const [open, setOpen] = useState(false);
   const initialValue = property.value.kind === "date" ? property.value.source : "";
   const [draft, setDraft] = useState(initialValue);
+  const [invalid, setInvalid] = useState(false);
+  const errorId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const calendarTriggerRef = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => setDraft(initialValue), [initialValue]);
+  useEffect(() => {
+    setDraft(initialValue);
+    setInvalid(false);
+  }, [initialValue]);
 
   const selected = property.value.kind === "date" ? parseDueDate(property.value.source) : undefined;
 
@@ -103,7 +109,7 @@ const DateValueEditor = ({
     if (value === initialValue) return true;
     const date = parseDueDate(value);
     if (!date) {
-      setDraft(initialValue);
+      setInvalid(true);
       return false;
     }
     return onEdit({
@@ -114,51 +120,51 @@ const DateValueEditor = ({
   };
   const acceptance = useValueAcceptance(commit, onAccepted);
 
-  return (
-    <span className="note-details-date-field">
-      <span className="note-details-date-pill ui-field">
-        <Input
-          density="compact"
-          appearance="embedded"
-          ref={inputRef}
-          data-note-details-primary
-          type="text"
-          inputMode="numeric"
-          className="note-details-date-input"
-          aria-label={`Edit ${property.key} value`}
-          autoComplete="off"
-          placeholder="YYYY-MM-DD"
-          spellCheck={false}
-          value={draft}
-          onBlur={(event) => acceptance.commit(event.currentTarget.value)}
-          onChange={(event) => setDraft(event.currentTarget.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              event.preventDefault();
-              acceptance.accept(event.currentTarget);
-            } else if (event.key === "Escape") {
-              event.preventDefault();
-              event.stopPropagation();
-              acceptance.cancel(event.currentTarget, initialValue, setDraft);
-            } else if (
-              event.key === "ArrowRight" &&
-              event.currentTarget.selectionStart === event.currentTarget.value.length &&
-              event.currentTarget.selectionEnd === event.currentTarget.value.length
-            ) {
-              event.preventDefault();
-              calendarTriggerRef.current?.focus();
-            }
-          }}
-        />
-        <span aria-hidden="true" className="note-details-date-divider" />
+  const control = (
+    <InputGroup className="ui-field date-time-field my-0.5 max-w-32">
+      <InputGroupInput
+        ref={inputRef}
+        data-note-details-primary
+        type="text"
+        inputMode="numeric"
+        aria-label={`Edit ${property.key} value`}
+        aria-invalid={invalid || undefined}
+        aria-describedby={invalid ? errorId : undefined}
+        autoComplete="off"
+        placeholder="YYYY-MM-DD"
+        spellCheck={false}
+        value={draft}
+        onBlur={(event) => acceptance.commit(event.currentTarget.value)}
+        onChange={(event) => {
+          setDraft(event.currentTarget.value);
+          setInvalid(false);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            acceptance.accept(event.currentTarget);
+          } else if (event.key === "Escape") {
+            event.preventDefault();
+            event.stopPropagation();
+            setInvalid(false);
+            acceptance.cancel(event.currentTarget, initialValue, setDraft);
+          } else if (
+            event.key === "ArrowRight" &&
+            event.currentTarget.selectionStart === event.currentTarget.value.length &&
+            event.currentTarget.selectionEnd === event.currentTarget.value.length
+          ) {
+            event.preventDefault();
+            calendarTriggerRef.current?.focus();
+          }
+        }}
+      />
+      <InputGroupAddon align="inline-end">
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger asChild>
-            <Button
+            <InputGroupButton
               ref={calendarTriggerRef}
-              type="button"
-              variant="ghost"
+              size="icon-xs"
               aria-label={`Open ${property.key} calendar`}
-              className="note-details-date-trigger"
               onKeyDown={(event) => {
                 if (event.key !== "ArrowLeft") return;
                 event.preventDefault();
@@ -167,29 +173,46 @@ const DateValueEditor = ({
                 input?.setSelectionRange(input.value.length, input.value.length);
               }}
             >
-              <IconCalendar />
-            </Button>
+              <IconCalendar day={selected?.getDate() ?? null} className="size-4" />
+            </InputGroupButton>
           </PopoverTrigger>
-          <PopoverContent size="auto" padding="none" align="start">
+          <PopoverContent size="sm" padding="none" align="start">
             <Calendar
               autoFocus
+              classNames={{ root: "w-full" }}
               required
               mode="single"
               selected={selected}
               defaultMonth={selected}
               onSelect={(date) => {
+                if (!date) return;
                 const changed = onEdit({
                   type: "upsert",
                   key: property.key,
                   value: initialFieldValue("date", date),
                 });
-                if (changed) setOpen(false);
+                if (changed) {
+                  setDraft(toDateInputValue(date));
+                  setInvalid(false);
+                  setOpen(false);
+                }
               }}
             />
           </PopoverContent>
         </Popover>
-      </span>
-    </span>
+      </InputGroupAddon>
+    </InputGroup>
+  );
+
+  return (
+    <>
+      {control}
+      {invalid ? (
+        <p className="note-details-error" id={errorId} role="alert">
+          Enter a valid date (YYYY-MM-DD).
+        </p>
+      ) : null}
+    </>
   );
 };
 
@@ -279,20 +302,30 @@ const DatetimeValueEditor = ({
   const initialValue =
     property.value.kind === "date" && !property.value.dateOnly ? property.value.value.slice(0, 19) : "";
   const [draft, setDraft] = useState(initialValue);
+  const [invalid, setInvalid] = useState(false);
+  const errorId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const calendarTriggerRef = useRef<HTMLButtonElement>(null);
-  const [pickerDate, setPickerDate] = useState<Date | undefined>(() => parseDueDate(initialValue.slice(0, 10)));
+  const selected = parseDueDate(initialValue.slice(0, 10));
+  const [pickerDate, setPickerDate] = useState(selected);
   const [pickerTime, setPickerTime] = useState(() => DATETIME_INPUT_PATTERN.exec(initialValue)?.[2] ?? "00:00:00");
 
-  useEffect(() => setDraft(initialValue), [initialValue]);
+  useEffect(() => {
+    setDraft(initialValue);
+    setInvalid(false);
+  }, [initialValue]);
 
   const commit = (text = draft) => {
-    if (text === initialValue) return true;
+    if (text === initialValue) {
+      setInvalid(false);
+      return true;
+    }
     const value = parseDatetimeInput(text);
     if (!value) {
-      setDraft(initialValue);
+      setInvalid(true);
       return false;
     }
+    setInvalid(false);
     return onEdit({ type: "upsert", key: property.key, value });
   };
   const acceptance = useValueAcceptance(commit, onAccepted);
@@ -308,51 +341,51 @@ const DatetimeValueEditor = ({
     setOpen(nextOpen);
   };
 
-  return (
-    <span className="note-details-date-field">
-      <span className="note-details-date-pill ui-field">
-        <Input
-          density="compact"
-          appearance="embedded"
-          ref={inputRef}
-          data-note-details-primary
-          type="text"
-          inputMode="numeric"
-          className="note-details-date-input note-details-datetime-input"
-          aria-label={`Edit ${property.key} value`}
-          autoComplete="off"
-          placeholder="YYYY-MM-DDTHH:mm:ss"
-          spellCheck={false}
-          value={draft}
-          onBlur={(event) => acceptance.commit(event.currentTarget.value)}
-          onChange={(event) => setDraft(event.currentTarget.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              event.preventDefault();
-              acceptance.accept(event.currentTarget);
-            } else if (event.key === "Escape") {
-              event.preventDefault();
-              event.stopPropagation();
-              acceptance.cancel(event.currentTarget, initialValue, setDraft);
-            } else if (
-              event.key === "ArrowRight" &&
-              event.currentTarget.selectionStart === event.currentTarget.value.length &&
-              event.currentTarget.selectionEnd === event.currentTarget.value.length
-            ) {
-              event.preventDefault();
-              calendarTriggerRef.current?.focus();
-            }
-          }}
-        />
-        <span aria-hidden="true" className="note-details-date-divider" />
+  const control = (
+    <InputGroup className="ui-field date-time-field my-0.5 max-w-56">
+      <InputGroupInput
+        ref={inputRef}
+        data-note-details-primary
+        type="text"
+        inputMode="numeric"
+        aria-label={`Edit ${property.key} value`}
+        aria-invalid={invalid || undefined}
+        aria-describedby={invalid ? errorId : undefined}
+        autoComplete="off"
+        placeholder="YYYY-MM-DDTHH:mm:ss"
+        spellCheck={false}
+        value={draft}
+        onBlur={(event) => acceptance.commit(event.currentTarget.value)}
+        onChange={(event) => {
+          setDraft(event.currentTarget.value);
+          setInvalid(false);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            acceptance.accept(event.currentTarget);
+          } else if (event.key === "Escape") {
+            event.preventDefault();
+            event.stopPropagation();
+            setInvalid(false);
+            acceptance.cancel(event.currentTarget, initialValue, setDraft);
+          } else if (
+            event.key === "ArrowRight" &&
+            event.currentTarget.selectionStart === event.currentTarget.value.length &&
+            event.currentTarget.selectionEnd === event.currentTarget.value.length
+          ) {
+            event.preventDefault();
+            calendarTriggerRef.current?.focus();
+          }
+        }}
+      />
+      <InputGroupAddon align="inline-end">
         <Popover open={open} onOpenChange={setPickerOpen}>
           <PopoverTrigger asChild>
-            <Button
+            <InputGroupButton
               ref={calendarTriggerRef}
-              type="button"
-              variant="ghost"
+              size="icon-xs"
               aria-label={`Open ${property.key} calendar`}
-              className="note-details-date-trigger"
               onKeyDown={(event) => {
                 if (event.key !== "ArrowLeft") return;
                 event.preventDefault();
@@ -361,12 +394,13 @@ const DatetimeValueEditor = ({
                 input?.setSelectionRange(input.value.length, input.value.length);
               }}
             >
-              <IconCalendar />
-            </Button>
+              <IconCalendar day={selected?.getDate() ?? null} className="size-4" />
+            </InputGroupButton>
           </PopoverTrigger>
-          <PopoverContent size="auto" padding="none" align="start">
+          <PopoverContent size="sm" padding="none" align="start">
             <Calendar
               autoFocus
+              classNames={{ root: "w-full" }}
               required
               mode="single"
               selected={pickerDate}
@@ -393,7 +427,7 @@ const DatetimeValueEditor = ({
                     setDraft(pickerValue);
                     if (commit(pickerValue)) setOpen(false);
                   }}
-                  className="note-details-time-input hover:border-[var(--border)] focus-visible:outline-offset-[-1px]"
+                  className="w-[5.75rem] tabular-nums"
                 />
               </label>
               <Button
@@ -411,8 +445,19 @@ const DatetimeValueEditor = ({
             </div>
           </PopoverContent>
         </Popover>
-      </span>
-    </span>
+      </InputGroupAddon>
+    </InputGroup>
+  );
+
+  return (
+    <>
+      {control}
+      {invalid ? (
+        <p className="note-details-error" id={errorId} role="alert">
+          Enter a valid date and time (YYYY-MM-DDTHH:mm:ss).
+        </p>
+      ) : null}
+    </>
   );
 };
 

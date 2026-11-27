@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ContextMenuAction, ContextMenuEntry } from "@renderer/shared/contextMenu";
 import { cn } from "@renderer/shared/classNames";
 import { Separator } from "@renderer/shared/ui/separator";
+import { focusMenuItem, handleMenuNavigation } from "@renderer/shared/ui/menu-navigation";
 import { Kbd } from "@renderer/shared/ui/kbd";
 import { MenuOption } from "@renderer/shared/ui/MenuOption";
 
@@ -14,13 +15,17 @@ const SUBMENU_CLOSE_DELAY = 100;
 const ContextMenuActionItem = ({
   entry,
   run,
+  submenuOpen,
+  setSubmenuOpen,
 }: {
   entry: ContextMenuAction;
   run: (entry: ContextMenuAction) => void;
+  submenuOpen: boolean;
+  setSubmenuOpen: (open: boolean) => void;
 }) => {
-  const [submenuOpen, setSubmenuOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const submenuRef = useRef<HTMLDivElement>(null);
+  const focusSubmenuRef = useRef(false);
   const closeTimerRef = useRef<number | null>(null);
   const Icon = entry.icon;
   const hasChildren = Boolean(entry.children?.length);
@@ -34,6 +39,12 @@ const ContextMenuActionItem = ({
 
   const openSubmenu = (): void => {
     cancelScheduledClose();
+    if (!submenuOpen) {
+      const menu = buttonRef.current?.closest('[role="menu"]');
+      const focused = document.activeElement;
+      // Keep focus inside the menu when the focused sibling submenu is removed.
+      if (menu?.contains(focused) && focused?.closest('[role="menu"]') !== menu) buttonRef.current?.focus();
+    }
     setSubmenuOpen(true);
   };
 
@@ -41,7 +52,7 @@ const ContextMenuActionItem = ({
     cancelScheduledClose();
     closeTimerRef.current = window.setTimeout(() => {
       closeTimerRef.current = null;
-      setSubmenuOpen(false);
+      if (!submenuRef.current?.contains(document.activeElement)) setSubmenuOpen(false);
     }, SUBMENU_CLOSE_DELAY);
   };
 
@@ -72,6 +83,10 @@ const ContextMenuActionItem = ({
     };
 
     positionSubmenu();
+    if (focusSubmenuRef.current) {
+      focusMenuItem(submenu, "first");
+      focusSubmenuRef.current = false;
+    }
     window.addEventListener("resize", positionSubmenu);
     return () => window.removeEventListener("resize", positionSubmenu);
   }, [submenuOpen]);
@@ -79,12 +94,30 @@ const ContextMenuActionItem = ({
   return (
     <div
       className="relative"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setSubmenuOpen(false);
+      }}
       onMouseEnter={hasChildren && !entry.disabled ? openSubmenu : undefined}
       onMouseLeave={hasChildren ? scheduleSubmenuClose : undefined}
     >
       <MenuOption
         ref={buttonRef}
         type="button"
+        tabIndex={-1}
+        onFocus={cancelScheduledClose}
+        onKeyDown={(event) => {
+          if (event.target !== event.currentTarget) return;
+          handleMenuNavigation(event);
+          if (hasChildren && !entry.disabled && ["ArrowRight", "Enter", " "].includes(event.key)) {
+            event.preventDefault();
+            event.stopPropagation();
+            if (submenuOpen) focusMenuItem(submenuRef.current, "first");
+            else {
+              focusSubmenuRef.current = true;
+              openSubmenu();
+            }
+          }
+        }}
         role={entry.checked === undefined ? "menuitem" : "menuitemradio"}
         aria-checked={entry.checked}
         aria-disabled={entry.disabled || undefined}
@@ -93,16 +126,7 @@ const ContextMenuActionItem = ({
         className="min-w-0"
         density="compact"
         danger={entry.danger}
-        onClick={
-          entry.disabled
-            ? undefined
-            : hasChildren
-              ? () => {
-                  cancelScheduledClose();
-                  setSubmenuOpen((open) => !open);
-                }
-              : () => run(entry)
-        }
+        onClick={entry.disabled ? undefined : hasChildren ? openSubmenu : () => run(entry)}
       >
         {Icon ? (
           <Icon className={cn("size-4", !entry.danger && "text-muted-foreground")} />
@@ -136,6 +160,16 @@ const ContextMenuActionItem = ({
             maxHeight: `calc(100vh - ${VIEWPORT_PADDING * 2}px)`,
             visibility: "hidden",
           }}
+          onKeyDown={(event) => {
+            handleMenuNavigation(event);
+            if (event.key === "ArrowLeft" || event.key === "Escape") {
+              event.preventDefault();
+              event.stopPropagation();
+              cancelScheduledClose();
+              setSubmenuOpen(false);
+              buttonRef.current?.focus();
+            }
+          }}
           onMouseEnter={openSubmenu}
           onMouseLeave={scheduleSubmenuClose}
         >
@@ -158,20 +192,39 @@ export const ContextMenuItems = ({
 }: {
   entries: ContextMenuEntry[];
   run: (entry: ContextMenuAction) => void;
-}) => (
-  <>
-    {entries.map((entry, index) => {
-      if (entry.kind === "separator") {
-        return <Separator key={`separator-${index}`} className="my-1" />;
-      }
-      if (entry.kind === "message") {
+}) => {
+  const [openSubmenuId, setOpenSubmenuId] = useState<string | null>(null);
+
+  return (
+    <>
+      {entries.map((entry, index) => {
+        if (entry.kind === "separator") {
+          return <Separator key={`separator-${index}`} className="my-1" />;
+        }
+        if (entry.kind === "message") {
+          return (
+            <div
+              key={entry.id}
+              className="truncate px-2 py-1.5 text-ui-control text-muted-foreground"
+              title={entry.text}
+            >
+              {entry.text}
+            </div>
+          );
+        }
         return (
-          <div key={entry.id} className="truncate px-2 py-1.5 text-ui-control text-muted-foreground" title={entry.text}>
-            {entry.text}
-          </div>
+          <ContextMenuActionItem
+            key={entry.id}
+            entry={entry}
+            run={run}
+            submenuOpen={openSubmenuId === entry.id}
+            setSubmenuOpen={(open) => {
+              if (open) setOpenSubmenuId(entry.id);
+              else setOpenSubmenuId((current) => (current === entry.id ? null : current));
+            }}
+          />
         );
-      }
-      return <ContextMenuActionItem key={entry.id} entry={entry} run={run} />;
-    })}
-  </>
-);
+      })}
+    </>
+  );
+};

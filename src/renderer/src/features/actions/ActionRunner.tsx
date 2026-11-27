@@ -48,12 +48,12 @@ import { activePaneIdAtom } from "@renderer/store/editorPaneStore";
 import { markdownInsertRequestAtom } from "@renderer/store/markdownInsertStore";
 import { pdfLinkEditGateAtom } from "@renderer/store/workspaceTransitionStore";
 import { isMarkdownFile } from "@shared/mime-types";
-import { currentFileAtom, openWorkspaceItemsByKeyAtom } from "@renderer/store/workspaceResourceStore";
+import { currentFileAtom } from "@renderer/store/workspaceResourceStore";
 import type { FileItem } from "@shared/file-item";
 import type { GitFileStatusSnapshot, GitRemoteSyncOperationResult } from "@shared/git";
 import { isGitChangeRevertible } from "@shared/git";
 import { getPathWithoutFilename, getRelativePathFromPath } from "@shared/pathUtils";
-import { createCalendarWorkspaceItem, createTaskBoardWorkspaceItem } from "@shared/workspace";
+import { createTaskBoardWorkspaceItem } from "@shared/workspace";
 
 import {
   ACTION_COMMAND_PURPOSES,
@@ -508,12 +508,6 @@ const ActionRunner = () => {
         openTaskBoard: () => {
           close();
           const item = createTaskBoardWorkspaceItem();
-          store.set(activateWorkspaceResourceAtom, { item, resourceKey: item.key });
-        },
-        openCalendar: () => {
-          close();
-          const resource = createCalendarWorkspaceItem();
-          const item = store.get(openWorkspaceItemsByKeyAtom)[resource.key] ?? resource;
           store.set(activateWorkspaceResourceAtom, { item, resourceKey: item.key });
         },
         showKeyboardShortcuts: () => {

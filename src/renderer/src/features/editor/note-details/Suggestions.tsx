@@ -29,6 +29,7 @@ type SuggestionInputProps = {
 
 type UseSuggestionsOptions<Value> = {
   query: string;
+  autoHighlight?: boolean;
   loadOptions: () => Promise<readonly SuggestionOption<Value>[]>;
   filterOptions?: (options: readonly SuggestionOption<Value>[], query: string) => readonly SuggestionOption<Value>[];
   onSelect: (option: SuggestionOption<Value>) => void;
@@ -47,6 +48,7 @@ const defaultFilter = <Value,>(options: readonly SuggestionOption<Value>[], quer
 
 export const useSuggestions = <Value,>({
   query,
+  autoHighlight = true,
   loadOptions,
   filterOptions = defaultFilter,
   onSelect,
@@ -79,6 +81,7 @@ export const useSuggestions = <Value,>({
   };
 
   const refreshSuggestions = (nextQuery: string) => {
+    if (!autoHighlight) setActiveId(null);
     if (dismissedRef.current || openRef.current) return;
     const currentRequest = requestRef.current;
     if (currentRequest.status === "loaded" && filterOptions(currentRequest.options, nextQuery).length === 0) return;
@@ -107,7 +110,7 @@ export const useSuggestions = <Value,>({
     domId: `${listboxId}-option-${encodeURIComponent(option.id)}`,
     option,
   }));
-  const activeRow = rows.find((row) => row.domId === activeId) ?? rows[0] ?? null;
+  const activeRow = rows.find((row) => row.domId === activeId) ?? (autoHighlight ? rows[0] : undefined);
   const loading = open && request.status !== "loaded";
   const expanded = open && (loading || rows.length > 0);
 
@@ -143,7 +146,7 @@ export const useSuggestions = <Value,>({
       setActiveId(rows[key === "Home" ? 0 : rows.length - 1]!.domId);
       return;
     }
-    const currentIndex = activeRow ? rows.indexOf(activeRow) : -1;
+    const currentIndex = activeRow ? rows.indexOf(activeRow) : key === "ArrowDown" ? -1 : 0;
     const direction = key === "ArrowDown" ? 1 : -1;
     setActiveId(rows[(currentIndex + direction + rows.length) % rows.length]!.domId);
   };
@@ -162,7 +165,7 @@ export const useSuggestions = <Value,>({
 
     if (event.key === "Enter") {
       if (event.nativeEvent.isComposing) return false;
-      if (loading) {
+      if (loading && autoHighlight) {
         event.preventDefault();
         return true;
       }

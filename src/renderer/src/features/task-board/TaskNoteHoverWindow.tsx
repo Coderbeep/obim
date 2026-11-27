@@ -1,3 +1,5 @@
+import { contextMenuRequestAtom } from "@renderer/store/contextMenuStore";
+import { handleMenuTriggerKeyDown } from "@renderer/shared/ui/menu-navigation";
 import { LazyObimEditor as ObimEditor } from "@renderer/features/editor/editorLoader";
 import { normalizeFileItemPath } from "@shared/pathUtils";
 import { IconArrowUpRight, IconEllipsisSm, IconX } from "@pierre/icons";
@@ -36,6 +38,7 @@ export function TaskNoteHoverWindow({
 }) {
   const store = useStore();
   const { open, openLinkedFile } = useFileOpen();
+  const menu = useAtomValue(contextMenuRequestAtom);
   const { openFileHeaderMenu } = useFileHeaderMenu();
   const { task: requestedTask, target } = request;
   const identities = useAtomValue(fileBufferIdentitiesAtom);
@@ -111,12 +114,13 @@ export function TaskNoteHoverWindow({
     if (hasBuffer) return;
     let cancelled = false;
     const workspace = getWorkspacePath();
-    setError(null);
     void readTextFile(task.path)
       .then((result) => {
         if (cancelled || getWorkspacePath() !== workspace) return;
-        if (result.success) store.set(hydrateFileBufferAtom, task.path, result.content, result.version);
-        else setError(result.error);
+        if (result.success) {
+          store.set(hydrateFileBufferAtom, task.path, result.content, result.version);
+          setError(null);
+        } else setError(result.error);
       })
       .catch((error: unknown) => {
         if (!cancelled) setError(error instanceof Error ? error.message : "Could not open this task.");
@@ -153,7 +157,9 @@ export function TaskNoteHoverWindow({
       setSaving(false);
     }
   };
-  return (
+  if (!buffer && !error) return null;
+
+  const dialog = (
     <Dialog
       open
       modal={false}
@@ -193,6 +199,9 @@ export function TaskNoteHoverWindow({
               variant="ghost"
               size="icon-sm"
               aria-label="Current file options"
+              aria-haspopup="menu"
+              aria-expanded={menu?.key === `file-header:${task.path}:hover:window`}
+              onKeyDown={handleMenuTriggerKeyDown}
               title="Current file options"
               onClick={(event) => openFileHeaderMenu(event, task)}
             >
@@ -226,27 +235,15 @@ export function TaskNoteHoverWindow({
           </div>
         ) : null}
         <div className="min-h-0 flex-1 overflow-hidden">
-          {buffer ? (
-            <Suspense
-              fallback={
-                <p role="status" className="p-5">
-                  Opening editor…
-                </p>
-              }
-            >
-              <MemoObimEditor
-                fileId={task.id}
-                filePath={task.path}
-                paneId={paneId}
-                isMarkdown
-                openResource={openResource}
-              />
-            </Suspense>
-          ) : !error ? (
-            <p role="status" className="p-5 text-ui-control">
-              Opening note…
-            </p>
-          ) : null}
+          {buffer && (
+            <MemoObimEditor
+              fileId={task.id}
+              filePath={task.path}
+              paneId={paneId}
+              isMarkdown
+              openResource={openResource}
+            />
+          )}
         </div>
         <button
           type="button"
@@ -271,6 +268,7 @@ export function TaskNoteHoverWindow({
       </DialogContent>
     </Dialog>
   );
+  return <Suspense fallback={null}>{dialog}</Suspense>;
 }
 
 export type TaskNoteWindowBounds = { x: number; y: number; width: number; height: number };

@@ -12,6 +12,7 @@ import {
   IconGear,
   IconInfo,
   IconKey,
+  IconLink,
   IconMinus,
   IconPlus,
   IconSearch,
@@ -29,6 +30,7 @@ import { useAtomValue, useSetAtom, useStore } from "jotai";
 import { ZoomInIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { KeyboardShortcutSettings } from "./KeyboardShortcutSettings";
+import { AppleCalendarSettings } from "./AppleCalendarSettings";
 import { AppleRemindersSettings } from "./AppleRemindersSettings";
 import { AgentTaskSettings } from "./AgentTaskSettings";
 import { SettingsDropdownButton } from "./SettingsDropdownButton";
@@ -54,9 +56,9 @@ import {
   DropdownMenuTrigger,
 } from "@renderer/shared/ui/dropdown-menu";
 import {
+  integrationsSettingsOpenRequestAtom,
   settingsDialogOpenRequestAtom,
   shortcutHelpOpenAtom,
-  taskBoardSettingsOpenRequestAtom,
 } from "@renderer/store/appSessionStore";
 import { fileTreeAtom } from "@renderer/store/fileExplorerStore";
 import {
@@ -83,7 +85,8 @@ import { focusPaneContent } from "./useFocusMode";
 import { focusModeLayoutAtom, focusModePaneIdAtom } from "@renderer/store/focusModeStore";
 import type { FocusModeLayout } from "@shared/config";
 
-type SettingsSection = "task-board" | "mcp" | "about" | "appearance" | "backup" | "git" | "keyboard" | "workspace";
+type SettingsSection =
+  "task-board" | "integrations" | "mcp" | "about" | "appearance" | "backup" | "git" | "keyboard" | "workspace";
 
 const NAV_GROUPS = ["Preferences", "Workspace", "Data", "Help"] as const;
 const NAV_ITEMS = [
@@ -96,6 +99,14 @@ const NAV_ITEMS = [
   },
   { id: "keyboard", label: "Shortcuts", group: "Preferences", icon: IconKey, terms: "keyboard keys bindings" },
   {
+    id: "integrations",
+    label: "Integrations",
+    group: "Preferences",
+    icon: IconLink,
+    terms:
+      "apple calendar events visible calendars month dots indicators event editing read only default destination apple reminders iphone icloud sync accounts lists",
+  },
+  {
     id: "workspace",
     label: "Workspace",
     group: "Workspace",
@@ -107,7 +118,7 @@ const NAV_ITEMS = [
     label: "Task Board",
     group: "Workspace",
     icon: IconTaskBoard,
-    terms: "tasks opening reminders apple iphone icloud sync projects lists completed done hide week days",
+    terms: "tasks opening projects completed done hide week days",
   },
   {
     id: "mcp",
@@ -304,12 +315,12 @@ export const SettingsDialog = () => {
   const store = useStore();
   const fileTree = useAtomValue(fileTreeAtom);
   const settingsDialogOpenRequest = useAtomValue(settingsDialogOpenRequestAtom);
-  const taskBoardSettingsOpenRequest = useAtomValue(taskBoardSettingsOpenRequestAtom);
+  const integrationsSettingsOpenRequest = useAtomValue(integrationsSettingsOpenRequestAtom);
   const setShortcutHelpOpen = useSetAtom(shortcutHelpOpenAtom);
   const [open, setOpen] = useState(false);
   const settingsTriggerRef = useRef<HTMLButtonElement>(null);
   const handledSettingsDialogOpenRequest = useRef(settingsDialogOpenRequest);
-  const handledTaskBoardSettingsOpenRequest = useRef(taskBoardSettingsOpenRequest);
+  const handledIntegrationsSettingsOpenRequest = useRef(integrationsSettingsOpenRequest);
 
   useEffect(() => {
     if (settingsDialogOpenRequest === handledSettingsDialogOpenRequest.current) return;
@@ -317,12 +328,13 @@ export const SettingsDialog = () => {
     if (!open) settingsTriggerRef.current?.click();
   }, [settingsDialogOpenRequest, open]);
   useEffect(() => {
-    if (taskBoardSettingsOpenRequest === handledTaskBoardSettingsOpenRequest.current) return;
-    handledTaskBoardSettingsOpenRequest.current = taskBoardSettingsOpenRequest;
-    setSection("task-board");
+    if (integrationsSettingsOpenRequest === handledIntegrationsSettingsOpenRequest.current) return;
+    handledIntegrationsSettingsOpenRequest.current = integrationsSettingsOpenRequest;
+    if (!window.config.isMacOS) return;
+    setSection("integrations");
     setNavigationQuery("");
     if (!open) settingsTriggerRef.current?.click();
-  }, [taskBoardSettingsOpenRequest, open]);
+  }, [integrationsSettingsOpenRequest, open]);
   const [taskOpenMode, setTaskOpenMode] = useState<"tab" | "hover">("tab");
   const [taskOpenModeError, setTaskOpenModeError] = useState(false);
   const [savingTaskOpenMode, setSavingTaskOpenMode] = useState(false);
@@ -362,10 +374,12 @@ export const SettingsDialog = () => {
   };
   const [section, setSection] = useState<SettingsSection>("appearance");
   const [navigationQuery, setNavigationQuery] = useState("");
-  const visibleNavItems = NAV_ITEMS.filter((item) =>
-    `${item.label} ${item.group} ${item.terms}`
-      .toLocaleLowerCase()
-      .includes(navigationQuery.trim().toLocaleLowerCase()),
+  const visibleNavItems = NAV_ITEMS.filter(
+    (item) =>
+      (item.id !== "integrations" || window.config.isMacOS) &&
+      `${item.label} ${item.group} ${item.terms}`
+        .toLocaleLowerCase()
+        .includes(navigationQuery.trim().toLocaleLowerCase()),
   );
   const [theme, setTheme] = useState<AppTheme>(readAppTheme);
   const [themeSaveError, setThemeSaveError] = useState(false);
@@ -756,12 +770,7 @@ export const SettingsDialog = () => {
               ) : null}
             </SettingsPage>
           ) : section === "task-board" ? (
-            <SettingsPage
-              title="Task Board"
-              description={
-                window.config.isMacOS ? "Task behavior and Apple Reminders." : "Choose how tasks appear and open."
-              }
-            >
+            <SettingsPage title="Task Board" description="Choose how tasks appear and open.">
               <SettingsGroup title="Behavior">
                 <SettingsRow icon={IconDesktop} label="Open tasks in" description="Click a card or press Return.">
                   <DropdownMenu>
@@ -842,11 +851,11 @@ export const SettingsDialog = () => {
                   </Alert>
                 ) : null}
               </SettingsGroup>
-              {window.config.isMacOS ? (
-                <SettingsGroup title="Integrations">
-                  <AppleRemindersSettings />
-                </SettingsGroup>
-              ) : null}
+            </SettingsPage>
+          ) : section === "integrations" ? (
+            <SettingsPage title="Integrations">
+              <AppleCalendarSettings />
+              <AppleRemindersSettings />
             </SettingsPage>
           ) : section === "mcp" ? (
             <SettingsPage

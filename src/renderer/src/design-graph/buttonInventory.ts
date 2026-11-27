@@ -45,19 +45,19 @@ export const BUTTON_SIZES: readonly ButtonSize[] = [
 
 /** Every variant/size pair the application actually renders. */
 export const BUTTON_USAGE: readonly ButtonUsage[] = [
-  { variant: "ghost", size: "icon-sm", uses: 49, files: 25,
+  { variant: "ghost", size: "icon-sm", uses: 53, files: 27,
     samples: [] },
+  { variant: "ghost", size: "default", uses: 48, files: 19,
+    samples: ["Connect Apple Calendar", "Open privacy settings", "Retry"] },
   { variant: "ghost", size: "xs", uses: 47, files: 23,
     samples: ["Reset", "Open externally", "Reveal"] },
-  { variant: "outline", size: "default", uses: 37, files: 15,
+  { variant: "outline", size: "default", uses: 36, files: 15,
     samples: ["Show in file manager", "Open", "Open guide"] },
-  { variant: "default", size: "default", uses: 28, files: 18,
+  { variant: "default", size: "default", uses: 29, files: 20,
     samples: ["Open in default app", "Cancel", "Show shortcut card"] },
-  { variant: "ghost", size: "default", uses: 20, files: 13,
-    samples: ["Reveal", "Create a new list…", "Reconnect"] },
-  { variant: "ghost", size: "sm", uses: 18, files: 13,
+  { variant: "ghost", size: "sm", uses: 20, files: 14,
     samples: ["Reset all to defaults", "Cancel", "Today"] },
-  { variant: "outline", size: "xs", uses: 14, files: 9,
+  { variant: "outline", size: "xs", uses: 13, files: 8,
     samples: ["Retry page", "Retry refresh", "Retry link"] },
   { variant: "outline", size: "sm", uses: 9, files: 7,
     samples: ["Open note in its own tab ↗", "Cancel sync"] },
@@ -65,17 +65,17 @@ export const BUTTON_USAGE: readonly ButtonUsage[] = [
     samples: ["Save", "Apply range", "Apply"] },
   { variant: "default", size: "sm", uses: 4, files: 4,
     samples: ["Create a note"] },
+  { variant: "destructive", size: "default", uses: 4, files: 4,
+    samples: ["Discard changes", "Change type"] },
   { variant: "ghost", size: "icon-xs", uses: 4, files: 3,
-    samples: [] },
-  { variant: "outline", size: "icon-sm", uses: 3, files: 2,
     samples: [] },
   { variant: "secondary", size: "default", uses: 2, files: 1,
     samples: ["Add tag", "Save"] },
-  { variant: "destructive", size: "default", uses: 1, files: 1,
-    samples: ["Change type"] },
   { variant: "destructive", size: "xs", uses: 1, files: 1,
     samples: [] },
   { variant: "link", size: "sm", uses: 1, files: 1,
+    samples: [] },
+  { variant: "outline", size: "icon-sm", uses: 1, files: 1,
     samples: [] },
   { variant: "secondary", size: "xs", uses: 1, files: 1,
     samples: [] },
@@ -83,9 +83,9 @@ export const BUTTON_USAGE: readonly ButtonUsage[] = [
 
 /** `IconButton` occurrences. Defaults are `variant="outline"`, `size="icon-sm"`. */
 export const ICON_BUTTON_USAGE: readonly ButtonUsage[] = [
-  { variant: "ghost", size: "icon-sm", uses: 14, files: 4,
+  { variant: "ghost", size: "icon-sm", uses: 16, files: 6,
     samples: [] },
-  { variant: "outline", size: "icon-sm", uses: 3, files: 2,
+  { variant: "outline", size: "icon-sm", uses: 1, files: 1,
     samples: [] },
 ];
 
@@ -95,13 +95,13 @@ export const DYNAMIC_BUTTON_SITES = [
 ] as const;
 
 export const BUTTON_TOTALS = {
-  buttonInstances: 244,
+  buttonInstances: 278,
   iconButtonInstances: 17,
-  files: 65,
+  files: 68,
   usedCombinations: 17,
   exposedCombinations: BUTTON_VARIANTS.length * BUTTON_SIZES.length,
   /** `<Button>` uses that write no `size` and therefore render the primitive default. */
-  implicitSizeUses: 88,
+  implicitSizeUses: 119,
 };
 
 export const buttonStateId = (variant: string, size: string) => `button-${variant}-${size}`;

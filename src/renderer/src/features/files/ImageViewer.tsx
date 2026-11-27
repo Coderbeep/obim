@@ -317,13 +317,20 @@ export const ImageViewer = ({
               <span>{naturalSize.width ? `${naturalSize.width} × ${naturalSize.height}` : file.relativePath}</span>
             </div>
             <div className="image-viewer-controls" aria-label="Image controls">
-              <Button type="button" variant={mode === "fit" ? "secondary" : "ghost"} size="xs" onClick={selectFit}>
+              <Button
+                type="button"
+                variant={mode === "fit" ? "secondary" : "ghost"}
+                size="xs"
+                onClick={selectFit}
+                aria-pressed={mode === "fit"}
+              >
                 Fit
               </Button>
               <Button
                 type="button"
                 variant={mode === "scaled" && zoom === 1 ? "secondary" : "ghost"}
                 size="xs"
+                aria-pressed={mode === "scaled" && zoom === 1}
                 onClick={() => applyScaledZoom(1)}
               >
                 Actual size

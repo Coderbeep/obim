@@ -22,9 +22,14 @@ mac:
   extraResources:
     - from: out/native/apple-reminders
       to: apple-reminders
+    - from: out/native/apple-calendar
+      to: apple-calendar
   binaries:
     - Contents/Resources/apple-reminders
+    - Contents/Resources/apple-calendar
   extendInfo:
+    NSCalendarsFullAccessUsageDescription: Obim displays and manages events in the calendars available on your Mac.
+    NSCalendarsUsageDescription: Obim displays and manages events in the calendars available on your Mac.
     NSRemindersFullAccessUsageDescription: Obim syncs tasks with the Apple Reminders lists you connect.
     NSRemindersUsageDescription: Obim syncs tasks with the Apple Reminders lists you connect.
     NSDocumentsFolderUsageDescription: Obim opens and saves the notes in your selected workspace.

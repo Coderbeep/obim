@@ -1,6 +1,6 @@
 const SCROLLBAR_IDLE_MS = 1000;
 
-export function autoHideExplorerScrollbar(root: HTMLElement | ShadowRoot | null) {
+export function autoHideScrollbar(root: HTMLElement | ShadowRoot | null) {
   if (!root) return;
 
   let active: HTMLElement | null = null;

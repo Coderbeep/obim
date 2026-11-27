@@ -7,7 +7,6 @@ import { createRemovedPathMatcher, joinFsPath, getRelativePathFromPath } from "@
 import {
   createWorkspaceItemKeyRemapper,
   getWorkspaceReferenceFilePathFromKey,
-  isCalendarWorkspaceItem,
   remapWorkspaceItems,
   type WorkspaceItem,
 } from "@shared/workspace";
@@ -299,16 +298,7 @@ export const removeWorkspaceFileReferencesAtom = atom(
     set(workspacePanesAtom, next.panes);
     set(workspaceTabsByIdAtom, next.tabsById);
     set(openWorkspaceItemsByKeyAtom, (items) =>
-      Object.fromEntries(
-        Object.entries(items)
-          .filter(([resourceKey]) => !shouldRemoveResource(resourceKey))
-          .map(([key, item]) => {
-            if (!isCalendarWorkspaceItem(item) || !item.file || !wasRemoved(item.file.path)) return [key, item];
-            const calendar = { ...item };
-            delete calendar.file;
-            return [key, calendar];
-          }),
-      ),
+      Object.fromEntries(Object.entries(items).filter(([resourceKey]) => !shouldRemoveResource(resourceKey))),
     );
     set(fileBuffersByPathAtom, (buffers) =>
       Object.fromEntries(

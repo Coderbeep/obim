@@ -58,6 +58,8 @@ import { registerNotePdfExportIpc } from "./note-pdf-export";
 import { registerExplorerPdfNotesIpc } from "./explorer-pdf-notes-ipc";
 import { registerAppleRemindersIpc } from "./apple-reminders";
 import { registerAppleRemindersWatchIpc } from "./apple-reminders-watch";
+import { registerAppleCalendarIpc } from "./apple-calendar";
+import { registerAppleCalendarWatchIpc } from "./apple-calendar-watch";
 import { recordRemindersTrashIntent, registerRemindersSyncStateIpc } from "./reminders-sync-state";
 import { registerPdfAnnotationsIpc } from "./pdf-annotations-ipc";
 import { registerAgentTaskAccessIpc } from "./agent-task-access";
@@ -70,6 +72,8 @@ app.commandLine.appendSwitch("enable-features", "OverlayScrollbar");
 registerGitFileStatusIpc();
 registerAppleRemindersIpc();
 registerAppleRemindersWatchIpc();
+registerAppleCalendarIpc();
+registerAppleCalendarWatchIpc();
 registerRemindersSyncStateIpc();
 registerNotePdfExportIpc();
 registerExplorerPdfNotesIpc(() => ConfigManager.getConfigValue("mainDirectory"));
@@ -469,7 +473,7 @@ ipcMain.handle(
 
       const moved = await moveWorkspaceItemWithLinks(mainDirectoryPath, fullSourcePath, fullDestinationPath, true);
       if (!moved) return { success: false, error: "Destination file already exists" };
-      return { success: true, output: toRendererPath(moved.output), linkUpdates: moved.linkUpdates };
+      return { success: true, ...moved, output: toRendererPath(moved.output) };
     } catch (error) {
       console.error("Error moving file:", error);
       return {

@@ -8,6 +8,8 @@ const Popover = PopoverPrimitive.Root;
 
 const PopoverAnchor = PopoverPrimitive.Anchor;
 
+const PopoverArrow = PopoverPrimitive.Arrow;
+
 const PopoverTrigger = PopoverPrimitive.Trigger;
 
 const popoverContentVariants = cva(
@@ -49,4 +51,4 @@ const PopoverContent = React.forwardRef<
 ));
 PopoverContent.displayName = PopoverPrimitive.Content.displayName;
 
-export { Popover, PopoverAnchor, PopoverTrigger, PopoverContent, popoverContentVariants };
+export { Popover, PopoverAnchor, PopoverArrow, PopoverTrigger, PopoverContent, popoverContentVariants };

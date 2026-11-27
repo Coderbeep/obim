@@ -1,11 +1,12 @@
 import { IconGitBranch } from "@renderer/shared/icons/IconGitBranch";
 import { IconTaskBoard } from "@renderer/shared/icons/IconTaskBoard";
-import { IconCalendar, IconFolders, IconSidebarLeft, IconSidebarLeftOpen } from "@pierre/icons";
+import { IconFolders, IconSidebarLeft, IconSidebarLeftOpen } from "@pierre/icons";
 import { useAtomValue } from "jotai";
 import { ComponentProps, createContext, useCallback, useContext, useEffect, useId, useRef, useState } from "react";
 import type { CSSProperties, ReactNode, RefObject } from "react";
 
 import { usePaneTabActivation } from "@renderer/features/workspace/usePaneWorkspace";
+import { WidgetVisibilityProvider } from "@renderer/features/workspace/WidgetVisibility";
 import { SourceControlView } from "@renderer/features/git/SourceControlView";
 import { cn } from "@renderer/shared/classNames";
 import { Button } from "@renderer/shared/ui/button";
@@ -13,9 +14,7 @@ import { Separator } from "@renderer/shared/ui/separator";
 import { versionHistoryOpenRequestAtom } from "@renderer/store/appSessionStore";
 import { currentWorkspaceItemAtom, openWorkspaceItemsByKeyAtom } from "@renderer/store/workspaceResourceStore";
 import {
-  createCalendarWorkspaceItem,
   createTaskBoardWorkspaceItem,
-  isCalendarWorkspaceItem,
   isTaskBoardWorkspaceItem,
 } from "@shared/workspace";
 
@@ -180,8 +179,6 @@ export const LeftSidebar = ({ className, children, style, ...props }: ComponentP
   const openWorkspaceItemsByKey = useAtomValue(openWorkspaceItemsByKeyAtom);
   const taskBoardOpen = Object.values(openWorkspaceItemsByKey).some(isTaskBoardWorkspaceItem);
   const taskBoardActive = isTaskBoardWorkspaceItem(currentWorkspaceItem);
-  const calendarOpen = Object.values(openWorkspaceItemsByKey).some(isCalendarWorkspaceItem);
-  const calendarActive = isCalendarWorkspaceItem(currentWorkspaceItem);
   const versionHistoryOpenRequest = useAtomValue(versionHistoryOpenRequestAtom);
   const [activeView, setActiveView] = useState<"files" | "source-control">("files");
   const [sourceControlMounted, setSourceControlMounted] = useState(false);
@@ -206,11 +203,6 @@ export const LeftSidebar = ({ className, children, style, ...props }: ComponentP
     const resource = createTaskBoardWorkspaceItem();
     activateResource(resource.key, { item: resource });
   }, [activateResource]);
-
-  const activateCalendar = useCallback(() => {
-    const resource = createCalendarWorkspaceItem();
-    activateResource(resource.key, { item: openWorkspaceItemsByKey[resource.key] ?? resource });
-  }, [activateResource, openWorkspaceItemsByKey]);
 
   const shellStyle = {
     ...style,
@@ -291,21 +283,6 @@ export const LeftSidebar = ({ className, children, style, ...props }: ComponentP
             <IconTaskBoard size={16} />
             {taskBoardOpen ? (
               <span className="sidebar-workspace-open-indicator" data-current={taskBoardActive} aria-hidden="true" />
-            ) : null}
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className="sidebar-workspace-launcher"
-            onClick={activateCalendar}
-            aria-label={calendarOpen ? "Show Calendar in workspace" : "Open Calendar in workspace"}
-            aria-current={calendarActive ? "page" : undefined}
-            title={calendarOpen ? "Show Calendar in workspace" : "Open Calendar in workspace"}
-          >
-            <IconCalendar size={16} />
-            {calendarOpen ? (
-              <span className="sidebar-workspace-open-indicator" data-current={calendarActive} aria-hidden="true" />
             ) : null}
           </Button>
         </div>
@@ -394,13 +371,10 @@ export const InspectorSidebarProvider = ({ children }: { children: ReactNode }) 
 export const InspectorSidebar = ({ className, children, style, ...props }: ComponentProps<"aside">) => {
   const sidebar = useContext(InspectorSidebarContext);
   const placement = useSidebarPlacement();
-  const currentWorkspaceItem = useAtomValue(currentWorkspaceItemAtom);
   const { focused, revealed } = useFocusModeBar(placement === "explorer-right" ? "left" : "right");
   if (!sidebar) {
     throw new Error("InspectorSidebar must be used within InspectorSidebarProvider");
   }
-  // Calendar provides its own day sidebar; preserve the global inspector preference.
-  if (isCalendarWorkspaceItem(currentWorkspaceItem)) return null;
   const collapsed = sidebar.isSidebarCollapsed && !focused;
 
   return (
@@ -437,7 +411,7 @@ export const InspectorSidebar = ({ className, children, style, ...props }: Compo
         aria-hidden={collapsed}
         inert={collapsed}
       >
-        {children}
+        <WidgetVisibilityProvider visible={!collapsed && (!focused || revealed)}>{children}</WidgetVisibilityProvider>
       </div>
     </aside>
   );

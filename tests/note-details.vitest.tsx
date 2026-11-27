@@ -58,6 +58,9 @@ describe("Note Details", () => {
 
     await openDetails(user);
     await user.click(screen.getByRole("option", { name: "tags" }));
+    expect(onSourceChange).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Field type: List" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Add" }));
 
     expect(getFrontmatterStringList(parseFrontmatter(latestSource(onSourceChange)), "tags")).toEqual([]);
     expect(document.activeElement).toBe(screen.getByRole("combobox", { name: "Add tags item" }));
@@ -103,6 +106,8 @@ describe("Note Details", () => {
 
     await openDetails(user);
     await user.click(await screen.findByRole("option", { name: "projects" }));
+    expect(onSourceChange).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Add" }));
 
     expect(getFrontmatterStringList(parseFrontmatter(latestSource(onSourceChange)), "projects")).toEqual([]);
     expect(window.api.saveFile).not.toHaveBeenCalled();
@@ -140,11 +145,51 @@ describe("Note Details", () => {
 
     await openDetails(user);
     await user.click(await screen.findByRole("option", { name: "rating" }));
+    await user.click(screen.getByRole("button", { name: "Add" }));
 
     expect(getFrontmatterProperty(parseFrontmatter(latestSource(onSourceChange)), "rating")?.value).toEqual({
       kind: "string",
       value: "",
     });
+  });
+
+  it("adds the typed name with the chosen type even when a longer suggestion matches", async () => {
+    setWorkspaceFields({ "reference-code": "list" });
+    const user = userEvent.setup();
+    const onSourceChange = vi.fn();
+    render(<NoteDetailsHarness initialSource="# Note" onSourceChange={onSourceChange} />);
+
+    await openDetails(user);
+    await user.click(screen.getByRole("button", { name: "Field type: Text" }));
+    await user.click(screen.getByRole("menuitemradio", { name: "Number" }));
+    const name = screen.getByRole("combobox", { name: "New field name" });
+    await user.type(name, "reference");
+    await screen.findByRole("option", { name: "reference-code" });
+    expect(name.getAttribute("aria-activedescendant")).toBeNull();
+    await user.keyboard("{Enter}");
+
+    const parsed = parseFrontmatter(latestSource(onSourceChange));
+    expect(getFrontmatterProperty(parsed, "reference")?.value).toMatchObject({ kind: "number", value: 0 });
+    expect(getFrontmatterProperty(parsed, "reference-code")).toBeUndefined();
+    expect(document.activeElement).toBe(screen.getByRole("spinbutton", { name: "Edit reference value" }));
+  });
+
+  it("reports invalid new names and returns focus to the disclosure after canceling the first field", async () => {
+    const user = userEvent.setup();
+    const onSourceChange = vi.fn();
+    render(<NoteDetailsHarness initialSource="# Note" onSourceChange={onSourceChange} />);
+
+    await openDetails(user);
+    await user.click(screen.getByRole("button", { name: "Add" }));
+    const name = screen.getByRole("combobox", { name: "New field name" });
+    expect(name.getAttribute("aria-invalid")).toBe("true");
+    expect(document.activeElement).toBe(name);
+    expect(screen.getByRole("alert").textContent).toBe("Enter a field name.");
+    await user.type(name, "type{Enter}");
+    expect(screen.getByRole("alert").textContent).toBe("Use the note type selector to change the type field.");
+    await user.click(screen.getByRole("button", { name: "Cancel adding field" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Show note details" }));
+    expect(onSourceChange).not.toHaveBeenCalled();
   });
 
   it("changes a type only in the current note and ignores workspace observations", async () => {
@@ -252,6 +297,52 @@ describe("Note Details", () => {
     await user.type(projectKey, "type{Enter}");
     expect(screen.getByText("Use the note type selector to change the type field.")).toBeTruthy();
     expect(onSourceChange).not.toHaveBeenCalled();
+  });
+
+  it("opens the field menu on the same click that commits a rename and preserves numeric text on conversion", async () => {
+    const user = userEvent.setup();
+    const onSourceChange = vi.fn();
+    render(
+      <NoteDetailsHarness initialSource={'---\ncount-as-text: "42"\n---\nBody'} onSourceChange={onSourceChange} />,
+    );
+
+    await openDetails(user);
+    const key = screen.getByRole("combobox", { name: "Edit count-as-text field name" });
+    await user.clear(key);
+    await user.type(key, "count");
+    await openTypeMenu(user, "count-as-text");
+    expect(screen.getByRole("button", { name: "Open count field menu" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Number" }));
+
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(getFrontmatterProperty(parseFrontmatter(latestSource(onSourceChange)), "count")?.value).toMatchObject({
+      kind: "number",
+      value: 42,
+    });
+  });
+
+  it("keeps an invalid date visible for correction and clears its inline error on a successful edit", async () => {
+    const user = userEvent.setup();
+    const onSourceChange = vi.fn();
+    render(<NoteDetailsHarness initialSource={"---\ndue: 2026-07-14\n---\nBody"} onSourceChange={onSourceChange} />);
+
+    await openDetails(user);
+    const date = screen.getByRole<HTMLInputElement>("textbox", { name: "Edit due value" });
+    await user.clear(date);
+    await user.type(date, "2026-02-30{Enter}");
+    await waitFor(() => expect(document.activeElement).toBe(date));
+    expect(date.value).toBe("2026-02-30");
+    expect(date.getAttribute("aria-invalid")).toBe("true");
+    expect(screen.getByRole("alert").textContent).toBe("Enter a valid date (YYYY-MM-DD).");
+    expect(onSourceChange).not.toHaveBeenCalled();
+
+    await user.clear(date);
+    await user.type(date, "2026-02-28{Enter}");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(getFrontmatterProperty(parseFrontmatter(latestSource(onSourceChange)), "due")?.value).toMatchObject({
+      kind: "date",
+      source: "2026-02-28",
+    });
   });
 
   it("edits each managed scalar through its value-native control", async () => {

@@ -1,5 +1,7 @@
 import {
   DEFAULT_DAILY_NOTE_CREATION_DIRECTORY,
+  DEFAULT_APPLE_CALENDAR_PREFERENCES,
+  isAppleCalendarPreferences,
   DEFAULT_TASK_CREATION_DIRECTORY,
   normalizeCreationDirectory,
   isTaskBoardHideCompletedAfterDays,
@@ -15,6 +17,25 @@ export const APP_CONFIG_CHANGED_EVENT = "obim-app-config-changed";
 export const updateConfig = async <K extends ConfigKey>(key: K, value: AppConfig[K]) => {
   await window.config.updateConfig(key, value);
   window.dispatchEvent(new CustomEvent(APP_CONFIG_CHANGED_EVENT, { detail: { key, value } }));
+};
+
+export const getAppleCalendarEnabled = async () => {
+  if (window.config?.isMacOS === false) return false;
+  try {
+    return (await window.config?.getConfigValue?.("appleCalendarEnabled")) !== false;
+  } catch {
+    return false;
+  }
+};
+
+export const getAppleCalendarPreferences = async () => {
+  try {
+    const value = await window.config?.getConfigValue?.("appleCalendarPreferences");
+    if (value === undefined) return DEFAULT_APPLE_CALENDAR_PREFERENCES;
+    return isAppleCalendarPreferences(value) ? value : null;
+  } catch {
+    return null;
+  }
 };
 
 const readCreationDirectory = async (key: "dailyNoteCreationDirectory" | "taskCreationDirectory", fallback: string) => {

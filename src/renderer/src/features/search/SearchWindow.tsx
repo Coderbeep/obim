@@ -7,7 +7,6 @@ import { Button } from "@renderer/shared/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@renderer/shared/ui/dialog";
 import { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyMedia } from "@renderer/shared/ui/empty";
 import { Spinner } from "@renderer/shared/ui/spinner";
-import { ToggleGroup, ToggleGroupItem } from "@renderer/shared/ui/toggle-group";
 import { Input } from "@renderer/shared/ui/input";
 import { recentFilesAtom } from "@renderer/store/fileExplorerStore";
 import { isVisibleAtom, searchResultsAtom } from "@renderer/store/SearchWindowStore";
@@ -90,6 +89,8 @@ const SearchWindow = () => {
     search("", "all");
   };
 
+  const filterRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
   const selectFilter = (nextFilter: FileSearchFilter) => {
     setFilter(nextFilter);
     search(query, nextFilter);
@@ -108,7 +109,9 @@ const SearchWindow = () => {
       const currentIndex = FILTERS.findIndex(({ value }) => value === filter);
       const direction = event.shiftKey ? -1 : 1;
       const nextIndex = (currentIndex + direction + FILTERS.length) % FILTERS.length;
-      selectFilter(FILTERS[nextIndex].value);
+      setFilter(FILTERS[nextIndex].value);
+      search(query, FILTERS[nextIndex].value);
+      filterRefs.current[nextIndex]?.focus();
       return;
     }
 
@@ -214,21 +217,25 @@ const SearchWindow = () => {
           </p>
         ) : null}
         <div className="search-panel-toolbar">
-          <ToggleGroup
-            type="single"
-            size="sm"
-            value={filter}
-            onValueChange={(value) => {
-              if (value) selectFilter(value as FileSearchFilter);
-            }}
-            aria-label="File type"
-          >
-            {FILTERS.map((option) => (
-              <ToggleGroupItem key={option.value} value={option.value}>
+          <div className="flex items-center gap-1" aria-label="File type" role="group">
+            {FILTERS.map((option, index) => (
+              <Button
+                variant="ghost"
+                size="sm"
+                key={option.value}
+                ref={(node) => {
+                  filterRefs.current[index] = node;
+                }}
+                type="button"
+                className="search-panel-filter"
+                data-active={filter === option.value ? "true" : undefined}
+                aria-pressed={filter === option.value}
+                onClick={() => selectFilter(option.value)}
+              >
                 {option.label}
-              </ToggleGroupItem>
+              </Button>
             ))}
-          </ToggleGroup>
+          </div>
           <Button
             variant="ghost"
             type="button"

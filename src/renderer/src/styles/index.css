@@ -1,4 +1,4 @@
-/* Ordinary production CSS: vendors, foundations, shared recipes, feature owners, focus states. */
+@layer ui-sdk;
 @import "tailwindcss";
 @import "./globals.css";
 @import "./scrollbars.css" layer(base);
@@ -30,7 +30,6 @@
 @import "../features/daily-notes/DailyNoteEmptyState.css";
 @import "../features/daily-notes/DailyNoteHeading.css";
 @import "../features/daily-notes/DailyNoteDayView.css";
-@import "../features/daily-notes/CalendarApp.css";
 @import "../features/files/ImageViewer.css";
 @import "../features/files/PDFViewer.css";
 @import "../features/files/NotePdfExportDialog.css";

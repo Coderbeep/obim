@@ -335,16 +335,15 @@
   padding: 0.125rem 0.375rem;
 }
 
-.editor-comp .note-details-value-editor,
-.editor-comp .note-details-new-value {
+.editor-comp .note-details-value-editor {
   display: flex;
   min-width: 0;
   align-items: center;
+  flex-wrap: wrap;
   gap: 0.25rem;
 }
 
-.editor-comp .note-details-value-editor > :first-child,
-.editor-comp .note-details-new-value > :first-child {
+.editor-comp .note-details-value-editor > :first-child {
   min-width: 0;
   flex: 1;
 }
@@ -458,10 +457,14 @@
 }
 
 .editor-comp .note-details-add-row {
+  display: flex;
+  gap: 0.25rem;
+  align-items: center;
   margin-top: 0.0625rem;
   border-radius: var(--radius-control);
 
   .note-details-key-input {
+    max-width: 16rem;
     margin-inline: 0;
   }
 }
@@ -511,16 +514,16 @@
   line-height: 1.25rem;
 }
 
+.editor-comp .note-details-value-editor > .note-details-error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
 @container (max-width: 26rem) {
-  .editor-comp .note-details-row,
-  .editor-comp .note-details-add-row {
+  .editor-comp .note-details-row:not(.note-details-add-row) {
     grid-template-columns: minmax(0, 1fr);
     align-items: start;
     gap: 0.125rem;
-  }
-
-  .editor-comp .note-details-new-value {
-    flex-wrap: wrap;
   }
 }
 
@@ -558,71 +561,6 @@
   }
 }
 
-.note-details-date-field {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-}
-
-.note-details-date-pill {
-  display: inline-flex;
-  height: 1.5rem;
-  align-items: center;
-  overflow: hidden;
-  border: 1px solid transparent;
-  border-radius: var(--radius-control);
-  background: var(--secondary);
-  color: var(--secondary-foreground);
-  font-size: var(--text-ui-meta);
-  font-weight: 500;
-  line-height: var(--text-ui-meta--line-height);
-}
-
-.note-details-date-pill.ui-field {
-  outline-offset: -1px;
-}
-
-.note-details-date-input {
-  width: 6.75rem;
-  min-width: 0;
-  height: 100%;
-  border-radius: 0;
-  padding: 0 var(--space-2);
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-variant-numeric: tabular-nums;
-  transition: none;
-}
-
-.note-details-datetime-input {
-  width: 11.75rem;
-}
-
-.note-details-date-trigger:focus-visible {
-  background: color-mix(in oklab, var(--secondary-foreground) 15%, transparent);
-}
-
-.note-details-date-divider {
-  width: 1px;
-  height: 0.875rem;
-  flex: none;
-  background: color-mix(in oklab, var(--secondary-foreground) 20%, transparent);
-}
-
-.note-details-date-trigger {
-  width: 1.5rem;
-  height: 100%;
-  border-radius: 0;
-  padding: 0;
-  color: inherit;
-}
-
-.note-details-date-trigger > svg {
-  width: 0.75rem;
-  height: 0.75rem;
-}
-
 .note-details-time-controls {
   display: flex;
   align-items: center;
@@ -642,16 +580,6 @@
   font-size: var(--text-ui-meta);
   font-weight: 500;
   line-height: var(--text-ui-meta--line-height);
-}
-
-.note-details-time-input {
-  width: 5.75rem;
-  padding-inline: var(--space-2);
-  background: var(--background);
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-  transition: none;
 }
 
 .note-details-suggestions {

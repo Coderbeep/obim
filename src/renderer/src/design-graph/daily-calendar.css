@@ -81,12 +81,6 @@
   font-size: 10px;
 }
 
-.calendar-concept-nav-item.is-active {
-  background: color-mix(in srgb, var(--primary) 12%, transparent);
-  color: var(--primary);
-  font-weight: 600;
-}
-
 .calendar-concept-preview-caption {
   margin-top: auto;
   padding: 18px 10px;
@@ -155,5 +149,36 @@
 @media (max-width: 850px) {
   .calendar-concept-navigation {
     display: none;
+  }
+}
+.calendar-concept-inspector {
+  position: relative;
+  flex: none;
+  max-width: 100%;
+  min-height: 0;
+  border-inline-start: 1px solid var(--border-default);
+  background: var(--surface-panel);
+}
+.calendar-concept-inspector-scroll {
+  height: 100%;
+  overflow: auto;
+  padding: 8px;
+}
+.calendar-concept-inspector h2 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 6px 6px;
+  font-size: 13px;
+  font-weight: 550;
+}
+@media (max-width: 600px) {
+  .calendar-concept-preview:has(.calendar-concept-inspector) .calendar-concept-workspace-main,
+  .calendar-concept-inspector .sidebar-resize-divider {
+    display: none;
+  }
+  .calendar-concept-inspector {
+    flex: 1;
+    border: 0;
   }
 }

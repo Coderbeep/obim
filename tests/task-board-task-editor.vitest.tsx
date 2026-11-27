@@ -162,6 +162,45 @@ describe("TaskBoardTaskEditor metadata controls", () => {
     expect(screen.getByRole("textbox", { name: "Task name" })).toBeTruthy();
   });
 
+  it("keeps calendar keyboard actions inside the picker without submitting or discarding the task", async () => {
+    const user = userEvent.setup();
+    const addTask = vi.fn(async () => false);
+    render(<EditorHarness addTask={addTask} initialDate="2026-07-22" />);
+
+    await user.click(screen.getByRole("button", { name: "Choose date" }));
+    const picker = screen.getByRole("dialog", { name: "Choose date" });
+    fireEvent.keyDown(picker, { key: "Enter", metaKey: true });
+    expect(addTask).not.toHaveBeenCalled();
+    expect(screen.getByRole("textbox", { name: "Task name" })).toBeTruthy();
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Choose date" })).toBeNull());
+    expect(screen.getByRole("textbox", { name: "Task date" }).getAttribute("value")).toBe("22-07-2026");
+    expect(screen.getByRole("textbox", { name: "Task name" })).toBeTruthy();
+    expect(addTask).not.toHaveBeenCalled();
+  });
+
+  it("closes and disables the date picker while the task save is pending, then retains its date on failure", async () => {
+    const user = userEvent.setup();
+    let finish!: (success: boolean) => void;
+    const addTask = vi.fn(() => new Promise<boolean>((resolve) => (finish = resolve)));
+    render(<EditorHarness addTask={addTask} initialDate="2026-07-22" />);
+
+    await user.click(screen.getByRole("button", { name: "Choose date" }));
+    expect(screen.getByRole("dialog", { name: "Choose date" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Add task" }));
+    await waitFor(() => expect(addTask).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole("dialog", { name: "Choose date" })).toBeNull();
+    expect((screen.getByRole("textbox", { name: "Task date" }) as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Choose date" }) as HTMLButtonElement).disabled).toBe(true);
+
+    finish(false);
+    await waitFor(() =>
+      expect((screen.getByRole("textbox", { name: "Task date" }) as HTMLInputElement).disabled).toBe(false),
+    );
+    expect((screen.getByRole("textbox", { name: "Task date" }) as HTMLInputElement).value).toBe("22-07-2026");
+  });
+
   it("keeps a new empty task neutral until title validation is relevant", async () => {
     render(<EditorHarness initialTaskName="" />);
 
@@ -311,6 +350,31 @@ describe.each(["board"] as const)("priority shortcuts in %s layout", () => {
     cleanup();
     vi.restoreAllMocks();
   });
+  it.each(["create", "edit"] as const)(
+    "changes %s priority with one Tab stop and retains the draft until Enter",
+    async (mode) => {
+      const user = userEvent.setup();
+      const addTask = vi.fn(async () => true);
+      render(<EditorHarness mode={mode} addTask={addTask} />);
+      const none = screen.getByRole("radio", { name: "None" });
+      screen.getByRole("button", { name: "Choose date" }).focus();
+      await user.tab();
+      expect(document.activeElement).toBe(none);
+      expect(screen.getAllByRole("radio").filter((radio) => radio.tabIndex === 0)).toEqual([none]);
+      await user.keyboard("{ArrowRight}");
+      const high = screen.getByRole("radio", { name: "High" });
+      expect(document.activeElement).toBe(high);
+      expect(high.getAttribute("aria-checked")).toBe("true");
+      expect(addTask).not.toHaveBeenCalled();
+      expect(screen.getByRole("textbox", { name: "Task name" })).toHaveProperty("value", "Draft task");
+      await user.keyboard("{End}{ArrowLeft}");
+      expect(document.activeElement).toBe(screen.getByRole("radio", { name: "Low" }));
+      await user.keyboard("{Enter}");
+      expect(addTask).toHaveBeenCalledOnce();
+      expect(addTask).toHaveBeenCalledWith(expect.objectContaining({ priority: "low" }));
+      expect(screen.getByTestId("editor-state").textContent).toBe("closed");
+    },
+  );
   it.each(["create", "edit"] as const)("submits %s after clicking a priority flag", async (mode) => {
     const user = userEvent.setup();
     const addTask = vi.fn(async () => true);

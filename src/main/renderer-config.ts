@@ -1,5 +1,6 @@
 import {
   isAppTheme,
+  isAppleCalendarPreferences,
   isFocusModeLayout,
   isSidebarPlacement,
   isTaskBoardHideCompletedAfterDays,
@@ -11,6 +12,8 @@ import { isShortcutOverrides } from "@shared/keyboard-shortcuts";
 const creationKeys = new Set(["taskCreationDirectory", "dailyNoteCreationDirectory"]);
 const writableKeys = new Set([
   ...creationKeys,
+  "appleCalendarEnabled",
+  "appleCalendarPreferences",
   "keyboardShortcuts",
   "focusModeLayout",
   "taskBoardOpenMode",
@@ -30,23 +33,25 @@ export function validateRendererConfigUpdate(key: unknown, value: unknown): Conf
   if (typeof key !== "string" || !writableKeys.has(key))
     throw new TypeError("This setting must use its dedicated application action.");
   const valid =
-    key === "taskBoardOpenMode"
-      ? value === "tab" || value === "hover"
-      : key === "taskBoardHideCompletedAfterDays"
-        ? isTaskBoardHideCompletedAfterDays(value)
-        : key === "focusModeLayout"
-          ? isFocusModeLayout(value)
-          : key === "keyboardShortcuts"
-            ? isShortcutOverrides(value)
-            : creationKeys.has(key)
-              ? normalizeCreationDirectory(value) !== null
-              : key === "showWindowControls"
-                ? typeof value === "boolean"
-                : key === "theme"
-                  ? isAppTheme(value)
-                  : key === "sidebarPlacement"
-                    ? isSidebarPlacement(value)
-                    : normalizeZoomFactor(value) !== null;
+    key === "appleCalendarPreferences"
+      ? isAppleCalendarPreferences(value)
+      : key === "taskBoardOpenMode"
+        ? value === "tab" || value === "hover"
+        : key === "taskBoardHideCompletedAfterDays"
+          ? isTaskBoardHideCompletedAfterDays(value)
+          : key === "focusModeLayout"
+            ? isFocusModeLayout(value)
+            : key === "keyboardShortcuts"
+              ? isShortcutOverrides(value)
+              : creationKeys.has(key)
+                ? normalizeCreationDirectory(value) !== null
+                : key === "showWindowControls" || key === "appleCalendarEnabled"
+                  ? typeof value === "boolean"
+                  : key === "theme"
+                    ? isAppTheme(value)
+                    : key === "sidebarPlacement"
+                      ? isSidebarPlacement(value)
+                      : normalizeZoomFactor(value) !== null;
   if (!valid) throw new TypeError("Invalid setting value.");
   return key as ConfigKey;
 }

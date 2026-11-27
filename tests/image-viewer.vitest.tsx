@@ -72,6 +72,22 @@ afterEach(() => {
 });
 
 describe("ImageViewer", () => {
+  it("exposes Fit, Actual size, and a custom zoom without a selected preset", async () => {
+    const user = userEvent.setup();
+    renderFullViewer();
+    const fit = screen.getByRole("button", { name: "Fit" });
+    const actual = screen.getByRole("button", { name: "Actual size" });
+    expect(fit.getAttribute("aria-pressed")).toBe("true");
+    expect(actual.getAttribute("aria-pressed")).toBe("false");
+    await user.click(actual);
+    expect(fit.getAttribute("aria-pressed")).toBe("false");
+    expect(actual.getAttribute("aria-pressed")).toBe("true");
+    await user.click(screen.getByRole("button", { name: "Zoom in" }));
+    expect(fit.getAttribute("aria-pressed")).toBe("false");
+    expect(actual.getAttribute("aria-pressed")).toBe("false");
+    await user.click(fit);
+    expect(fit.getAttribute("aria-pressed")).toBe("true");
+  });
   it.each(["pane", "full viewer", "remote viewer"])("copies image pixels from the %s right-click actions", async (view) => {
     const user = userEvent.setup();
     const shownFile = view === "remote viewer"

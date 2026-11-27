@@ -44,6 +44,22 @@ beforeEach(() => {
   mocks.menu.mockReset();
 });
 afterEach(cleanup);
+
+it("opens with the editor ready after a slow note read", async () => {
+  let finishRead!: (result: { success: true; content: string }) => void;
+  mocks.read.mockImplementation(() => new Promise((resolve) => (finishRead = resolve)));
+  render(
+    <Provider store={createStore()}>
+      <TaskNoteHoverWindow request={{ task }} onClose={() => {}} />
+    </Provider>,
+  );
+  expect(mocks.read).toHaveBeenCalledWith(task.path);
+  expect(screen.queryByRole("dialog")).toBeNull();
+  await act(async () => finishRead({ success: true, content: "# Task\nBody" }));
+  expect(await screen.findByTestId("obim-editor")).toBeTruthy();
+  expect(screen.getByRole("dialog", { name: "Task" })).toBeTruthy();
+});
+
 it("saves before dismissing on an outside click and keeps inside clicks open", async () => {
   let finishSave!: (result: { success: boolean }) => void;
   mocks.save.mockImplementation(() => new Promise((resolve) => (finishSave = resolve)));

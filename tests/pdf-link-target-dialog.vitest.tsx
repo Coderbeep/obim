@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createStore, Provider } from "jotai";
-import { describe, expect, it, vi } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { PdfLinkTargetDialog } from "../src/renderer/src/features/files/PdfLinkTargetDialog";
 import { pdfLinkTargetRequestAtom } from "../src/renderer/src/store/pdfLinkTargetStore";
 import { normalizeMarkdownTarget } from "@obim/editor/extensions/shared/OverlayMarkdown";
@@ -10,6 +11,7 @@ vi.mock("../src/renderer/src/features/files/workspaceFileService", () => ({
   readTextFile: vi.fn(),
   saveFile: vi.fn(),
 }));
+afterEach(cleanup);
 describe("ambiguous PDF destination feedback", () => {
   it("opens only the chosen PDF and leaves source repair as a separate action", async () => {
     const store = createStore();
@@ -74,4 +76,36 @@ it("an older asynchronous choice never closes a newer chooser", async () => {
     expect(screen.getByRole("radio", { name: "B/Other.pdf" }).getAttribute("aria-checked")).toBe("true"),
   );
   expect((screen.getByRole("button", { name: "Open PDF" }) as HTMLButtonElement).disabled).toBe(false);
+});
+
+it("retains a pending choice through Escape and allows recovery after failure", async () => {
+  const user = userEvent.setup();
+  const store = createStore();
+  let finish!: (value: boolean) => void;
+  const request = {
+    destination: "Paper.pdf",
+    candidates: ["A/Paper.pdf", "B/Paper.pdf"],
+    open: vi.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          finish = resolve;
+        }),
+    ),
+  };
+  store.set(pdfLinkTargetRequestAtom, request);
+  render(
+    <Provider store={store}>
+      <PdfLinkTargetDialog />
+    </Provider>,
+  );
+  await user.click(screen.getByRole("radio", { name: "B/Paper.pdf" }));
+  await user.click(screen.getByRole("button", { name: "Open PDF" }));
+  expect((screen.getByRole("button", { name: "Cancel" }) as HTMLButtonElement).disabled).toBe(true);
+  await user.keyboard("{Escape}");
+  expect(store.get(pdfLinkTargetRequestAtom)).toBe(request);
+  await act(async () => finish(false));
+  expect(screen.getByRole("alert").textContent).toContain("could not be opened");
+  expect(screen.getByRole("radio", { name: "B/Paper.pdf" }).getAttribute("aria-checked")).toBe("true");
+  await user.keyboard("{Escape}");
+  expect(store.get(pdfLinkTargetRequestAtom)).toBeNull();
 });

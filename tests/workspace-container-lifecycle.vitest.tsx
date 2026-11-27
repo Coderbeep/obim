@@ -73,6 +73,12 @@ vi.mock("@renderer/config", () => ({
   APP_CONFIG_CHANGED_EVENT: "obim-app-config-changed",
   getDailyNoteCreationDirectory: async () => "Daily",
   getWorkspacePath: () => "/notes",
+  getAppleCalendarEnabled: async () => false,
+  getAppleCalendarPreferences: async () => ({
+    visibleCalendarIds: [],
+    defaultCalendarId: null,
+    showMonthEventDots: true,
+  }),
 }));
 
 import { WorkspaceContainer } from "../src/renderer/src/app/WorkspaceContainer";

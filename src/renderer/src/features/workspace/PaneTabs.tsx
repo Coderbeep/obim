@@ -1,3 +1,4 @@
+import { handleChoiceNavigation } from "@renderer/shared/ui/menu-navigation";
 import { IconCheck, IconChevron, IconClockArrow, IconFileText, IconX } from "@pierre/icons";
 import { useAtom, useAtomValue, useSetAtom } from "jotai";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -33,7 +34,6 @@ import {
 } from "@renderer/shared/ui/dropdown-menu";
 import {
   getWorkspaceFilePath,
-  isCalendarWorkspaceItem,
   isFileWorkspaceItem,
   type WorkspaceItem,
 } from "@shared/workspace";
@@ -179,7 +179,7 @@ const PaneTab = ({
     };
   }, [previewOpen, tabId, setPreview]);
   const openContextMenu = useSetAtom(openContextMenuAtom);
-  const savePresentation = useFileSavePresentation(isCalendarWorkspaceItem(item) ? null : getWorkspaceFilePath(item));
+  const savePresentation = useFileSavePresentation(getWorkspaceFilePath(item));
   const TabIcon = item ? view?.getTabIcon?.(item) : null;
   const descriptiveTitle = pathContext ? `${title} — ${pathContext}` : title;
   const showBeforeSeparator = index > 0;
@@ -241,6 +241,7 @@ const PaneTab = ({
           aria-keyshortcuts={parentPdf ? "ArrowDown" : undefined}
           aria-description={parentPdf ? "Press ArrowDown to focus the parent PDF" : undefined}
           onKeyDown={(event) => {
+            handleChoiceNavigation(event);
             if (parentPdf && event.key === "ArrowDown") {
               event.preventDefault();
               revealParent();

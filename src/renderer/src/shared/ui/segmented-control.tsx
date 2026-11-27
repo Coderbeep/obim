@@ -3,6 +3,7 @@ import type { ComponentProps, ReactNode } from "react";
 
 import { cn } from "../classNames";
 import { Button } from "./button";
+import { handleChoiceNavigation } from "./menu-navigation";
 import { Tabs, TabsList, TabsTrigger } from "./tabs";
 
 type SegmentedControlItem<T extends string | number> = {
@@ -43,7 +44,12 @@ export function SegmentedControl<T extends string | number>({
       <Tabs value={String(value)} onValueChange={select} orientation={props.orientation}>
         <TabsList className={cn("w-full", className)} {...props}>
           {items.map(({ value, label, icon, ...itemProps }) => (
-            <TabsTrigger key={value} value={String(value)} {...itemProps}>
+            <TabsTrigger
+              key={value}
+              value={String(value)}
+              onKeyDown={(event) => handleChoiceNavigation(event, true)}
+              {...itemProps}
+            >
               {icon}
               {label}
             </TabsTrigger>
@@ -68,7 +74,11 @@ export function SegmentedControl<T extends string | number>({
           size="xs"
           className="min-w-0 flex-1 aria-checked:bg-background aria-checked:text-foreground aria-checked:shadow-xs aria-checked:hover:bg-background dark:aria-checked:hover:bg-background"
         >
-          <RadioGroupPrimitive.Item value={String(value)} {...itemProps}>
+          <RadioGroupPrimitive.Item
+            value={String(value)}
+            onKeyDown={(event) => handleChoiceNavigation(event, true)}
+            {...itemProps}
+          >
             {icon}
             {label}
           </RadioGroupPrimitive.Item>

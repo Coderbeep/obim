@@ -12,13 +12,10 @@ vi.mock("../src/renderer/src/features/files/fileActions", () => ({
 }));
 
 import { PaneTabs } from "../src/renderer/src/features/workspace/PaneTabs";
-import { fileBuffersByPathAtom } from "../src/renderer/src/store/fileBufferStore";
-import { fileSaveStatesByPathAtom } from "../src/renderer/src/store/fileSaveStore";
 import { contextMenuRequestAtom } from "../src/renderer/src/store/contextMenuStore";
 import type { WorkspacePaneState } from "../src/renderer/src/store/editorPaneStore";
 import { createEditorTab } from "../src/renderer/src/store/editorTabStore";
 import {
-  createCalendarWorkspaceItem,
   createFileWorkspaceItem,
   createTaskBoardWorkspaceItem,
   isFileWorkspaceItem,
@@ -111,17 +108,18 @@ afterEach(() => {
 });
 
 describe("PaneTabs accessibility and overflow", () => {
-  it("leaves Arrow, Home, and End keys unhandled by workspace tabs", () => {
+  it("focuses and activates workspace tabs with arrows, Home, and End", async () => {
+    const user = userEvent.setup();
     const { actions } = setup();
     const alpha = screen.getByRole("tab", { name: "Alpha.md" });
+    const beta = screen.getByRole("tab", { name: "Beta.md" });
     alpha.focus();
-    for (const key of ["ArrowLeft", "ArrowRight", "Home", "End"]) {
-      expect(fireEvent.keyDown(alpha, { key })).toBe(true);
-      expect(document.activeElement).toBe(alpha);
-    }
-    expect(actions.activateTab).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("tab", { name: "Beta.md" }));
-    expect(actions.activateTab).toHaveBeenCalledWith("pane-1", "tab-2");
+    await user.keyboard("{ArrowRight}");
+    expect(document.activeElement).toBe(beta);
+    expect(actions.activateTab).toHaveBeenLastCalledWith("pane-1", "tab-2");
+    await user.keyboard("{ArrowRight}{End}{Home}");
+    expect(document.activeElement).toBe(alpha);
+    expect(actions.activateTab).toHaveBeenLastCalledWith("pane-1", "tab-1");
   });
 
   it("provides an all-tabs list and common close actions", async () => {
@@ -219,11 +217,7 @@ describe("PaneTabs accessibility and overflow", () => {
   it("pins app tabs as icons before document tabs", () => {
     const store = createStore();
     const taskBoard = createTaskBoardWorkspaceItem();
-    const calendar = { ...createCalendarWorkspaceItem(), file: files[2] };
-    store.set(fileBuffersByPathAtom, {
-      [calendar.file.path]: { savedText: "saved", editorText: "draft" },
-    });
-    const appItems = [items[0], taskBoard, items[1], calendar];
+    const appItems = [items[0], taskBoard, items[1]];
     const appTabs = Object.fromEntries(
       appItems.map((item, index) => [`app-tab-${index}`, createEditorTab(`app-tab-${index}`, item.key)]),
     );
@@ -266,11 +260,6 @@ describe("PaneTabs accessibility and overflow", () => {
               getTabIcon: () => AppIcon,
               getTitle: () => "Task Board",
             },
-            [calendar.kind]: {
-              render: () => null,
-              getTabIcon: () => AppIcon,
-              getTitle: () => "Calendar",
-            },
           }}
         />
       </Provider>,
@@ -281,32 +270,12 @@ describe("PaneTabs accessibility and overflow", () => {
     expect(pinned?.nextElementSibling).toBe(documentRow);
     expect([...pinned!.querySelectorAll("[role='tab']")].map((tab) => tab.getAttribute("aria-label"))).toEqual([
       "Task Board",
-      "Calendar",
     ]);
     expect(pinned?.querySelectorAll(".pane-tab-title")).toHaveLength(0);
     expect([...documentRow!.querySelectorAll("[role='tab']")].map((tab) => tab.getAttribute("aria-label"))).toEqual([
       "Alpha.md",
       "Beta.md",
     ]);
-
-    const calendarTab = screen.getByRole("tab", { name: "Calendar" });
-    expect(calendarTab.title).toBe("Calendar");
-    expect(calendarTab.querySelector(".pane-tab-save-indicator")).toBeNull();
-    act(() =>
-      store.set(fileSaveStatesByPathAtom, {
-        [calendar.file.path]: { phase: "saving" },
-      }),
-    );
-    expect(calendarTab.title).toBe("Calendar");
-    expect(calendarTab.getAttribute("aria-label")).toBe("Calendar");
-    expect(calendarTab.querySelector(".pane-tab-save-indicator")).toBeNull();
-    act(() =>
-      store.set(fileSaveStatesByPathAtom, {
-        [calendar.file.path]: { phase: "error", message: "Disk full" },
-      }),
-    );
-    expect(screen.getByRole("tab", { name: "Calendar" }).title).toBe("Calendar");
-    expect(calendarTab.querySelector(".pane-tab-save-indicator")).toBeNull();
 
     const taskBoardTab = screen.getByRole("tab", { name: "Task Board" });
     vi.spyOn(taskBoardTab.closest<HTMLElement>(".pane-tab")!, "getBoundingClientRect").mockReturnValue({

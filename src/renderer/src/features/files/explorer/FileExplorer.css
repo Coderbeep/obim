@@ -274,7 +274,6 @@
   overflow-y: auto;
   scrollbar-gutter: stable;
   padding: 3px 5px 5px;
-  transition: --scrollbar-opacity var(--scrollbar-fade-duration, var(--motion-panel-duration)) ease-out;
 }
 
 .file-explorer-shortcut {

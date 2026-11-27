@@ -89,7 +89,7 @@ import { notePdfExportRequestAtom } from "../src/renderer/src/store/notePdfExpor
 import { focusModePaneIdAtom } from "../src/renderer/src/store/focusModeStore";
 import { openWorkspaceItemsByKeyAtom } from "../src/renderer/src/store/workspaceResourceStore";
 import type { FileItem } from "../src/shared/file-item";
-import { createCalendarWorkspaceItem, createFileWorkspaceItem } from "../src/shared/workspace";
+import { createFileWorkspaceItem } from "../src/shared/workspace";
 
 const note = (path: string, relativePath = path.replace("/notes/", "")): Extract<FileItem, { isDirectory: false }> => ({
   id: path,
@@ -317,18 +317,12 @@ describe("action runner", () => {
     expect(screen.getAllByRole("option")[1].getAttribute("aria-selected")).toBe("true");
   });
 
-  it("opens Calendar from actions and reuses its tab and selected daily note", () => {
+  it("keeps the daily note command and omits the standalone Calendar command", () => {
     const store = createStore();
-    const calendar = { ...createCalendarWorkspaceItem(), file: note("/notes/Daily/2026-10-22.md") };
-    store.set(workspacePanesAtom, [{ id: "pane-1", tabs: ["calendar-tab"], activeTabId: "calendar-tab", size: 1 }]);
-    store.set(workspaceTabsByIdAtom, { "calendar-tab": createEditorTab("calendar-tab", calendar.key) });
-    store.set(openWorkspaceItemsByKeyAtom, { [calendar.key]: calendar });
     store.set(actionRunnerRequestAtom, { view: "commands" });
     renderRunner(store);
-    fireEvent.click(screen.getByRole("option", { name: /Open Calendar/ }));
-    expect(store.get(actionRunnerRequestAtom)).toBeNull();
-    expect(Object.keys(store.get(workspaceTabsByIdAtom))).toEqual(["calendar-tab"]);
-    expect(store.get(openWorkspaceItemsByKeyAtom)[calendar.key]).toEqual(calendar);
+    expect(screen.queryByRole("option", { name: /Open Calendar/ })).toBeNull();
+    expect(screen.getByRole("option", { name: /Open today/ })).toBeTruthy();
   });
 
   it("opens settings and closes the action menu", async () => {

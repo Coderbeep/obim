@@ -136,7 +136,7 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* shadcn New York · Neutral. Specialist renderers inherit these semantic roles. */
+/* shadcn New York semantic roles with Obim's charcoal dark surfaces. */
 :root,
 [data-theme="light"],
 [data-theme="dark"] {
@@ -355,11 +355,11 @@
 .dark,
 [data-theme="dark"] {
   color-scheme: dark;
-  --background: oklch(0.145 0 0);
+  --background: #1c1c1c;
   --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
+  --card: #292929;
   --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.24 0 0);
+  --popover: #2b2b2b;
   --popover-foreground: oklch(0.985 0 0);
   --primary: oklch(0.922 0 0);
   --primary-foreground: oklch(0.205 0 0);
@@ -378,7 +378,7 @@
   --chart-3: oklch(0.769 0.188 70.08);
   --chart-4: oklch(0.627 0.265 303.9);
   --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.205 0 0);
+  --sidebar: #232323;
   --sidebar-foreground: oklch(0.985 0 0);
   --sidebar-primary: oklch(0.488 0.243 264.376);
   --sidebar-primary-foreground: oklch(0.985 0 0);
@@ -393,6 +393,9 @@
   --reference-purple: var(--color-purple-300);
   --reference-red: var(--color-red-300);
 
+  --surface-canvas: #171717;
+  --surface-inset: #202020;
+  --surface-2: var(--surface-inset);
   --surface-overlay: rgb(0 0 0 / 58%);
   --shadow-1: 0 1px 3px rgb(0 0 0 / 24%), 0 1px 2px -1px rgb(0 0 0 / 18%);
   --shadow-2: 0 4px 6px -1px rgb(0 0 0 / 34%), 0 2px 4px -2px rgb(0 0 0 / 28%);

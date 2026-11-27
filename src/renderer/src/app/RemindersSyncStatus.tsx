@@ -1,12 +1,12 @@
 import { IconCheck, IconRefresh, IconWarningOctogonFill } from "@pierre/icons";
 import { useAtomValue, useSetAtom } from "jotai";
 import { appleRemindersSyncAtom } from "@renderer/store/appleRemindersStore";
-import { taskBoardSettingsOpenRequestAtom } from "@renderer/store/appSessionStore";
+import { integrationsSettingsOpenRequestAtom } from "@renderer/store/appSessionStore";
 import { getWorkspacePath } from "@renderer/config";
 
 export const RemindersSyncStatus = () => {
   const sync = useAtomValue(appleRemindersSyncAtom);
-  const openSettings = useSetAtom(taskBoardSettingsOpenRequestAtom);
+  const openSettings = useSetAtom(integrationsSettingsOpenRequestAtom);
   if (
     !sync.loaded ||
     (sync.workspacePath &&
@@ -58,7 +58,7 @@ export const RemindersSyncStatus = () => {
         data-attention={attention || undefined}
         data-syncing={(!attention && sync.busy) || undefined}
         aria-label={`${label} Open Reminders settings`}
-        title={`${label} · ${detail} Open Settings → Task Board → Apple Reminders.`}
+        title={`${label} · ${detail} Open Settings → Integrations → Apple Reminders.`}
         onClick={() => openSettings((request) => request + 1)}
       >
         <Icon size={12} aria-hidden="true" />

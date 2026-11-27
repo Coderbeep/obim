@@ -1,4 +1,4 @@
-import { IconCalendar, IconChevron, IconFlagFill, IconGear, IconCheck, IconPlus, IconTag } from "@pierre/icons";
+import { IconChevron, IconFlagFill, IconGear, IconCheck, IconPlus, IconTag } from "@pierre/icons";
 import {
   useEffect,
   useId,
@@ -11,15 +11,9 @@ import {
   type SetStateAction,
 } from "react";
 import { cn } from "@renderer/shared/classNames";
-import {
-  assistDateInput,
-  dateInputToStorage,
-  formatDueDate,
-  parseDueDate,
-  toDateInputValue,
-} from "@renderer/shared/date";
+import { parseDueDate } from "@renderer/shared/date";
 import { Button } from "@renderer/shared/ui/button";
-import { Calendar } from "@renderer/shared/ui/calendar";
+import { DateInput } from "@renderer/shared/ui/date-input";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -31,7 +25,6 @@ import {
 } from "@renderer/shared/ui/dropdown-menu";
 import { Input } from "@renderer/shared/ui/input";
 import { Field, FieldGroup, FieldLabel, FieldError } from "@renderer/shared/ui/field";
-import { InputGroup, InputGroupInput, InputGroupAddon, InputGroupButton } from "@renderer/shared/ui/input-group";
 import { SegmentedControl } from "@renderer/shared/ui/segmented-control";
 import { MenuOption } from "@renderer/shared/ui/MenuOption";
 import { Popover, PopoverContent, PopoverTrigger } from "@renderer/shared/ui/popover";
@@ -86,13 +79,6 @@ export const TaskBoardTaskEditor = ({
   const [tagsMenuOpen, setTagsMenuOpen] = useState(false);
   const [titleValidationRevealed, setTitleValidationRevealed] = useState(false);
   const titleInputRef = useRef<HTMLInputElement>(null);
-  const dateInputRef = useRef<HTMLInputElement>(null);
-  const dateCaret = useRef<number | null>(null);
-  useLayoutEffect(() => {
-    if (dateCaret.current === null) return;
-    dateInputRef.current?.setSelectionRange(dateCaret.current, dateCaret.current);
-    dateCaret.current = null;
-  });
   const titleErrorId = useId();
   const dateErrorId = useId();
   const editing = mode === "edit";
@@ -155,11 +141,7 @@ export const TaskBoardTaskEditor = ({
     <div
       data-task-editor-layout="board"
       data-task-editor-mode={mode}
-      className={cn(
-        "task-board-composer grid min-w-0 items-start gap-x-2",
-        "relative grid-cols-[minmax(0,1fr)]",
-        !editing && "mb-3 rounded-xl border bg-card p-3 shadow-sm",
-      )}
+      className="task-board-composer grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2"
       onKeyDown={(event) => {
         if (event.defaultPrevented || event.nativeEvent.isComposing) return;
         const priorityFocused = event.target instanceof HTMLElement && Boolean(event.target.closest('[role="radio"]'));
@@ -173,7 +155,7 @@ export const TaskBoardTaskEditor = ({
         }
       }}
     >
-      <FieldGroup className="col-start-1 min-w-0 flex-1 gap-3">
+      <FieldGroup className="min-w-0 gap-2">
         <Field data-invalid={Boolean(titleError)} className="gap-1">
           <FieldLabel className="sr-only" htmlFor={titleErrorId + "-input"}>
             Task name
@@ -213,61 +195,21 @@ export const TaskBoardTaskEditor = ({
           />
 
           <Field data-invalid={Boolean(dateError)} className="min-w-0 gap-1">
-            <InputGroup>
-              <InputGroupInput
-                type="text"
-                inputMode="numeric"
-                ref={dateInputRef}
-                aria-label="Task date"
-                autoComplete="off"
-                placeholder="DD-MM-YYYY"
-                spellCheck={false}
-                value={formatDueDate(draft.dueDate)}
-                aria-invalid={draft.dueDate !== "" && !parsedDueDate}
-                aria-describedby={dateError ? dateErrorId : undefined}
-                onChange={(event) => {
-                  const input = event.currentTarget;
-                  const native = event.nativeEvent as InputEvent;
-                  if (native.isComposing) return;
-                  const next = assistDateInput(
-                    input.value,
-                    input.selectionStart ?? input.value.length,
-                    native.inputType?.startsWith("delete"),
-                  );
-                  dateCaret.current = next.caret;
-                  input.value = next.value;
-                  input.setSelectionRange(next.caret, next.caret);
-                  updateDraft({ dueDate: dateInputToStorage(next.value) });
-                }}
-                className="task-board-date-input min-w-0 tabular-nums"
-              />
-              <InputGroupAddon align="inline-end">
-                <Popover open={datePickerOpen} onOpenChange={setDatePickerOpen}>
-                  <PopoverTrigger asChild>
-                    <InputGroupButton size="icon-xs" aria-label="Choose date">
-                      <IconCalendar aria-hidden="true" />
-                    </InputGroupButton>
-                  </PopoverTrigger>
-                  <PopoverContent size="auto" padding="none" align="start">
-                    <Calendar
-                      autoFocus
-                      mode="single"
-                      selected={parsedDueDate}
-                      defaultMonth={parsedDueDate}
-                      onSelect={(date) => {
-                        updateDraft({ dueDate: date ? toDateInputValue(date) : "" });
-                        setDatePickerOpen(false);
-                      }}
-                    />
-                  </PopoverContent>
-                </Popover>
-              </InputGroupAddon>
-            </InputGroup>
+            <DateInput
+              value={draft.dueDate}
+              onChange={(dueDate) => updateDraft({ dueDate })}
+              label="Task date"
+              pickerLabel="Choose date"
+              disabled={isSaving}
+              aria-describedby={dateError ? dateErrorId : undefined}
+              onOpenChange={setDatePickerOpen}
+            />
           </Field>
 
           <SegmentedControl
             role="radiogroup"
             aria-label="Choose priority"
+            disabled={isSaving}
             onKeyDownCapture={(event) => {
               if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
                 event.preventDefault();
@@ -353,26 +295,19 @@ export const TaskBoardTaskEditor = ({
         </div>
       </FieldGroup>
       {titleError || dateError ? (
-        <FieldError className="col-span-full mt-2">
+        <FieldError>
           {titleError ? <p id={titleErrorId}>{titleError}</p> : null}
           {dateError ? <p id={dateErrorId}>{dateError}</p> : null}
         </FieldError>
       ) : null}
-      <div
-        className={cn(
-          "flex items-center justify-end border-t border-[var(--border)]",
-          "task-board-composer-actions col-span-full mt-2 pt-2",
-        )}
-      >
-        <div className="flex items-center gap-1">
-          <Button size="sm" variant="ghost" onClick={closeDraft}>
-            Cancel
-          </Button>
-          <Button size="sm" aria-label={submitLabel} onClick={() => void submitTask()} disabled={submitDisabled}>
-            {submitLabel}
-            <span aria-hidden="true">↵</span>
-          </Button>
-        </div>
+      <div className="task-board-composer-actions flex items-center justify-end gap-2 border-t border-[var(--border-subtle)] pt-2">
+        <Button size="sm" variant="ghost" onClick={closeDraft}>
+          Cancel
+        </Button>
+        <Button size="sm" aria-label={submitLabel} onClick={() => void submitTask()} disabled={submitDisabled}>
+          {submitLabel}
+          <span aria-hidden="true">↵</span>
+        </Button>
       </div>
     </div>
   );
@@ -465,20 +400,20 @@ export const TaskTagSelector = ({
       <PopoverTrigger asChild>
         <Button
           variant="outline"
+          size="sm"
           className={cn("task-tag-selector-trigger", className)}
           aria-label={ariaLabel}
           aria-expanded={open}
           title={selectionCount ? selectedLabels.join(", ") : emptyLabel}
         >
-          <IconTag size={13} aria-hidden="true" className="task-tag-selector-trigger-icon" />
+          <IconTag aria-hidden="true" className="task-tag-selector-trigger-icon mx-px size-3.5" />
           <span className="task-tag-selector-summary" data-placeholder={selectionCount ? "false" : "true"}>
             {summary}
           </span>
           {selectionCount > 1 ? <span className="task-tag-selector-count">{selectionCount}</span> : null}
           <IconChevron
-            size={12}
             aria-hidden="true"
-            className="task-tag-selector-chevron"
+            className="task-tag-selector-chevron size-3"
             data-open={open ? "true" : "false"}
           />
         </Button>

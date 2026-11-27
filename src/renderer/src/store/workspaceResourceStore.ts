@@ -4,7 +4,6 @@ import type { FileItem } from "@shared/file-item";
 import {
   getWorkspaceFilePath,
   getWorkspaceFilePathFromKey,
-  isCalendarWorkspaceItem,
   isFileWorkspaceItem,
   resolveStoredWorkspaceItem,
   type WorkspaceItem,
@@ -41,5 +40,5 @@ export const currentFilePathAtom = atom(
 /** File metadata represented by the active workspace item, or `null` for non-file items. */
 export const currentFileAtom = atom<FileItem | null>((get) => {
   const item = get(currentWorkspaceItemAtom);
-  return isFileWorkspaceItem(item) || isCalendarWorkspaceItem(item) ? (item.file ?? null) : null;
+  return isFileWorkspaceItem(item) ? item.file : null;
 });

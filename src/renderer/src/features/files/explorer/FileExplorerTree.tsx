@@ -13,6 +13,7 @@ import { basename, getExt, withExt } from "@shared/pathUtils";
 import { isMarkdownFile } from "@shared/mime-types";
 
 import { useAppDropZone } from "@renderer/shared/dnd/useAppDropZone";
+import { autoHideScrollbar } from "@renderer/shared/ui/autoHideScrollbar";
 import {
   getFileTreeMoveIntent,
   getTreeDropDestination,
@@ -25,7 +26,6 @@ import {
 } from "./fileExplorerTreeUtils";
 import { useFileExplorerDnd } from "./useFileExplorerTreeDnd";
 import { useFileExplorerModel } from "./useFileExplorerModel";
-import { autoHideExplorerScrollbar } from "./autoHideExplorerScrollbar";
 import { ExplorerTree } from "./tree/ExplorerTree";
 import {
   getExplorerTreeEventTarget,
@@ -297,6 +297,20 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
       const handleKeyDown = (event: Event) => {
         if (!(event instanceof KeyboardEvent)) return;
 
+        if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+          const treePath = model.getFocusedPath();
+          const file = treePath ? lookupRef.current.byTreePath.get(treePath) : null;
+          const anchor = treePath ? getExplorerTreeRowElement(model, treePath) : null;
+          if (!file || !anchor) return;
+          event.preventDefault();
+          event.stopPropagation();
+          const bounds = anchor.getBoundingClientRect();
+          const placement = { anchor, x: bounds.left, y: bounds.bottom };
+          if (file.isDirectory) openDirectoryMenuAt(file, placement);
+          else openFileMenuAt(file, placement);
+          return;
+        }
+
         if (
           ["ArrowDown", "ArrowLeft", "ArrowRight", "ArrowUp", "End", "Home", "PageDown", "PageUp"].includes(event.key)
         ) {
@@ -341,7 +355,7 @@ export const FileExplorerTree = forwardRef<FileExplorerTreeHandle, FileExplorerT
       eventTarget.addEventListener("blur", handleRenameBlur, true);
       eventTarget.addEventListener("mousedown", handleMouseDown);
       eventTarget.addEventListener("paste", handlePaste);
-      const releaseScrollbar = autoHideExplorerScrollbar(eventTarget);
+      const releaseScrollbar = autoHideScrollbar(eventTarget);
       cleanup = () => {
         releaseScrollbar?.();
         eventTarget.removeEventListener("contextmenu", handleContextMenu);

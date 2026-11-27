@@ -590,10 +590,7 @@ test("the note header exists for empty notes and keeps its DOM through body edit
   assert.ok(disclosure);
   await user.click(disclosure);
   assert.ok(view.dom.querySelector("input[aria-label='New field name']"));
-  assert.deepEqual(
-    Array.from(view.dom.querySelectorAll(".note-details-key"), (key) => key.textContent),
-    [""],
-  );
+  assert.ok(view.dom.querySelector("button[aria-label='Field type: Text']"));
 
   view.dispatch({ changes: { from: 0, insert: "Body" } });
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));

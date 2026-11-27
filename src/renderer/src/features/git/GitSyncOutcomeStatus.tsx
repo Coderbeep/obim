@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { GitSyncOutcome } from "@shared/git";
 import { workspaceMutationApi } from "@renderer/features/files/workspaceMutationApi";
+import "./GitSyncOutcomeStatus.css";
 import { Button } from "@renderer/shared/ui/button";
 
 /** Local Git cleanliness never erases a failed remote upload. */
@@ -36,7 +37,6 @@ export const GitSyncOutcomeStatus = () => {
     };
   }, []);
   if (!outcome) return null;
-  const pendingCommit = Boolean(outcome.localRevision && outcome.localRevision !== outcome.uploadedRevision);
   const retry = async () => {
     const workspacePath = outcome.workspacePath;
     setRetrying(true);
@@ -61,7 +61,32 @@ export const GitSyncOutcomeStatus = () => {
     }
   };
   return (
-    <div className="source-control-notice" role="status" aria-live="polite">
+    <GitSyncOutcomeFeedback
+      outcome={outcome}
+      retrying={retrying}
+      retryError={retryError}
+      onRetry={retry}
+      onCancel={cancel}
+    />
+  );
+};
+
+export const GitSyncOutcomeFeedback = ({
+  outcome,
+  retrying = false,
+  retryError,
+  onRetry,
+  onCancel,
+}: {
+  outcome: GitSyncOutcome;
+  retrying?: boolean;
+  retryError?: string | null;
+  onRetry(): void | Promise<void>;
+  onCancel(): void | Promise<void>;
+}) => {
+  const pendingCommit = Boolean(outcome.localRevision && outcome.localRevision !== outcome.uploadedRevision);
+  return (
+    <div className="git-sync-outcome" data-phase={outcome.phase} role="status" aria-live="polite">
       <strong>
         {outcome.phase === "running"
           ? "Synchronizing this workspace…"
@@ -69,26 +94,32 @@ export const GitSyncOutcomeStatus = () => {
             ? "This workspace did not finish syncing."
             : "Last synchronization finished."}
       </strong>
-      {outcome.error ? <p>{outcome.error}</p> : null}
+      {outcome.error ? <p className="git-sync-outcome-error">{outcome.error}</p> : null}
       {outcome.localCommitCreated && outcome.phase === "failed" ? (
         <p>A local version was created before the failure.</p>
       ) : null}
-      {pendingCommit ? <p>Local versions still need a confirmed upload.</p> : null}
-      {outcome.uncommittedChanges ? <p>Current file changes remain local.</p> : null}
+      {pendingCommit ? <p className="git-sync-outcome-warning">Local versions still need a confirmed upload.</p> : null}
+      {outcome.uncommittedChanges ? (
+        <p className="git-sync-outcome-warning">Current file changes remain local.</p>
+      ) : null}
       {outcome.lastUploadedAt ? (
         <p>Last confirmed upload: {new Date(outcome.lastUploadedAt).toLocaleString()}.</p>
       ) : null}
       {outcome.phase === "running" ? (
-        <Button type="button" variant="outline" size="sm" onClick={() => void cancel()}>
+        <Button type="button" variant="outline" size="sm" onClick={() => void onCancel()}>
           Cancel sync
         </Button>
       ) : null}
       {outcome.phase === "failed" ? (
-        <Button type="button" variant="outline" size="sm" disabled={retrying} onClick={() => void retry()}>
+        <Button type="button" variant="outline" size="sm" disabled={retrying} onClick={() => void onRetry()}>
           {retrying ? "Retrying…" : "Retry sync"}
         </Button>
       ) : null}
-      {retryError ? <p>{retryError}</p> : null}
+      {retryError ? (
+        <p className="git-sync-outcome-error" role="alert">
+          {retryError}
+        </p>
+      ) : null}
     </div>
   );
 };

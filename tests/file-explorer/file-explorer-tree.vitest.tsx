@@ -303,6 +303,22 @@ describe("FileExplorerTree", () => {
     expect(state.openFileMenuAt).toHaveBeenCalledWith(note, { anchor: fileRow, x: 42, y: 24 });
   });
 
+  it("opens the focused tree row menu with Shift+F10 and ContextMenu keys", () => {
+    renderTree();
+    const directory = state.lookupRef.current.byTreePath.get("A/")!;
+    const directoryRow = shadowRows.get("A/")!;
+    expect(fireEvent.keyDown(directoryRow, { key: "F10", shiftKey: true, composed: true })).toBe(false);
+    expect(state.openDirectoryMenuAt).toHaveBeenCalledWith(directory, { anchor: directoryRow, x: 0, y: 0 });
+    state.focusedPath = "A/file.md";
+    const fileRow = shadowRows.get("A/file.md")!;
+    expect(fireEvent.keyDown(fileRow, { key: "ContextMenu", composed: true })).toBe(false);
+    expect(state.openFileMenuAt).toHaveBeenCalledWith(state.lookupRef.current.byTreePath.get("A/file.md"), {
+      anchor: fileRow,
+      x: 0,
+      y: 0,
+    });
+  });
+
   it("opens the root menu from blank scroll space, clears selection, and ignores Pierre triggers", () => {
     renderTree();
     const scroll = host.shadowRoot!.querySelector<HTMLElement>("[data-file-tree-virtualized-scroll='true']")!;

@@ -1,10 +1,9 @@
-import { getWorkspaceReferenceFilePathFromKey, isCalendarWorkspaceItem, type WorkspaceItem } from "@shared/workspace";
+import { getWorkspaceReferenceFilePathFromKey, type WorkspaceItem } from "@shared/workspace";
 import type { Getter } from "jotai";
 import { openWorkspaceItemsByKeyAtom } from "./workspaceResourceStore";
 import { workspaceTabsByIdAtom } from "./editorTabStore";
 
 export const getWorkspaceItemBufferPaths = (item: WorkspaceItem | string | null | undefined): string[] => {
-  if (typeof item !== "string" && isCalendarWorkspaceItem(item)) return item.file ? [item.file.path] : [];
   const key = typeof item === "string" ? item : item?.key;
   if (!key) return [];
   const path = getWorkspaceReferenceFilePathFromKey(key);

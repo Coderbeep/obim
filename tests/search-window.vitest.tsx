@@ -1,4 +1,5 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { createStore, Provider } from "jotai";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -40,35 +41,33 @@ afterEach(() => {
   search.onQueryChange.mockClear();
 });
 
-it("cycles file filters with Tab and Shift+Tab while retaining search focus", () => {
+it("cycles from the query and then permits keyboard access to toolbar controls", async () => {
+  const user = userEvent.setup();
   const store = createStore();
   store.set(isVisibleAtom, true);
-
   render(
     <Provider store={store}>
       <SearchWindow />
     </Provider>,
   );
-
   const input = screen.getByRole("combobox", { name: "Search workspace" });
-  const all = screen.getByRole("radio", { name: "All" });
-  const notes = screen.getByRole("radio", { name: "Notes" });
-  const images = screen.getByRole("radio", { name: "Images" });
-
-  expect(all.getAttribute("aria-checked")).toBe("true");
-
-  fireEvent.keyDown(input, { key: "Tab" });
-  expect(notes.getAttribute("aria-checked")).toBe("true");
+  await waitFor(() => expect(document.activeElement).toBe(input));
+  await user.tab();
+  const notes = screen.getByRole("button", { name: "Notes" });
+  expect(document.activeElement).toBe(notes);
+  expect(notes.getAttribute("aria-pressed")).toBe("true");
+  await user.tab();
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Images" }));
+  await user.tab();
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Hide completed tasks" }));
+  await user.keyboard(" ");
+  expect(screen.getByRole("button", { name: "Hide completed tasks" }).getAttribute("aria-pressed")).toBe("true");
   expect(document.activeElement).toBe(input);
-
-  fireEvent.keyDown(input, { key: "Tab" });
-  expect(images.getAttribute("aria-checked")).toBe("true");
-
-  fireEvent.keyDown(input, { key: "Tab" });
-  expect(all.getAttribute("aria-checked")).toBe("true");
-
-  fireEvent.keyDown(input, { key: "Tab", shiftKey: true });
-  expect(images.getAttribute("aria-checked")).toBe("true");
+  await user.tab({ shift: true });
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "All" }));
+  expect(screen.getByRole("button", { name: "All" }).getAttribute("aria-pressed")).toBe("true");
+  await user.tab({ shift: true });
+  expect(document.activeElement).toBe(input);
 });
 
 it("labels completed recent notes and hides them only when requested", () => {
