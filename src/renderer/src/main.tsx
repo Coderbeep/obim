@@ -1,6 +1,6 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
-import "./styles/index.css";
+import "./styles";
 import App from "./App";
 import { initializeSidebarPlacement } from "./app/sidebarPlacement";
 import { initializeAppTheme } from "./app/theme";

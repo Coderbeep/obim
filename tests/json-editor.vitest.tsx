@@ -57,6 +57,25 @@ const openJson = async (text: string) => {
   return { store, view };
 };
 
+it("shows the note scrollbar during scrolling and hides it after the idle delay", async () => {
+  const { view } = await openJson("{}");
+  const scroller = view.scrollDOM;
+  vi.useFakeTimers();
+  try {
+    expect(scroller.hasAttribute("data-scrollbar-active")).toBe(false);
+    fireEvent.scroll(scroller);
+    expect(scroller.hasAttribute("data-scrollbar-active")).toBe(true);
+    vi.advanceTimersByTime(750);
+    fireEvent.scroll(scroller);
+    vi.advanceTimersByTime(750);
+    expect(scroller.hasAttribute("data-scrollbar-active")).toBe(true);
+    vi.advanceTimersByTime(250);
+    expect(scroller.hasAttribute("data-scrollbar-active")).toBe(false);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("formats and minifies through the save buffer, keeps the selection, and undoes each action", async () => {
   const source = '{"answer":9007199254740993,"items":[true,null]}';
   const { store, view } = await openJson(source);

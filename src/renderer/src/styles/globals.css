@@ -278,6 +278,8 @@
   --space-control-y: var(--space-1);
 
   --editor-accent: var(--info);
+  --editor-bold: oklch(0.55 0.12 20);
+  --editor-italic: #237b73;
   --editor-caret: var(--text-primary);
   --editor-link: var(--editor-accent);
   --editor-link-external: var(--info);
@@ -401,6 +403,8 @@
   --shadow-2: 0 4px 6px -1px rgb(0 0 0 / 34%), 0 2px 4px -2px rgb(0 0 0 / 28%);
   --shadow-3: 0 10px 15px -3px rgb(0 0 0 / 44%), 0 4px 6px -4px rgb(0 0 0 / 34%);
   --chip-danger: oklch(0.34 0.055 25);
+  --editor-bold: #d28c8d;
+  --editor-italic: var(--color-cyan-400);
   --editor-inline-code-background: color-mix(in srgb, var(--text-primary) 7%, var(--surface-1));
   --editor-table-outline: var(--border-strong);
   --status-info-background: color-mix(in oklch, var(--info) 18%, var(--surface-raised));

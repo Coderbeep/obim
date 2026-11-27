@@ -1,6 +1,7 @@
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@renderer/shared/ui/empty";
 import { Spinner } from "@renderer/shared/ui/spinner";
 import { Textarea } from "@renderer/shared/ui/textarea";
+import { autoHideScrollbar } from "@renderer/shared/ui/autoHideScrollbar";
 import { useEffect, useState } from "react";
 
 import {
@@ -95,8 +96,9 @@ export const LargeFilePreview = ({ file }: { file: FileItem }) => {
         </div>
       </div>
       <Textarea
+        ref={autoHideScrollbar}
         aria-label={`Read-only preview of ${file.filename}`}
-        className="min-h-0 flex-1 resize-none overflow-auto whitespace-pre bg-background p-4 font-mono text-sm text-foreground outline-none"
+        className="scrollbar-auto-hide min-h-0 flex-1 resize-none overflow-auto whitespace-pre bg-background p-4 font-mono text-sm text-foreground outline-none"
         readOnly
         spellCheck={false}
         value={preview.content}

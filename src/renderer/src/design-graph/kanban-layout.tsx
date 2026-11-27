@@ -1,7 +1,7 @@
 import { createTaskSpecimenActions } from "./taskSpecimenActions";
 import { createRoot } from "react-dom/client";
 
-import "../styles/index.css";
+import "../styles";
 
 import { AppDndProvider } from "../shared/dnd/AppDndProvider";
 import { TaskBoardColumn } from "../features/task-board/TaskBoard";

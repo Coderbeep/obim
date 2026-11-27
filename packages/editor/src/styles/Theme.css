@@ -63,6 +63,8 @@
   --motion-press-duration: 100ms;
   --motion-panel-offset: 4px;
   --editor-accent: oklch(0.5 0.11 250);
+  --editor-bold: oklch(0.55 0.12 20);
+  --editor-italic: #237b73;
   --editor-caret: var(--text-primary);
   --editor-formatting-mark: color-mix(in oklch, var(--text-secondary) 62%, var(--surface-1));
   --editor-link: var(--editor-accent);

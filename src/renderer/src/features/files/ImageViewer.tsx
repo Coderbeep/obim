@@ -1,6 +1,7 @@
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@renderer/shared/ui/empty";
 import { Spinner } from "@renderer/shared/ui/spinner";
 import { Separator } from "@renderer/shared/ui/separator";
+import { autoHideScrollbar } from "@renderer/shared/ui/autoHideScrollbar";
 import { IconCopy, IconFileExport, IconFolderOpen, IconImage, IconMinus, IconPlus, IconRefresh } from "@pierre/icons";
 import { useSetAtom } from "jotai";
 import {
@@ -245,7 +246,7 @@ export const ImageViewer = ({
   return (
     <>
       {!modalOnly && (
-        <section className="image-preview" aria-label={`Image preview for ${file.filename}`}>
+        <section className="image-preview" ref={autoHideScrollbar} aria-label={`Image preview for ${file.filename}`}>
           <div className="image-preview-toolbar">
             <span className="image-preview-meta">
               <IconImage size={14} aria-hidden="true" />
@@ -268,7 +269,7 @@ export const ImageViewer = ({
             </Button>
           </div>
           {loadState === "error" ? (
-            <div className="image-preview-trigger image-preview-trigger-error">
+            <div className="image-preview-trigger image-preview-trigger-error scrollbar-auto-hide">
               <Empty role="alert" className="max-w-sm">
                 <EmptyHeader>
                   <EmptyTitle>Image could not be loaded</EmptyTitle>
@@ -285,7 +286,7 @@ export const ImageViewer = ({
           ) : (
             <button
               type="button"
-              className="image-preview-trigger"
+              className="image-preview-trigger scrollbar-auto-hide"
               onClick={() => setOpen(true)}
               onContextMenu={openImageMenu}
               aria-label={`Open full image viewer for ${file.filename}`}
@@ -309,14 +310,14 @@ export const ImageViewer = ({
           if (!next) onClose?.();
         }}
       >
-        <DialogContent className="image-viewer-dialog" aria-describedby={undefined}>
+        <DialogContent className="image-viewer-dialog" ref={autoHideScrollbar} aria-describedby={undefined}>
           <DialogTitle className="sr-only">Preview {file.filename}</DialogTitle>
           <header className="image-viewer-header">
             <div className="image-viewer-title">
               <strong>{file.filename}</strong>
               <span>{naturalSize.width ? `${naturalSize.width} × ${naturalSize.height}` : file.relativePath}</span>
             </div>
-            <div className="image-viewer-controls" aria-label="Image controls">
+            <div className="image-viewer-controls scrollbar-auto-hide" aria-label="Image controls">
               <Button
                 type="button"
                 variant={mode === "fit" ? "secondary" : "ghost"}
@@ -376,7 +377,7 @@ export const ImageViewer = ({
           </header>
           <div
             ref={attachViewport}
-            className="image-viewer-viewport"
+            className="image-viewer-viewport scrollbar-auto-hide"
             data-pannable={mode === "scaled" ? "true" : undefined}
             tabIndex={0}
             aria-label="Image canvas. Use arrow keys to pan and plus or minus to zoom."

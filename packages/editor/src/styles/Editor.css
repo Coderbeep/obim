@@ -177,12 +177,16 @@
     display: none;
   }
 
-  .cm-obim-strong {
+  .cm-obim-strong,
+  strong {
     font-weight: 700;
+    color: var(--editor-bold);
   }
 
-  .cm-obim-emphasis {
+  .cm-obim-emphasis,
+  em {
     font-style: italic;
+    color: var(--editor-italic);
   }
 
   .cm-obim-inline-code {
@@ -197,14 +201,6 @@
     text-decoration-line: underline;
     text-decoration-thickness: 1px;
     text-underline-offset: 0.16em;
-  }
-
-  strong {
-    font-weight: 700;
-  }
-
-  em {
-    font-style: italic;
   }
 
   code {

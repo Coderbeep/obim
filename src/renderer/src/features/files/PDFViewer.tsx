@@ -1,5 +1,6 @@
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@renderer/shared/ui/empty";
 import { Spinner } from "@renderer/shared/ui/spinner";
+import { autoHideScrollbar } from "@renderer/shared/ui/autoHideScrollbar";
 import {
   IconArrowUpRight,
   IconChevron,
@@ -3269,7 +3270,7 @@ export const PDFViewer = ({
           </Button>
         </div>
       ) : null}
-      <div className="pdf-viewer-body">
+      <div className="pdf-viewer-body" ref={autoHideScrollbar}>
         {isSearchOpen ? (
           <DocumentFindBar
             inputRef={searchInputRef}
@@ -3290,7 +3291,10 @@ export const PDFViewer = ({
           />
         ) : null}
         {highlightsOpen && (
-          <aside className="pdf-viewer-outline pdf-passage-panel" aria-label="Highlights and citations">
+          <aside
+            className="pdf-viewer-outline pdf-passage-panel scrollbar-auto-hide"
+            aria-label="Highlights and citations"
+          >
             <header>
               <strong>Highlights</strong>
               <Button
@@ -3363,7 +3367,7 @@ export const PDFViewer = ({
                 <IconX size={13} aria-hidden="true" />
               </Button>
             </header>
-            <nav>
+            <nav className="scrollbar-auto-hide">
               {outline.map((entry, index) => (
                 <Button
                   variant="ghost"
@@ -3383,7 +3387,7 @@ export const PDFViewer = ({
         ) : null}
         <div
           ref={viewportRef}
-          className="pdf-viewer-viewport"
+          className="pdf-viewer-viewport scrollbar-auto-hide"
           tabIndex={0}
           aria-label="PDF pages. Hold Control or Command and scroll to zoom."
           onScroll={handleViewportScroll}

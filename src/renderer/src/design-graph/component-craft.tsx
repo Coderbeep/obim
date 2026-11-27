@@ -11,7 +11,7 @@ import { TaskBoardTaskEditor } from "@renderer/features/task-board/TaskBoardTask
 import { createDraftTaskState } from "@renderer/features/task-board/taskBoardModel";
 import { type DraftTaskState } from "@renderer/features/task-board/taskBoardModel";
 import { parseFrontmatter } from "@shared/frontmatter";
-import "../styles/index.css";
+import "../styles";
 
 import "./component-craft.css";
 

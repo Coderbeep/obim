@@ -30,7 +30,7 @@ import { ContextMenuHost } from "@renderer/features/context-menu/ContextMenuHost
 import { CalendarEventEditorHost } from "@renderer/features/daily-notes/CalendarEventEditor";
 import { readPreviewCalendar } from "./calendarPreviewEvents";
 
-import "../styles/index.css";
+import "../styles";
 import "./daily-calendar.css";
 
 // Every read and write in this specimen is scoped to an in-memory workspace.

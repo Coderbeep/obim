@@ -998,6 +998,7 @@ describe("PDFViewer", () => {
       const scrollA = document.querySelector<HTMLElement>('[data-page-number="2"]')!.offsetTop + 200;
       viewport.scrollTop = scrollA;
       fireEvent.scroll(viewport);
+      expect(viewport.hasAttribute("data-scrollbar-active")).toBe(true);
       rerender(content("b", 1));
       await waitFor(() => expect(document.querySelector<HTMLElement>(".pdf-page")?.style.height).toBe("800px"));
       fireEvent.click(screen.getByRole("button", { name: "Next page" }));

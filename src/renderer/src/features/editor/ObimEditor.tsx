@@ -1,5 +1,6 @@
 import { getWorkspacePath } from "@renderer/config";
 import { cn } from "@renderer/shared/classNames";
+import { autoHideScrollbar } from "@renderer/shared/ui/autoHideScrollbar";
 import { dailyNoteDateFromPath } from "@renderer/features/daily-notes/dailyNotes";
 import { useDailyNoteDirectory } from "@renderer/features/daily-notes/useDailyNoteDirectory";
 import { DailyNoteFileNavigation } from "@renderer/features/daily-notes/DailyNoteFileNavigation";
@@ -584,7 +585,7 @@ const ObimEditor = memo((props: ObimEditorProps) => {
       )}
       {dailyHeader && createPortal(dailyHeader.content, dailyHeader.target)}
       {imageViewer}
-      <div className="editor-pane-shell">
+      <div className="editor-pane-shell" ref={autoHideScrollbar}>
         {isJson ? (
           <JsonEditorToolbar
             status={jsonStatus}

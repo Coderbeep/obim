@@ -1,7 +1,7 @@
 import { createTaskSpecimenActions } from "./taskSpecimenActions";
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
-import "../styles/index.css";
+import "../styles";
 
 import { TaskBoardTask } from "../features/task-board/TaskBoardTask";
 import { TaskTagSelector } from "../features/task-board/TaskBoardTaskEditor";

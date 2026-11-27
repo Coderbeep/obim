@@ -4,7 +4,8 @@
   initial-value: 100%;
 }
 
-.scrollbar-auto-hide {
+.scrollbar-auto-hide,
+:where(.editor-pane-shell) .cm-scroller {
   --scrollbar-track-line: none;
   --scrollbar-opacity: 0%;
   transition: --scrollbar-opacity var(--scrollbar-fade-duration, var(--motion-panel-duration)) ease-out;
