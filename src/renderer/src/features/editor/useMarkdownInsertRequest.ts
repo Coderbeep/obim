@@ -1,3 +1,5 @@
+import { revealPdfCitation } from "../files/revealPdfCitation";
+import { addNotificationAtom, NotificationLevel } from "@renderer/store/NotificationsStore";
 import { useAtom, useStore } from "jotai";
 import { useCallback, useEffect, type RefObject } from "react";
 import { pdfLinkEditGateAtom } from "@renderer/store/workspaceTransitionStore";
@@ -24,7 +26,21 @@ export function useMarkdownInsertRequest(
         return;
       // Consume even when a transition made this editor read-only since the menu opened.
       setRequest((current) => (current === request ? null : current));
-      if (isMarkdown && !store.get(pdfLinkEditGateAtom)) insertMarkdown(view, request.id);
+      if (!isMarkdown) return;
+      if ("citation" in request) {
+        try {
+          revealPdfCitation(view, request.citation);
+        } catch (error) {
+          store.set(addNotificationAtom, {
+            id: crypto.randomUUID(),
+            level: NotificationLevel.ERROR,
+            title: "PDF citation",
+            message: error instanceof Error ? error.message : String(error),
+            timestamp: Date.now(),
+            path: filePath,
+          });
+        }
+      } else if (!store.get(pdfLinkEditGateAtom)) insertMarkdown(view, request.id);
     },
     [filePath, isMarkdown, paneId, request, setRequest, store],
   );

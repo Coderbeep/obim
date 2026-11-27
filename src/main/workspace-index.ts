@@ -10,7 +10,7 @@ import path from "node:path";
 import type { DatabaseSync as NativeDatabase } from "node:sqlite";
 
 import { parseFrontmatter, type FrontmatterValue } from "@shared/frontmatter";
-import { pdfReferenceTargetBasenames, markdownPdfReferenceLinks } from "@shared/pdf-reference-links";
+import { pdfReferenceTargetBasenames, pdfCitationOccurrences } from "@shared/pdf-reference-links";
 import { frontmatterFieldType, type FrontmatterFieldType } from "@shared/frontmatter-fields";
 import { MAX_FULL_TEXT_EDITOR_BYTES } from "@shared/large-files";
 import { isMarkdownFile } from "@shared/mime-types";
@@ -33,7 +33,7 @@ import { mapWithConcurrency } from "./async-pool";
 import { readLargeTextPreview } from "./large-file";
 
 const { DatabaseSync } = createRequire(import.meta.url)("node:sqlite") as typeof import("node:sqlite");
-const SCHEMA_VERSION = 10;
+const SCHEMA_VERSION = 11;
 export const WORKSPACE_INDEX_FILE_CONCURRENCY = 16;
 
 // Database records ------------------------------------------------------------
@@ -387,6 +387,7 @@ export class WorkspaceIndex {
           destination TEXT NOT NULL,
           label TEXT NOT NULL,
           line INTEGER NOT NULL,
+          occurrence TEXT NOT NULL,
           PRIMARY KEY (document_id, ordinal)
         );
         CREATE INDEX IF NOT EXISTS pdf_reference_target ON pdf_reference_links(target_basename);
@@ -610,7 +611,7 @@ export class WorkspaceIndex {
       .prepare(
         `
       SELECT d.path AS note_path, d.relative_path AS note_relative_path,
-             r.destination, r.label, r.line
+             r.destination, r.label, r.line, r.occurrence
         FROM pdf_reference_links r JOIN documents d ON d.id = r.document_id
        WHERE EXISTS (SELECT 1 FROM pdf_reference_aliases a WHERE a.document_id = r.document_id AND a.ordinal = r.ordinal AND a.basename = ?)
        ORDER BY d.relative_path COLLATE NOCASE, r.line, r.ordinal
@@ -624,6 +625,7 @@ export class WorkspaceIndex {
           destination: string;
           label: string;
           line: number;
+          occurrence: string;
         }>(row);
         return {
           notePath: item.note_path,
@@ -631,6 +633,7 @@ export class WorkspaceIndex {
           destination: item.destination,
           label: item.label,
           line: item.line,
+          occurrence: JSON.parse(item.occurrence) as IndexedPdfReference["occurrence"],
         };
       });
   }
@@ -706,12 +709,12 @@ export class WorkspaceIndex {
         value.booleanValue,
       );
     const insertReference = this.database.prepare(
-      "INSERT INTO pdf_reference_links(document_id,ordinal,target_basename,destination,label,line) VALUES(?,?,?,?,?,?)",
+      "INSERT INTO pdf_reference_links(document_id,ordinal,target_basename,destination,label,line,occurrence) VALUES(?,?,?,?,?,?,?)",
     );
     const insertAlias = this.database.prepare(
       "INSERT INTO pdf_reference_aliases(document_id,ordinal,basename) VALUES(?,?,?)",
     );
-    markdownPdfReferenceLinks(source).forEach((reference, ordinal) => {
+    pdfCitationOccurrences(source).forEach((reference, ordinal) => {
       insertReference.run(
         id,
         ordinal,
@@ -719,6 +722,7 @@ export class WorkspaceIndex {
         reference.destination,
         reference.label,
         reference.line,
+        JSON.stringify(reference.occurrence),
       );
       for (const alias of pdfReferenceTargetBasenames(reference.destination)) insertAlias.run(id, ordinal, alias);
     });

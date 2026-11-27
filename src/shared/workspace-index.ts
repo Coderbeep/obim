@@ -71,7 +71,15 @@ export type IndexedDocument = {
   source: string;
 };
 
+export interface PdfCitationOccurrence {
+  from: number;
+  to: number;
+  heading: string;
+  excerpt: string;
+}
+
 export type IndexedPdfReference = {
+  occurrence?: PdfCitationOccurrence;
   notePath: string;
   noteRelativePath: string;
   destination: string;

@@ -274,6 +274,19 @@
   pointer-events: none;
 }
 
+.pdf-passage-selection {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  fill: color-mix(in srgb, var(--primary) 36%, transparent);
+  pointer-events: none;
+}
+.pdf-page:has(.pdf-passage-selection) .pdf-page-text ::selection {
+  background: transparent;
+}
+
 .pdf-page-selection > .selection {
   position: absolute;
   inset: 0;
@@ -757,4 +770,54 @@
 }
 .pdf-viewer-navigation > span {
   flex: 1;
+}
+
+.pdf-viewer-reference-popover-actions {
+  flex-wrap: wrap;
+}
+.pdf-passage-panel {
+  overflow: auto;
+}
+.pdf-passage-panel p,
+.pdf-passage-row {
+  padding: 0.5rem 0.75rem;
+}
+.pdf-passage-row {
+  border-block-start: 1px solid var(--border);
+}
+.pdf-passage-row button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  height: auto;
+  max-width: 100%;
+  white-space: normal;
+  text-align: start;
+}
+.pdf-passage-row small,
+.pdf-passage-row summary {
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+}
+.pdf-passage-row summary {
+  cursor: pointer;
+}
+.pdf-viewer-reference-notes li > strong {
+  display: block;
+  padding-inline: 0.5rem;
+  overflow-wrap: anywhere;
+  font-size: 0.8rem;
+}
+@container pdf-viewer (max-width: 600px) {
+  .pdf-viewer-body {
+    position: relative;
+  }
+  .pdf-passage-panel {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    z-index: 8;
+    width: min(17rem, 82%);
+    box-shadow: 3px 0 12px rgb(0 0 0 / 0.12);
+  }
 }

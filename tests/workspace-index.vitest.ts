@@ -89,6 +89,12 @@ test("indexes readable PDF wikilinks as canonical targets without decoding liter
         destination: "Papers/My%2520%20%E6%B8%AC%E8%A9%A6.pdf#page=2&annotation=123R",
         label: "Readable alias",
         line: 1,
+        occurrence: {
+          from: 0,
+          to: "[[Papers/My%20 測試.pdf#page=2&annotation=123R|Readable alias]]".length,
+          heading: "",
+          excerpt: "Readable alias",
+        },
       });
       assert.equal(index.queryPdfReferences("my 測試.pdf").length, 0);
       await writeFile(

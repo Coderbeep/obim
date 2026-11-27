@@ -109,6 +109,19 @@ const needsSpaceBetween = (previous: PdfTextItem, current: PdfTextItem) => {
   return gap > fontHeight * 0.12;
 };
 
+export function pdfPassageText(items: readonly PdfTextItem[], ranges: readonly PdfItemMatchRange[]): string {
+  let quote = "";
+  let previous: PdfTextItem | undefined;
+  for (const range of ranges) {
+    const item = items[range.itemIndex];
+    if (previous?.hasEOL) quote += "\n";
+    else if (previous && needsSpaceBetween(previous, item)) quote += " ";
+    quote += item.str.slice(range.start, range.end);
+    previous = item;
+  }
+  return quote.trim();
+}
+
 const isHyphenatedLineBreak = (current: PdfTextItem, next: PdfTextItem | undefined) => {
   if (!current.hasEOL || !next?.str) return false;
   const dashOffset = current.str.search(/[-\u2010-\u2015\u2212\uFE58\uFE63\uFF0D]\s*$/u);

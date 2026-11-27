@@ -13,12 +13,46 @@ export interface PdfAnnotationRect {
   top: number;
   width: number;
   height: number;
+  polygon?: number[][];
 }
 
 /** PDF editors serialize the same quadrilateral in different vertex orders. */
 export const pdfQuadPointsEqual = (left: readonly number[], right: readonly number[]): boolean => {
-  if (left.length !== right.length || left.length % 8 || !left.every(Number.isFinite) || !right.every(Number.isFinite))
+  if (
+    !left.length ||
+    !right.length ||
+    left.length % 8 ||
+    right.length % 8 ||
+    !left.every(Number.isFinite) ||
+    !right.every(Number.isFinite)
+  )
     return false;
+  if (left.length !== right.length) {
+    // Older highlights can split one horizontal run into several native quads.
+    const runs = (points: readonly number[]) => {
+      const boxes: PdfAnnotationRect[] = [];
+      for (let i = 0; i < points.length; i += 8) {
+        const xs = new Set([points[i], points[i + 2], points[i + 4], points[i + 6]]);
+        const ys = new Set([points[i + 1], points[i + 3], points[i + 5], points[i + 7]]);
+        if (xs.size !== 2 || ys.size !== 2) return [];
+        const left = Math.min(...xs),
+          top = Math.min(...ys);
+        const rect = { left, top, width: Math.max(...xs) - left, height: Math.max(...ys) - top };
+        const prev = boxes.at(-1);
+        const joined = prev && joinPdfTextRects(prev, rect);
+        if (joined) boxes[boxes.length - 1] = joined;
+        else boxes.push(rect);
+      }
+      return boxes;
+    };
+    const a = runs(left),
+      b = runs(right);
+    return (
+      a.length > 0 &&
+      a.length === b.length &&
+      a.every((r, i) => (["left", "top", "width", "height"] as const).every((k) => Math.abs(r[k] - b[i][k]) <= 0.25))
+    );
+  }
   for (let quad = 0; quad < left.length; quad += 8) {
     const matched = new Set<number>();
     for (let point = 0; point < 4; point++) {
@@ -49,21 +83,77 @@ const textBoundary = (host: HTMLElement, offset: number) => {
   return null;
 };
 
+/** Chromium can return multiple touching boxes for one visual run (font subsets, kerning or ligatures). */
+export function joinPdfTextRects(
+  a: PdfAnnotationRect,
+  b: PdfAnnotationRect,
+  vertical = false,
+): PdfAnnotationRect | null {
+  const [along, across, length, thickness] = vertical
+    ? (["top", "left", "height", "width"] as const)
+    : (["left", "top", "width", "height"] as const);
+  const em = Math.min(a[thickness], b[thickness]);
+  const gap = Math.max(a[along], b[along]) - Math.min(a[along] + a[length], b[along] + b[length]);
+  if (
+    em <= 0 ||
+    gap > em * 0.12 ||
+    Math.abs(a[across] - b[across]) > em * 0.14 ||
+    Math.abs(a[across] + a[thickness] - b[across] - b[thickness]) > em * 0.14
+  )
+    return null;
+  const left = Math.min(a.left, b.left);
+  const top = Math.min(a.top, b.top);
+  return {
+    left,
+    top,
+    width: Math.max(a.left + a.width, b.left + b.width) - left,
+    height: Math.max(a.top + a.height, b.top + b.height) - top,
+  };
+}
+
+// A rotated DOMRect encloses unselected space. The two caret edges locate the ink along its actual baseline.
+function rotatedRangeCorners(range: Range, angle: number) {
+  const edge = (start: boolean) => {
+    const caret = range.cloneRange();
+    caret.collapse(start);
+    const box = Array.from(caret.getClientRects())[0];
+    return (
+      box && { x: box.left + box.width / 2, y: box.top + box.height / 2, height: Math.hypot(box.width, box.height) }
+    );
+  };
+  const a = edge(true),
+    b = edge(false);
+  if (!a || !b || !a.height || !b.height) return undefined;
+  const radians = (angle * Math.PI) / 180,
+    nx = -Math.sin(radians) / 2,
+    ny = Math.cos(radians) / 2;
+  return [
+    [a.x - nx * a.height, a.y - ny * a.height],
+    [b.x - nx * b.height, b.y - ny * b.height],
+    [a.x + nx * a.height, a.y + ny * a.height],
+    [b.x + nx * b.height, b.y + ny * b.height],
+  ];
+}
+
 /** Measure text in screen space, then undo the page's zoom and rotation. */
 export const pdfSelectionQuadPoints = (
   pageElement: HTMLElement,
   selection: PdfTextSelection,
   viewport: PdfPointViewport,
+  pageTextDivs?: readonly HTMLElement[],
 ): number[] => {
   const textHost = pageElement.querySelector<HTMLElement>(".pdf-page-text");
   if (!textHost || selection.startItem > selection.endItem) return [];
-  const spans = Array.from(textHost.querySelectorAll<HTMLElement>("[data-pdf-text-item-index]"));
+  const spans = pageTextDivs
+    ? pageTextDivs.slice(selection.startItem, selection.endItem + 1)
+    : Array.from(textHost.querySelectorAll<HTMLElement>("[data-pdf-text-item-index]"));
   const startSpan = spans.find((span) => Number(span.dataset.pdfTextItemIndex) === selection.startItem);
   const endSpan = spans.find((span) => Number(span.dataset.pdfTextItemIndex) === selection.endItem);
   if (!startSpan || !endSpan) return [];
   if (!textBoundary(startSpan, selection.startOffset) || !textBoundary(endSpan, selection.endOffset)) return [];
   const origin = (pageElement.querySelector<HTMLElement>(".pdf-page-canvas") ?? textHost).getBoundingClientRect();
-  const quadPoints: number[] = [];
+  const boxes: { rect: PdfAnnotationRect; direction: string; vertical: boolean; corners?: number[][] }[] = [];
+  const rotation = Number(textHost.dataset.mainRotation || 0);
   for (const span of spans) {
     const item = Number(span.dataset.pdfTextItemIndex);
     if (item < selection.startItem || item > selection.endItem) continue;
@@ -77,22 +167,68 @@ export const pdfSelectionQuadPoints = (
       if (range.collapsed || typeof range.getClientRects !== "function") continue;
       for (const rect of Array.from(range.getClientRects())) {
         if (!(rect.width > 0 && rect.height > 0)) continue;
-        // PDF text markup uses the top-left, top-right, bottom-left, bottom-right order.
-        const points = [
-          [rect.left, rect.top],
-          [rect.right, rect.top],
-          [rect.left, rect.bottom],
-          [rect.right, rect.bottom],
-        ].flatMap(([x, y]) => viewport.convertToPdfPoint(x - origin.left, y - origin.top));
-        if (points.length !== 8 || !points.every(Number.isFinite)) return [];
-        quadPoints.push(...points);
+        const direction = span.dir;
+        const angle = rotation + (parseFloat(span.style.getPropertyValue("--rotate")) || 0);
+        const vertical = Math.abs(angle % 180) === 90;
+        const corners = angle % 90 === 0 ? undefined : rotatedRangeCorners(range, angle);
+        const previous = boxes.at(-1);
+        const joined =
+          previous &&
+          previous.direction === direction &&
+          previous.vertical === vertical &&
+          !previous.corners &&
+          angle % 90 === 0
+            ? joinPdfTextRects(previous.rect, rect, vertical)
+            : null;
+        if (joined) previous!.rect = joined;
+        else boxes.push({ rect, direction, vertical, corners });
       }
     } finally {
       range.detach();
     }
   }
+  const quadPoints: number[] = [];
+  for (const { rect, corners } of boxes) {
+    // PDF text markup uses the top-left, top-right, bottom-left, bottom-right order.
+    const points = (
+      corners ?? [
+        [rect.left, rect.top],
+        [rect.left + rect.width, rect.top],
+        [rect.left, rect.top + rect.height],
+        [rect.left + rect.width, rect.top + rect.height],
+      ]
+    ).flatMap(([x, y]) => viewport.convertToPdfPoint(x - origin.left, y - origin.top));
+    if (points.length !== 8 || !points.every(Number.isFinite)) return [];
+    quadPoints.push(...points);
+  }
   return quadPoints;
 };
+
+function orderCorners(points: number[][]) {
+  const cx = points.reduce((n, p) => n + p[0], 0) / 4,
+    cy = points.reduce((n, p) => n + p[1], 0) / 4;
+  return points.sort((a, b) => Math.atan2(a[1] - cy, a[0] - cx) - Math.atan2(b[1] - cy, b[0] - cx));
+}
+const insideQuad = (polygon: number[][], x: number, y: number) =>
+  polygon.every(([ax, ay], i) => {
+    const [bx, by] = polygon[(i + 1) % 4];
+    return (bx - ax) * (y - ay) - (by - ay) * (x - ax) >= -1e-8;
+  });
+
+const hitPolygons = new WeakMap<HTMLElement, number[][]>();
+export function applyPdfHitPolygon(element: HTMLElement | null, polygon?: number[][]) {
+  if (!element) return;
+  if (polygon) {
+    element.style.clipPath = "polygon(" + polygon.map(([x, y]) => `${x * 100}% ${y * 100}%`).join(",") + ")";
+    hitPolygons.set(element, polygon);
+  } else if (hitPolygons.delete(element)) element.style.clipPath = "";
+}
+export function pdfHighlightContains(element: HTMLElement, x: number, y: number) {
+  const r = element.getBoundingClientRect();
+  if (r.width <= 0 || r.height <= 0 || x < r.left || x > r.right || y < r.top || y > r.bottom) return false;
+  const polygon = hitPolygons.get(element);
+  return !polygon || insideQuad(polygon, (x - r.left) / r.width, (y - r.top) / r.height);
+}
 
 /** One viewport rectangle per native PDF quadrilateral, including rotated pages. */
 export const pdfQuadPointRects = (
@@ -110,7 +246,62 @@ export const pdfQuadPointRects = (
     const top = Math.min(...points.map(([, y]) => y));
     const width = Math.max(...points.map(([x]) => x)) - left;
     const height = Math.max(...points.map(([, y]) => y)) - top;
-    if (width > 0 && height > 0) rects.push({ left, top, width, height });
+    if (width <= 0 || height <= 0) continue;
+    const rect: PdfAnnotationRect = { left, top, width, height };
+    if (points.some(([x, y]) => (x !== left && x !== left + width) || (y !== top && y !== top + height)))
+      rect.polygon = orderCorners(points).map(([x, y]) => [(x - left) / width, (y - top) / height]);
+    rects.push(rect);
   }
   return rects;
 };
+
+/** Recover source text under a native highlight. PDF /Contents may be somebody's comment. */
+export function pdfAnnotationTextRanges(page: HTMLElement, quads: readonly number[], viewport: ViewportPointViewport) {
+  const origin = page.querySelector(".pdf-page-canvas")?.getBoundingClientRect();
+  if (!origin) return [];
+  const polygons: number[][][] = [];
+  for (let i = 0; i + 7 < quads.length; i += 8) {
+    const points = Array.from({ length: 4 }, (_, j) =>
+      viewport.convertToViewportPoint(quads[i + j * 2], quads[i + j * 2 + 1]),
+    );
+    polygons.push(orderCorners(points));
+  }
+  const bounds = pdfQuadPointRects(quads, viewport);
+  const selected: { itemIndex: number; start: number; end: number }[] = [];
+  for (const span of page.querySelectorAll<HTMLElement>(".pdf-page-text [data-pdf-text-item-index]")) {
+    const rect = span.getBoundingClientRect();
+    if (
+      !bounds.some(
+        (b) =>
+          rect.right > origin.left + b.left &&
+          rect.left < origin.left + b.left + b.width &&
+          rect.bottom > origin.top + b.top &&
+          rect.top < origin.top + b.top + b.height,
+      )
+    )
+      continue;
+    const walker = document.createTreeWalker(span, NodeFilter.SHOW_TEXT);
+    let offset = 0;
+    let node: Node | null;
+    const itemIndex = Number(span.dataset.pdfTextItemIndex);
+    while ((node = walker.nextNode())) {
+      const range = document.createRange();
+      let index = 0;
+      for (const character of (node as Text).data) {
+        range.setStart(node, index);
+        range.setEnd(node, index + character.length);
+        const r = range.getBoundingClientRect();
+        const x = r.left + r.width / 2 - origin.left,
+          y = r.top + r.height / 2 - origin.top;
+        if (r.width && r.height && polygons.some((poly) => insideQuad(poly, x, y))) {
+          const previous = selected.at(-1);
+          if (previous?.itemIndex === itemIndex && previous.end === offset + index) previous.end += character.length;
+          else selected.push({ itemIndex, start: offset + index, end: offset + index + character.length });
+        }
+        index += character.length;
+      }
+      offset += index;
+    }
+  }
+  return selected;
+}

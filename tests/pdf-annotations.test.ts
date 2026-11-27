@@ -51,6 +51,20 @@ const pdfJsHighlights = async (content: Uint8Array) => {
 };
 
 describe("native PDF annotation persistence", () => {
+  it("reads the two-font split-word fixture as adjacent text items in the first column", async () => {
+    const data = new Uint8Array(await readFile(new URL("./fixtures/pdf/split-word-columns.pdf", import.meta.url)));
+    const task = getDocument({ data });
+    try {
+      const page = await (await task.promise).getPage(1);
+      const text = (await page.getTextContent()).items.flatMap((item) => ("str" in item ? [item.str] : []));
+      expect(text.slice(0, 2)).toEqual(["micro", "scope"]);
+      expect(text).toContain("column two");
+      expect(await page.getAnnotations()).toHaveLength(0);
+    } finally {
+      await task.destroy();
+    }
+  });
+
   it("stores a standard highlight and exposes the same object reference as PDF.js without custom metadata", async () => {
     const { root, file, version } = await fixture();
     const saved = await savePdfAnnotation(root, {
@@ -316,6 +330,45 @@ describe("native PDF annotation persistence", () => {
       }, 0) / 2;
     expect(points).toHaveLength(4);
     expect(Math.abs(area)).toBe(80 * 20);
+  });
+
+  it("adjusts a saved mark in place and retains an imported color, opacity and reviewer comment", async () => {
+    const { root, file, version } = await fixture((doc) => {
+      const mark = doc.context.obj({
+        Type: "Annot",
+        Subtype: "Highlight",
+        Rect: [20, 50, 100, 70],
+        QuadPoints: quadPoints,
+        C: [0.1, 0.2, 0.3, 0.4],
+        CA: 0.7,
+        Contents: PDFString.of("Review the method"),
+      });
+      doc.getPages()[0].node.addAnnot(doc.context.register(mark));
+    });
+    const before = await readPdfAnnotations(root, file);
+    if (!before.success) throw new Error(before.error);
+    const annotationId = before.annotations[0].annotationId;
+    const adjusted = quadPoints.map((n) => n + 1);
+    const result = await savePdfAnnotation(root, {
+      path: file,
+      expectedVersion: version,
+      page: 1,
+      annotationId,
+      quadPoints: adjusted,
+    });
+    expect(result).toMatchObject({ success: true, annotationId });
+    const snapshot = await readPdfAnnotations(root, file);
+    if (!snapshot.success) throw new Error(snapshot.error);
+    expect(snapshot.annotations).toMatchObject([{ annotationId, quadPoints: adjusted, contents: "Review the method" }]);
+    const doc = await PDFDocument.load(snapshot.content);
+    const mark = doc.getPages()[0].node.lookup(name("Annots"), PDFArray).lookup(0, PDFDict);
+    expect(
+      mark
+        .lookup(name("C"), PDFArray)
+        .asArray()
+        .map((v) => (v as PDFNumber).asNumber()),
+    ).toEqual([0.1, 0.2, 0.3, 0.4]);
+    expect(mark.lookup(name("CA"), PDFNumber).asNumber()).toBe(0.7);
   });
 
   it("excludes invisible, hidden and no-view highlights from hitboxes without changing the PDF", async () => {

@@ -29,11 +29,16 @@ export const pdfReferenceTargetBasenames = (destination: string): string[] => {
 export const pdfReferenceTargetBasename = (destination: string): string | null =>
   pdfReferenceTargetBasenames(destination).at(-1) ?? null;
 
-export const markdownPdfReferenceLinks = (source: string): MarkdownPdfReferenceLink[] =>
+export const markdownPdfSourceLinks = (source: string) =>
   markdownSourceLinks(source).links.flatMap((link) => {
-    if (link.image) return [];
-    const targetBasename = pdfReferenceTargetBasename(link.destination);
-    return targetBasename
-      ? [{ targetBasename, destination: link.destination, label: link.label.trim(), line: link.line }]
-      : [];
+    const targetBasename = !link.image && pdfReferenceTargetBasename(link.destination);
+    return targetBasename ? [{ ...link, targetBasename }] : [];
   });
+
+export const markdownPdfReferenceLinks = (source: string): MarkdownPdfReferenceLink[] =>
+  markdownPdfSourceLinks(source).map(({ targetBasename, destination, label, line }) => ({
+    targetBasename,
+    destination,
+    label: label.trim(),
+    line,
+  }));

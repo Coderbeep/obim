@@ -191,13 +191,22 @@ const assertEditable = (document: PDFDocument) => {
   for (const [, object] of document.context.enumerateIndirectObjects()) visit(object);
 };
 
-const setAppearance = (document: PDFDocument, dictionary: PDFDict, quadPoints: number[], color: PdfReferenceColor) => {
+const setAppearance = (document: PDFDocument, dictionary: PDFDict, quadPoints: number[], color?: PdfReferenceColor) => {
   const xs = quadPoints.filter((_, index) => index % 2 === 0);
   const ys = quadPoints.filter((_, index) => index % 2 === 1);
   const rect = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
   if (rect[0] >= rect[2] || rect[1] >= rect[3]) throw new Error("The selected PDF passage has no visible area.");
-  const rgb = palette[color];
-  const commands = [`q /GS0 gs ${rgb.join(" ")} rg`];
+  const components = color ? palette[color] : (numbers(dictionary.lookup(name("C"))) ?? palette.yellow);
+  const operator = components.length === 1 ? "g" : components.length === 4 ? "k" : "rg";
+  const paint = [1, 3, 4].includes(components.length) ? components : palette.yellow;
+  const originalAlpha = dictionary.lookup(name("CA"));
+  const alpha =
+    !color && originalAlpha instanceof PDFNumber
+      ? Math.max(0, Math.min(1, originalAlpha.asNumber()))
+      : color
+        ? 0.35
+        : 1;
+  const commands = [`q /GS0 gs ${paint.join(" ")} ${operator}`];
   for (let index = 0; index < quadPoints.length; index += 8) {
     const quad = quadPoints.slice(index, index + 8);
     const points = Array.from({ length: 4 }, (_, point) => ({ x: quad[point * 2], y: quad[point * 2 + 1] }));
@@ -217,11 +226,13 @@ const setAppearance = (document: PDFDocument, dictionary: PDFDict, quadPoints: n
     Type: "XObject",
     Subtype: "Form",
     BBox: rect,
-    Resources: { ExtGState: { GS0: { Type: "ExtGState", BM: "Multiply", ca: 0.35, CA: 0.35 } } },
+    Resources: { ExtGState: { GS0: { Type: "ExtGState", BM: "Multiply", ca: alpha, CA: alpha } } },
   });
   dictionary.set(name("Rect"), document.context.obj(rect));
-  dictionary.set(name("C"), document.context.obj(rgb));
-  dictionary.set(name("CA"), PDFNumber.of(0.35));
+  if (color) {
+    dictionary.set(name("C"), document.context.obj(paint));
+    dictionary.set(name("CA"), PDFNumber.of(alpha));
+  }
   dictionary.set(name("AP"), document.context.obj({ N: document.context.register(appearance) }));
 };
 
@@ -242,13 +253,20 @@ export const savePdfAnnotation = async (root: string, value: unknown): Promise<P
       if (matches.length !== 1) throw new Error("The PDF annotation changed or is ambiguous. Reopen the PDF.");
       const match = matches[0];
       dictionary = match.dictionary;
-      if (match.raw instanceof PDFRef && request.color === undefined && request.contents === undefined)
+      if (
+        match.raw instanceof PDFRef &&
+        request.color === undefined &&
+        request.contents === undefined &&
+        request.quadPoints === undefined
+      )
         return { success: true, annotationId: annotationRefId(match.raw), version: snapshot.version };
       assertEditable(document);
       const ref = match.raw instanceof PDFRef ? match.raw : document.context.register(dictionary);
       if (!(match.raw instanceof PDFRef)) match.annotations.set(match.index, ref);
       annotationId = annotationRefId(ref);
-      if (request.color) setAppearance(document, dictionary, match.annotation.quadPoints, request.color);
+      if (request.quadPoints) dictionary.set(name("QuadPoints"), document.context.obj(request.quadPoints));
+      if (request.color || request.quadPoints)
+        setAppearance(document, dictionary, request.quadPoints ?? match.annotation.quadPoints, request.color);
     } else {
       assertEditable(document);
       dictionary = document.context.obj({ Type: "Annot", Subtype: "Highlight", F: 4, P: page.ref });

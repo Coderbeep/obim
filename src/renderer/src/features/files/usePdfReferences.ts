@@ -4,18 +4,18 @@ import { useEffect, useMemo, useState } from "react";
 import { parsePdfDeepLink } from "@renderer/shared/pdfDeepLink";
 import { fileBuffersByPathAtom, pdfLinkConflict, type FileBufferState } from "@renderer/store/fileBufferStore";
 import { fileTreeAtom, reloadRevisionAtom, workspaceFilesAtom } from "@renderer/store/fileExplorerStore";
-import { pdfReferenceTargetBasenames, markdownPdfReferenceLinks } from "@shared/pdf-reference-links";
+import { pdfReferenceTargetBasenames, pdfCitationOccurrences } from "@shared/pdf-reference-links";
 import { WORKSPACE_INDEX_PAGE_SIZE, type IndexedPdfReference } from "@shared/workspace-index";
 import { isMarkdownFile } from "@shared/mime-types";
 import type { PdfReferenceColor } from "@shared/pdf-reference";
 
 import { resolveLinkedWorkspaceItem } from "./workspaceFileResolver";
 
-const parsedBufferLinks = new WeakMap<FileBufferState, ReturnType<typeof markdownPdfReferenceLinks>>();
+const parsedBufferLinks = new WeakMap<FileBufferState, ReturnType<typeof pdfCitationOccurrences>>();
 const linksForBuffer = (buffer: FileBufferState) => {
   const cached = parsedBufferLinks.get(buffer);
   if (cached) return cached;
-  const links = markdownPdfReferenceLinks(buffer.editorText);
+  const links = pdfCitationOccurrences(buffer.editorText);
   parsedBufferLinks.set(buffer, links);
   return links;
 };
@@ -58,7 +58,7 @@ export const usePdfReferences = (pdfPath: string) => {
           ).then((batches) =>
             batches.flatMap((documents) =>
               documents.flatMap(({ file, source }) =>
-                markdownPdfReferenceLinks(source)
+                pdfCitationOccurrences(source)
                   .filter((link) =>
                     pdfReferenceTargetBasenames(link.destination).includes(basename.toLocaleLowerCase()),
                   )
@@ -68,6 +68,7 @@ export const usePdfReferences = (pdfPath: string) => {
                     destination: link.destination,
                     label: link.label,
                     line: link.line,
+                    occurrence: link.occurrence,
                   })),
               ),
             ),
@@ -119,6 +120,7 @@ export const usePdfReferences = (pdfPath: string) => {
           destination: link.destination,
           label: link.label,
           line: link.line,
+          occurrence: link.occurrence,
         });
       }
     }

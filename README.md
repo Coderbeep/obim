@@ -37,11 +37,12 @@ A paper and a place to think, next to each other.
   navigation, page links, zoom, and spread display
 - **Import articles** straight into the workspace with a DOI, `doi.org` URL, arXiv
   identifier, or arXiv link — the PDF lands in your workspace as an ordinary file
-- **Keep the spark and its source** — select a passage, pick a color, and paste a
-  Markdown link into a note that reopens the saved highlight. The highlight lives
-  inside the PDF and remains there even without a note
-- **Referenced in** shows every note that links to the same passage, so you can jump
-  between your highlights and your thinking
+- Select a PDF passage, choose **Copy reference**, and paste it anywhere in a Markdown
+  note. The reader highlights the passage while any note cites it. Removing its last
+  citation clears the highlight. Copying and pasting leave the PDF byte-for-byte intact.
+- Click a cited passage to see **Referenced in** and jump to the exact mention in
+  a note. **Highlights** lists cited passages and annotations saved inside the PDF.
+- To save a permanent highlight in the PDF itself, choose a color on the selection.
 
 ## Write in Markdown
 

@@ -1,3 +1,9 @@
+import {
+  applyPdfHitPolygon,
+  pdfSelectionQuadPoints,
+  pdfQuadPointRects,
+  type PdfAnnotationRect,
+} from "./pdfAnnotationGeometry";
 import type { PdfReferenceColor } from "@renderer/shared/pdfReference";
 import { checkPdfGeometrySignal, runPdfGeometrySteps, type PdfGeometryTaskOptions } from "./pdfGeometry";
 import {
@@ -15,12 +21,8 @@ export interface PdfPageHighlight extends PdfItemMatchRange {
   referenceIndex?: number;
 }
 
-interface HighlightRect {
+interface HighlightRect extends PdfAnnotationRect {
   highlight: PdfPageHighlight;
-  left: number;
-  top: number;
-  width: number;
-  height: number;
 }
 
 const boundary = (nodes: readonly Text[], requested: number) => {
@@ -59,10 +61,32 @@ export const renderPdfHighlightRects = async (
           height: bounds.height,
         });
     };
+    const passages = new Map<string, PdfPageHighlight[]>();
+    for (const highlight of highlights)
+      if (highlight.reference) {
+        const group = passages.get(highlight.resultKey);
+        if (group) group.push(highlight);
+        else passages.set(highlight.resultKey, [highlight]);
+      }
+    const page = host.closest<HTMLElement>(".pdf-page");
     for (const highlight of highlights) {
       yield;
       const textDiv = textDivs[highlight.itemIndex];
       if (!textDiv) continue;
+      if (page && highlight.reference) {
+        const parts = passages.get(highlight.resultKey);
+        if (parts?.[0] !== highlight) continue;
+        const end = parts.at(-1)!;
+        const points = pdfSelectionQuadPoints(
+          page,
+          { startItem: highlight.itemIndex, startOffset: highlight.start, endItem: end.itemIndex, endOffset: end.end },
+          { convertToPdfPoint: (x, y) => [x, y] },
+          textDivs,
+        );
+        for (const rect of pdfQuadPointRects(points, { convertToViewportPoint: (x, y) => [x, y] }))
+          result.push({ highlight, ...rect });
+        continue;
+      }
       const item = textItems[highlight.itemIndex];
       const transform = item?.transform;
       const pageRotation = Number(textDiv.closest<HTMLElement>(".textLayer")?.dataset.mainRotation ?? 0);
@@ -133,7 +157,7 @@ export const renderPdfHighlightRects = async (
   host.append(staging);
   const insert = function* (): Generator<void, void> {
     const actionTargets = new Set<number>();
-    for (const { highlight, left, top, width, height } of rects) {
+    for (const { highlight, left, top, width, height, polygon } of rects) {
       yield;
       const action = highlight.referenceIndex !== undefined && !actionTargets.has(highlight.referenceIndex);
       const element = document.createElement(action ? "button" : "div");
@@ -155,6 +179,7 @@ export const renderPdfHighlightRects = async (
       element.style.top = `${top}px`;
       element.style.width = `${width}px`;
       element.style.height = `${height}px`;
+      if (polygon) applyPdfHitPolygon(element, polygon);
       staging.append(element);
     }
   };

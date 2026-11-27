@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  applyPdfHitPolygon,
+  pdfHighlightContains,
   pdfQuadPointRects,
   pdfQuadPointsEqual,
   pdfSelectionQuadPoints,
@@ -25,6 +27,21 @@ const fixture = () => {
 };
 
 describe("native PDF annotation geometry", () => {
+  it("paints and hits a slanted quad only inside its four corners", () => {
+    const [rect] = pdfQuadPointRects([10, 0, 30, 20, 0, 10, 20, 30], { convertToViewportPoint: (x, y) => [x, y] });
+    const el = document.createElement("button");
+    el.getBoundingClientRect = () => new DOMRect(0, 0, 30, 30);
+    applyPdfHitPolygon(el, rect.polygon);
+    expect(el.style.clipPath).toContain("polygon");
+    expect(pdfHighlightContains(el, 15, 15)).toBe(true);
+    expect(pdfHighlightContains(el, 29, 1)).toBe(false);
+  });
+  it("recognizes an older split-word highlight but keeps separate columns distinct", () => {
+    const word = [0, 10, 26, 10, 0, 0, 26, 0];
+    const split = [0, 10, 10, 10, 0, 0, 10, 0, 10.1, 10, 26, 10, 10.1, 0, 26, 0];
+    expect(pdfQuadPointsEqual(word, split)).toBe(true);
+    expect(pdfQuadPointsEqual(word, [...split.slice(0, 8), 18, 10, 26, 10, 18, 0, 26, 0])).toBe(false);
+  });
   it("matches quadrilateral vertices independently of perimeter or Z order within a quarter point", () => {
     const zOrder = [20, 70, 100, 70, 20, 50, 100, 50];
     const perimeter = [20, 70, 100, 70, 100, 50, 20, 50];
@@ -90,6 +107,29 @@ describe("native PDF annotation geometry", () => {
       { left: 20, top: 40, width: 40, height: 20 },
       { left: 20, top: 70, width: 60, height: 20 },
     ]);
+  });
+
+  it("joins a split word at both zoom levels and leaves the gutter clear", () => {
+    for (const scale of [1, 2]) {
+      const page = fixture();
+      const host = page.querySelector(".pdf-page-text")!;
+      host.innerHTML = ["micro", "scope", "other column"]
+        .map((word, i) => `<span dir="ltr" data-pdf-text-item-index="${i}">${word}</span>`)
+        .join("");
+      Object.defineProperty(Range.prototype, "getClientRects", {
+        configurable: true,
+        value(this: Range) {
+          const left = { micro: 24, scope: 63.5, "other column": 240 }[this.toString()]!;
+          return [new DOMRect(100 + left * scale, 200 + 25 * scale, 40 * scale, 16 * scale)];
+        },
+      });
+      const points = pdfSelectionQuadPoints(
+        page,
+        { startItem: 0, startOffset: 0, endItem: 2, endOffset: 12 },
+        { convertToPdfPoint: (x, y) => [x / scale, y / scale] },
+      );
+      expect(points).toEqual([24, 25, 103.5, 25, 24, 41, 103.5, 41, 240, 25, 280, 25, 240, 41, 280, 41]);
+    }
   });
 
   it("rejects stale text boundaries instead of saving a truncated highlight", () => {
