@@ -113,6 +113,22 @@ describe("file conflict review", () => {
     expect(store.get(fileConflictReviewRequestAtom)).toBeNull();
   });
 
+  it("keeps a failed overwrite in conflict recovery until the retry succeeds", async () => {
+    service.saveFile.mockResolvedValueOnce({ success: false, error: "disk full" });
+    const store = renderConflict();
+    await screen.findByText("disk update");
+    fireEvent.click(screen.getByRole("button", { name: "Keep my edits" }));
+
+    await screen.findByText("disk full");
+    expect(store.get(fileSaveStatesByPathAtom)[filePath].phase).toBe("conflict");
+    expect(store.get(fileBuffersByPathAtom)[filePath].editorText).toBe("my draft");
+
+    fireEvent.click(screen.getByRole("button", { name: "Keep my edits" }));
+    await waitFor(() => expect(store.get(fileConflictReviewRequestAtom)).toBeNull());
+    expect(store.get(fileSaveStatesByPathAtom)[filePath].phase).toBe("saved");
+    expect(service.saveFile).toHaveBeenLastCalledWith(filePath, "my draft", diskVersion);
+  });
+
   it.each(["ENOENT: no such file or directory", "EACCES: permission denied"])(
     "exports the in-memory draft when the original cannot be read: %s",
     async (error) => {

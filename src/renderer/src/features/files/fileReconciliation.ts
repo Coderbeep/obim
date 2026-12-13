@@ -6,7 +6,7 @@ import { parseTaskMarkdown } from "@renderer/features/task-board/taskBoardFiles"
 import type { WorkspaceTextFile } from "@shared/file-operations";
 import { fileBuffersByPathAtom, hasPdfLinkConflicts } from "@renderer/store/fileBufferStore";
 import { fileConflictReviewRequestAtom, fileSaveStatesByPathAtom } from "@renderer/store/fileSaveStore";
-import { addNotificationAtom, notificationsAtom, NotificationLevel } from "@renderer/store/NotificationsStore";
+import { addNotificationAtom, notificationsAtom, NotificationLevel, type Notification } from "@renderer/store/NotificationsStore";
 
 type Store = ReturnType<typeof useStore>;
 export const validReconciledText = (path: string, text: string, base?: string) => {
@@ -25,27 +25,41 @@ export const validReconciledText = (path: string, text: string, base?: string) =
 
 export const FILE_CONFLICT_MESSAGE =
   "This note has overlapping changes. Your draft and the disk version are preserved.";
-const notificationId = (path: string) => `file-conflict:${path}`;
+const conflictPrefix = "file-conflict:";
+const isConflictFor = (item: Notification, path: string) => item.path === path && item.id.startsWith(conflictPrefix);
 
 export const clearFileConflictNotification = (store: Store, path: string) => {
-  store.set(notificationsAtom, (items) => items.filter((item) => item.id !== notificationId(path)));
+  store.set(notificationsAtom, (items) => items.filter((item) => !isConflictFor(item, path)));
 };
 
-export const recordFileConflict = (store: Store, path: string, message: string, remote?: WorkspaceTextFile) => {
+export const recordFileConflict = (
+  store: Store,
+  path: string,
+  message: string,
+  remote?: WorkspaceTextFile,
+  notice = { title: remote ? "Note changed on disk" : "Open note is unavailable", message },
+) => {
   store.set(fileSaveStatesByPathAtom, (states) => ({
     ...states,
     [path]: { ...states[path], phase: "conflict", message, ...(remote ? { remote } : {}) },
   }));
-  if (store.get(notificationsAtom).some((item) => item.id === notificationId(path))) return;
+  if (store.get(notificationsAtom).some((item) => isConflictFor(item, path))) return;
+  const id = conflictPrefix + crypto.randomUUID();
   store.set(addNotificationAtom, {
-    id: notificationId(path),
+    id,
     level: NotificationLevel.WARNING,
-    title: remote ? "Note changed on disk" : "Open note is unavailable",
+    ...notice,
     path,
-    message,
     timestamp: Date.now(),
     timeout: 0,
-    action: { label: "Review conflict", onClick: () => store.set(fileConflictReviewRequestAtom, { path }) },
+    action: {
+      label: "Review conflict",
+      onClick: () => {
+        // A failed rename can restore the displayed path while this notice is visible.
+        const currentPath = store.get(notificationsAtom).find((item) => item.id === id)?.path;
+        if (currentPath) store.set(fileConflictReviewRequestAtom, { path: currentPath });
+      },
+    },
   });
 };
 

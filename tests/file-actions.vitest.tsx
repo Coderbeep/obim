@@ -25,6 +25,7 @@ import { workspaceTabsByIdAtom } from "../src/renderer/src/store/editorTabStore"
 import { saveWorkspaceSessionViewPositionAtom } from "../src/renderer/src/store/editorTabStore";
 import { WorkspaceTransitionStatus } from "../src/renderer/src/app/WorkspaceTransitionStatus";
 import { useObimEditor } from "../src/renderer/src/features/editor/useObimEditor";
+import { reconcileFileBuffer } from "../src/renderer/src/features/files/fileReconciliation";
 import {
   pdfLinkEditGateAtom,
   setEditorComposing,
@@ -626,6 +627,14 @@ describe("file action state boundaries", () => {
     expect(notification?.path).toBe(file.path);
     act(() => notification?.action?.onClick());
     expect(store.get(fileConflictReviewRequestAtom)?.path).toBe(file.path);
+    act(() => {
+      reconcileFileBuffer(store, file.path, { content: "other edit", version: fileVersion });
+    });
+    expect(store.get(notificationsAtom).filter((item) => item.title === "Note changed on disk")).toHaveLength(1);
+    act(() => {
+      reconcileFileBuffer(store, file.path, { content: "draft", version: fileVersion });
+    });
+    expect(store.get(notificationsAtom).some((item) => item.title === "Note changed on disk")).toBe(false);
   });
 
   it("updates all file references before a prerequisite save finishes and restores them on failure", async () => {

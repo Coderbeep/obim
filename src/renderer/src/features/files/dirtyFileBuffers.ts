@@ -1,4 +1,4 @@
-import { waitForBackgroundWorkspaceOperation } from "@renderer/store/workspaceTransitionStore";
+import { waitForBackgroundWorkspaceOperation, workspaceTransitionAtom } from "@renderer/store/workspaceTransitionStore";
 import type { useStore } from "jotai";
 
 import { readTextFile, saveFile } from "@renderer/features/files/workspaceFileService";
@@ -15,11 +15,7 @@ import {
   hasPdfLinkConflicts,
   PDF_LINK_CONFLICT_MESSAGE,
 } from "@renderer/store/fileBufferStore";
-import {
-  fileConflictReviewRequestAtom,
-  fileSaveStatesByPathAtom,
-  pendingFileSavePaths,
-} from "@renderer/store/fileSaveStore";
+import { fileSaveStatesByPathAtom, pendingFileSavePaths } from "@renderer/store/fileSaveStore";
 import { addNotificationAtom, notificationsAtom, NotificationLevel } from "@renderer/store/NotificationsStore";
 import type { FileOperationResult } from "@shared/file-operations";
 import { mergeText } from "@shared/text-reconciliation";
@@ -52,10 +48,10 @@ export const runFileOperation = <T>(path: string, operation: () => Promise<T>): 
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 const notifySaveError = (store: Store, path: string, error: string) => {
-  store.set(fileSaveStatesByPathAtom, (states) => ({
-    ...states,
-    [path]: { phase: "error", message: error },
-  }));
+  // An unsuccessful overwrite must leave the draft eligible for session recovery.
+  store.set(fileSaveStatesByPathAtom, (states) =>
+    states[path]?.phase === "conflict" ? states : { ...states, [path]: { phase: "error", message: error } },
+  );
   if (
     store
       .get(notificationsAtom)
@@ -81,33 +77,9 @@ export const notifyFileSaveFailure = (
     notifySaveError(store, path, result.error);
     return;
   }
-  const identity = store.get(fileBufferIdentitiesAtom)[path];
-
-  store.set(fileSaveStatesByPathAtom, (states) => ({
-    ...states,
-    [path]: { ...states[path], phase: "conflict", message: result.error },
-  }));
-
-  if (store.get(notificationsAtom).some((item) => item.id === `file-conflict:${path}`)) return;
-  store.set(addNotificationAtom, {
-    id: `file-conflict:${path}`,
-    level: NotificationLevel.WARNING,
+  recordFileConflict(store, path, result.error, undefined, {
     title: "Note changed on disk",
-    path,
     message: "Your edits are still safe. Review both versions before choosing which one to keep.",
-    timestamp: Date.now(),
-    timeout: 0,
-    action: {
-      label: "Review conflict",
-      onClick: () => {
-        // A failed optimistic rename can restore the path before this action is used.
-        const currentPath =
-          (identity &&
-            Object.entries(store.get(fileBufferIdentitiesAtom)).find(([, value]) => value === identity)?.[0]) ??
-          path;
-        store.set(fileConflictReviewRequestAtom, { path: currentPath });
-      },
-    },
   });
 };
 
@@ -152,6 +124,8 @@ export const persistReconciledFile = async (
   const initiallyOpen = Boolean(store.get(fileBuffersByPathAtom)[path]);
   let result = await saveFileTracked(path, content, version, save);
   if (!result.success && result.errorCode === "conflict" && save === saveFile) {
+    // A move drains pending saves. Waiting for its projected paths to settle here would deadlock.
+    if (store.get(workspaceTransitionAtom)) return result;
     const remote = await readTextFile(path);
     if (identity && store.get(fileBufferIdentitiesAtom)[path] !== identity) return result;
     if (!remote.success) {
@@ -244,16 +218,16 @@ export const saveDirtyFileBuffer = async (
 
     store.set(fileSaveStatesByPathAtom, (states) => ({ ...states, [path]: { phase: "saving" } }));
     const result = await persistReconciledFile(store, path, editorText, current.savedText, current.version, save);
+    const savedPath = Object.entries(store.get(fileBufferIdentitiesAtom)).find(([, value]) => value === identity)?.[0];
+    if (!savedPath || !store.get(fileBuffersByPathAtom)[savedPath]) {
+      return result.success ? { success: false, error: "The saved buffer is no longer open" } : result;
+    }
     if (!result.success) {
-      if (result.errorCode !== "busy" && store.get(fileSaveStatesByPathAtom)[path]?.phase !== "conflict")
-        notifyFileSaveFailure(store, path, result);
+      if (result.errorCode !== "busy" && store.get(fileSaveStatesByPathAtom)[savedPath]?.phase !== "conflict")
+        notifyFileSaveFailure(store, savedPath, result);
       return result;
     }
     editorText = result.content;
-    const savedPath = Object.entries(store.get(fileBufferIdentitiesAtom)).find(([, value]) => value === identity)?.[0];
-    if (!savedPath || !store.get(fileBuffersByPathAtom)[savedPath]) {
-      return { success: false, error: "The saved buffer is no longer open" };
-    }
     // A completed write advances the persisted snapshot even when newer typing remains dirty.
     store.set(markFileBufferSavedAtom, savedPath, editorText, result.version);
     if (!allowNewerEdits && store.get(fileBuffersByPathAtom)[savedPath]?.editorText !== editorText) {

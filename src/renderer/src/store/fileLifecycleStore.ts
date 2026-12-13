@@ -140,20 +140,15 @@ export const removeFileReferencesAtom = atom(
 export const hydrateFileBufferAtom = atom(
   null,
   (get, set, path: string, content: string, version?: WorkspaceFileVersion) => {
-    if (!get(fileBuffersByPathAtom)[path]) {
-      set(fileBufferIdentitiesAtom, (identities) => ({ ...identities, [path]: {} }));
-    }
-    set(fileBuffersByPathAtom, (buffers) =>
-      buffers[path]
-        ? buffers
-        : {
-            ...buffers,
-            [path]: { savedText: content, editorText: content, ...(version ? { version } : {}) },
-          },
-    );
     set(fileLoadStatesByPathAtom, (states) =>
       Object.fromEntries(Object.entries(states).filter(([filePath]) => filePath !== path)),
     );
+    if (get(fileBuffersByPathAtom)[path]) return;
+    set(fileBufferIdentitiesAtom, (identities) => ({ ...identities, [path]: {} }));
+    set(fileBuffersByPathAtom, (buffers) => ({
+      ...buffers,
+      [path]: { savedText: content, editorText: content, ...(version ? { version } : {}) },
+    }));
     set(fileSaveStatesByPathAtom, (states) => ({
       ...states,
       [path]: { phase: "saved", savedAt: Date.now() },
@@ -219,23 +214,11 @@ export const settleExternalFileEditAtom = atom(
       version?: WorkspaceFileVersion;
     },
   ) => {
+    if (success) return set(markFileBufferSavedAtom, path, nextText, version);
+
     const buffers = get(fileBuffersByPathAtom);
     const buffer = buffers[path];
-    if (!buffer) return;
-
-    if (success) {
-      set(fileBuffersByPathAtom, {
-        ...buffers,
-        [path]: { ...buffer, savedText: nextText, ...(version ? { version } : {}) },
-      });
-      set(fileSaveStatesByPathAtom, (states) => ({
-        ...states,
-        [path]: buffer.editorText === nextText ? { phase: "saved", savedAt: Date.now() } : { phase: "dirty" },
-      }));
-      return;
-    }
-
-    if (buffer.editorText !== nextText) return;
+    if (!buffer || buffer.editorText !== nextText) return;
     set(fileBuffersByPathAtom, {
       ...buffers,
       [path]: { ...buffer, editorText: expectedText },

@@ -5,6 +5,7 @@ vi.mock("@renderer/features/files/workspaceFileService", () => io);
 import { runFileOperation, saveDirtyFileBuffer } from "../src/renderer/src/features/files/dirtyFileBuffers";
 import { reconcileFileBuffer } from "../src/renderer/src/features/files/fileReconciliation";
 import { fileBufferIdentitiesAtom, fileBuffersByPathAtom } from "../src/renderer/src/store/fileBufferStore";
+import { hydrateFileBufferAtom } from "../src/renderer/src/store/fileLifecycleStore";
 import { fileSaveStatesByPathAtom } from "../src/renderer/src/store/fileSaveStore";
 import { notificationsAtom } from "../src/renderer/src/store/NotificationsStore";
 
@@ -51,6 +52,17 @@ test("a genuine save overlap preserves the base and draft, then gates subsequent
   expect(store.get(fileSaveStatesByPathAtom)[path].remote?.content).toBe("title\nremote body\n");
   await saveDirtyFileBuffer(store, path, "title\nmy draft\n");
   expect(io.saveFile).toHaveBeenCalledTimes(1);
+});
+
+test("a late second open cannot clear an unresolved conflict or unblock saving", async () => {
+  const store = seed();
+  const remote = { content: "title\nother draft\n", version: changed };
+  expect(reconcileFileBuffer(store, path, remote)).toBe("conflict");
+  store.set(hydrateFileBufferAtom, path, base, opened);
+
+  expect(store.get(fileSaveStatesByPathAtom)[path]).toMatchObject({ phase: "conflict", remote });
+  expect(await saveDirtyFileBuffer(store, path, "title\nmy draft\n")).toMatchObject({ errorCode: "conflict" });
+  expect(io.saveFile).not.toHaveBeenCalled();
 });
 
 test("sustained disk churn leaves a dirty retryable draft instead of inventing an overlap", async () => {

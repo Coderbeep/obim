@@ -3,7 +3,10 @@ import { describe, expect, it, vi } from "vitest";
 import { switchWorkspaceSafely } from "../src/renderer/src/features/files/workspaceTransition";
 import { workspaceMutationApi } from "../src/renderer/src/features/files/workspaceMutationApi";
 import { saveFile } from "../src/renderer/src/features/files/workspaceFileService";
+import { hasPendingFileSaves, saveDirtyFileBuffer } from "../src/renderer/src/features/files/dirtyFileBuffers";
 import { fileBuffersByPathAtom } from "../src/renderer/src/store/fileBufferStore";
+import { remapFileReferencesAtom } from "../src/renderer/src/store/fileLifecycleStore";
+import { fileSaveStatesByPathAtom } from "../src/renderer/src/store/fileSaveStore";
 import { flushWorkspaceSessionAtom } from "../src/renderer/src/store/workspaceViewStateStore";
 import {
   beginWorkspaceTransition,
@@ -33,6 +36,29 @@ const seed = () => {
 };
 
 describe("workspace transition boundary", () => {
+  it("settles an autosave conflict before the background rename waiting for it can finish", async () => {
+    const store = seed();
+    window.api.openTextFile = vi.fn().mockResolvedValue({ content: "external", version });
+    const write = deferred<Awaited<ReturnType<typeof saveFile>>>();
+    vi.mocked(window.api.saveFile).mockReturnValueOnce(write.promise);
+    const saving = saveDirtyFileBuffer(store, "/old/a.md", "draft a");
+    await vi.waitFor(() => expect(window.api.saveFile).toHaveBeenCalledOnce());
+    const lease = beginWorkspaceTransition(store, "Renaming", true)!;
+    try {
+      store.set(remapFileReferencesAtom, {
+        notesDirectoryPath: "/old",
+        remapPath: (path) => (path === "/old/a.md" ? "/old/new.md" : path),
+      });
+      write.resolve({ success: false, errorCode: "conflict", error: "changed externally" });
+      await vi.waitFor(() => expect(hasPendingFileSaves()).toBe(false));
+      expect(store.get(fileSaveStatesByPathAtom)["/old/new.md"].phase).toBe("conflict");
+      expect(store.get(fileSaveStatesByPathAtom)["/old/a.md"]).toBeUndefined();
+    } finally {
+      lease.release();
+      await saving;
+    }
+  });
+
   it("flushes the departing workspace's reading positions before selecting another root", async () => {
     const store = seed();
     const flush = vi.fn(async () => expect(isWorkspaceTransitionActive()).toBe(false));
