@@ -113,6 +113,11 @@ export const restoreWorkspaceSession = (
     }),
   );
 
+  const canRecoverTextFile = (path: string) =>
+    (!workspacePath || isPathWithinBase(path, workspacePath)) &&
+    !path.split(/[\\/]/).includes("..") &&
+    (isEditableFile(filesByPath.get(path)?.mimeType, path) || /\.txt$/i.test(path));
+
   const resolveKey = (key: string, preserveMissing = false) => {
     const staticItem = restoreStaticWorkspaceItem(key);
     if (staticItem) {
@@ -125,11 +130,7 @@ export const restoreWorkspaceSession = (
       return true;
     }
     const missingPath = preserveMissing ? getWorkspaceFilePathFromKey(key) : null;
-    if (
-      missingPath &&
-      (isEditableFile(undefined, missingPath) || /\.txt$/i.test(missingPath)) &&
-      (!workspacePath || isPathWithinBase(missingPath, workspacePath))
-    ) {
+    if (missingPath && canRecoverTextFile(missingPath)) {
       itemsByKey[key] = createFileWorkspaceItem({
         id: missingPath,
         path: missingPath,
@@ -179,6 +180,8 @@ export const restoreWorkspaceSession = (
   const assignedTabsById = Object.fromEntries(Object.entries(tabsById).filter(([tabId]) => assignedTabs.has(tabId)));
 
   return {
+    // A task preview can own an unresolved draft without ever opening a file tab.
+    conflictedDrafts: (session.conflictedDrafts ?? []).filter(({ path }) => canRecoverTextFile(path)),
     activePaneId: restoredPanes.some((pane) => pane.id === session.activePaneId)
       ? session.activePaneId
       : restoredPanes[0].id,
@@ -315,13 +318,7 @@ export const useWorkspaceSession = () => {
               restoredBuffers.forEach((buffer) =>
                 store.set(hydrateFileBufferAtom, buffer.path, buffer.content, buffer.version),
               );
-              const restoredPaths = new Set(
-                Object.values(restoredState.itemsByKey)
-                  .filter(isFileWorkspaceItem)
-                  .map((item) => item.file.path),
-              );
-              for (const draft of session.conflictedDrafts ?? []) {
-                if (!isPathWithinBase(draft.path, workspacePath) || !restoredPaths.has(draft.path)) continue;
+              for (const draft of restoredState.conflictedDrafts) {
                 const remote = restoredBuffers.find((buffer) => buffer.path === draft.path);
                 store.set(fileBufferIdentitiesAtom, (identities) => ({ ...identities, [draft.path]: {} }));
                 store.set(fileBuffersByPathAtom, (buffers) => ({

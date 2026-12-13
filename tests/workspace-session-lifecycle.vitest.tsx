@@ -116,6 +116,29 @@ describe("workspace restoration lifetime", () => {
     expect(second.store.get(fileLoadStatesByPathAtom)[note.file.path]).toBeUndefined();
   });
 
+  it("recovers task preview drafts without a note tab and ignores drafts outside the workspace", async () => {
+    const board = createTaskBoardWorkspaceItem();
+    const draft = { path: note.file.path, savedText: "base", editorText: "task preview edits" };
+    const missing = { ...draft, path: "/notes/missing.md" };
+    vi.mocked(window.config.readWorkspaceSession).mockResolvedValue({
+      ...session,
+      tabs: [createEditorTab("restored-tab", board.key)],
+      conflictedDrafts: [
+        draft,
+        missing,
+        { ...draft, path: "/other/note.md" },
+        { ...draft, path: "/notes/../other/note.md" },
+        { ...draft, path: "/notes/paper.pdf" },
+      ],
+    });
+    const { store } = setup();
+    await waitFor(() => expect(store.get(flushWorkspaceSessionAtom)).toBeTypeOf("function"));
+    expect(store.get(workspaceTabsByIdAtom)["restored-tab"].currentResourceKey).toBe(board.key);
+    expect(store.get(fileSaveStatesByPathAtom)[draft.path]?.phase).toBe("conflict");
+    await act(async () => store.get(flushWorkspaceSessionAtom)!());
+    expect(vi.mocked(window.config.saveWorkspaceSession).mock.lastCall?.[0].conflictedDrafts).toEqual([draft, missing]);
+  });
+
   it("flushes a coherent new-tab and pane snapshot before React effects have caught up", async () => {
     const first = setup();
     await waitFor(() => expect(first.store.get(flushWorkspaceSessionAtom)).toBeTypeOf("function"));
