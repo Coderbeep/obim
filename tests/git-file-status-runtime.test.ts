@@ -86,6 +86,8 @@ vi.mock("../src/main/git-file-status", () => {
 });
 
 import { closeGitFileStatusRuntime, registerGitFileStatusIpc } from "../src/main/git-file-status-runtime";
+import ConfigManager from "../src/main/app-config";
+import { watch } from "node:fs";
 import { queueWorkspaceMutation } from "../src/main/workspace-mutations";
 
 describe("Git file status IPC serialization", () => {
@@ -163,6 +165,54 @@ describe("Git file status IPC serialization", () => {
   });
 
   afterEach(() => closeGitFileStatusRuntime());
+
+  it("drops queued paths and callbacks from the previous workspace", async () => {
+    vi.useFakeTimers();
+    try {
+      const read = runtimeState.handlers.get("get-git-file-status")!;
+      await read({});
+      const oldListener = runtimeState.watchListener!;
+      const oldWatcher = vi.mocked(watch).mock.results.at(-1)!.value;
+      oldListener("rename", "queued.md");
+      vi.mocked(ConfigManager.onConfigChange).mock.lastCall![0](["mainDirectory"]);
+      expect(oldWatcher.close).toHaveBeenCalledOnce();
+      runtimeState.send.mockClear();
+      await read({});
+      oldListener("change", "late.md");
+      runtimeState.watchListener!("change", "current.md");
+      await vi.advanceTimersByTimeAsync(251);
+      expect(runtimeState.send).toHaveBeenCalledExactlyOnceWith("git-file-status-changed", {
+        treeMayHaveChanged: false,
+        paths: ["current.md"],
+      });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("cancels a queued repository initialization when leaving that workspace", async () => {
+    const { initializeGitRepository } = await import("../src/main/git-file-status");
+    vi.mocked(initializeGitRepository).mockResolvedValue({ status: "failed", error: "Unexpected initialization" });
+    const blocker = Promise.withResolvers<void>();
+    const mutation = queueWorkspaceMutation(() => blocker.promise);
+    const initializing = runtimeState.handlers.get("initialize-git-repository")!({});
+    vi.mocked(ConfigManager.onConfigChange).mock.lastCall![0](["mainDirectory"]);
+    blocker.resolve();
+    await mutation;
+    await expect(initializing).resolves.toMatchObject({ status: "failed" });
+    expect(initializeGitRepository).not.toHaveBeenCalled();
+  });
+
+  it("does not reinstall a watcher from a status read that finishes after shutdown", async () => {
+    const pending = Promise.withResolvers<unknown>();
+    runtimeState.readGitFileStatus.mockReturnValueOnce(pending.promise);
+    const reading = runtimeState.handlers.get("get-git-file-status")!({});
+    await vi.waitFor(() => expect(runtimeState.readGitFileStatus).toHaveBeenCalledOnce());
+    closeGitFileStatusRuntime();
+    pending.resolve({ gitDirectory: "/tmp/obim-test-workspace/.git", snapshot: { status: "ready" } });
+    await reading;
+    expect(runtimeState.watchListener).toBeUndefined();
+  });
 
   it("waits for an active workspace mutation before reverting files", async () => {
     let releaseWorkspaceMutation!: () => void;

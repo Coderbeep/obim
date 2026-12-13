@@ -102,6 +102,27 @@ const invalidateStatus = () => {
   cachedStatus = undefined;
 };
 
+const closeStatusWatchers = () => {
+  closeWatcher(workspaceWatcher);
+  closeWatcher(gitWatcher);
+  workspaceWatcher = undefined;
+  gitWatcher = undefined;
+  watchedWorkspace = "";
+  watchedGitDirectory = "";
+};
+
+const resetWorkspaceStatus = () => {
+  if (changeTimer) clearTimeout(changeTimer);
+  changeTimer = undefined;
+  pendingTreeChange = false;
+  pendingHistoryChange = false;
+  pendingPaths.clear();
+  closeStatusWatchers();
+  initializationPromise = undefined;
+  invalidateStatus();
+  statusRead = undefined;
+};
+
 const flushChangeEvent = () => {
   changeTimer = undefined;
   if (mutationInProgress && (!activeSyncController || localSyncPhase)) {
@@ -137,16 +158,18 @@ const readStatus = (
     return statusRead.promise;
   }
 
-  const promise = readGitFileStatus(workspacePath).then((result) => {
-    if (statusGeneration === generation) {
-      cachedStatus = { expiresAt: Date.now() + STATUS_CACHE_TTL_MS, result, workspacePath };
-    }
-    return result;
-  });
+  const promise = readGitFileStatus(workspacePath)
+    .then((result) => {
+      if (statusGeneration === generation && !runtimeClosed) {
+        ensureWatchers(workspacePath, result.gitDirectory);
+        cachedStatus = { expiresAt: Date.now() + STATUS_CACHE_TTL_MS, result, workspacePath };
+      }
+      return result;
+    })
+    .finally(() => {
+      if (statusRead?.promise === promise) statusRead = undefined;
+    });
   statusRead = { generation, promise, workspacePath };
-  void promise.finally(() => {
-    if (statusRead?.promise === promise) statusRead = undefined;
-  });
   return promise;
 };
 
@@ -172,20 +195,19 @@ const scheduleChangeEvent = ({
   changeTimer = setTimeout(flushChangeEvent, CHANGE_DEBOUNCE_MS);
 };
 
-const createWatcher = (
-  targetPath: string,
-  recursive: boolean,
-  worktree: boolean,
-  onError: (watcher: FSWatcher) => void,
-) => {
+const createWatcher = (targetPath: string, worktree: boolean) => {
+  const current = () => (worktree ? workspaceWatcher : gitWatcher);
   try {
-    const watcher = watch(targetPath, { recursive }, (eventType, filename) => {
+    const watcher = watch(targetPath, { recursive: true }, (eventType, filename) => {
+      if (watcher !== current()) return;
       const classification = classifyGitWatchEvent(eventType, filename, worktree);
       if (classification) scheduleChangeEvent(classification);
     });
     watcher.on("error", () => {
+      if (watcher !== current()) return;
+      if (worktree) workspaceWatcher = undefined;
+      else gitWatcher = undefined;
       closeWatcher(watcher);
-      onError(watcher);
       scheduleChangeEvent();
     });
     return watcher;
@@ -201,38 +223,25 @@ const ensureWatchers = (workspacePath: string, gitDirectory?: string) => {
   // A non-repository has no Git state to observe. Focus/visibility refreshes will
   // still discover a repository if one is initialized by another application.
   if (!nextGitDirectory) {
-    closeWatcher(workspaceWatcher);
-    closeWatcher(gitWatcher);
-    workspaceWatcher = undefined;
-    gitWatcher = undefined;
-    watchedWorkspace = nextWorkspace;
-    watchedGitDirectory = "";
+    closeStatusWatchers();
     return;
   }
 
   if (nextWorkspace !== watchedWorkspace || !workspaceWatcher) {
     closeWatcher(workspaceWatcher);
-    workspaceWatcher = createWatcher(nextWorkspace, true, true, (failedWatcher) => {
-      if (workspaceWatcher === failedWatcher) workspaceWatcher = undefined;
-    });
+    workspaceWatcher = createWatcher(nextWorkspace, true);
     watchedWorkspace = nextWorkspace;
   }
-  const gitDirectoryRelativeToWorkspace = nextGitDirectory ? path.relative(nextWorkspace, nextGitDirectory) : "";
+  const gitDirectoryRelativeToWorkspace = path.relative(nextWorkspace, nextGitDirectory);
   const gitDirectoryIsOutsideWorkspace =
     gitDirectoryRelativeToWorkspace === ".." ||
     gitDirectoryRelativeToWorkspace.startsWith(`..${path.sep}`) ||
     path.isAbsolute(gitDirectoryRelativeToWorkspace);
-  const gitDirectoryIsInsideWorkspace =
-    nextGitDirectory && gitDirectoryRelativeToWorkspace !== "" && !gitDirectoryIsOutsideWorkspace;
-  const needsSeparateGitWatcher = Boolean(nextGitDirectory && !gitDirectoryIsInsideWorkspace);
+  const needsSeparateGitWatcher = gitDirectoryRelativeToWorkspace === "" || gitDirectoryIsOutsideWorkspace;
 
   if (nextGitDirectory !== watchedGitDirectory || (needsSeparateGitWatcher && !gitWatcher)) {
     closeWatcher(gitWatcher);
-    gitWatcher = needsSeparateGitWatcher
-      ? createWatcher(nextGitDirectory, true, false, (failedWatcher) => {
-          if (gitWatcher === failedWatcher) gitWatcher = undefined;
-        })
-      : undefined;
+    gitWatcher = needsSeparateGitWatcher ? createWatcher(nextGitDirectory, false) : undefined;
     watchedGitDirectory = nextGitDirectory;
   }
 };
@@ -353,15 +362,13 @@ export const registerGitFileStatusIpc = () => {
   });
   unsubscribeWorkspaceMutations ??= onWorkspaceMutation(() => scheduleChangeEvent());
   ipcMain.handle("get-git-file-status", async (_event, forceRefresh: unknown) => {
-    const workspacePath = await ConfigManager.getConfigValue("mainDirectory");
+    const workspacePath = ConfigManager.getConfigValueSync("mainDirectory");
     const result = await readStatus(workspacePath, forceRefresh === true);
-    ensureWatchers(workspacePath, result.gitDirectory);
     return result.snapshot;
   });
   ipcMain.handle("get-git-remote-configuration", async () => {
-    const workspacePath = await ConfigManager.getConfigValue("mainDirectory");
+    const workspacePath = ConfigManager.getConfigValueSync("mainDirectory");
     const status = await readStatus(workspacePath);
-    ensureWatchers(workspacePath, status.gitDirectory);
     return readGitRemoteConfiguration(workspacePath, status);
   });
   ipcMain.handle("get-git-remote-sync-status", async () => {
@@ -427,21 +434,22 @@ export const registerGitFileStatusIpc = () => {
   ipcMain.handle("initialize-git-repository", async () => {
     if (initializationPromise) return initializationPromise;
 
-    const workspacePath = await ConfigManager.getConfigValue("mainDirectory");
-    initializationPromise = queueWorkspaceRead(async () => {
+    const workspacePath = ConfigManager.getConfigValueSync("mainDirectory");
+    const pending: ReturnType<typeof initializeGitRepository> = queueWorkspaceRead(async () => {
+      if (initializationPromise !== pending) return { status: "failed", error: "The workspace changed." };
       return initializeGitRepository(workspacePath);
     });
+    initializationPromise = pending;
     try {
-      const result = await initializationPromise;
-      if (result.status !== "failed") {
-        const refreshed = await readGitFileStatus(workspacePath);
-        ensureWatchers(workspacePath, refreshed.gitDirectory);
+      const result = await pending;
+      if (result.status !== "failed" && initializationPromise === pending) {
         scheduleChangeEvent();
+        const refreshed = await readStatus(workspacePath);
         if (refreshed.snapshot.status === "ready") return { ...result, snapshot: refreshed.snapshot };
       }
       return result;
     } finally {
-      initializationPromise = undefined;
+      if (initializationPromise === pending) initializationPromise = undefined;
     }
   });
 
@@ -650,7 +658,10 @@ export const registerGitFileStatusIpc = () => {
   });
   unsubscribeConfigChanges ??= ConfigManager.onConfigChange((keys) => {
     if (!keys.some((key) => key === "mainDirectory" || key === "gitAutoSyncByWorkspace")) return;
-    if (keys.includes("mainDirectory")) activeSyncController?.abort();
+    if (keys.includes("mainDirectory")) {
+      activeSyncController?.abort();
+      resetWorkspaceStatus();
+    }
     if (keys.includes("gitAutoSyncByWorkspace") && activeScheduledConsent) {
       const settings = ConfigManager.getGitAutoSyncSettingsSync(activeScheduledConsent.workspacePath);
       if (!settings.intervalMinutes || settings.destination !== activeScheduledConsent.destination)
@@ -793,19 +804,9 @@ export const closeGitFileStatusRuntime = () => {
   activeSyncController = undefined;
   activeScheduledConsent = undefined;
   localSyncPhase = false;
-  if (changeTimer) clearTimeout(changeTimer);
-  changeTimer = undefined;
+  resetWorkspaceStatus();
   if (autoSyncTimer) clearInterval(autoSyncTimer);
   autoSyncTimer = undefined;
-  pendingTreeChange = false;
-  pendingHistoryChange = false;
-  pendingPaths.clear();
-  closeWatcher(workspaceWatcher);
-  closeWatcher(gitWatcher);
-  workspaceWatcher = undefined;
-  gitWatcher = undefined;
-  watchedWorkspace = "";
-  watchedGitDirectory = "";
   mutationInProgress = false;
   activeSyncWorkspace = undefined;
   syncOutcomes.clear();
@@ -813,8 +814,4 @@ export const closeGitFileStatusRuntime = () => {
   unsubscribeConfigChanges = undefined;
   unsubscribeWorkspaceMutations?.();
   unsubscribeWorkspaceMutations = undefined;
-  initializationPromise = undefined;
-  statusGeneration += 1;
-  cachedStatus = undefined;
-  statusRead = undefined;
 };
