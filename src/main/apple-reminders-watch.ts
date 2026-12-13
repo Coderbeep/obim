@@ -53,15 +53,17 @@ export const registerAppleRemindersWatchIpc = () => {
       assertRemindersWatchScope(subscription.workspacePath);
     } catch (cause) {
       drop(subscription.sender.id);
-      subscription.sender.send("apple-reminders-changed", {
-        workspacePath: subscription.workspacePath,
+      event = {
         type: "error",
         error: cause instanceof Error ? cause.message : "The Reminders connection changed. Reconnect in Settings.",
-      });
-      return;
+      };
     }
     const message: AppleRemindersChangeEvent = { ...event, workspacePath: subscription.workspacePath };
-    subscription.sender.send("apple-reminders-changed", message);
+    try {
+      subscription.sender.send("apple-reminders-changed", message);
+    } catch {
+      drop(subscription.sender.id);
+    }
   };
   const broadcast = (event: WatchEvent) => {
     for (const subscription of subscriptions.values()) send(subscription, event);

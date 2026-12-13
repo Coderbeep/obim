@@ -227,6 +227,27 @@ it("retains the listener until the last subscriber pauses or closes", () => {
   expect(second.send).not.toHaveBeenCalled();
 });
 
+it("keeps forwarding changes when another renderer disconnects during delivery", () => {
+  const closed = sender();
+  const live = sender(2);
+  setWatching(closed);
+  setWatching(live);
+  const child = mocks.spawn.mock.results[0].value;
+  closed.send.mockImplementation(() => {
+    throw new Error("Renderer disconnected");
+  });
+  emit(child, { type: "ready" });
+  emit(child, { type: "changed" });
+  expect(closed.send).toHaveBeenCalledOnce();
+  expect(delivered(live)).toEqual([
+    { workspacePath: "/notes", type: "ready" },
+    { workspacePath: "/notes", type: "changed" },
+  ]);
+  expect(child.kill).not.toHaveBeenCalled();
+  setWatching(live, false);
+  expect(child.kill).toHaveBeenCalledOnce();
+});
+
 it("drops a crashed renderer and a destroyed recipient", () => {
   const first = sender();
   setWatching(first);
