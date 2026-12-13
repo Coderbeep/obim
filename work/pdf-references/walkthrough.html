@@ -346,19 +346,22 @@ svg {
     0 0 0 2px var(--ink);
 }
 #mentions {
-  margin: 8px -8px -4px;
-  padding: 8px 8px 0;
+  margin: 6px -8px -4px;
+  padding: 4px 4px 0;
   border-top: 1px solid var(--rule);
 }
 #mentions button {
   width: 100%;
   display: flex;
-  justify-content: space-between;
+  gap: 8px;
   align-items: center;
   text-align: left;
 }
-#mentions b {
-  font-weight: 600;
+#mentions svg, #mentions span {
+  color: var(--dim);
+}
+#mentions span {
+  margin-left: auto;
 }
 #notice {
   background: var(--base);
@@ -596,7 +599,7 @@ code {
 <button id="end" class="endpoint" aria-label="Resize highlight end" hidden></button>
 <div id="picker">
 <div class="actions"><button id="copy"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="5" y="1" width="10" height="11" rx="1.5"/><path d="M3 4H2Q1 4 1 5V14Q1 15 2 15H11V14"/></svg>Copy reference</button><div id="colors"></div></div>
-<div id="mentions"><button id="back"><span>Referenced in <b>Reading</b><br><span class="muted">Surface temperature</span></span>↗</button></div>
+<div id="mentions"><button id="back" aria-label="Open Reading"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-linejoin="round"><path d="M3 1.5h6l4 4v9H3zM9 1.5v4h4M5 8h6M5 11h5"/></svg>Reading<span aria-hidden="true">↗</span></button></div>
 </div>
 </div>
 </section>

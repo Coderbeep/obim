@@ -46,8 +46,8 @@ A paper and a place to think, next to each other.
 - Click a saved highlight to reveal its dashed outline and color menu. Drag either
   end to resize it on the same page. Release to save or press Escape to cancel.
   Existing links to the highlight stay intact.
-- Click a highlight to see **Referenced in** and jump to the exact mention in
-  a note. **Highlights** lists all highlights in page order.
+- Click a highlight, then click a note title to jump to the exact mention.
+  **Highlights** lists all highlights in page order.
 
 An inline reference reads **Canopy study, p. 2**. Click it to open the PDF and
 reveal the target. In Markdown, Obim uses Obsidian-style links for a saved

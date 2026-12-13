@@ -16,7 +16,7 @@ export function revealPdfCitation(view: EditorView, ref: IndexedPdfReference) {
     context.find(({ occurrence }) => occurrence.from === old?.from) ??
     (context.length === 1 ? context[0] : undefined) ??
     (!old && line.length === 1 ? line[0] : undefined);
-  if (!match) throw new Error("This citation moved or was removed. Choose it again from Referenced in.");
+  if (!match) throw new Error("This citation moved or was removed. Open the highlight to check its links.");
   view.dispatch({ selection: { anchor: match.occurrence.from, head: match.occurrence.to }, scrollIntoView: true });
   view.focus();
 }

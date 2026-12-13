@@ -502,107 +502,58 @@
   padding: 5px;
 }
 
-.pdf-viewer-reference-notes-toggle,
-.pdf-viewer-reference-note {
+.pdf-backlinks {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  min-width: 0;
+}
+
+.pdf-viewer-reference-popover .pdf-backlinks {
+  border-top: 1px solid var(--border);
+  max-height: min(154px, 35vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.pdf-backlink {
   display: flex;
-  width: 100%;
-  height: auto;
   align-items: center;
-  justify-content: flex-start;
-  gap: 9px;
-  border: 0;
-  border-radius: var(--radius-control);
+  gap: 8px;
+  width: 100%;
+  min-height: 29px;
+  padding: 4px 8px;
+  color: var(--muted-foreground);
   background: transparent;
-  color: var(--foreground);
+  border: none;
+  border-radius: var(--radius-control);
   font: inherit;
   font-size: var(--text-ui-control);
-  text-align: left;
-  white-space: normal;
-  outline-offset: -1px;
-  transition: none;
+  text-align: start;
+  white-space: nowrap;
+  cursor: pointer;
 }
 
-.pdf-viewer-reference-notes-toggle {
-  min-height: 30px;
-  padding: 5px 8px;
-}
-
-.pdf-viewer-reference-notes-toggle > span:first-of-type {
+.pdf-backlink > span {
   flex: 1;
-}
-
-/* Preserve the existing raw-control glyph sizes inside the shared Button recipe. */
-.pdf-viewer-reference-notes-toggle > svg:first-of-type {
-  width: 15px;
-  height: 15px;
-}
-
-.pdf-viewer-reference-notes-toggle > svg:last-of-type,
-.pdf-viewer-reference-note > svg {
-  width: 14px;
-  height: 14px;
-}
-
-.pdf-viewer-reference-notes-count {
-  padding: 1px 6px;
-  border-radius: var(--radius-control);
-  background: var(--muted);
-  color: var(--muted-foreground);
-  font-size: var(--text-ui-meta);
-}
-
-.pdf-viewer-reference-notes-toggle:hover,
-.pdf-viewer-reference-note:hover {
-  background: var(--accent);
-}
-
-.pdf-viewer-reference-notes ul {
-  list-style: none;
-  margin: 3px 0 0;
-  padding: 0;
-}
-
-.pdf-viewer-reference-note {
-  min-height: 42px;
-  padding: 4px 8px;
-}
-
-.pdf-viewer-reference-note-icon {
-  display: grid;
-  flex: none;
-  width: 28px;
-  height: 28px;
-  place-items: center;
-  border-radius: var(--radius-control);
-  background: var(--muted);
-  color: var(--muted-foreground);
-}
-
-.pdf-viewer-reference-note-text {
-  display: grid;
-  flex: 1;
-  min-width: 0;
-  gap: 1px;
-}
-
-.pdf-viewer-reference-note-text > span,
-.pdf-viewer-reference-note-text > small {
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+  color: var(--foreground);
 }
 
-.pdf-viewer-reference-note-text > small {
-  color: var(--muted-foreground);
+.pdf-backlink > small {
   font-size: var(--text-ui-meta);
 }
 
-.pdf-viewer-reference-note > svg {
-  flex: none;
-  color: var(--muted-foreground);
+.pdf-backlink:is(:hover, :focus-visible) {
+  background: var(--accent);
+  color: var(--foreground);
 }
 
-/* Keep programmatic focus for dismissal without a pointer-triggered focus ring. */
+.pdf-backlink:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
 
 .pdf-page-text[data-main-rotation="90"] {
   transform: rotate(90deg) translateY(-100%);
@@ -756,6 +707,16 @@
   color: var(--muted-foreground);
   font-size: var(--text-ui-control);
 }
+.pdf-link-progress {
+  position: absolute;
+  z-index: 9;
+  inset-inline: 8px;
+  bottom: 8px;
+  background: var(--popover);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
 .pdf-viewer-navigation > span {
   flex: 1;
 }
@@ -773,11 +734,11 @@
   align-items: start;
   border-block-start: 1px solid var(--border);
 }
-.pdf-highlight-row details {
+.pdf-highlight-row .pdf-backlinks {
   grid-column: 1 / -1;
+  padding: 0;
 }
-.pdf-highlight-row > button:first-child,
-.pdf-highlight-row details button {
+.pdf-highlight-row > button:first-child {
   overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
@@ -787,19 +748,9 @@
   white-space: normal;
   text-align: start;
 }
-.pdf-highlight-row small,
-.pdf-highlight-row summary {
+.pdf-highlight-row small {
   color: var(--muted-foreground);
   font-size: 0.75rem;
-}
-.pdf-highlight-row summary {
-  cursor: pointer;
-}
-.pdf-viewer-reference-notes li > strong {
-  display: block;
-  padding-inline: 0.5rem;
-  overflow-wrap: anywhere;
-  font-size: 0.8rem;
 }
 @container pdf-viewer (max-width: 600px) {
   .pdf-viewer-body {

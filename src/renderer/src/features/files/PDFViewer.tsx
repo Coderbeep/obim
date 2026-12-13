@@ -40,7 +40,6 @@ import {
   memo,
   useCallback,
   useEffect,
-  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -70,7 +69,7 @@ import {
 import { ColorSwatches } from "@renderer/shared/ui/color-swatches";
 import { Popover, PopoverAnchor, PopoverContent } from "@renderer/shared/ui/popover";
 import { Button } from "@renderer/shared/ui/button";
-import { Button as HighlightButton } from "@ui-sdk/react/button";
+import { Button as PdfButton } from "@ui-sdk/react/button";
 import { Input } from "@renderer/shared/ui/input";
 import {
   DropdownMenu,
@@ -914,7 +913,7 @@ const PDFPage = memo(function PDFPage({
               reference.quadPoints
                 ? pdfQuadPointRects(reference.quadPoints, page.getViewport({ scale })).map((rect, part) => {
                     const action = !reference.temporary && part === 0;
-                    const Element = action ? HighlightButton : "div";
+                    const Element = action ? PdfButton : "div";
                     const id = referenceKey(reference)!;
                     return (
                       <Element
@@ -1067,8 +1066,6 @@ export const PDFViewer = ({
     [],
   );
   const [copyFallback, setCopyFallback] = useState("");
-  const [notesExpanded, setNotesExpanded] = useState(false);
-  const notesListId = useId();
   const { references: noteReferences, error: referenceIndexError } = usePdfReferences(file.path);
   const [embeddedAnnotations, setEmbeddedAnnotations] = useState<ViewerHighlight[]>([]);
   const [linkedAnnotation, setLinkedAnnotation] = useState<{ page: number; annotationId: string } | null>(null);
@@ -1162,19 +1159,6 @@ export const PDFViewer = ({
       : activeAnnotation && referenceKey(activeAnnotation.reference);
     return key ? (citationsByTarget.get(key) ?? []) : [];
   }, [citationsByTarget, activeAnnotation, selectedText]);
-  const referencingNotes = useMemo(() => {
-    const result = new Map<string, { note: PdfFile; path: string; citations: typeof matchingReferences }>();
-    for (const ref of matchingReferences) {
-      const existing = result.get(ref.notePath);
-      if (existing) {
-        existing.citations.push(ref);
-        continue;
-      }
-      const note = findItemNode(fileTree, ref.notePath);
-      if (note && !note.isDirectory) result.set(ref.notePath, { note, path: ref.noteRelativePath, citations: [ref] });
-    }
-    return [...result.values()];
-  }, [matchingReferences, fileTree]);
   const [hoveredReference, setHoveredReference] = useState<PdfReferenceHover | null>(null);
   useEffect(() => {
     const receiveHover = (event: Event) => {
@@ -1325,6 +1309,12 @@ export const PDFViewer = ({
   const loadedSourceRevisionRef = useRef<string | null>(null);
   const [navigationError, setNavigationError] = useState<string | null>(null);
   const [navigationAttempt, setNavigationAttempt] = useState(0);
+  const [slowRequest, setSlowRequest] = useState<number>();
+  useEffect(() => {
+    if (!navigationRequest) return;
+    const timer = window.setTimeout(() => setSlowRequest(navigationRequest.requestId), 200);
+    return () => window.clearTimeout(timer);
+  }, [navigationRequest]);
   const annotationAnchor = useMemo(() => {
     const bounds = activeAnnotation?.bounds ?? selectedText?.bounds;
     if (!bounds) return;
@@ -1364,7 +1354,6 @@ export const PDFViewer = ({
       referencePopoverRef.current = next;
       setReferencePopover(next);
       setCopyFallback("");
-      setNotesExpanded(false);
     },
     [],
   );
@@ -1414,7 +1403,6 @@ export const PDFViewer = ({
   useLayoutEffect(() => {
     setReferencePopover(null);
     referencePopoverRef.current = null;
-    setNotesExpanded(false);
     setHighlightsOpen(false);
     selectionGestureRef.current = null;
     setLinkedSelection(null);
@@ -2360,19 +2348,26 @@ export const PDFViewer = ({
     return highlights;
   }, [activeResultKey, searchResults]);
 
-  const scrollToPage = useCallback((pageNumber: number, behavior: ScrollBehavior = "auto") => {
-    const viewport = viewportRef.current;
-    const page = viewport?.querySelector<HTMLElement>(`[data-page-number="${pageNumber}"]`);
-    if (!viewport || !page) return;
+  const selectPage = useCallback((pageNumber: number) => {
     initialPageAppliedRef.current = true;
     pendingZoomAnchorRef.current = null;
-    const top = Math.max(0, page.offsetTop - 16);
-    if (typeof viewport.scrollTo === "function") viewport.scrollTo({ top, behavior });
-    else viewport.scrollTop = top;
     currentPageRef.current = pageNumber;
     setCurrentPage(pageNumber);
     setPageField(String(pageNumber));
   }, []);
+
+  const scrollToPage = useCallback(
+    (pageNumber: number, behavior: ScrollBehavior = "auto") => {
+      const viewport = viewportRef.current;
+      const page = viewport?.querySelector<HTMLElement>(`[data-page-number="${pageNumber}"]`);
+      if (!viewport || !page) return;
+      selectPage(pageNumber);
+      const top = Math.max(0, page.offsetTop - 16);
+      if (typeof viewport.scrollTo === "function") viewport.scrollTo({ top, behavior });
+      else viewport.scrollTop = top;
+    },
+    [selectPage],
+  );
 
   useLayoutEffect(() => {
     if (
@@ -2412,6 +2407,7 @@ export const PDFViewer = ({
     const accept = () => {
       const request = claimPdfDeepLink(file.path, readerId, requestOwnerRef.current);
       if (!request || latestNavigationRef.current?.requestId === request.requestId) return;
+      pendingFragmentRef.current = null;
       latestNavigationRef.current = request;
       setNavigationRequest(request);
       setNavigationError(null);
@@ -2558,8 +2554,10 @@ export const PDFViewer = ({
       notifyError("PDF page unavailable", `Page ${request.page} does not exist. Opened page ${targetPage}.`);
     // Explicit destinations supersede restoration, even when loading finishes later.
     initialPageAppliedRef.current = true;
-    setLinkedSelection(null);
-    setLinkedAnnotation(null);
+    const rangeKey =
+      request.selection && targetPage === request.page ? selectionKey(targetPage, request.selection) : undefined;
+    setLinkedSelection((previous) => (previous?.key === rangeKey ? previous : null));
+    if (!annotation) setLinkedAnnotation(null);
     if (targetPage === request.page && ((request.annotationId && !annotation) || request.invalidAnnotation))
       notifyError("PDF highlight unavailable", `Opened page ${targetPage}. The saved highlight is missing or invalid.`);
     void getPage(targetPage)
@@ -2586,36 +2584,28 @@ export const PDFViewer = ({
         const navigate = () => {
           if (!current()) return;
           const viewport = viewportRef.current;
-          const pages = pagesRef.current;
-          if (!viewport || !pages || !pages.querySelector(`[data-page-number="${targetPage}"]`)) return;
-          scrollToPage(targetPage);
-          if (annotation) {
-            setLinkedAnnotation({ page: targetPage, annotationId: annotation.annotationId });
+          const target = pageElementsRef.current.get(targetPage);
+          if (!viewport || !target) return;
+          if (annotation || (selectionRanges && rangeKey)) {
+            selectPage(targetPage);
+            if (annotation) setLinkedAnnotation({ page: targetPage, annotationId: annotation.annotationId });
+            else if (rangeKey && request.selection && !currentCitations.current.has(rangeKey))
+              setLinkedSelection({ page: targetPage, key: rangeKey, selection: request.selection });
             pendingFragmentRef.current = {
               owner: sourceRevision,
               page: targetPage,
-              resultKey: "",
-              ranges: [],
-              annotationId: annotation.annotationId,
+              resultKey: rangeKey ?? "",
+              ranges: selectionRanges ?? [],
+              annotationId: annotation?.annotationId,
             };
             revealPendingFragment();
-          }
-          if (selectionRanges) {
-            const resultKey = selectionKey(targetPage, request.selection!);
-            if (!currentCitations.current.has(resultKey))
-              setLinkedSelection({
-                page: targetPage,
-                key: resultKey,
-                selection: request.selection!,
-              });
-            pendingFragmentRef.current = {
-              owner: sourceRevision,
-              page: targetPage,
-              resultKey,
-              ranges: selectionRanges,
-            };
-            revealPendingFragment();
-          }
+            // An unrendered page may need to enter the viewport before its text layer is available.
+            if (pendingFragmentRef.current) {
+              const bounds = viewport.getBoundingClientRect();
+              const pageBounds = target.getBoundingClientRect();
+              if (pageBounds.bottom <= bounds.top || pageBounds.top >= bounds.bottom) scrollToPage(targetPage);
+            }
+          } else scrollToPage(targetPage);
           complete();
         };
         frame = window.requestAnimationFrame(navigate);
@@ -2639,6 +2629,7 @@ export const PDFViewer = ({
     recordPageSize,
     revealPendingFragment,
     scrollToPage,
+    selectPage,
     sourceRevision,
   ]);
 
@@ -2992,6 +2983,51 @@ export const PDFViewer = ({
       notifyError("Could not open citation", errorMessage(error));
     }
   };
+  const renderBacklinks = (citations: typeof noteReferences) => {
+    if (!citations.length) return null;
+    const groups = new Map<string, typeof citations>();
+    const titles = new Map<string, number>();
+    for (const ref of citations) {
+      const group = groups.get(ref.notePath);
+      if (group) group.push(ref);
+      else {
+        const name = ref.noteRelativePath.split("/").at(-1)!;
+        titles.set(name, (titles.get(name) ?? 0) + 1);
+        groups.set(ref.notePath, [ref]);
+      }
+    }
+    return (
+      <ul className="pdf-backlinks" aria-label="Referenced in">
+        {Array.from(groups.values(), (group) => {
+          const path = group[0].noteRelativePath;
+          const name = path.split("/").at(-1)!;
+          const title = (titles.get(name) === 1 ? name : path).replace(/\.md$/i, "");
+          group.sort((a, b) => a.line - b.line || (a.occurrence?.from ?? 0) - (b.occurrence?.from ?? 0));
+          let ordinal = 0;
+          return group.map((ref, i) => {
+            ordinal = group[i - 1]?.line === ref.line ? ordinal + 1 : 1;
+            const repeated = ordinal > 1 || group[i + 1]?.line === ref.line;
+            const location = repeated ? `Line ${ref.line} · ${ordinal}` : `Line ${ref.line}`;
+            return (
+              <li key={ref.notePath + ":" + (ref.occurrence?.from ?? i)}>
+                <PdfButton
+                  className="pdf-backlink"
+                  aria-label={`Open ${title}${group.length > 1 ? ", " + location : ""}`}
+                  title={[path, location, ref.occurrence?.heading].filter(Boolean).join(" · ")}
+                  onClick={() => void revealCitation(ref)}
+                >
+                  <IconFileText size={14} aria-hidden="true" />
+                  <span>{title}</span>
+                  {group.length > 1 && <small>{location}</small>}
+                  <IconArrowUpRight size={13} aria-hidden="true" />
+                </PdfButton>
+              </li>
+            );
+          });
+        })}
+      </ul>
+    );
+  };
   const highlightColor = activeAnnotation?.reference.color;
   const toolbar = (
     <header className="pdf-viewer-toolbar">
@@ -3336,50 +3372,7 @@ export const PDFViewer = ({
               ))}
             </div>
           )}
-          {referencingNotes.length > 0 && (
-            <div className="pdf-viewer-reference-notes">
-              <Button
-                type="button"
-                variant="ghost"
-                className="pdf-viewer-reference-notes-toggle"
-                aria-expanded={notesExpanded}
-                aria-controls={notesExpanded ? notesListId : undefined}
-                onClick={() => setNotesExpanded(!notesExpanded)}
-              >
-                <IconFileText size={15} aria-hidden="true" />
-                Referenced in{" "}
-                <span>
-                  {referencingNotes.length} {referencingNotes.length === 1 ? "note" : "notes"}
-                </span>
-                <IconChevron size={14} className={notesExpanded ? "" : "-rotate-90"} aria-hidden="true" />
-              </Button>
-              {notesExpanded && (
-                <ul id={notesListId}>
-                  {referencingNotes.map(({ note, path, citations }) => (
-                    <li key={note.path}>
-                      <strong>{path}</strong>
-                      {citations.map((ref, i) => (
-                        <Button
-                          key={ref.occurrence?.from ?? i}
-                          type="button"
-                          variant="ghost"
-                          size="xs"
-                          className="pdf-viewer-reference-note"
-                          onClick={() => void revealCitation(ref)}
-                        >
-                          <span className="pdf-viewer-reference-note-text">
-                            <span>{ref.occurrence?.heading || "Line " + ref.line}</span>
-                            <small>{ref.occurrence?.excerpt || ref.label}</small>
-                          </span>
-                          <IconArrowUpRight size={14} aria-hidden="true" />
-                        </Button>
-                      ))}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
+          {renderBacklinks(matchingReferences)}
         </PopoverContent>
       </Popover>
       {selectionHint && (
@@ -3400,8 +3393,11 @@ export const PDFViewer = ({
           </Button>
         </div>
       ) : null}
-      {navigationRequest && pdfDocument && !loadError ? (
-        <div className="pdf-viewer-navigation" role={navigationError ? "alert" : "status"}>
+      {navigationRequest &&
+      (navigationError || slowRequest === navigationRequest.requestId) &&
+      pdfDocument &&
+      !loadError ? (
+        <div className="pdf-viewer-navigation pdf-link-progress" role={navigationError ? "alert" : "status"}>
           <span>{navigationError ?? "Opening the linked page…"}</span>
           {navigationError ? (
             <Button
@@ -3503,22 +3499,7 @@ export const PDFViewer = ({
                 >
                   <IconCopy size={14} aria-hidden="true" />
                 </Button>
-                {row.citations.length > 0 && (
-                  <details>
-                    <summary>Referenced in ({row.citations.length})</summary>
-                    {row.citations.map((ref, i) => (
-                      <Button
-                        key={ref.notePath + ":" + (ref.occurrence?.from ?? i)}
-                        variant="ghost"
-                        size="xs"
-                        onClick={() => void revealCitation(ref)}
-                      >
-                        {ref.noteRelativePath} · {ref.occurrence?.heading || "Line " + ref.line}
-                        <small>{ref.occurrence?.excerpt || ref.label}</small>
-                      </Button>
-                    ))}
-                  </details>
-                )}
+                {renderBacklinks(row.citations)}
               </div>
             ))}
           </aside>

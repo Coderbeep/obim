@@ -983,13 +983,13 @@ describe("PDF-owned annotations", () => {
     );
     await waitFor(() => expect(document.querySelectorAll(".pdf-native-highlight")).toHaveLength(1));
     fireEvent.click(document.querySelector<HTMLButtonElement>(".pdf-native-highlight")!);
-    await screen.findByRole("button", { name: "Referenced in 1 note" });
+    await screen.findByRole("button", { name: "Open idea" });
     act(() =>
       store.set(fileBuffersByPathAtom, {
         [note.path]: { savedText: source, editorText: "A note without a reference.", version },
       }),
     );
-    await waitFor(() => expect(screen.queryByRole("button", { name: "Referenced in 1 note" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Open idea" })).toBeNull());
     await waitFor(() => expect(document.querySelectorAll(".pdf-native-highlight")).toHaveLength(1));
     expect(savePdfAnnotation).not.toHaveBeenCalled();
   });
@@ -1578,6 +1578,7 @@ describe("PDFViewer", () => {
     render(<PDFViewer file={file} />);
     act(() => dispatchPdfDeepLink({ path: file.path, page: 2 }));
     await screen.findByLabelText("Page 1");
+    await screen.findByText("Opening the linked page…");
     expect((screen.getByRole("textbox", { name: "Page number" }) as HTMLInputElement).value).toBe("1");
     act(() => dispatchPdfDeepLink({ path: file.path, page: 1 }));
     await waitFor(() => expect(screen.queryByText("Opening the linked page…")).toBeNull());
@@ -1664,7 +1665,7 @@ describe("PDFViewer", () => {
     selection.removeAllRanges();
     selection.addRange(range);
     fireEvent.pointerUp(textNode.parentElement!);
-    expect(screen.queryByText(/Referenced in \d+ notes?/)).toBeNull();
+    expect(screen.queryByRole("list", { name: "Referenced in" })).toBeNull();
     const blue = await screen.findByRole("button", { name: "Highlight in blue" });
     expect(blue.getAttribute("aria-pressed")).toBe("false");
     expect((blue as HTMLButtonElement).disabled).toBe(true);
@@ -1911,7 +1912,6 @@ describe("PDFViewer", () => {
     expect(screen.getByRole("button", { name: "yellow", pressed: true })).toBeTruthy();
     expect(document.querySelector(".pdf-highlight-selection svg")?.getAttribute("fill")).toBe("rgb(255 217 51 / 0.35)");
     expect(document.querySelector(".pdf-reference-caption")?.textContent ?? "").not.toContain("Cited");
-    fireEvent.click(screen.getByRole("button", { name: "Referenced in 1 note" }));
     await screen.findByText("Line 2");
     expect(painted()).toHaveLength(1);
     act(() => dispatchPdfDeepLink({ ...parsePdfDeepLink(destination)!, path: file.path }));
@@ -1995,7 +1995,7 @@ describe("PDFViewer", () => {
     fireEvent.click(screen.getByRole("button", { name: "green" }));
     await screen.findByRole("button", { name: "green", pressed: true });
     expect(document.querySelectorAll(".pdf-reference-highlight")).toHaveLength(1);
-    expect(screen.getByRole("button", { name: "Referenced in 1 note" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Open idea" })).toBeTruthy();
     expect(writeText).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Copy reference" }));
     await waitFor(() =>
@@ -2032,13 +2032,12 @@ describe("PDFViewer", () => {
     expect(document.querySelectorAll(".pdf-reference-highlight")).toHaveLength(1);
     fireEvent.click(mark);
     expect(screen.getByRole("button", { name: "blue", pressed: true })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Referenced in 1 note" }));
     expect(screen.getByText("Line 1")).toBeTruthy();
     expect(screen.getByText("Line 2")).toBeTruthy();
     fireEvent.keyDown(screen.getByLabelText("PDF reference actions"), { key: "Escape" });
     fireEvent.click(screen.getByRole("button", { name: "Highlights" }));
     expect(screen.getAllByText("Highlight · p. 1")).toHaveLength(1);
-    expect(screen.getByText("Referenced in (2)")).toBeTruthy();
+    expect(document.querySelectorAll(".pdf-highlight-row .pdf-backlink")).toHaveLength(2);
     act(() =>
       store.set(fileBuffersByPathAtom, {
         [note.path]: { savedText: source, editorText: "", version: { mtimeMs: 1, sizeBytes: source.length } },
@@ -2088,7 +2087,8 @@ describe("PDFViewer", () => {
       </Provider>,
     );
     fireEvent.click(await screen.findByRole("button", { name: "Open PDF highlight actions, annotation 1" }));
-    expect(screen.getByRole("button", { name: "Referenced in 2 notes" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Open review" })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: /^Open idea,/ })).toHaveLength(2);
     fireEvent.click(screen.getByRole("button", { name: "green" }));
     await waitFor(() => expect(savePdfAnnotation).toHaveBeenCalledOnce());
     expect(savePdfAnnotation).toHaveBeenCalledWith(
@@ -2141,7 +2141,7 @@ describe("PDFViewer", () => {
     expect(fileCommands.saveFile).not.toHaveBeenCalled();
   });
 
-  it("lists each note for the selected annotation once and opens the chosen note", async () => {
+  it("opens a backlink in one click and shows line numbers only for repeated mentions", async () => {
     const firstNote = {
       ...file,
       id: "/notes/notes/idea.md",
@@ -2202,21 +2202,63 @@ describe("PDFViewer", () => {
       </Provider>,
     );
     fireEvent.click(await screen.findByRole("button", { name: "Open PDF highlight actions, annotation 1" }));
-    const toggle = screen.getByRole("button", { name: "Referenced in 2 notes" });
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    fireEvent.click(toggle);
-    expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getByText("notes/idea.md")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Line 1 A" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Line 2 B" })).toBeTruthy();
-    expect(screen.queryByText("notes/other.md")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Line 3 C" }));
+    const links = screen.getByRole("list", { name: "Referenced in" });
+    expect(links.querySelectorAll("button")).toHaveLength(3);
+    expect(screen.getByRole("button", { name: "Open idea, Line 1" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Open idea, Line 2" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Open other" })).toBeNull();
+    const review = screen.getByRole("button", { name: "Open review" });
+    expect(review.textContent).toBe("review");
+    expect(
+      createAgent()
+        .snapshot()
+        .map((entry) => entry.label),
+    ).toContain("Open review");
+    fireEvent.click(review);
     await waitFor(() =>
       expect(openNote).toHaveBeenCalledWith(
         secondNote,
         expect.objectContaining({ openInNewTab: true, focusEditor: true }),
       ),
     );
+  });
+
+  it("distinguishes notes with identical names and mentions on the same line", async () => {
+    const { store } = embeddedReferenceFixture();
+    const notes = ["journal", "research"].map((folder) => ({
+      ...file,
+      path: `/notes/${folder}/review.md`,
+      id: folder,
+      relativePath: `${folder}/review.md`,
+      filename: "review",
+      mimeType: "text/markdown",
+    }));
+    const link = "[A](../documents/report.pdf#page=1&annotation=23R)";
+    store.set(fileTreeAtom, [file, ...notes]);
+    store.set(
+      fileBuffersByPathAtom,
+      Object.fromEntries(
+        notes.map((note, i) => {
+          const source = i ? link : link + "\n" + link + " " + link;
+          return [
+            note.path,
+            { savedText: source, editorText: source, version: { mtimeMs: 1, sizeBytes: source.length } },
+          ];
+        }),
+      ),
+    );
+    render(
+      <Provider store={store}>
+        <PDFViewer file={file} />
+      </Provider>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Open PDF highlight actions, annotation 1" }));
+    expect(screen.getByRole("button", { name: "Open research/review" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Open journal/review, Line 2 · 1" })).toBeTruthy();
+    const second = screen.getByRole("button", { name: "Open journal/review, Line 2 · 2" });
+    second.focus();
+    await userEvent.setup().keyboard("{Enter}");
+    await waitFor(() => expect(openNote).toHaveBeenCalledWith(notes[0], expect.anything()));
   });
 
   it("emphasizes only the hovered note link's native annotation without navigating", async () => {
@@ -2389,8 +2431,7 @@ describe("PDFViewer", () => {
       expect(document.querySelector(".pdf-reference-highlight[data-reference-index]")).not.toBeNull(),
     );
     fireEvent.click(screen.getByRole("button", { name: "Open PDF highlight actions, annotation 1" }));
-    fireEvent.click(screen.getByRole("button", { name: "Referenced in 1 note" }));
-    expect(screen.getByText("notes/draft.md")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Open draft" }).textContent).toBe("draft");
     fireEvent.click(screen.getByRole("button", { name: "red" }));
     await waitFor(() =>
       expect(savePdfAnnotation).toHaveBeenCalledWith(expect.objectContaining({ annotationId: "23R", color: "red" })),
@@ -3694,6 +3735,48 @@ describe("PDFViewer", () => {
     await waitFor(() => expect(document.querySelectorAll(".pdf-page-text span").length).toBe(2));
     await waitFor(() => expect(onViewStateChange.mock.calls.at(-1)?.[0].scale).toBeCloseTo(1.42, 2));
   });
+
+  it.each(["annotation=23R", "selection=0,10,0,17"])(
+    "keeps a visible %s stationary across repeated clicks and returns after scrolling away",
+    async (locator) => {
+      const { store } = embeddedReferenceFixture();
+      const note = { ...file, id: "/notes/n.md", path: "/notes/n.md", relativePath: "n.md", mimeType: "text/markdown" };
+      const destination = "documents/report.pdf#page=1&" + locator;
+      store.set(fileTreeAtom, [file, note]);
+      window.api.queryPdfReferences = vi
+        .fn()
+        .mockResolvedValue([
+          { notePath: note.path, noteRelativePath: note.relativePath, destination, label: "Result", line: 1 },
+        ]);
+      render(
+        <Provider store={store}>
+          <PDFViewer file={file} initialViewState={{ scale: 2, zoomMode: "custom" }} />
+        </Provider>,
+      );
+      const mark = await screen.findByRole("button", {
+        name: "Open PDF highlight actions, annotation " + (locator.startsWith("annotation") ? 1 : 2),
+      });
+      const viewport = screen.getByLabelText(/PDF pages/);
+      const measured = vi
+        .spyOn(mark, "getBoundingClientRect")
+        .mockImplementation(() => new DOMRect(700 - viewport.scrollLeft, 800 - viewport.scrollTop, 60, 20));
+      viewport.scrollLeft = 83;
+      viewport.scrollTop = 618;
+      const visit = async () => {
+        measured.mockClear();
+        act(() => dispatchPdfDeepLink({ ...parsePdfDeepLink(destination)!, path: file.path }));
+        expect(screen.queryByText("Opening the linked page…")).toBeNull();
+        await waitFor(() => expect(measured).toHaveBeenCalled());
+      };
+      for (let i = 0; i < 3; i++) {
+        await visit();
+        expect([viewport.scrollLeft, viewport.scrollTop]).toEqual([83, 618]);
+      }
+      viewport.scrollTop = 0;
+      await visit();
+      expect([viewport.scrollLeft, viewport.scrollTop]).toEqual([83, 460]);
+    },
+  );
 
   it("reveals search and note fragments on both axes after horizontal panning", async () => {
     const originalBounds = HTMLElement.prototype.getBoundingClientRect;
