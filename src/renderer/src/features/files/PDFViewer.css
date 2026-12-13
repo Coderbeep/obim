@@ -10,37 +10,6 @@
   background: var(--muted);
 }
 
-.pdf-page-references {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  z-index: 1;
-}
-.pdf-page-references polygon {
-  fill: var(--reference-color);
-  opacity: 0.32;
-}
-[data-reference-color="yellow"] {
-  --reference-color: var(--reference-yellow);
-}
-[data-reference-color="green"] {
-  --reference-color: var(--reference-green);
-}
-[data-reference-color="blue"] {
-  --reference-color: var(--reference-blue);
-}
-[data-reference-color="purple"] {
-  --reference-color: var(--reference-purple);
-}
-[data-reference-color="red"] {
-  --reference-color: var(--reference-red);
-}
-[data-reference-color="none"] {
-  --reference-color: transparent;
-}
-
 .pdf-viewer-toolbar {
   display: flex;
   flex: 0 0 auto;
@@ -318,8 +287,8 @@
 }
 
 .pdf-native-highlight-linked[data-reference-index] {
-  outline: 2px solid var(--reference-color);
-  outline-offset: 2px;
+  outline: 2px solid var(--color-blue-700);
+  outline-offset: 1px;
 }
 
 .pdf-highlight-layer {
@@ -451,8 +420,14 @@
 }
 
 .pdf-reference-highlight {
-  background: color-mix(in srgb, var(--reference-color) 38%, transparent);
-  outline: 1px solid color-mix(in srgb, var(--reference-color) 66%, transparent);
+  background: transparent;
+}
+
+.pdf-page-search-highlights .pdf-reference-highlight::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  border-bottom: 2px dotted var(--color-blue-700);
 }
 
 .pdf-reference-highlight[data-reference-index] {
@@ -463,19 +438,11 @@
   pointer-events: none;
 }
 
-.pdf-reference-highlight[data-reference-index]:hover,
-.pdf-reference-highlight[data-reference-index]:focus-visible {
-  background: color-mix(in srgb, var(--reference-color) 58%, transparent);
-  outline: 2px solid var(--reference-color);
-  outline-offset: 1px;
-}
-
+.pdf-reference-highlight[data-reference-index]:focus-visible,
 .pdf-reference-highlight-linked-hover[data-reference-index] {
-  z-index: 2;
-  background: color-mix(in srgb, var(--reference-color) 75%, transparent);
-  outline: 3px solid var(--reference-color);
-  outline-offset: 2px;
-  box-shadow: 0 0 0 5px color-mix(in srgb, var(--reference-color) 30%, transparent);
+  outline: 2px solid var(--color-blue-700);
+  outline-offset: 1px;
+  background: color-mix(in srgb, var(--color-blue-400) 15%, transparent);
 }
 
 .pdf-viewer-reference-popover {
@@ -492,6 +459,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 6px;
   padding: 6px;
 }
@@ -507,6 +475,33 @@
 .pdf-viewer-reference-popover-actions .color-swatches {
   flex: none;
   gap: 4px;
+}
+
+.pdf-reference-caption {
+  color: var(--muted-foreground);
+  padding: 0 12px 8px;
+  font-size: var(--text-ui-control);
+}
+
+.pdf-viewer-reference-popover .color-swatch-option {
+  padding: 1px;
+  border-radius: 50%;
+}
+
+.pdf-viewer-reference-popover .color-swatch {
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+
+.pdf-viewer-reference-popover [aria-pressed="true"] .color-swatch::after {
+  content: "";
+  width: 6px;
+  height: 10px;
+  margin-bottom: 2px;
+  border: solid var(--color-blue-950);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
 }
 
 .pdf-viewer-reference-notes {
@@ -772,9 +767,6 @@
   flex: 1;
 }
 
-.pdf-viewer-reference-popover-actions {
-  flex-wrap: wrap;
-}
 .pdf-passage-panel {
   overflow: auto;
 }
@@ -783,9 +775,17 @@
   padding: 0.5rem 0.75rem;
 }
 .pdf-passage-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
   border-block-start: 1px solid var(--border);
 }
-.pdf-passage-row button {
+.pdf-passage-row details {
+  grid-column: 1 / -1;
+}
+.pdf-passage-row > button:first-child,
+.pdf-passage-row details button {
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -820,4 +820,77 @@
     width: min(17rem, 82%);
     box-shadow: 3px 0 12px rgb(0 0 0 / 0.12);
   }
+}
+
+.pdf-highlight-selection {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+  color: var(--color-blue-700);
+}
+
+.pdf-highlight-selection svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.25;
+  stroke-dasharray: 4 3;
+}
+
+.pdf-highlight-selection[data-preview] svg {
+  fill: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.pdf-highlight-handle {
+  position: absolute;
+  width: 14px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  cursor: ew-resize;
+}
+
+.pdf-highlight-handle::before,
+.pdf-highlight-handle::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  background: currentColor;
+}
+
+.pdf-highlight-handle::before {
+  top: -1px;
+  bottom: -1px;
+  width: 2px;
+}
+
+.pdf-highlight-handle::after {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px white;
+}
+
+.pdf-highlight-handle[data-end="start"]::after {
+  top: -7px;
+}
+
+.pdf-highlight-handle[data-end="end"]::after {
+  bottom: -7px;
+}
+
+.pdf-highlight-handle:focus-visible {
+  outline: 2px solid currentColor;
+}
+
+.pdf-viewer-reference-popover[data-resizing] {
+  visibility: hidden;
+  pointer-events: none;
 }

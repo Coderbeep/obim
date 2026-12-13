@@ -33,7 +33,9 @@ export const resolvePdfTextSelectionRanges = (range: PdfTextSelection, items: re
   return ranges ? { ranges } : null;
 };
 
-const boundaryInTextLayer = (node: Node, offset: number, textDivs: readonly HTMLElement[]) => {
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+const boundaryInTextLayer = (node: Node, offset: number, textDivs: readonly HTMLElement[], end: boolean) => {
   const textDiv = textDivs.find((div) => div === node || div.contains(node));
   if (!textDiv) return null;
   const itemIndex = Number(textDiv.dataset.pdfTextItemIndex);
@@ -45,7 +47,10 @@ const boundaryInTextLayer = (node: Node, offset: number, textDivs: readonly HTML
   } catch {
     return null;
   }
-  return { itemIndex, offset: before.toString().length };
+  const position = before.toString().length;
+  const segment = graphemes.segment(textDiv.textContent ?? "").containing(position);
+  if (!segment || segment.index === position) return { itemIndex, offset: position };
+  return { itemIndex, offset: segment.index + (end ? segment.segment.length : 0) };
 };
 
 /** Maps a real DOM selection to PDF.js text item coordinates on one page. */
@@ -56,8 +61,8 @@ export const pdfSelectionFromDom = (selection: Selection | null, page: HTMLEleme
   const range = selection.getRangeAt(0);
   if (!textHost.contains(range.startContainer) || !textHost.contains(range.endContainer)) return null;
   const textDivs = Array.from(textHost.querySelectorAll<HTMLElement>("[data-pdf-text-item-index]"));
-  const start = boundaryInTextLayer(range.startContainer, range.startOffset, textDivs);
-  const end = boundaryInTextLayer(range.endContainer, range.endOffset, textDivs);
+  const start = boundaryInTextLayer(range.startContainer, range.startOffset, textDivs, false);
+  const end = boundaryInTextLayer(range.endContainer, range.endOffset, textDivs, true);
   if (!start || !end) return null;
   return parsePdfTextSelection(`${start.itemIndex},${start.offset},${end.itemIndex},${end.offset}`);
 };

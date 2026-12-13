@@ -1,6 +1,6 @@
 import { Decoration, EditorView, ViewPlugin, WidgetType } from "@codemirror/view";
 import { StateEffect } from "@codemirror/state";
-import { linkStatusPresentation, type LinkStatusPort } from "./shared/linkStatus.js";
+import { linkStatusPresentation, pdfReferenceTitle, type LinkStatusPort } from "./shared/linkStatus.js";
 import { syntaxTree } from "@codemirror/language";
 import type { Range } from "@codemirror/state";
 import type { EditorState } from "@codemirror/state";
@@ -65,6 +65,11 @@ class LinkPlaceholderWidget extends WidgetType {
     link.className = this.external
       ? "cm-link-placeholder cm-link-placeholder-external"
       : "cm-link-placeholder cm-link-placeholder-internal";
+    const pdfTitle = pdfReferenceTitle(this.dest);
+    if (pdfTitle) {
+      link.classList.add("cm-pdf-reference");
+      link.title = pdfTitle;
+    }
     if (this.presentation.className) link.classList.add(this.presentation.className);
     if (this.presentation.title) link.title = this.presentation.title;
     link.setAttribute("href", this.external ? externalLinkUrl(this.dest) : this.dest);
@@ -418,6 +423,8 @@ export function createLinkExtension({
 
           constructor(private readonly view: EditorView) {
             view.dom.addEventListener("mousemove", this.handleMouseMove);
+            view.dom.addEventListener("focusin", this.handleFocus);
+            view.dom.addEventListener("focusout", this.clear);
             view.dom.addEventListener("mouseleave", this.clear);
           }
 
@@ -427,6 +434,8 @@ export function createLinkExtension({
 
           destroy() {
             this.view.dom.removeEventListener("mousemove", this.handleMouseMove);
+            this.view.dom.removeEventListener("focusin", this.handleFocus);
+            this.view.dom.removeEventListener("focusout", this.clear);
             this.view.dom.removeEventListener("mouseleave", this.clear);
             this.clear();
           }
@@ -438,6 +447,11 @@ export function createLinkExtension({
             this.destination = destination;
             onHoverPdfReference(destination);
           }
+
+          private readonly handleFocus = (event: FocusEvent) => {
+            const link = event.target instanceof Element && event.target.closest("a.cm-pdf-reference");
+            this.setDestination(link ? link.getAttribute("href") : null);
+          };
 
           private readonly handleMouseMove = (event: MouseEvent) => {
             const target = event.target;

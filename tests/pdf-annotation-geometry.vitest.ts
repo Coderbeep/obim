@@ -1,11 +1,19 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   applyPdfHitPolygon,
+  pdfAnnotationSelection,
   pdfHighlightContains,
   pdfQuadPointRects,
   pdfQuadPointsEqual,
   pdfSelectionQuadPoints,
 } from "../src/renderer/src/features/files/pdfAnnotationGeometry";
+
+import {
+  adjacentPosition,
+  handlePosition,
+  positionAtPoint,
+  resizeTextRuns,
+} from "../src/renderer/src/features/files/pdfHighlightResize";
 
 const originalClientRects = Object.getOwnPropertyDescriptor(Range.prototype, "getClientRects");
 
@@ -132,6 +140,60 @@ describe("native PDF annotation geometry", () => {
     }
   });
 
+  it("rejects an incomplete selection when a nonempty run has no measurable area", () => {
+    const page = fixture();
+    Object.defineProperty(Range.prototype, "getClientRects", {
+      configurable: true,
+      value(this: Range) {
+        return this.toString() === "Second" ? [] : [new DOMRect(100, 200, 80, 20)];
+      },
+    });
+    const viewport = { convertToPdfPoint: (x: number, y: number) => [x, y] };
+    expect(pdfSelectionQuadPoints(page, { startItem: 0, startOffset: 6, endItem: 2, endOffset: 6 }, viewport)).toEqual(
+      [],
+    );
+  });
+
+  it("only recovers a link for a direct highlight when the text range reproduces its full geometry", () => {
+    const page = fixture();
+    const span = page.querySelector<HTMLElement>(".pdf-page-text span")!;
+    span.textContent = "abc";
+    span.getBoundingClientRect = () => new DOMRect(100, 200, 30, 10);
+    const bounds = (range: Range) =>
+      new DOMRect(100 + range.startOffset * 10, 200, (range.endOffset - range.startOffset) * 10, 10);
+    const original = Object.getOwnPropertyDescriptor(Range.prototype, "getBoundingClientRect");
+    Object.defineProperties(Range.prototype, {
+      getBoundingClientRect: {
+        configurable: true,
+        value(this: Range) {
+          return bounds(this);
+        },
+      },
+      getClientRects: {
+        configurable: true,
+        value(this: Range) {
+          return [bounds(this)];
+        },
+      },
+    });
+    const identity = (x: number, y: number) => [x, y];
+    const viewport = { convertToPdfPoint: identity, convertToViewportPoint: identity };
+    try {
+      const first = [0, 0, 10, 0, 0, 10, 10, 10];
+      const last = [20, 0, 30, 0, 20, 10, 30, 10];
+      expect(pdfAnnotationSelection(page, last, viewport)).toEqual({
+        startItem: 0,
+        startOffset: 2,
+        endItem: 0,
+        endOffset: 3,
+      });
+      expect(pdfAnnotationSelection(page, [...first, ...last], viewport)).toBeUndefined();
+    } finally {
+      if (original) Object.defineProperty(Range.prototype, "getBoundingClientRect", original);
+      else Reflect.deleteProperty(Range.prototype, "getBoundingClientRect");
+    }
+  });
+
   it("rejects stale text boundaries instead of saving a truncated highlight", () => {
     const page = fixture();
     const viewport = { convertToPdfPoint: (x: number, y: number) => [x, y] };
@@ -148,5 +210,33 @@ describe("native PDF annotation geometry", () => {
     expect(pdfQuadPointRects([1, 2, 3], viewport)).toEqual([]);
     expect(pdfQuadPointRects([0, 0, 1, 0, 0, Number.NaN, 1, 1], viewport)).toEqual([]);
     expect(pdfQuadPointRects([0, 0, 0, 0, 0, 0, 0, 0], viewport)).toEqual([]);
+  });
+});
+
+describe("PDF highlight endpoints", () => {
+  it("uses grapheme boundaries and skips missing PDF text items at a line break", () => {
+    const page = fixture();
+    const [first, second] = page.querySelectorAll<HTMLElement>(".pdf-page-text span");
+    first.textContent = "á🚀";
+    first.getBoundingClientRect = () => new DOMRect(100, 200, 30, 12);
+    second.getBoundingClientRect = () => new DOMRect(100, 220, 100, 12);
+    const runs = resizeTextRuns(page);
+    expect(adjacentPosition(runs, { item: 0, offset: 0 }, 1)).toEqual({ item: 0, offset: 2 });
+    expect(adjacentPosition(runs, { item: 0, offset: 4 }, -1)).toEqual({ item: 0, offset: 2 });
+    expect(adjacentPosition(runs, { item: 0, offset: 4 }, 1)).toEqual({ item: 2, offset: 1 });
+    expect(adjacentPosition(runs, { item: 2, offset: 0 }, -1)).toEqual({ item: 0, offset: 2 });
+    expect(positionAtPoint(runs, 2000, 1000)).toBeUndefined();
+  });
+
+  it("places the start on the right in RTL text and the end below a rotated line", () => {
+    const page = fixture();
+    const span = page.querySelector<HTMLElement>(".pdf-page-text span")!;
+    span.dir = "rtl";
+    const rect = { left: 20, top: 40, width: 80, height: 12 };
+    expect(handlePosition(rect, span, "start").left).toBe(100);
+    expect(handlePosition(rect, span, "end").left).toBe(20);
+    span.dir = "ltr";
+    span.style.setProperty("--rotate", "90deg");
+    expect(handlePosition(rect, span, "end")).toMatchObject({ left: 60, top: 52, height: 80 });
   });
 });

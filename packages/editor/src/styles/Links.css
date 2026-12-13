@@ -108,3 +108,27 @@
     text-decoration-color: var(--warning);
   }
 }
+
+.cm-link-placeholder.cm-pdf-reference {
+  padding: 0.1em 0.35em;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  overflow-wrap: anywhere;
+
+  &::before {
+    content: "";
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    vertical-align: -0.15em;
+    margin-inline-end: 0.3em;
+    background: currentColor;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13.5 12H4a1.5 1.5 0 0 0 0 3h9.5M2.5 13.5V3A1.5 1.5 0 0 1 4 1.5h9.5V12M8 1.5v6l1.5-1 1.5 1v-6'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+  }
+
+  &:hover {
+    background: color-mix(in srgb, currentColor 12%, transparent);
+  }
+}

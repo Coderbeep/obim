@@ -1,3 +1,12 @@
+import { decodePdfWorkspaceUriPath, parsePdfDestination } from "../../shared/pdf-reference.js";
+
+export function pdfReferenceTitle(destination: string) {
+  const ref = parsePdfDestination(destination);
+  if (!ref || ref.invalidAnnotation || ref.invalidSelection) return;
+  const kind = ref.annotationId ? " · Saved highlight" : ref.selection ? " · Cited passage" : "";
+  return `${decodePdfWorkspaceUriPath(ref.path)} · Page ${ref.page}${kind}`;
+}
+
 export type WorkspaceLinkStatus =
   { status: "resolved" } | { status: "missing" } | { status: "ambiguous"; matches: number; target: string };
 

@@ -7,7 +7,6 @@ import { fileTreeAtom, reloadRevisionAtom, workspaceFilesAtom } from "@renderer/
 import { pdfReferenceTargetBasenames, pdfCitationOccurrences } from "@shared/pdf-reference-links";
 import { WORKSPACE_INDEX_PAGE_SIZE, type IndexedPdfReference } from "@shared/workspace-index";
 import { isMarkdownFile } from "@shared/mime-types";
-import type { PdfReferenceColor } from "@shared/pdf-reference";
 
 import { resolveLinkedWorkspaceItem } from "./workspaceFileResolver";
 
@@ -24,7 +23,6 @@ export interface PdfNoteReference extends IndexedPdfReference {
   page: number;
   selection?: NonNullable<ReturnType<typeof parsePdfDeepLink>>["selection"];
   annotationId?: string;
-  color: PdfReferenceColor;
 }
 
 /** A cheap projection of the disposable index, with open editor buffers taking precedence. */
@@ -136,7 +134,6 @@ export const usePdfReferences = (pdfPath: string) => {
             page: parsed.page,
             selection: parsed.selection,
             annotationId: parsed.annotationId,
-            color: "yellow",
           },
         ];
       })

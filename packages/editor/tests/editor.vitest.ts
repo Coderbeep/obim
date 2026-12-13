@@ -117,3 +117,33 @@ test("nested table editors use the host formatting shortcut", async () => {
   keydown(nested.contentDOM, "F2");
   await vi.waitFor(() => expect(view.state.doc.toString()).toContain("**Alpha**"));
 });
+
+test("PDF links decorate only the label and preserve Obsidian targets in prose and tables", async () => {
+  const { renderTableCellMarkdown } = await import("../src/extensions/tableCellMarkdown");
+  const wiki = "[[Papers/Canopy study.pdf#page=2&annotation=13R|Canopy study, p. 2]]";
+  const passage = "[Result](../Papers/Canopy%20study.pdf#page=2&selection=15,0,15,63)";
+  const doc = "Title\n\n" + wiki + " " + passage + " [Page](x.pdf#page=1) [Other](x.md) `" + wiki + "`";
+  const openWikiResource = vi.fn();
+  const openResource = vi.fn();
+  const onHoverPdfReference = vi.fn();
+  const view = createView(doc, { openWikiResource, openResource, onHoverPdfReference });
+  const links = view.dom.querySelectorAll<HTMLAnchorElement>("a.cm-pdf-reference");
+  expect(Array.from(links, (link) => link.textContent)).toEqual(["Canopy study, p. 2", "Result", "Page"]);
+  expect(links[0].title).toBe("Papers/Canopy study.pdf · Page 2 · Saved highlight");
+  expect(links[1].title).toContain("Cited passage");
+  links[0].focus();
+  expect(onHoverPdfReference).toHaveBeenLastCalledWith("Papers/Canopy%20study.pdf#page=2&annotation=13R");
+  links[0].click();
+  links[1].click();
+  expect(openWikiResource).toHaveBeenCalledWith("Papers/Canopy%20study.pdf#page=2&annotation=13R");
+  expect(openResource).toHaveBeenCalledWith("../Papers/Canopy%20study.pdf#page=2&selection=15,0,15,63");
+  view.dispatch({ selection: { anchor: doc.indexOf("13R") } });
+  expect(view.dom.querySelectorAll("a.cm-pdf-reference")).toHaveLength(2);
+  expect(view.state.doc.toString()).toBe(doc);
+  const cell = document.createElement("div");
+  cell.innerHTML = renderTableCellMarkdown(wiki + " " + passage);
+  expect(Array.from(cell.querySelectorAll("a.cm-pdf-reference"), (link) => link.textContent)).toEqual([
+    "Canopy study, p. 2",
+    "Result",
+  ]);
+});

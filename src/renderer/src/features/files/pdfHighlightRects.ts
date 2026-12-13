@@ -4,7 +4,6 @@ import {
   pdfQuadPointRects,
   type PdfAnnotationRect,
 } from "./pdfAnnotationGeometry";
-import type { PdfReferenceColor } from "@renderer/shared/pdfReference";
 import { checkPdfGeometrySignal, runPdfGeometrySteps, type PdfGeometryTaskOptions } from "./pdfGeometry";
 import {
   pdfTextItemMatchGeometry,
@@ -17,7 +16,6 @@ export interface PdfPageHighlight extends PdfItemMatchRange {
   active: boolean;
   resultKey: string;
   reference?: boolean;
-  color?: PdfReferenceColor;
   referenceIndex?: number;
 }
 
@@ -167,7 +165,6 @@ export const renderPdfHighlightRects = async (
           ? "pdf-search-highlight pdf-search-highlight-active"
           : "pdf-search-highlight";
       element.dataset.searchResultKey = highlight.resultKey;
-      if (highlight.color) element.dataset.referenceColor = highlight.color;
       if (highlight.referenceIndex !== undefined) element.dataset.referenceIndex = String(highlight.referenceIndex);
       if (action && highlight.referenceIndex !== undefined) {
         actionTargets.add(highlight.referenceIndex);

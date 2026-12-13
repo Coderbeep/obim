@@ -171,6 +171,20 @@ describe("PDF selection references", () => {
     page.remove();
   });
 
+  it("expands partial graphemes to complete UTF-16 boundaries without copying their text", () => {
+    const page = document.createElement("div");
+    page.innerHTML = '<div class="pdf-page-text"><span data-pdf-text-item-index="0">á🚀!</span></div>';
+    document.body.append(page);
+    const text = page.querySelector("span")!.firstChild!;
+    const selection = window.getSelection()!;
+    selection.setBaseAndExtent(text, 3, text, 1);
+    const range = pdfSelectionFromDom(selection, page);
+    expect(range).toEqual({ startItem: 0, startOffset: 0, endItem: 0, endOffset: 4 });
+    expect(pdfReferenceMarkdown("Paper.pdf", 1, range!)).toBe("[[Paper.pdf#page=1&selection=0,0,0,4|Paper, p. 1]]");
+    selection.removeAllRanges();
+    page.remove();
+  });
+
   it("retains PDF.js item indexes when empty text items have no DOM span", () => {
     const page = document.createElement("article");
     page.className = "pdf-page";

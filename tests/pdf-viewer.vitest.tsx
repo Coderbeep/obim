@@ -1,4 +1,5 @@
 import { StrictMode } from "react";
+import { createAgent } from "@ui-sdk/react/agent";
 import { Provider, createStore } from "jotai";
 // @vitest-environment jsdom
 
@@ -520,30 +521,131 @@ describe("PDF-owned annotations", () => {
     expect(writeText).not.toHaveBeenCalled();
   });
 
-  it("adjusts an existing mark only after the replacement passage is confirmed", async () => {
-    const { store, savePdfAnnotation, version } = embeddedReferenceFixture();
+  it("shows a saved highlight's color on its checked swatch without a second action row", async () => {
+    const { store, savePdfAnnotation } = embeddedReferenceFixture();
     render(
       <Provider store={store}>
         <PDFViewer file={file} />
       </Provider>,
     );
-    const mark = await screen.findByRole("button", { name: "Open PDF highlight actions, annotation 1" });
-    fireEvent.click(mark);
-    fireEvent.click(await screen.findByRole("button", { name: "Adjust selection…" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Open PDF highlight actions, annotation 1" }));
+    const picker = await screen.findByLabelText("PDF reference actions");
+    expect(screen.getByRole("button", { name: "blue", pressed: true })).toBeTruthy();
+    expect(picker.textContent).toBe("Copy reference");
     expect(savePdfAnnotation).not.toHaveBeenCalled();
-    fireEvent.click(mark);
-    fireEvent.click(await screen.findByRole("button", { name: "Adjust selection…" }));
-    await selectPdfPassage(10, 17);
-    fireEvent.click(await screen.findByRole("button", { name: "Save adjustment" }));
-    await waitFor(() =>
-      expect(savePdfAnnotation).toHaveBeenCalledWith({
-        path: file.path,
-        page: 1,
-        expectedVersion: version,
-        annotationId: "23R",
-        quadPoints: expect.any(Array),
+  });
+
+  const openResizableHighlight = async () => {
+    const fixture = embeddedReferenceFixture();
+    const first = page(1);
+    first.getTextContent.mockResolvedValue({
+      items: [
+        {
+          str: "Quarterly revenue report",
+          width: 192,
+          height: 16,
+          transform: [10, 0, 0, 10, 10, 100],
+          mockBounds: true,
+        },
+      ],
+      styles: {},
+    });
+    pdfMocks.getDocument.mockReturnValue(
+      loadingTaskFor({
+        isPureXfa: false,
+        numPages: 1,
+        getPage: vi.fn().mockResolvedValue(first),
       }),
+    );
+    render(
+      <Provider store={fixture.store}>
+        <PDFViewer file={file} />
+      </Provider>,
+    );
+    const mark = await screen.findByRole("button", { name: "Open PDF highlight actions, annotation 1" });
+    const span = await screen.findByText("Quarterly revenue report");
+    const scale = span.getBoundingClientRect().height / 16;
+    mark.getBoundingClientRect = () => new DOMRect(10 * scale, 10 * scale, 72 * scale, 16 * scale);
+    const point = (offset: number) => ({
+      button: 0,
+      pointerId: 1,
+      clientX: (10 + offset * 8) * scale,
+      clientY: 18 * scale,
+    });
+    fireEvent.pointerDown(span, point(5));
+    fireEvent.pointerUp(span, point(5));
+    const start = await screen.findByRole("button", { name: "Resize highlight start" });
+    const end = screen.getByRole("button", { name: "Resize highlight end" });
+    return { ...fixture, start, end, point };
+  };
+
+  it("selects the whole mark on one click and commits one geometry-only update when released", async () => {
+    const { savePdfAnnotation, version, end, point } = await openResizableHighlight();
+    expect(screen.getByRole("button", { name: "Copy reference" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "blue", pressed: true })).toBeTruthy();
+    expect(document.querySelectorAll(".pdf-highlight-selection polygon")).toHaveLength(1);
+    const labels = createAgent()
+      .snapshot()
+      .map((entry) => entry.label);
+    expect(labels).toEqual(expect.arrayContaining(["Resize highlight start", "Resize highlight end"]));
+    fireEvent.pointerDown(end, point(9));
+    fireEvent.pointerMove(end, point(12));
+    fireEvent.pointerMove(end, point(17));
+    await waitFor(() => expect(document.querySelector(".pdf-highlight-selection[data-preview]")).toBeTruthy());
+    expect(savePdfAnnotation).not.toHaveBeenCalled();
+    fireEvent.pointerUp(end, point(17));
+    await waitFor(() => expect(savePdfAnnotation).toHaveBeenCalledTimes(1));
+    expect(savePdfAnnotation).toHaveBeenCalledWith({
+      path: file.path,
+      expectedVersion: version,
+      page: 1,
+      annotationId: "23R",
+      quadPoints: [10, 790, 146, 790, 10, 774, 146, 774].map((n) => expect.closeTo(n)),
+    });
+    expect(fileCommands.saveFile).not.toHaveBeenCalled();
+  });
+
+  it("keeps the original highlight selected if a resize cannot be saved", async () => {
+    const { savePdfAnnotation, start, point } = await openResizableHighlight();
+    savePdfAnnotation.mockResolvedValue({ success: false, error: "The file changed." });
+    const outline = () => document.querySelector(".pdf-highlight-selection polygon")?.getAttribute("points");
+    const original = outline();
+    fireEvent.pointerDown(start, point(0));
+    fireEvent.pointerMove(start, point(3));
+    await waitFor(() => expect(outline()).not.toBe(original));
+    fireEvent.pointerUp(start, point(3));
+    await screen.findByRole("button", { name: "Resize highlight start" });
+    expect(outline()).toBe(original);
+    expect(savePdfAnnotation).toHaveBeenCalledOnce();
+    expect(screen.getByRole("button", { name: "blue", pressed: true })).toBeTruthy();
+  });
+
+  it("cancels a handle drag and rejects crossed endpoints without writing", async () => {
+    const { savePdfAnnotation, start, point } = await openResizableHighlight();
+    fireEvent.pointerDown(start, point(0));
+    fireEvent.pointerMove(start, point(5));
+    await waitFor(() => expect(document.querySelector(".pdf-highlight-selection[data-preview]")).toBeTruthy());
+    fireEvent.keyDown(document, { key: "Escape" });
+    fireEvent.pointerUp(start, point(5));
+    expect(document.querySelector(".pdf-highlight-selection[data-preview]")).toBeNull();
+    expect(screen.getByRole("button", { name: "Resize highlight start" })).toBe(start);
+    fireEvent.pointerDown(start, point(0));
+    fireEvent.pointerMove(start, point(12));
+    fireEvent.pointerUp(start, point(12));
+    expect(savePdfAnnotation).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["start", "ArrowRight", 18, 82],
+    ["end", "ArrowLeft", 10, 74],
+  ] as const)("moves only the %s boundary with the keyboard", async (edge, key, left, right) => {
+    const fixture = await openResizableHighlight();
+    const handle = fixture[edge];
+    act(() => handle.focus());
+    fireEvent.keyDown(handle, { key });
+    await waitFor(() => expect(fixture.savePdfAnnotation).toHaveBeenCalledTimes(1));
+    expect(fixture.savePdfAnnotation.mock.calls[0][0].quadPoints).toEqual(
+      [left, 790, right, 790, left, 774, right, 774].map((n) => expect.closeTo(n)),
     );
   });
 
@@ -712,6 +814,9 @@ describe("PDF-owned annotations", () => {
           ),
       ).toBe(true),
     );
+    expect((screen.getByLabelText("Reference to copy") as HTMLInputElement).value).toBe(
+      "[[documents/report.pdf#page=1&annotation=23R|report, p. 1]]",
+    );
     expect(screen.getByLabelText("PDF reference actions").dataset.state).toBe("open");
     expect(screen.getByRole("button", { name: "Copy reference" })).toBeTruthy();
   });
@@ -867,6 +972,79 @@ describe("PDF-owned annotations", () => {
       ),
     );
     expect(writeText).not.toHaveBeenCalled();
+  });
+
+  it("keeps the saved color and copies only the committed annotation after a reload and watcher echo", async () => {
+    const { store, version, annotation, readPdfAnnotations, savePdfAnnotation } = embeddedReferenceFixture();
+    const savedVersion = { mtimeMs: 11, sizeBytes: 300 };
+    const content = new Uint8Array([37, 80, 68, 70]);
+    readPdfAnnotations.mockResolvedValueOnce({ success: true, content, version, annotations: [] }).mockResolvedValue({
+      success: true,
+      content,
+      version: savedVersion,
+      annotations: [{ ...annotation, annotationId: "25R", color: "green" }],
+    });
+    savePdfAnnotation.mockResolvedValue({ success: true, version: savedVersion, annotationId: "25R" });
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    const viewer = (v: typeof version) => (
+      <Provider store={store}>
+        <PDFViewer file={{ ...file, version: v }} />
+      </Provider>
+    );
+    const { rerender } = render(viewer(version));
+    await selectPdfPassage();
+    fireEvent.click(await screen.findByRole("button", { name: "Highlight in green" }));
+    await screen.findByRole("button", { name: "green", pressed: true });
+    await waitFor(() => expect(readPdfAnnotations).toHaveBeenCalledTimes(2));
+    rerender(viewer(savedVersion));
+    await waitFor(() => expect(readPdfAnnotations).toHaveBeenCalledTimes(3));
+    expect(screen.getByRole("button", { name: "green" }).getAttribute("aria-pressed")).toBe("true");
+    expect(writeText).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Copy reference" }));
+    await waitFor(() =>
+      expect(writeText).toHaveBeenCalledWith("[[documents/report.pdf#page=1&annotation=25R|report, p. 1]]"),
+    );
+    await waitFor(() => expect(screen.queryByLabelText("PDF reference actions")).toBeNull());
+    expect(savePdfAnnotation).toHaveBeenCalledOnce();
+  });
+
+  it("copies a reference from Highlights without opening the picker or rewriting the PDF", async () => {
+    const { store, savePdfAnnotation } = embeddedReferenceFixture();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    render(
+      <Provider store={store}>
+        <PDFViewer file={file} />
+      </Provider>,
+    );
+    await screen.findByRole("button", { name: "Open PDF highlight actions, annotation 1" });
+    fireEvent.click(screen.getByRole("button", { name: "Highlights" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Copy reference to Quarterly on page 1" }));
+    expect(writeText).toHaveBeenCalledWith("[[documents/report.pdf#page=1&annotation=23R|report, p. 1]]");
+    expect(savePdfAnnotation).not.toHaveBeenCalled();
+  });
+
+  it("copies a page link when a direct dictionary has no recoverable text", async () => {
+    const { store, annotation, readPdfAnnotations, savePdfAnnotation, version } = embeddedReferenceFixture();
+    readPdfAnnotations.mockResolvedValue({
+      success: true,
+      content: new Uint8Array([37, 80, 68, 70]),
+      version,
+      annotations: [{ ...annotation, annotationId: "pdfobj:page:1:0" }],
+    });
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    render(
+      <Provider store={store}>
+        <PDFViewer file={file} />
+      </Provider>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Open PDF highlight actions, annotation 1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Copy reference" }));
+    await waitFor(() => expect(store.get(notificationsAtom).at(-1)?.title).toBe("Page link copied"));
+    expect(writeText).toHaveBeenCalledWith("[[documents/report.pdf#page=1|report, p. 1]]");
+    expect(savePdfAnnotation).not.toHaveBeenCalled();
   });
 
   it("does not copy a new reference when saving the PDF fails", async () => {
@@ -1671,8 +1849,9 @@ describe("PDFViewer", () => {
     edit(two);
     fireEvent.click(await screen.findByRole("button", { name: "Open PDF highlight actions, annotation 1" }));
     await screen.findByText("Line 2");
+    expect(screen.getByText("Cited in notes · PDF unchanged")).toBeTruthy();
+    expect(painted()[0].hasAttribute("data-reference-color")).toBe(false);
     expect(painted()).toHaveLength(1);
-    expect(screen.queryByRole("button", { name: /Adjust selection/ })).toBeNull();
     act(() => dispatchPdfDeepLink({ ...parsePdfDeepLink(destination)!, path: file.path }));
     await waitFor(() => expect(screen.queryByText("Opening the linked page…")).toBeNull());
     edit(one);
@@ -1681,6 +1860,50 @@ describe("PDFViewer", () => {
     await waitFor(() => expect(document.querySelector(".pdf-reference-highlight")).toBeNull());
     expect(fileCommands.saveFile).not.toHaveBeenCalled();
     expect(fileCommands.readTextFile).not.toHaveBeenCalled();
+  });
+
+  it("saves a cited passage as a highlight and keeps the existing selection link intact", async () => {
+    const { store, annotation, readPdfAnnotations, savePdfAnnotation, version } = embeddedReferenceFixture();
+    const content = new Uint8Array([37, 80, 68, 70]);
+    const savedVersion = { mtimeMs: 11, sizeBytes: 300 };
+    readPdfAnnotations.mockResolvedValueOnce({ success: true, content, version, annotations: [] }).mockResolvedValue({
+      success: true,
+      content,
+      version: savedVersion,
+      annotations: [{ ...annotation, color: "green" }],
+    });
+    savePdfAnnotation.mockResolvedValue({ success: true, version: savedVersion, annotationId: "23R" });
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    const note = {
+      ...file,
+      id: "/notes/idea.md",
+      path: "/notes/idea.md",
+      relativePath: "idea.md",
+      filename: "idea",
+      mimeType: "text/markdown",
+    };
+    const source = "[[documents/report.pdf#page=1&selection=0,0,0,9|Quarterly]]";
+    store.set(fileTreeAtom, [file, note]);
+    store.set(fileBuffersByPathAtom, {
+      [note.path]: { savedText: source, editorText: source, version: { mtimeMs: 1, sizeBytes: source.length } },
+    });
+    render(
+      <Provider store={store}>
+        <PDFViewer file={file} />
+      </Provider>,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Open PDF highlight actions, annotation 1" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Highlight in green" }));
+    await screen.findByRole("button", { name: "green", pressed: true });
+    expect(writeText).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Copy reference" }));
+    await waitFor(() =>
+      expect(writeText).toHaveBeenCalledWith("[[documents/report.pdf#page=1&annotation=23R|report, p. 1]]"),
+    );
+    expect(savePdfAnnotation).toHaveBeenCalledOnce();
+    expect(store.get(fileBuffersByPathAtom)[note.path]?.editorText).toBe(source);
+    expect(fileCommands.saveFile).not.toHaveBeenCalled();
   });
 
   it("keeps independent native highlights when a note cites and then uncites the same text", async () => {

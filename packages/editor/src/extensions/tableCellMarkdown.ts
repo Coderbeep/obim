@@ -5,7 +5,7 @@ import type StateInline from "markdown-it/lib/rules_inline/state_inline.mjs";
 import imageInline from "markdown-it/lib/rules_inline/image.mjs";
 
 import { ViewPlugin, type EditorView } from "@codemirror/view";
-import { linkStatusPresentation, type LinkStatusPort } from "./shared/linkStatus.js";
+import { linkStatusPresentation, pdfReferenceTitle, type LinkStatusPort } from "./shared/linkStatus.js";
 import { dispatchLinkDestination, isExternalLink, type LinkActions } from "./shared/linkActions.js";
 import { wikiLinksInText, wikiImagesInText } from "./shared/OverlayMarkdown.js";
 import type { ImageActions } from "./ImageExtension.js";
@@ -118,19 +118,26 @@ function createTableCellMarkdown() {
   md.inline.ruler.before("link", "table_wiki", wikiInline);
   md.inline.ruler.at("image", imageWithSource);
   md.renderer.rules.table_math_inline = renderMath;
-  md.renderer.rules.table_wiki_link = (tokens, index) => {
+  const decorateLink = (token: StateInline["tokens"][number], wiki = false) => {
+    const destination = token.attrGet("href") ?? "";
+    const external = !wiki && isExternalLink(destination);
+    token.attrJoin("class", `cm-link-placeholder cm-link-placeholder-${external ? "external" : "internal"}`);
+    const title = pdfReferenceTitle(destination);
+    if (title) {
+      token.attrJoin("class", "cm-pdf-reference");
+      if (!token.attrGet("title")) token.attrSet("title", title);
+    }
+    token.attrSet("draggable", "false");
+  };
+  md.renderer.rules.table_wiki_link = (tokens, index, _options, _env, renderer) => {
     const token = tokens[index];
-    return `<a ${atomicAttributes(token.meta.from, token.meta.to)} class="cm-link-placeholder cm-link-placeholder-internal" href="${md.utils.escapeHtml(token.attrGet("href") ?? "")}" data-tbl-link-syntax="wiki" draggable="false">${md.utils.escapeHtml(token.content)}</a>`;
+    decorateLink(token, true);
+    return `<a ${atomicAttributes(token.meta.from, token.meta.to)}${renderer.renderAttrs(token)} data-tbl-link-syntax="wiki">${md.utils.escapeHtml(token.content)}</a>`;
   };
 
   const defaultLinkOpen = md.renderer.rules.link_open;
   md.renderer.rules.link_open = (tokens, index, options, env, renderer) => {
-    const destination = tokens[index].attrGet("href") ?? "";
-    tokens[index].attrJoin(
-      "class",
-      `cm-link-placeholder cm-link-placeholder-${isExternalLink(destination) ? "external" : "internal"}`,
-    );
-    tokens[index].attrSet("draggable", "false");
+    decorateLink(tokens[index]);
     return defaultLinkOpen
       ? defaultLinkOpen(tokens, index, options, env, renderer)
       : renderer.renderToken(tokens, index, options);

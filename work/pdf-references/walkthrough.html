@@ -1,0 +1,890 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDF references · Obim design study</title>
+<style>
+* {
+  box-sizing: border-box;
+}
+:root {
+  --ink: #1d2024;
+  --dim: #61666c;
+  --rule: #e1e2e4;
+  --chrome: #f5f5f5;
+  --link: oklch(0.5 0.11 250);
+  --focus-ring: oklch(0.62 0 0);
+  --base: white;
+  --under: #eff1f2;
+  --hover: #e9eaec;
+  --yellow: #ffda33;
+  --green: #4dcc66;
+  --blue: #4d99ff;
+  --purple: #b373e6;
+  --red: #ff5959;
+}
+body {
+  margin: 0 auto;
+  padding: 32px clamp(14px, 4vw, 70px);
+  max-width: 1390px;
+  background: var(--under);
+  color: var(--ink);
+  font:
+    14px/1.5 system-ui,
+    sans-serif;
+}
+button,
+select {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  padding: 5px 9px;
+}
+button:hover,
+select:hover {
+  background: var(--hover);
+}
+button:focus-visible,
+select:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+[hidden] {
+  display: none !important;
+}
+header,
+footer,
+.row,
+.tabs,
+.bar,
+.path,
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+header,
+footer,
+.bar {
+  justify-content: space-between;
+}
+header,
+footer,
+.actions,
+.row {
+  flex-wrap: wrap;
+}
+h1 {
+  font-size: 23px;
+  margin: 0;
+  font-weight: 650;
+  letter-spacing: -0.7px;
+}
+aside,
+output,
+.muted,
+.path,
+.bar,
+footer {
+  color: var(--dim);
+  font-size: 13px;
+}
+select,
+#reset,
+#paste {
+  border: 1px solid #83878c;
+  background: var(--base);
+  padding: 6px 10px;
+}
+#paste:not(:disabled) {
+  background: var(--link);
+  color: var(--base);
+  border-color: transparent;
+}
+main {
+  margin: 20px 0 14px;
+  display: grid;
+  grid-template-columns: 55% 45%;
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+  box-shadow: 0 6px 18px #17243509;
+  overflow: hidden;
+  background: var(--base);
+}
+section {
+  min-width: 0;
+}
+section + section {
+  border-left: 1px solid var(--rule);
+}
+.tabs {
+  padding: 5px 6px;
+  background: var(--chrome);
+  border-bottom: 1px solid var(--rule);
+}
+.tab {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-width: 50%;
+  border-radius: 8px;
+  background: var(--base);
+  font-weight: 500;
+  padding: 5px 10px;
+  font-size: 13px;
+}
+.tab span,
+.path span:last-child {
+  color: var(--dim);
+  font-size: 16px;
+}
+.path,
+.bar {
+  padding: 0 15px;
+  height: 40px;
+  border-bottom: 1px solid var(--rule);
+}
+.path {
+  justify-content: space-between;
+}
+.path b {
+  color: var(--ink);
+  font-weight: 500;
+}
+.bar {
+  background: var(--chrome);
+  height: 44px;
+}
+.bar button {
+  font-size: 13px;
+}
+#pageNum {
+  border: 1px solid var(--rule);
+  padding: 2px 12px;
+  border-radius: 6px;
+  background: var(--base);
+}
+.reader {
+  background: var(--chrome);
+  padding: 18px 6% 0;
+  overflow: hidden;
+  position: relative;
+  min-height: 495px;
+}
+article {
+  position: relative;
+  background: white;
+  color: #1d2323;
+  border: 1px solid #bdbdbd;
+  box-shadow: 0 3px 11px #10121312;
+  margin: auto;
+  max-width: 560px;
+  padding: 7% 8% 60px;
+  font:
+    16px/1.48 "Times New Roman",
+    serif;
+  min-height: 535px;
+}
+.kicker {
+  display: flex;
+  justify-content: space-between;
+  border-bottom: 1px solid #b8c2c2;
+  padding-bottom: 9px;
+  gap: 14px;
+}
+.kicker,
+.sub {
+  color: #116159;
+  font:
+    600 10px/1.35 Arial,
+    sans-serif;
+  letter-spacing: 0.07em;
+}
+.kicker span {
+  color: #525e61;
+  font-weight: 400;
+}
+article h2 {
+  font-size: clamp(23px, 2.1vw, 30px);
+  line-height: 1.04;
+  letter-spacing: -0.02em;
+  margin: 28px 0 16px;
+}
+article p {
+  margin: 15px 0 24px;
+}
+#passage {
+  font: inherit;
+  display: inline;
+  color: inherit;
+  text-align: inherit;
+  border-radius: 1px;
+  padding: 0;
+  cursor: pointer;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+#passage[data-kind="selection"] {
+  background: #bfdcff;
+}
+#passage[data-kind="saved"] {
+  background: color-mix(in srgb, var(--tone) 39%, white);
+}
+#passage[data-kind="cited"] {
+  text-decoration: underline dotted #33577a 2px;
+  text-underline-offset: 3px;
+}
+#passage[data-kind="missing"] {
+  cursor: text;
+}
+#passage.emphasis {
+  outline: 2px solid #225fa5;
+  outline-offset: 2px;
+}
+#passage:is(:hover, :focus-visible):not([data-kind="missing"]) {
+  outline: 2px solid #214e7a;
+}
+#passage[data-active] {
+  outline: 1.5px dashed #215692;
+  outline-offset: 0;
+}
+.endpoint {
+  position: absolute;
+  z-index: 2;
+  width: 14px;
+  padding: 0;
+  transform: translateX(-50%);
+  touch-action: none;
+  cursor: ew-resize;
+}
+.endpoint::before,
+.endpoint::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #215692;
+}
+.endpoint::before {
+  width: 2px;
+  inset-block: 0;
+}
+.endpoint::after {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px white;
+}
+#start::after { top: -7px; }
+#end::after { bottom: -7px; }
+#reader[data-dragging] .endpoint,
+#reader[data-dragging] #picker { pointer-events: none; }
+#reader[data-dragging] #picker { visibility: hidden; }
+svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+#picker {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 14px);
+  border: 1px solid var(--rule);
+  background: var(--base);
+  border-radius: 10px;
+  padding: 8px;
+  box-shadow: 0 5px 17px #131c2a22;
+  font-size: 13px;
+}
+.actions {
+  gap: 7px;
+  justify-content: center;
+}
+#copy {
+  font-weight: 550;
+  background: var(--chrome);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#copy:hover {
+  background: var(--hover);
+}
+#copy svg {
+  width: 15px;
+}
+#colors {
+  display: flex;
+  gap: 4px;
+  padding: 2px 4px;
+}
+#colors button {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+  background: var(--tone);
+  border: 1px solid #53575b80;
+  color: #181b20;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+#colors button:hover,
+#colors button[aria-pressed="true"] {
+  box-shadow:
+    0 0 0 1px var(--base),
+    0 0 0 2px var(--ink);
+}
+#caption {
+  padding: 6px 6px 0;
+  font-size: 12px;
+  color: var(--dim);
+}
+#mentions {
+  margin: 8px -8px -4px;
+  padding: 8px 8px 0;
+  border-top: 1px solid var(--rule);
+}
+#mentions button {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  text-align: left;
+}
+#mentions b {
+  font-weight: 600;
+}
+#notice {
+  background: var(--base);
+  color: var(--ink);
+  padding: 9px 14px;
+  border: 1px solid var(--rule);
+  margin: 0 auto 12px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+.note {
+  padding: 36px 8% 40px;
+}
+.note h2 {
+  margin: 0 0 11px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid var(--rule);
+  font-size: 24px;
+  letter-spacing: -0.7px;
+}
+.note .meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+#sourceToggle {
+  font-size: 12px;
+  background: var(--chrome);
+}
+.note-body {
+  font:
+    15px/1.75 ui-monospace,
+    Menlo,
+    monospace;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  margin: 30px 0 0;
+}
+.note-body h3 {
+  line-height: 1.35;
+  font-size: 20px;
+  letter-spacing: -0.5px;
+}
+.note-body h3:before {
+  content: "# ";
+  color: #8e9498;
+}
+a {
+  color: var(--link);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--link) 42%, transparent);
+  text-underline-offset: 0.16em;
+}
+#cite {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: baseline;
+  background: color-mix(in srgb, var(--link) 6%, transparent);
+  padding: 0.1em 0.35em;
+  border-radius: 6px;
+  line-height: 1.35;
+  text-decoration-thickness: 1px;
+}
+#cite svg {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-right: 0.3em;
+  vertical-align: -0.15em;
+}
+#cite:hover,
+#cite.returned {
+  background: color-mix(in srgb, var(--link) 12%, transparent);
+  text-decoration-color: currentColor;
+}
+#cite:focus-visible {
+  outline: 1px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+#cite.broken {
+  text-decoration-style: dotted;
+  color: var(--dim);
+  text-decoration-color: currentColor;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+#cursor {
+  display: inline-block;
+  height: 1.2em;
+  border-left: 2px solid var(--ink);
+  vertical-align: text-bottom;
+}
+#raw {
+  font-size: 14px;
+}
+#remove {
+  margin-top: 24px;
+  color: var(--dim);
+  font-size: 12px;
+  text-decoration: underline;
+}
+footer {
+  align-items: flex-start;
+}
+output {
+  color: var(--ink);
+  max-width: 680px;
+}
+details {
+  border-top: 1px solid #91989c66;
+  padding-top: 13px;
+  margin: 16px auto;
+  font-size: 13px;
+}
+summary {
+  cursor: pointer;
+  font-weight: 550;
+}
+code {
+  display: block;
+  padding: 12px 0 4px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 850px) {
+  main {
+    grid-template-columns: 1fr;
+  }
+  section + section {
+    border: 0;
+    border-top: 1px solid var(--rule);
+  }
+  .note {
+    padding: 25px 6%;
+  }
+  .reader {
+    min-height: 0;
+  }
+  article {
+    min-height: 410px;
+    padding-bottom: 24px;
+  }
+  .bar {
+    gap: 2px;
+    padding: 0 8px;
+  }
+  .bar .row {
+    gap: 3px;
+  }
+  body {
+    padding-top: 16px;
+  }
+  .tabs {
+    display: none;
+  }
+  .path {
+    font-size: 12px;
+  }
+}
+@media (max-width: 440px) {
+  .reader {
+    padding: 10px 2% 0;
+  }
+  article {
+    padding: 7% 5% 30px;
+  }
+  .bar {
+    font-size: 12px;
+  }
+  .bar button {
+    padding: 4px;
+  }
+  #colors {
+    gap: 3px;
+  }
+  #picker {
+    padding: 6px;
+  }
+  .path {
+    padding: 0 10px;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --under: #18191b;
+    --base: #242528;
+    --chrome: #2e3033;
+    --dim: #b3b6bc;
+    --ink: #f3f4f6;
+    --rule: #414348;
+    --hover: #3d3f43;
+    --link: oklch(0.75 0.1 250);
+    --focus-ring: oklch(0.64 0 0);
+  }
+  article {
+    border-color: #64666a;
+  }
+}
+</style>
+<header>
+<div><h1>PDF references</h1><aside>Interactive design study · One sample passage, simulated files and clipboard</aside></div>
+<div class="row"><label for="stage">Try a scenario</label><select id="stage">
+<option value="saved">Saved highlight</option><option value="fresh">New selection</option><option value="cited">Cited passage</option><option value="missing">Missing highlight</option>
+</select><button id="reset">Reset</button></div>
+</header>
+<main>
+<section aria-label="PDF reader">
+<div class="tabs"><div class="tab">Canopy study <span>×</span></div></div>
+<div class="path"><span>‹　 ›</span><span>Papers　/　<b>Canopy study</b></span><span>···</span></div>
+<div class="bar"><span>☷　 Highlights</span><div class="row"><button id="prev" aria-label="Previous page">❮</button><span><span id="pageNum">2</span> / 2</span><button id="next" aria-label="Next page">❯</button></div><span>85%　⌄</span></div>
+<div class="reader" id="reader">
+<div id="notice" hidden>Opened page 2. The saved highlight is missing.</div>
+<article>
+<div class="kicker">URBAN CLIMATE　 /　 FIELD NOTES <span>CANOPY STUDY</span></div>
+<div id="first" hidden>
+<h2>Canopy study</h2><div class="sub">01　 METHOD</div>
+<p>How much does shade change the surface temperature of a footpath? We compared two points on one stretch of pavement, one under a tree canopy and the other in direct sunlight.</p>
+<h3>Sampling</h3><p>At each visit, we recorded surface temperature at both points using the same instrument. The three pairs of readings are shown on page 2.</p>
+</div>
+<div id="second">
+<h2>Midday surface temperatures</h2><div class="sub">02　 RESULTS</div>
+<p>The difference between the paired sites was greatest at midday. <span id="passage" tabindex="0">At noon, shaded pavement was 8 °C cooler than exposed pavement.</span> By late afternoon the gap had narrowed to four degrees.</p>
+<svg viewBox="0 0 415 203" aria-label="Illustrative temperatures at three times of day" font-family="Arial" font-size="11" fill="#435056">
+<text x="0" y="12" font-weight="bold">Surface temperature (°C)</text>
+<path d="M22 40H414 M22 76H414 M22 112H414 M22 148H414" fill="none" stroke="#d7dddf"/>
+<text y="44">40</text><text y="80">35</text><text y="116">30</text><text y="152">25</text>
+<g fill="#ae4722"><path d="M54 119L216 40L377 76" stroke="#ae4722" stroke-width="2" fill="none"/><circle cx="54" cy="119" r="3"/><circle cx="216" cy="40" r="3"/><circle cx="377" cy="76" r="3"/><text x="108" y="198">Exposed</text></g>
+<g fill="#116159"><path d="M54 141L216 98L377 105" stroke="#116159" stroke-width="2" fill="none"/><circle cx="54" cy="141" r="3"/><circle cx="216" cy="98" r="3"/><circle cx="377" cy="105" r="3"/><text x="40" y="198">Shaded</text></g>
+<text x="40" y="168">09:00</text><text x="202" y="168">12:00</text><text x="363" y="168">16:00</text>
+</svg>
+</div>
+</article>
+<button id="start" class="endpoint" aria-label="Resize highlight start" hidden></button>
+<button id="end" class="endpoint" aria-label="Resize highlight end" hidden></button>
+<div id="picker">
+<div class="actions"><button id="copy"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="5" y="1" width="10" height="11" rx="1.5"/><path d="M3 4H2Q1 4 1 5V14Q1 15 2 15H11V14"/></svg>Copy reference</button><div id="colors"></div></div>
+<div id="caption"></div>
+<div id="mentions"><button id="back"><span>Referenced in <b>Reading</b><br><span class="muted">Surface temperature</span></span>↗</button></div>
+</div>
+</div>
+</section>
+<section aria-label="Markdown note">
+<div class="tabs"><div class="tab">Reading <span>×</span></div></div>
+<div class="path"><span>‹　 ›</span><span>Notes　/　<b>Reading</b></span><span>···</span></div>
+<div class="note">
+<h2>Reading</h2>
+<div class="meta"><span class="muted">Note　⌄　 │　＋ Add details</span><button id="sourceToggle">Show Markdown</button></div>
+<div class="note-body" id="rendered"><h3>Surface temperature</h3>The largest gap was at noon. <a id="cite" href="./example/Papers/Canopy%20study.pdf#page=2"><svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 12H4a1.5 1.5 0 0 0 0 3h9.5M2.5 13.5V3A1.5 1.5 0 0 1 4 1.5h9.5V12"/><path d="M8 1.5v6l1.5-1 1.5 1v-6"/></svg>Canopy study, p. 2</a><span id="cursor" hidden></span></div>
+<pre class="note-body" id="raw" hidden></pre>
+<button id="remove">Remove reference</button>
+</div>
+</section>
+</main>
+<footer><output id="hint" aria-live="polite"></output><button id="paste" disabled>Simulate paste into Reading</button></footer>
+<details open><summary>Reference in the note</summary><code id="source"></code></details>
+<aside>Inspect the static example · <a href="./example/Papers/Canopy%20study.pdf#page=2">PDF on page 2</a>　 <a href="./example/Notes/Reading.md">Markdown note</a></aside>
+<script>
+const el = (id) => document.getElementById(id);
+const passage = el("passage"),
+  picker = el("picker"),
+  cite = el("cite");
+const saved = "[[Papers/Canopy study.pdf#page=2&annotation=13R|Canopy study, p. 2]]";
+const selected = "[[Papers/Canopy study.pdf#page=2&selection=15,0,15,63|Canopy study, p. 2]]";
+let color, note, clip, missing, open, current, raw, timer;
+const hint = (text) => (el("hint").textContent = text);
+const reader = el("reader"), paragraph = passage.parentElement;
+const text = paragraph.textContent;
+const original = [passage.previousSibling.length, passage.previousSibling.length + passage.textContent.length];
+let endpoints = original, drag;
+function setRange([start, end]) {
+  endpoints = [start, end];
+  passage.previousSibling.data = text.slice(0, start);
+  passage.textContent = text.slice(start, end);
+  passage.nextSibling.data = text.slice(end);
+  position();
+}
+function position() {
+  const active = !picker.hidden && !!color;
+  passage.toggleAttribute("data-active", active);
+  const lines = passage.getClientRects(), origin = reader.getBoundingClientRect();
+  for (const id of ["start", "end"]) {
+    const handle = el(id);
+    handle.hidden = !active;
+    if (!active) continue;
+    const rect = lines[id === "start" ? 0 : lines.length - 1];
+    handle.style.left = (id === "start" ? rect.left : rect.right) - origin.left + "px";
+    handle.style.top = rect.top - origin.top + "px";
+    handle.style.height = rect.height + "px";
+  }
+  if (!picker.hidden) {
+    const bottom = passage.getBoundingClientRect().bottom - origin.top;
+    picker.style.top = Math.min(bottom + 12, reader.clientHeight - picker.offsetHeight - 6) + "px";
+  }
+}
+function resize(index, offset) {
+  const range = endpoints.slice();
+  range[index] = offset;
+  if (range[0] >= 0 && range[1] <= text.length && text.slice(...range).trim()) setRange(range);
+}
+function stopDrag(cancel) {
+  if (!drag) return;
+  if (cancel) setRange(drag.original);
+  drag = null;
+  reader.removeAttribute("data-dragging");
+}
+["start", "end"].forEach((id, index) => {
+  const handle = el(id);
+  handle.onpointerdown = (event) => {
+    if (event.button !== 0 || drag) return;
+    event.preventDefault();
+    handle.setPointerCapture(event.pointerId);
+    drag = {original: endpoints};
+    reader.setAttribute("data-dragging", "");
+  };
+  handle.onpointermove = (event) => {
+    if (!drag || !handle.hasPointerCapture(event.pointerId)) return;
+    const caret = document.caretPositionFromPoint?.(event.clientX, event.clientY);
+    const range = caret ? document.createRange() : document.caretRangeFromPoint?.(event.clientX, event.clientY);
+    if (caret) range.setStart(caret.offsetNode, caret.offset);
+    if (!range || !paragraph.contains(range.startContainer)) return;
+    range.setEnd(range.startContainer, range.startOffset);
+    range.setStart(paragraph, 0);
+    resize(index, range.toString().length);
+  };
+  handle.onpointerup = () => stopDrag(false);
+  handle.onlostpointercapture = handle.onpointercancel = () => stopDrag(true);
+  handle.onkeydown = (event) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    resize(index, endpoints[index] + (event.key === "ArrowRight" ? 1 : -1));
+  };
+});
+function paint() {
+  const target = color ? saved : selected;
+  const cited = note === selected;
+  el("pageNum").textContent = current;
+  el("first").hidden = current !== 1;
+  el("second").hidden = current !== 2;
+  el("prev").disabled = current === 1;
+  el("next").disabled = current === 2;
+  picker.hidden = !open || missing || current !== 2;
+  passage.dataset.kind = missing
+    ? "missing"
+    : color
+      ? "saved"
+      : cited
+        ? "cited"
+        : open
+          ? "selection"
+          : "plain";
+  passage.style.setProperty("--tone", "var(--" + (color || "yellow") + ")");
+  passage.tabIndex = missing ? -1 : 0;
+  el("caption").hidden = !!color;
+  el("caption").textContent = cited ? "Cited in notes · PDF unchanged" : "Choose a color to save in PDF";
+  for (const b of el("colors").children) {
+    b.setAttribute("aria-pressed", b.dataset.color === color);
+    b.textContent = b.dataset.color === color ? "✓" : "";
+  }
+  el("mentions").hidden = !note || (target !== note && !cited);
+  el("back").title = cited ? "Reference to the text selection" : "Reference to the saved highlight";
+  cite.hidden = !note;
+  cite.href = "./example/Papers/Canopy%20study.pdf#page=2" +
+    (cited ? "&selection=15,0,15,63" : "&annotation=13R");
+  cite.title = "Papers/Canopy study.pdf · Page 2 · " +
+    (cite.classList.contains("broken") ? "Highlight missing" : cited ? "Cited passage" : "Saved highlight");
+  el("cursor").hidden = !!note;
+  el("remove").hidden = !note;
+  el("paste").disabled = !clip;
+  el("rendered").hidden = raw;
+  el("raw").hidden = !raw;
+  el("sourceToggle").textContent = raw ? "Show note" : "Show Markdown";
+  el("source").textContent = note || "No reference yet.";
+  el("raw").textContent = "## Surface temperature\n\nThe largest gap was at noon." + (note ? " " + note : "");
+  position();
+}
+function reset() {
+  stopDrag(true);
+  setRange(original);
+  const s = el("stage").value;
+  color = s === "saved" ? "yellow" : null;
+  missing = s === "missing";
+  current = missing ? 1 : 2;
+  note = missing || color ? saved : s === "cited" ? selected : "";
+  clip = "";
+  raw = false;
+  open = !missing;
+  clearTimeout(timer);
+  el("notice").hidden = true;
+  cite.className = "";
+  passage.className = "";
+  hint(
+    {
+      fresh: "Choose a color, then copy and paste. Or copy immediately to cite without editing the PDF.",
+      saved:
+        "Drag either end or change the color. The link in Reading stays the same.",
+      cited: "The dotted line marks a citation. Remove its last reference and the line disappears.",
+      missing:
+        "The highlight was removed in another reader. Click the reference in Reading to see the fallback.",
+    }[s],
+  );
+  paint();
+}
+for (const name of ["yellow", "green", "blue", "purple", "red"]) {
+  const b = document.createElement("button");
+  b.dataset.color = name;
+  b.style.setProperty("--tone", "var(--" + name + ")");
+  b.title = "Highlight in " + name;
+  b.setAttribute("aria-label", b.title);
+  b.onclick = () => {
+    color = name;
+    open = true;
+    paint();
+    hint(
+      "Saved in the PDF. The note and clipboard are unchanged. Copy reference now targets this highlight.",
+    );
+  };
+  el("colors").append(b);
+}
+el("stage").onchange = el("reset").onclick = reset;
+el("copy").onclick = () => {
+  clip = color ? saved : selected;
+  open = false;
+  paint();
+  hint(
+    color
+      ? "Highlight link copied. Simulate paste to place it at the end of the sentence."
+      : "Passage link copied. Paste it to see the citation without changing the PDF.",
+  );
+  el("paste").focus({ preventScroll: true });
+};
+el("paste").onclick = () => {
+  note = clip;
+  clip = "";
+  raw = false;
+  open = false;
+  paint();
+  hint("Reference inserted. Click Canopy study, p. 2 to return to the source.");
+  cite.focus();
+};
+el("remove").onclick = () => {
+  note = "";
+  open = false;
+  raw = false;
+  paint();
+  hint(
+    color
+      ? "The link is gone. The saved highlight remains in the PDF."
+      : "The last citation is gone. No PDF annotation was created.",
+  );
+};
+function showPage(n) {
+  current = n;
+  open = false;
+  el("notice").hidden = true;
+  passage.className = "";
+  paint();
+}
+el("prev").onclick = () => showPage(1);
+el("next").onclick = () => showPage(2);
+cite.onclick = (event) => {
+  event.preventDefault();
+  showPage(2);
+  clearTimeout(timer);
+  if (missing) {
+    el("notice").hidden = false;
+    cite.className = "broken";
+    cite.title = "Papers/Canopy study.pdf · Page 2 · Highlight missing";
+    hint("The reference is still editable. Nothing was reattached or rewritten.");
+  } else {
+    passage.className = "emphasis";
+    timer = setTimeout(() => (passage.className = ""), 1900);
+    hint("Page 2 opened at the passage. Click the passage for its actions and backlink.");
+  }
+  (missing ? el("notice") : passage).scrollIntoView({ block: "nearest" });
+};
+el("back").onclick = () => {
+  raw = false;
+  open = false;
+  paint();
+  cite.focus();
+  cite.className = "returned";
+  setTimeout(() => cite.classList.remove("returned"), 1800);
+  hint("Returned to this exact occurrence in Reading.");
+};
+el("sourceToggle").onclick = () => {
+  raw = !raw;
+  paint();
+};
+passage.onclick = () => {
+  if (!missing) {
+    open = true;
+    paint();
+  }
+};
+passage.onkeydown = (e) => {
+  if (e.key === "Enter" || e.key === " ") {
+    e.preventDefault();
+    passage.click();
+    el("copy").focus();
+  }
+};
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && open) {
+    if (drag) return stopDrag(true);
+    open = false;
+    paint();
+    passage.focus();
+  }
+});
+document.addEventListener("pointerdown", (e) => {
+  if (open && !picker.contains(e.target) && e.target !== passage && !e.target.closest("button,select,a")) {
+    open = false;
+    paint();
+  }
+});
+window.addEventListener("resize", position);
+reset();
+</script>
+</html>

@@ -71,7 +71,7 @@ export const pdfQuadPointsEqual = (left: readonly number[], right: readonly numb
   return true;
 };
 
-const textBoundary = (host: HTMLElement, offset: number) => {
+export const textBoundary = (host: HTMLElement, offset: number) => {
   if (!Number.isSafeInteger(offset) || offset < 0) return null;
   const walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
   let node: Node | null;
@@ -159,18 +159,24 @@ export const pdfSelectionQuadPoints = (
     if (item < selection.startItem || item > selection.endItem) continue;
     const start = textBoundary(span, item === selection.startItem ? selection.startOffset : 0);
     const end = textBoundary(span, item === selection.endItem ? selection.endOffset : (span.textContent?.length ?? 0));
-    if (!start || !end) continue;
+    if (!start || !end) {
+      if (span.textContent?.trim()) return [];
+      continue;
+    }
     const range = document.createRange();
     try {
       range.setStart(start.node, start.offset);
       range.setEnd(end.node, end.offset);
-      if (range.collapsed || typeof range.getClientRects !== "function") continue;
-      for (const rect of Array.from(range.getClientRects())) {
-        if (!(rect.width > 0 && rect.height > 0)) continue;
+      if (range.collapsed) continue;
+      if (typeof range.getClientRects !== "function") return [];
+      const rects = Array.from(range.getClientRects()).filter((rect) => rect.width > 0 && rect.height > 0);
+      if (!rects.length && range.toString().trim()) return [];
+      for (const rect of rects) {
         const direction = span.dir;
         const angle = rotation + (parseFloat(span.style.getPropertyValue("--rotate")) || 0);
         const vertical = Math.abs(angle % 180) === 90;
         const corners = angle % 90 === 0 ? undefined : rotatedRangeCorners(range, angle);
+        if (angle % 90 && !corners) return [];
         const previous = boxes.at(-1);
         const joined =
           previous &&
@@ -256,7 +262,7 @@ export const pdfQuadPointRects = (
 };
 
 /** Recover source text under a native highlight. PDF /Contents may be somebody's comment. */
-export function pdfAnnotationTextRanges(page: HTMLElement, quads: readonly number[], viewport: ViewportPointViewport) {
+function pdfAnnotationTextRanges(page: HTMLElement, quads: readonly number[], viewport: ViewportPointViewport) {
   const origin = page.querySelector(".pdf-page-canvas")?.getBoundingClientRect();
   if (!origin) return [];
   const polygons: number[][][] = [];
@@ -290,7 +296,8 @@ export function pdfAnnotationTextRanges(page: HTMLElement, quads: readonly numbe
       for (const character of (node as Text).data) {
         range.setStart(node, index);
         range.setEnd(node, index + character.length);
-        const r = range.getBoundingClientRect();
+        const r = range.getClientRects()[0];
+        if (!r) continue;
         const x = r.left + r.width / 2 - origin.left,
           y = r.top + r.height / 2 - origin.top;
         if (r.width && r.height && polygons.some((poly) => insideQuad(poly, x, y))) {
@@ -304,4 +311,42 @@ export function pdfAnnotationTextRanges(page: HTMLElement, quads: readonly numbe
     }
   }
   return selected;
+}
+
+// A first-to-last range can silently include a column or a formula between disjoint quads.
+export function pdfAnnotationSelection(
+  page: HTMLElement,
+  quads: readonly number[],
+  viewport: PdfPointViewport & ViewportPointViewport,
+  purpose: "link" | "resize" = "link",
+): PdfTextSelection | undefined {
+  const ranges = pdfAnnotationTextRanges(page, quads, viewport);
+  const first = ranges[0],
+    last = ranges.at(-1);
+  if (!first || !last) return;
+  const selection = {
+    startItem: first.itemIndex,
+    startOffset: first.start,
+    endItem: last.itemIndex,
+    endOffset: last.end,
+  };
+  const measured = pdfSelectionQuadPoints(page, selection, viewport);
+  if (pdfQuadPointsEqual(quads, measured)) return selection;
+  if (purpose === "link") return;
+
+  // Other readers pad glyphs differently. Require the same runs, with only small edge differences.
+  const source = pdfQuadPointRects(quads, viewport);
+  const runs = pdfQuadPointRects(measured, viewport);
+  if (!runs.length || runs.length !== source.length) return;
+  const aligned = runs.every((run, i) => {
+    const rect = source[i];
+    const tolerance = Math.min(run.width, run.height) * 0.35;
+    return (
+      Math.abs(run.left - rect.left) <= tolerance &&
+      Math.abs(run.top - rect.top) <= tolerance &&
+      Math.abs(run.left + run.width - rect.left - rect.width) <= tolerance &&
+      Math.abs(run.top + run.height - rect.top - rect.height) <= tolerance
+    );
+  });
+  return aligned ? selection : undefined;
 }
