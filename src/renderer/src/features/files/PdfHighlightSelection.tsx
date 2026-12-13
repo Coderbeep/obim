@@ -5,6 +5,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type RefObject, type Pointe
 import { serializePdfTextSelection, type PdfTextSelection } from "@shared/pdf-reference";
 import {
   pdfAnnotationSelection,
+  pdfHighlightLines,
   pdfQuadPointRects,
   pdfQuadPointsEqual,
   pdfSelectionQuadPoints,
@@ -102,7 +103,7 @@ export function PdfHighlightSelection({
   return (
     <div className="pdf-highlight-selection" data-preview={draft ? "" : undefined}>
       <svg aria-hidden="true" fill={highlight.fill}>
-        {rects.map(({ left, top, width, height, polygon }) => (
+        {pdfHighlightLines(rects).map(({ left, top, width, height, polygon }) => (
           <polygon
             key={`${left}-${top}-${width}-${height}`}
             points={(

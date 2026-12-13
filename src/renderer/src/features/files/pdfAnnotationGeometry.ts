@@ -37,13 +37,9 @@ export const pdfQuadPointsEqual = (left: readonly number[], right: readonly numb
         if (xs.size !== 2 || ys.size !== 2) return [];
         const left = Math.min(...xs),
           top = Math.min(...ys);
-        const rect = { left, top, width: Math.max(...xs) - left, height: Math.max(...ys) - top };
-        const prev = boxes.at(-1);
-        const joined = prev && joinPdfTextRects(prev, rect);
-        if (joined) boxes[boxes.length - 1] = joined;
-        else boxes.push(rect);
+        boxes.push({ left, top, width: Math.max(...xs) - left, height: Math.max(...ys) - top });
       }
-      return boxes;
+      return pdfHighlightLines(boxes);
     };
     const a = runs(left),
       b = runs(right);
@@ -109,6 +105,18 @@ export function joinPdfTextRects(
     width: Math.max(a.left + a.width, b.left + b.width) - left,
     height: Math.max(a.top + a.height, b.top + b.height) - top,
   };
+}
+
+/** One highlight can have separate quads around inline symbols, even on a continuous line. */
+export function pdfHighlightLines(rects: readonly PdfAnnotationRect[]): PdfAnnotationRect[] {
+  const lines: PdfAnnotationRect[] = [];
+  for (const rect of rects) {
+    const previous = lines.at(-1);
+    const joined = previous && !previous.polygon && !rect.polygon && joinPdfTextRects(previous, rect);
+    if (joined) lines[lines.length - 1] = joined;
+    else lines.push(rect);
+  }
+  return lines;
 }
 
 // A rotated DOMRect encloses unselected space. The two caret edges locate the ink along its actual baseline.
@@ -265,11 +273,13 @@ export const pdfQuadPointRects = (
     if (points.some((point) => point.length !== 2 || !point.every(Number.isFinite))) continue;
     const left = Math.min(...points.map(([x]) => x));
     const top = Math.min(...points.map(([, y]) => y));
-    const width = Math.max(...points.map(([x]) => x)) - left;
-    const height = Math.max(...points.map(([, y]) => y)) - top;
+    const right = Math.max(...points.map(([x]) => x));
+    const bottom = Math.max(...points.map(([, y]) => y));
+    const width = right - left;
+    const height = bottom - top;
     if (width <= 0 || height <= 0) continue;
     const rect: PdfAnnotationRect = { left, top, width, height };
-    if (points.some(([x, y]) => (x !== left && x !== left + width) || (y !== top && y !== top + height)))
+    if (points.some(([x, y]) => (x !== left && x !== right) || (y !== top && y !== bottom)))
       rect.polygon = orderCorners(points).map(([x, y]) => [(x - left) / width, (y - top) / height]);
     rects.push(rect);
   }
@@ -349,9 +359,9 @@ export function pdfAnnotationSelection(
   if (pdfQuadPointsEqual(quads, measured)) return selection;
   if (purpose === "link") return;
 
-  // Other readers pad glyphs differently. Require the same runs, with only small edge differences.
-  const source = pdfQuadPointRects(quads, viewport);
-  const runs = pdfQuadPointRects(measured, viewport);
+  // Other readers split and pad glyphs differently. Compare the same uninterrupted runs.
+  const source = pdfHighlightLines(pdfQuadPointRects(quads, viewport));
+  const runs = pdfHighlightLines(pdfQuadPointRects(measured, viewport));
   if (!runs.length || runs.length !== source.length) return;
   const aligned = runs.every((run, i) => {
     const rect = source[i];

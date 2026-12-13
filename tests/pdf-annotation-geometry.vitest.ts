@@ -4,6 +4,7 @@ import {
   pdfAnnotationSelection,
   pdfHighlightContains,
   pdfHighlightAreaAt,
+  pdfHighlightLines,
   pdfQuadPointRects,
   pdfQuadPointsEqual,
   pdfSelectionQuadPoints,
@@ -61,6 +62,35 @@ describe("native PDF annotation geometry", () => {
     expect(pdfQuadPointsEqual(word, split)).toBe(true);
     expect(pdfQuadPointsEqual(word, [...split.slice(0, 8), 18, 10, 26, 10, 18, 0, 26, 0])).toBe(false);
   });
+
+  it("outlines a split percentage range once per line without bridging columns or angled text", () => {
+    const box = (x: number, y: number, right: number, bottom: number) => [x, y, right, y, x, bottom, right, bottom];
+    const points = [
+      ...box(0, 0, 30, 20), // 0%
+      ...box(30.5, 0.5, 40, 19), // en dash in another font
+      ...box(39.5, 0, 80, 20), // 40%
+      ...box(0, 22, 30, 42),
+      ...box(60, 22, 80, 42),
+      80,
+      22,
+      90,
+      23,
+      80,
+      42,
+      90,
+      43,
+    ];
+    for (const scale of [0.85, 1.55, 3]) {
+      const rects = pdfQuadPointRects(points, { convertToViewportPoint: (x, y) => [x * scale, y * scale] });
+      expect(pdfHighlightLines(rects)).toEqual([
+        { left: 0, top: 0, width: 80 * scale, height: 20 * scale },
+        ...rects.slice(3),
+      ]);
+      expect(rects[0].width).toBe(30 * scale);
+      expect(rects.at(-1)?.polygon).toBeDefined();
+    }
+  });
+
   it("matches quadrilateral vertices independently of perimeter or Z order within a quarter point", () => {
     const zOrder = [20, 70, 100, 70, 20, 50, 100, 50];
     const perimeter = [20, 70, 100, 70, 100, 50, 20, 50];
@@ -199,6 +229,15 @@ describe("native PDF annotation geometry", () => {
         endOffset: 3,
       });
       expect(pdfAnnotationSelection(page, [...first, ...last], viewport)).toBeUndefined();
+      expect(pdfAnnotationSelection(page, [...first, ...last], viewport, "resize")).toBeUndefined();
+      const padded = [0, -1, 10, -1, 0, 10, 10, 10, 10, 0, 20, 0, 10, 10, 20, 10, ...last];
+      expect(pdfAnnotationSelection(page, padded, viewport)).toBeUndefined();
+      expect(pdfAnnotationSelection(page, padded, viewport, "resize")).toEqual({
+        startItem: 0,
+        startOffset: 0,
+        endItem: 0,
+        endOffset: 3,
+      });
     } finally {
       if (original) Object.defineProperty(Range.prototype, "getBoundingClientRect", original);
       else Reflect.deleteProperty(Range.prototype, "getBoundingClientRect");
