@@ -712,7 +712,6 @@ function paint() {
     b.textContent = b.dataset.color === highlightColor ? "✓" : "";
   }
   el("mentions").hidden = !note || (target !== note && !cited);
-  el("back").title = "Show reference in Reading";
   cite.hidden = !note;
   cite.href = "./example/Papers/Canopy%20study.pdf#page=2" +
     (cited ? "&selection=15,0,15,63" : "&annotation=13R");

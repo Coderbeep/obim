@@ -3013,7 +3013,6 @@ export const PDFViewer = ({
                 <PdfButton
                   className="pdf-backlink"
                   aria-label={`Open ${title}${group.length > 1 ? ", " + location : ""}`}
-                  title={[path, location, ref.occurrence?.heading].filter(Boolean).join(" · ")}
                   onClick={() => void revealCitation(ref)}
                 >
                   <IconFileText size={14} aria-hidden="true" />

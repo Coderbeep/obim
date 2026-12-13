@@ -2204,6 +2204,7 @@ describe("PDFViewer", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Open PDF highlight actions, annotation 1" }));
     const links = screen.getByRole("list", { name: "Referenced in" });
     expect(links.querySelectorAll("button")).toHaveLength(3);
+    expect(links.querySelector("[title]")).toBeNull();
     expect(screen.getByRole("button", { name: "Open idea, Line 1" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Open idea, Line 2" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Open other" })).toBeNull();
