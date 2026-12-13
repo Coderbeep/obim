@@ -2,7 +2,7 @@ import { getWorkspacePath } from "@renderer/config";
 import { cn } from "@renderer/shared/classNames";
 import { autoHideScrollbar } from "@renderer/shared/ui/autoHideScrollbar";
 import { dailyNoteDateFromPath } from "@renderer/features/daily-notes/dailyNotes";
-import { useDailyNoteDirectory } from "@renderer/features/daily-notes/useDailyNoteDirectory";
+import { dailyNoteDirectoryAtom } from "@renderer/store/dailyNoteDirectoryStore";
 import { DailyNoteFileNavigation } from "@renderer/features/daily-notes/DailyNoteFileNavigation";
 import { pdfLinkEditGateAtom } from "@renderer/store/workspaceTransitionStore";
 import { history } from "@codemirror/commands";
@@ -221,7 +221,7 @@ const ObimEditor = memo((props: ObimEditorProps) => {
     [filePath],
   );
   const consumeTitleEditRequest = useCallback(() => stopRenamingRef.current(filePath), [filePath]);
-  const dailyNoteDirectory = useDailyNoteDirectory();
+  const dailyNoteDirectory = useAtomValue(dailyNoteDirectoryAtom);
   const dailyNoteDate = useMemo(() => {
     if (!isMarkdown || dailyNoteDirectory === null) return undefined;
     try {

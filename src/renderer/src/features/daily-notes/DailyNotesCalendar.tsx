@@ -41,7 +41,7 @@ import { isDailyNoteDayWorkspaceItem, isFileWorkspaceItem } from "@shared/worksp
 
 import { dailyNoteDateFromPath, dailyNoteFilename } from "./dailyNotes";
 import { useDailyNoteOpen } from "./useDailyNoteOpen";
-import { useDailyNoteDirectory } from "./useDailyNoteDirectory";
+import { dailyNoteDirectoryAtom } from "@renderer/store/dailyNoteDirectoryStore";
 import { eventTimeLabel } from "./calendarEvents";
 import { useAppleCalendarEvents } from "./useAppleCalendarEvents";
 
@@ -197,7 +197,7 @@ export const DailyNotesCalendar = ({
   const files = useAtomValue(workspaceFilesAtom);
   const currentItem = useAtomValue(currentWorkspaceItemAtom);
   const openDailyNote = useDailyNoteOpen();
-  const directory = useDailyNoteDirectory();
+  const directory = useAtomValue(dailyNoteDirectoryAtom);
   const [openingDateKey, setOpeningDateKey] = useState<string | null>(null);
   const pendingDateKeyRef = useRef<string | null>(null);
 

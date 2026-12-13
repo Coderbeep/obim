@@ -1,8 +1,8 @@
-import { atom, useAtomValue } from "jotai";
+import { atom } from "jotai";
 
 import { APP_CONFIG_CHANGED_EVENT, getDailyNoteCreationDirectory } from "@renderer/config";
 
-const dailyNoteDirectoryAtom = atom<string | null>(null);
+export const dailyNoteDirectoryAtom = atom<string | null>(null);
 
 dailyNoteDirectoryAtom.onMount = (setDirectory) => {
   let revision = 0;
@@ -23,5 +23,3 @@ dailyNoteDirectoryAtom.onMount = (setDirectory) => {
     window.removeEventListener(APP_CONFIG_CHANGED_EVENT, onConfigChange);
   };
 };
-
-export const useDailyNoteDirectory = () => useAtomValue(dailyNoteDirectoryAtom);

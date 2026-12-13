@@ -1,11 +1,12 @@
 import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { act, cleanup, render, renderHook, screen, waitFor, within } from "@testing-library/react";
+import { useAtomValue } from "jotai";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { APP_CONFIG_CHANGED_EVENT } from "../src/renderer/src/config";
 import { DailyNoteHeading } from "../src/renderer/src/features/daily-notes/DailyNoteHeading";
-import { useDailyNoteDirectory } from "../src/renderer/src/features/daily-notes/useDailyNoteDirectory";
+import { dailyNoteDirectoryAtom } from "../src/renderer/src/store/dailyNoteDirectoryStore";
 import { FrontmatterExtension } from "@obim/editor/extensions/FrontmatterExtension";
 import { createNoteHeaderExtension } from "../src/renderer/src/features/editor/extensions/NoteHeaderExtension";
 import { obimMarkdown } from "@obim/editor/language";
@@ -79,13 +80,13 @@ test("a slow initial directory read cannot overwrite a newer config change", asy
     )
     .mockResolvedValueOnce("Journal/Daily");
   vi.stubGlobal("config", { getConfigValue });
-  const { result } = renderHook(useDailyNoteDirectory);
+  const { result } = renderHook(() => useAtomValue(dailyNoteDirectoryAtom));
   expect(result.current).toBeNull();
   act(() =>
     window.dispatchEvent(new CustomEvent(APP_CONFIG_CHANGED_EVENT, { detail: { key: "dailyNoteCreationDirectory" } })),
   );
   await waitFor(() => expect(result.current).toBe("Journal/Daily"));
-  const nextEditor = renderHook(useDailyNoteDirectory);
+  const nextEditor = renderHook(() => useAtomValue(dailyNoteDirectoryAtom));
   expect(nextEditor.result.current).toBe("Journal/Daily");
   expect(getConfigValue).toHaveBeenCalledTimes(2);
   await act(async () => finishInitial("Old"));

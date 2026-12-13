@@ -2,13 +2,13 @@ import { IconCalendar, IconDiffSplit } from "@pierre/icons";
 import { DailyNoteLoadingState } from "@renderer/features/daily-notes/DailyNoteEmptyState";
 import { DailyNoteFileNavigation } from "@renderer/features/daily-notes/DailyNoteFileNavigation";
 import { dailyNoteDateFromPath } from "@renderer/features/daily-notes/dailyNotes";
-import { useDailyNoteDirectory } from "@renderer/features/daily-notes/useDailyNoteDirectory";
+import { dailyNoteDirectoryAtom } from "@renderer/store/dailyNoteDirectoryStore";
 import { LazyObimEditor as ObimEditor } from "@renderer/features/editor/editorLoader";
 import { FileBufferBoundary } from "@renderer/features/files/FileBufferBoundary";
 import { IconGitBranch } from "@renderer/shared/icons/IconGitBranch";
 import { DailyNoteDayView } from "@renderer/features/daily-notes/DailyNoteDayView";
 import { IconTaskBoard } from "@renderer/shared/icons/IconTaskBoard";
-import { useSetAtom } from "jotai";
+import { useAtomValue, useSetAtom } from "jotai";
 import { lazy, Suspense, useCallback } from "react";
 
 import { LargeFilePreview } from "@renderer/features/editor/LargeFilePreview";
@@ -60,7 +60,7 @@ const MarkdownFilePane = ({
   tabId?: string;
 }) => {
   const openResource = useCallback((path: string) => openLinkedFile(path, file.path), [file.path, openLinkedFile]);
-  const directory = useDailyNoteDirectory();
+  const directory = useAtomValue(dailyNoteDirectoryAtom);
   const date = isMarkdown && directory !== null ? dailyNoteDateFromPath(file.relativePath, directory) : null;
   const dailyLoading = date && <DailyNoteLoadingState date={date} />;
 
