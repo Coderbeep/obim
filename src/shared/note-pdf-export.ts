@@ -46,7 +46,7 @@ export const normalizeNotePdfExportOptions = (value: unknown): NotePdfExportOpti
     typeof candidate.scalePercent === "number"
       ? candidate.scalePercent
       : typeof legacyFontSizePx === "number"
-        ? (legacyFontSizePx / 14) * 100
+        ? (legacyFontSizePx / 15) * 100
         : DEFAULT_NOTE_PDF_EXPORT_OPTIONS.scalePercent;
   return {
     pageSize: candidate.pageSize === "letter" ? "letter" : "a4",

@@ -30,8 +30,8 @@ describe("note PDF export options", () => {
   });
 
   it("migrates the previous font-size preference to an equivalent document scale", () => {
-    expect(normalizeNotePdfExportOptions({ fontSizePx: 10 }).scalePercent).toBeCloseTo(71.43, 1);
-    expect(normalizeNotePdfExportOptions({ fontSizePx: 14 }).scalePercent).toBe(100);
+    expect(normalizeNotePdfExportOptions({ fontSizePx: 10 }).scalePercent).toBeCloseTo(66.67, 1);
+    expect(normalizeNotePdfExportOptions({ fontSizePx: 15 }).scalePercent).toBe(100);
   });
 });
 

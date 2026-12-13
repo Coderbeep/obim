@@ -13,13 +13,14 @@ body:has(.note-pdf-document),
 }
 
 .note-pdf-document {
+  --font-mono: var(--font-editor-mono);
   box-sizing: border-box;
   color: var(--foreground);
   background: var(--background);
   font-family: var(--font-mono);
-  font-size: var(--note-pdf-font-size);
-  font-weight: 600;
-  line-height: 1.4;
+  font-size: calc(15px * var(--note-pdf-content-scale));
+  font-weight: 400;
+  line-height: 1.65;
   overflow-wrap: anywhere;
   print-color-adjust: exact;
   -webkit-print-color-adjust: exact;
@@ -35,12 +36,12 @@ body:has(.note-pdf-document),
 
 .note-pdf-title {
   margin: 0 0 1.15em;
-  padding-bottom: 0.42em;
-  border-bottom: 1px solid var(--border);
+  padding-bottom: 0.25em;
+  border-bottom: 1px solid var(--border-subtle);
   color: var(--foreground);
-  font-family: var(--font-mono);
-  font-size: 1.375em;
-  font-weight: 700;
+  font-family: var(--font-sans);
+  font-size: calc(1.5rem * var(--note-pdf-content-scale));
+  font-weight: 650;
   line-height: 1.4;
   letter-spacing: -0.015em;
 }
@@ -56,44 +57,38 @@ body:has(.note-pdf-document),
   margin-top: 0;
 }
 
-.note-pdf-document h1,
-.note-pdf-document h2,
-.note-pdf-document h3,
-.note-pdf-document h4,
-.note-pdf-document h5,
-.note-pdf-document h6 {
+.note-pdf-columns :is(h1, h2, h3, h4, h5, h6) {
   break-after: avoid-column;
   color: var(--foreground);
   font-weight: 700;
-  line-height: 1.4;
 }
 
-.note-pdf-document h1 {
+.note-pdf-columns h1 {
   margin: 1.05em 0 0.45em;
   font-size: 1.8em;
 }
 
-.note-pdf-document h2 {
+.note-pdf-columns h2 {
   margin: 1em 0 0.4em;
   font-size: 1.6em;
 }
 
-.note-pdf-document h3 {
+.note-pdf-columns h3 {
   margin: 0.9em 0 0.35em;
   font-size: 1.42em;
 }
 
-.note-pdf-document h4 {
+.note-pdf-columns h4 {
   margin: 0.8em 0 0.3em;
   font-size: 1.26em;
 }
 
-.note-pdf-document h5 {
+.note-pdf-columns h5 {
   margin: 0.8em 0 0.3em;
   font-size: 1.125em;
 }
 
-.note-pdf-document h6 {
+.note-pdf-columns h6 {
   margin: 0.8em 0 0.3em;
   font-size: 1em;
 }
@@ -106,6 +101,10 @@ body:has(.note-pdf-document),
 .note-pdf-document table,
 .note-pdf-math-block {
   margin: 0 0 0.72em;
+}
+
+.note-pdf-columns > p {
+  margin-bottom: 1lh;
 }
 
 .note-pdf-document ul,
@@ -156,24 +155,25 @@ body:has(.note-pdf-document),
 }
 
 .note-pdf-document strong {
-  color: var(--primary);
+  color: var(--editor-bold);
   font-weight: 700;
 }
 
 .note-pdf-document em {
-  color: var(--chart-2);
+  color: var(--editor-italic);
 }
 
 .note-pdf-document a {
   color: var(--editor-link);
   text-decoration-color: color-mix(in srgb, var(--editor-link) 38%, transparent);
-  text-underline-offset: 0.14em;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.16em;
 }
 
 .note-pdf-document code {
   padding: 0.04em 0.3em;
   border-radius: var(--radius-md);
-  background: var(--editor-widget-background);
+  background: var(--editor-inline-code-background);
   font-family: var(--font-mono);
   font-size: inherit;
 }

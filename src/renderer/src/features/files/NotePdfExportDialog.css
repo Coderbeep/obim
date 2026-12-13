@@ -213,7 +213,7 @@
   font-size: var(--text-ui-control);
 }
 
-.note-pdf-export-preview p {
+.note-pdf-export-preview > p {
   margin: 0;
   color: var(--muted-foreground);
   font-size: var(--text-ui-meta);

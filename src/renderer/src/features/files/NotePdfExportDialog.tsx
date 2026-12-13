@@ -116,7 +116,6 @@ export const NotePdfExportDialog = () => {
   const pageWidthPx = (pageWidthMm * 96) / 25.4;
   const pageHeightPx = (pageHeightMm * 96) / 25.4;
   const previewFitScale = Math.min(330 / pageWidthPx, 430 / pageHeightPx);
-  const contentScale = options.scalePercent / 100;
   const previewFrameStyle = {
     width: `${pageWidthPx * previewFitScale}px`,
     height: `${pageHeightPx * previewFitScale}px`,
@@ -128,7 +127,7 @@ export const NotePdfExportDialog = () => {
     transform: `scale(${previewFitScale})`,
     "--note-pdf-column-count": options.columns,
     "--note-pdf-column-gap": `${options.columnGapMm}mm`,
-    "--note-pdf-font-size": `${14 * contentScale}px`,
+    "--note-pdf-content-scale": options.scalePercent / 100,
     "--note-pdf-preview-content-height": `${pageHeightMm - options.marginMm * 2}mm`,
   } as CSSProperties;
 

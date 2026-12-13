@@ -67,7 +67,7 @@ export const NotePdfDocument = ({ token }: { token: string }) => {
   const style = {
     "--note-pdf-column-count": options.columns,
     "--note-pdf-column-gap": `${options.columnGapMm}mm`,
-    "--note-pdf-font-size": `${14 * (options.scalePercent / 100)}px`,
+    "--note-pdf-content-scale": options.scalePercent / 100,
     "--note-pdf-page-margin": `${options.marginMm}mm`,
   } as CSSProperties;
 
