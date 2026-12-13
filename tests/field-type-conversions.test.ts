@@ -26,7 +26,7 @@ const samples: Record<SupportedFrontmatterFieldType, FrontmatterValue> = {
 describe("field type conversion policy", () => {
   test("covers the complete six-by-six availability matrix", () => {
     const expected: Record<SupportedFrontmatterFieldType, SupportedFrontmatterFieldType[]> = {
-      text: ["text", "list"],
+      text: ["text", "number", "list"],
       number: ["text", "number", "list"],
       boolean: ["text", "boolean", "list"],
       list: ["text", "list"],
@@ -62,9 +62,19 @@ describe("field type conversion policy", () => {
     assert.deepEqual(convertFieldValue(samples.datetime, "list"), ["2026-07-31T12:34:56Z"]);
   });
 
-  test("does not parse text into semantic scalar types", () => {
+  test("converts numeric text only when the exact spelling survives the round trip", () => {
+    assert.equal(convertFieldValue(samples.text, "number"), 42);
+    assert.equal(convertFieldValue(value('"-2.5"'), "number"), -2.5);
+    for (const text of ["042", "42.0", " 42", "1e3", "-0", "Infinity", "NaN", "9007199254740993"]) {
+      assert.equal(convertFieldValue(value(JSON.stringify(text)), "number"), undefined, text);
+    }
+  });
+
+  test("does not infer booleans or dates from text", () => {
+    for (const target of ["boolean", "date", "datetime"] as const) {
+      assert.equal(convertFieldValue(samples.text, target), undefined);
+    }
     for (const target of ["number", "boolean", "date", "datetime"] as const) {
-      assert.equal(convertFieldValue(value('"42"'), target), undefined);
       assert.equal(convertFieldValue(value('"true"'), target), undefined);
       assert.equal(convertFieldValue(value('"2026-07-31"'), target), undefined);
     }
@@ -99,6 +109,6 @@ describe("field type conversion policy", () => {
       assert.equal(convertFieldValue(invalid, "text"), undefined);
     }
     assert.equal(convertFieldValue(samples.datetime, "date"), undefined);
-    assert.equal(convertFieldValue(samples.text, "number"), undefined);
+    assert.equal(convertFieldValue(value('"forty-two"'), "number"), undefined);
   });
 });
