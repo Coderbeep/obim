@@ -9,7 +9,8 @@ import {
 } from "./fixtures";
 import { act, waitFor } from "@testing-library/react";
 import { createStore } from "jotai";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createTaskBoardWorkspaceService } from "../../src/renderer/src/features/task-board/taskBoardWorkspace";
 import { fileBuffersByPathAtom } from "../../src/renderer/src/store/fileBufferStore";
 import { fileTreeAtom, reloadRevisionAtom } from "../../src/renderer/src/store/fileExplorerStore";
 import type { IndexedDocument, WorkspacePropertyQuery } from "../../src/shared/workspace-index";
@@ -58,6 +59,35 @@ describe("Task Board refresh", () => {
     await waitFor(() => expect(result.current.allTasks.map(({ path }) => path)).toEqual([task.path]));
     expect(apiMocks.readIndexedDocuments).toHaveBeenCalledTimes(1);
     expect(apiMocks.readIndexedDocuments).toHaveBeenCalledWith([task.path]);
+  });
+
+  it("keeps the task snapshot and skips the workspace lookup during prose edits", async () => {
+    const task = note("/notes/Task.md");
+    const prose = note("/notes/Notes.md");
+    const source = "# Notes\n\nOrdinary text.";
+    fixtures.sources[task.path] = taskSource("Task");
+    const store = createStore();
+    store.set(fileBuffersByPathAtom, { [prose.path]: { savedText: source, editorText: source } });
+
+    const service = createTaskBoardWorkspaceService(store, "/notes");
+    const release = service.acquire();
+    const notify = vi.fn();
+    const unsubscribe = service.subscribe(notify);
+    try {
+      await waitFor(() => expect(service.getSnapshot()).toMatchObject({ hasLoaded: true, isLoading: false }));
+      const snapshot = service.getSnapshot();
+      expect(snapshot.orderedTasks.map(({ path }) => path)).toEqual([task.path]);
+
+      notify.mockClear();
+      const workspaceLookup = vi.spyOn(window.config, "getMainDirectoryPathSync");
+      store.set(fileBuffersByPathAtom, { [prose.path]: { savedText: source, editorText: source + " Another line." } });
+      expect(workspaceLookup).not.toHaveBeenCalled();
+      expect(service.getSnapshot()).toBe(snapshot);
+      expect(notify).not.toHaveBeenCalled();
+    } finally {
+      unsubscribe();
+      release();
+    }
   });
 
   it("applies one manifest order and keeps unlisted Markdown tasks at the top", async () => {

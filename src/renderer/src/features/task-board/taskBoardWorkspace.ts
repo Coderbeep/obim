@@ -158,25 +158,29 @@ export function createTaskBoardWorkspaceService(store: ReturnType<typeof createS
   const subscribeBuffers = () => {
     let previous = getEditorBufferSnapshot(store.get(fileBuffersByPathAtom));
     return store.sub(fileBuffersByPathAtom, () => {
-      if (!currentWorkspace()) return;
       const buffers = store.get(fileBuffersByPathAtom);
       const next = getEditorBufferSnapshot(buffers);
       const paths = changedBufferPaths(previous, next);
-      previous = next;
       if (!paths.length) return;
+
+      const open = paths.filter((path) => buffers[path]);
+      const closed = paths.filter((path) => !buffers[path]);
+      const changed = new Set(open);
+      const tasks = open.length
+        ? discoverWorkspaceTaskFiles({
+            documents: documents.filter(({ file }) => changed.has(file.path)),
+            fileBuffersByPath: Object.fromEntries(open.map((path) => [path, buffers[path]])),
+            workspacePath,
+          })
+        : [];
+      const tasksChanged = tasks.length > 0 || snapshot.discoveredTasks.some((task) => changed.has(task.path));
+      // The workspace check crosses synchronous IPC. Ordinary edits only need revision bookkeeping.
+      if ((tasksChanged || closed.length) && !currentWorkspace()) return;
+      previous = next;
       revision += 1;
       for (const path of paths) bufferVersions.set(path, (bufferVersions.get(path) ?? 0) + 1);
-      const open = paths.filter((path) => buffers[path]);
-      if (open.length) {
-        const changed = new Set(open);
-        const tasks = discoverWorkspaceTaskFiles({
-          documents: documents.filter(({ file }) => changed.has(file.path)),
-          fileBuffersByPath: Object.fromEntries(open.map((path) => [path, buffers[path]])),
-          workspacePath,
-        });
-        commit({ discoveredTasks: reconcileChangedTasks(snapshot.discoveredTasks, open, tasks) });
-      }
-      const closed = paths.filter((path) => !buffers[path]);
+
+      if (tasksChanged) commit({ discoveredTasks: reconcileChangedTasks(snapshot.discoveredTasks, open, tasks) });
       if (!closed.length) return;
       const versions = new Map(closed.map((path) => [path, bufferVersions.get(path)]));
       void readIndexedDocuments(closed)
