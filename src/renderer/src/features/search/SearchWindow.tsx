@@ -166,7 +166,11 @@ const SearchWindow = () => {
 
   return (
     <Dialog open={isVisible} onOpenChange={(open) => !open && close()}>
-      <DialogContent className="search-panel translate-y-0" showCloseButton={false} aria-describedby={undefined}>
+      <DialogContent
+        className="search-panel workspace-search-panel"
+        showCloseButton={false}
+        aria-describedby={undefined}
+      >
         <DialogHeader className="sr-only">
           <DialogTitle>Search workspace</DialogTitle>
         </DialogHeader>

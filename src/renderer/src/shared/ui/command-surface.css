@@ -14,6 +14,12 @@
   color: var(--popover-foreground);
 }
 
+.workspace-search-panel {
+  top: 42%;
+  max-height: calc(84dvh - 2rem);
+  translate: -50% -50%;
+}
+
 .search-panel-inline {
   position: absolute;
   z-index: 50;
