@@ -19,6 +19,9 @@ import {
 } from "./pdfHighlightResize";
 
 export interface SelectedHighlight {
+  id: string;
+  fill: string;
+  busy: boolean;
   quadPoints: number[];
   editable: boolean;
   onResize: (quadPoints: number[]) => void;
@@ -69,13 +72,15 @@ export function PdfHighlightSelection({
   }
 
   function commit(next: Preview | undefined) {
+    setDraft(undefined);
+    onDrag(false);
     if (!initial || !next || pdfQuadPointsEqual(quadPoints, next.quadPoints)) return;
     if (serializePdfTextSelection(initial.selection) === serializePdfTextSelection(next.selection)) return;
     onResize(next.quadPoints);
   }
 
   function begin(event: PointerEvent<HTMLButtonElement>, end: HighlightEnd) {
-    if (event.button !== 0 || !pageRef.current || !initial || stop.current) return;
+    if (highlight.busy || event.button !== 0 || !pageRef.current || !initial || stop.current) return;
     event.preventDefault();
     const runs = resizeTextRuns(pageRef.current);
     let next: Preview | undefined;
@@ -85,20 +90,18 @@ export function PdfHighlightSelection({
       onStart: () => onDrag(true),
       onMove: ({ x, y }) => {
         next = measure(end, positionAtPoint(runs, x, y));
-        setDraft(next);
+        if (next) setDraft(next);
       },
       onEnd: (_, cancelled) => {
         stop.current = undefined;
-        onDrag(false);
-        setDraft(undefined);
-        if (!cancelled) commit(next);
+        commit(cancelled ? undefined : next);
       },
     });
   }
 
   return (
     <div className="pdf-highlight-selection" data-preview={draft ? "" : undefined}>
-      <svg aria-hidden="true">
+      <svg aria-hidden="true" fill={highlight.fill}>
         {rects.map(({ left, top, width, height, polygon }) => (
           <polygon
             key={`${left}-${top}-${width}-${height}`}
@@ -136,7 +139,7 @@ export function PdfHighlightSelection({
               onKeyDown={(event) => {
                 if (!pageRef.current || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
                 event.preventDefault();
-                if (event.repeat || stop.current) return;
+                if (event.repeat || stop.current || highlight.busy) return;
                 const direction = (event.key === "ArrowRight") !== (span.dir === "rtl") ? 1 : -1;
                 const position = adjacentPosition(resizeTextRuns(pageRef.current), { item, offset }, direction);
                 commit(measure(end, position));

@@ -111,6 +111,7 @@ vi.mock("pdfjs-dist", () => {
   return {
     getDocument: pdfMocks.getDocument,
     GlobalWorkerOptions: { workerSrc: "" },
+    AnnotationMode: { ENABLE_STORAGE: 3 },
     PasswordResponses: { NEED_PASSWORD: 1, INCORRECT_PASSWORD: 2 },
     OPS: { setFont: 37, showText: 44, showSpacedText: 45 },
     DrawLayer: MockDrawLayer,
@@ -550,18 +551,26 @@ describe("PDF-owned annotations", () => {
       ],
       styles: {},
     });
+    const setValue = vi.fn();
+    first.getAnnotations.mockResolvedValue([
+      { id: "23R", subtype: "Highlight", rect: [10, 774, 82, 790] },
+      { id: "26R", subtype: "Ink", rect: [12, 784, 83, 800] },
+    ]);
     pdfMocks.getDocument.mockReturnValue(
       loadingTaskFor({
         isPureXfa: false,
         numPages: 1,
         getPage: vi.fn().mockResolvedValue(first),
+        annotationStorage: { setValue },
       }),
     );
-    render(
+    const viewer = (version: typeof fixture.version) => (
       <Provider store={fixture.store}>
-        <PDFViewer file={file} />
-      </Provider>,
+        <PDFViewer file={{ ...file, version }} />
+      </Provider>
     );
+    const { rerender } = render(viewer(fixture.version));
+    const notifyVersion = (version: typeof fixture.version) => rerender(viewer(version));
     const mark = await screen.findByRole("button", { name: "Open PDF highlight actions, annotation 1" });
     const span = await screen.findByText("Quarterly revenue report");
     const scale = span.getBoundingClientRect().height / 16;
@@ -576,7 +585,7 @@ describe("PDF-owned annotations", () => {
     fireEvent.pointerUp(span, point(5));
     const start = await screen.findByRole("button", { name: "Resize highlight start" });
     const end = screen.getByRole("button", { name: "Resize highlight end" });
-    return { ...fixture, start, end, point };
+    return { ...fixture, start, end, point, span, mark, notifyVersion, setValue };
   };
 
   it("selects the whole mark on one click and commits one geometry-only update when released", async () => {
@@ -605,6 +614,52 @@ describe("PDF-owned annotations", () => {
     expect(fileCommands.saveFile).not.toHaveBeenCalled();
   });
 
+  it.each(["before", "after"])(
+    "holds the released range through a slow save and a watcher event %s completion",
+    async (timing) => {
+      const { savePdfAnnotation, readPdfAnnotations, notifyVersion, span, start, end, point, setValue } =
+        await openResizableHighlight();
+      const version = { mtimeMs: 11, sizeBytes: 300 };
+      const save = Promise.withResolvers<{ success: true; annotationId: string; version: typeof version }>();
+      savePdfAnnotation.mockReturnValueOnce(save.promise);
+      await waitFor(() => expect(document.querySelector(".pdf-page-canvas canvas")).toBeTruthy());
+      const canvas = document.querySelector(".pdf-page-canvas canvas");
+      const viewport = screen.getByLabelText(/PDF pages/);
+      viewport.scrollTop = 122;
+      const points = () => document.querySelector(".pdf-highlight-selection polygon")?.getAttribute("points");
+      const before = points();
+      expect(setValue).toHaveBeenCalledExactlyOnceWith("23R", { noView: true });
+      expect(pdfMocks.render).toHaveBeenCalledWith(expect.objectContaining({ annotationMode: 3 }));
+      fireEvent.pointerDown(end, point(9));
+      fireEvent.pointerMove(end, point(17));
+      await waitFor(() => expect(points()).not.toBe(before));
+      const released = points();
+      const stable = () => {
+        expect(points()).toBe(released);
+        expect(start.isConnected && end.isConnected && span.isConnected).toBe(true);
+        expect(document.querySelector(".pdf-page-canvas canvas")).toBe(canvas);
+        expect(viewport.scrollTop).toBe(122);
+        expect(pdfMocks.getDocument).toHaveBeenCalledOnce();
+        expect(readPdfAnnotations).toHaveBeenCalledOnce();
+      };
+      fireEvent.pointerUp(end, point(17));
+      await waitFor(() => expect(savePdfAnnotation).toHaveBeenCalledOnce());
+      stable();
+      if (timing === "before") notifyVersion(version);
+      stable();
+      await act(async () => save.resolve({ success: true, annotationId: "23R", version }));
+      if (timing === "after") notifyVersion(version);
+      stable();
+      expect(screen.getByRole("button", { name: "Copy reference" }).hasAttribute("disabled")).toBe(false);
+      fireEvent.keyDown(start, { key: "ArrowRight" });
+      await waitFor(() => expect(savePdfAnnotation).toHaveBeenCalledTimes(2));
+      expect(savePdfAnnotation.mock.calls[1][0].expectedVersion).toEqual(version);
+      notifyVersion({ mtimeMs: 12, sizeBytes: 301 });
+      await waitFor(() => expect(readPdfAnnotations).toHaveBeenCalledTimes(2));
+      expect(screen.queryByRole("button", { name: "Resize highlight start" })).toBeNull();
+    },
+  );
+
   it("keeps the original highlight selected if a resize cannot be saved", async () => {
     const { savePdfAnnotation, start, point } = await openResizableHighlight();
     savePdfAnnotation.mockResolvedValue({ success: false, error: "The file changed." });
@@ -614,8 +669,8 @@ describe("PDF-owned annotations", () => {
     fireEvent.pointerMove(start, point(3));
     await waitFor(() => expect(outline()).not.toBe(original));
     fireEvent.pointerUp(start, point(3));
-    await screen.findByRole("button", { name: "Resize highlight start" });
-    expect(outline()).toBe(original);
+    await waitFor(() => expect(outline()).toBe(original));
+    expect(start.isConnected).toBe(true);
     expect(savePdfAnnotation).toHaveBeenCalledOnce();
     expect(screen.getByRole("button", { name: "blue", pressed: true })).toBeTruthy();
   });
@@ -974,7 +1029,7 @@ describe("PDF-owned annotations", () => {
     expect(writeText).not.toHaveBeenCalled();
   });
 
-  it("keeps the saved color and copies only the committed annotation after a reload and watcher echo", async () => {
+  it("keeps the saved color and copies only the committed annotation without reloading on save or watcher echo", async () => {
     const { store, version, annotation, readPdfAnnotations, savePdfAnnotation } = embeddedReferenceFixture();
     const savedVersion = { mtimeMs: 11, sizeBytes: 300 };
     const content = new Uint8Array([37, 80, 68, 70]);
@@ -996,9 +1051,9 @@ describe("PDF-owned annotations", () => {
     await selectPdfPassage();
     fireEvent.click(await screen.findByRole("button", { name: "Highlight in green" }));
     await screen.findByRole("button", { name: "green", pressed: true });
-    await waitFor(() => expect(readPdfAnnotations).toHaveBeenCalledTimes(2));
+    expect(readPdfAnnotations).toHaveBeenCalledTimes(1);
     rerender(viewer(savedVersion));
-    await waitFor(() => expect(readPdfAnnotations).toHaveBeenCalledTimes(3));
+    expect(readPdfAnnotations).toHaveBeenCalledTimes(1);
     expect(screen.getByRole("button", { name: "green" }).getAttribute("aria-pressed")).toBe("true");
     expect(writeText).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Copy reference" }));
@@ -1081,7 +1136,7 @@ describe("PDF-owned annotations", () => {
     expect(document.querySelector(".pdf-native-highlight")).toBeNull();
   });
 
-  it("reloads a newly saved PDF highlight when the clipboard is unavailable", async () => {
+  it("displays a newly saved PDF highlight without reloading when the clipboard is unavailable", async () => {
     const { store, version, annotation, readPdfAnnotations, savePdfAnnotation } = embeddedReferenceFixture();
     readPdfAnnotations
       .mockResolvedValueOnce({ success: true, content: new Uint8Array([37, 80, 68, 70]), version, annotations: [] })
@@ -1106,8 +1161,10 @@ describe("PDF-owned annotations", () => {
     await selectPdfPassage();
     fireEvent.click(await screen.findByRole("button", { name: "Highlight in green" }));
     expect(writeText).not.toHaveBeenCalled();
-    await waitFor(() => expect(readPdfAnnotations).toHaveBeenCalledTimes(2));
-    expect(document.querySelector('.pdf-native-highlight[data-annotation-id="25R"]')).not.toBeNull();
+    await waitFor(() =>
+      expect(document.querySelector('.pdf-native-highlight[data-annotation-id="25R"]')).not.toBeNull(),
+    );
+    expect(readPdfAnnotations).toHaveBeenCalledTimes(1);
     expect(savePdfAnnotation).toHaveBeenCalledOnce();
   });
 });

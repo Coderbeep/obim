@@ -276,6 +276,7 @@
 }
 
 .pdf-page-native-highlights {
+  mix-blend-mode: multiply;
   z-index: 6;
   overflow: hidden;
   pointer-events: none;
@@ -826,6 +827,7 @@
   position: absolute;
   inset: 0;
   z-index: 8;
+  mix-blend-mode: multiply;
   pointer-events: none;
   color: var(--color-blue-700);
 }
@@ -833,14 +835,9 @@
 .pdf-highlight-selection svg {
   width: 100%;
   height: 100%;
-  fill: none;
   stroke: currentColor;
   stroke-width: 1.25;
   stroke-dasharray: 4 3;
-}
-
-.pdf-highlight-selection[data-preview] svg {
-  fill: color-mix(in srgb, currentColor 14%, transparent);
 }
 
 .pdf-highlight-handle {

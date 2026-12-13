@@ -11,6 +11,7 @@ import {
   PDFString,
 } from "pdf-lib";
 import { workspaceFileVersionsEqual } from "@shared/file-item";
+import { pdfHighlightColors as palette } from "@shared/pdf-annotations";
 import type {
   PdfAnnotation,
   PdfAnnotationSaveRequest,
@@ -22,13 +23,6 @@ import { resolveWorkspacePath } from "./workspace-paths";
 import { toWorkspaceFileVersion } from "./workspace-files";
 import { overwriteWorkspaceFileIfVersion, queueWorkspaceRead } from "./workspace-mutations";
 
-const palette: Record<PdfReferenceColor, number[]> = {
-  yellow: [1, 0.85, 0.2],
-  green: [0.3, 0.8, 0.4],
-  blue: [0.3, 0.6, 1],
-  purple: [0.7, 0.45, 0.9],
-  red: [1, 0.35, 0.35],
-};
 const name = PDFName.of;
 const failure = (error: unknown) => ({
   success: false as const,

@@ -2,6 +2,14 @@ import type { WorkspaceFileVersion } from "./file-item";
 import type { FileOperationResult } from "./file-operations";
 import type { PdfReferenceColor } from "./pdf-reference";
 
+export const pdfHighlightColors: Record<PdfReferenceColor, number[]> = {
+  yellow: [1, 0.85, 0.2],
+  green: [0.3, 0.8, 0.4],
+  blue: [0.3, 0.6, 1],
+  purple: [0.7, 0.45, 0.9],
+  red: [1, 0.35, 0.35],
+};
+
 export interface PdfAnnotation {
   annotationId: string;
   page: number;
