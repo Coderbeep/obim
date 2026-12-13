@@ -30,7 +30,7 @@ A text range linked from Markdown appears as a yellow highlight. This works for 
 
 Choosing a color saves a PDF highlight and enables resizing when the text can be mapped. An existing PDF highlight keeps its color and survives removal of the last link. When the measured ranges coincide, use one fill, one entry in **Highlights** and one set of backlinks. **Copy reference** on the saved mark targets its annotation. Keep existing Markdown links intact. A text range link continues to point to its original text if the PDF highlight moves.
 
-List highlights in page order. Give every row a keyboard-accessible **Copy reference** action. Keep **Copy page link** available on scans. Partially overlapping highlights retain their own targets and appear in a small chooser.
+List highlights in page order. Give every row a keyboard-accessible **Copy reference** action. Keep **Copy page link** available on scans. Click where highlights overlap to select the smallest by total highlighted area. Click there again or use the arrows around **1 of 2** to cycle through them. The outline, available handles, checked swatch, copy action and linked notes follow the selected highlight. Only show the counter when the click hits multiple highlights.
 
 ## The link on disk
 

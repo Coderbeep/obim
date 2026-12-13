@@ -221,6 +221,21 @@ const insideQuad = (polygon: number[][], x: number, y: number) =>
     return (bx - ax) * (y - ay) - (by - ay) * (x - ax) >= -1e-8;
   });
 
+// Count the whole mark, including lines away from the click. Quad vertex order varies by PDF producer.
+export function pdfHighlightAreaAt(quads: readonly number[], x: number, y: number) {
+  let hit = false;
+  let area = 0;
+  for (let i = 0; i + 7 < quads.length; i += 8) {
+    const corners = orderCorners(Array.from({ length: 4 }, (_, j) => [quads[i + j * 2], quads[i + j * 2 + 1]]));
+    const [[ax, ay], [bx, by], [cx, cy], [dx, dy]] = corners;
+    const size = Math.abs((cx - ax) * (dy - by) - (cy - ay) * (dx - bx)) / 2;
+    if (!size) continue;
+    area += size;
+    if (insideQuad(corners, x, y)) hit = true;
+  }
+  return hit ? area : null;
+}
+
 const hitPolygons = new WeakMap<HTMLElement, number[][]>();
 export function applyPdfHitPolygon(element: HTMLElement | null, polygon?: number[][]) {
   if (!element) return;

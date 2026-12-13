@@ -877,6 +877,110 @@ describe("PDF-owned annotations", () => {
     expect(screen.getByRole("button", { name: "Copy reference" })).toBeTruthy();
   });
 
+  it("cycles overlapping highlights smallest first and keeps actions on the selected mark", async () => {
+    const { store, annotation, version, readPdfAnnotations, savePdfAnnotation } = embeddedReferenceFixture();
+    const note = {
+      ...file,
+      path: "/notes/idea.md",
+      id: "/notes/idea.md",
+      relativePath: "idea.md",
+      mimeType: "text/markdown",
+    };
+    store.set(fileTreeAtom, [file, note]);
+    window.api.queryPdfReferences = vi.fn().mockResolvedValue([
+      {
+        notePath: note.path,
+        noteRelativePath: note.relativePath,
+        label: "Idea",
+        line: 1,
+        destination: "documents/report.pdf#page=1&annotation=23R",
+      },
+    ]);
+    readPdfAnnotations.mockResolvedValue({
+      success: true,
+      content: new Uint8Array([37, 80, 68, 70]),
+      version,
+      annotations: [
+        annotation,
+        {
+          ...annotation,
+          annotationId: "24R",
+          color: "red",
+          contents: "or",
+          quadPoints: [26, 790, 66, 790, 26, 774, 66, 774],
+        },
+      ],
+    });
+    const user = userEvent.setup();
+    render(
+      <Provider store={store}>
+        <PDFViewer file={file} initialViewState={{ scale: 1, zoomMode: "custom" }} />
+      </Provider>,
+    );
+    const first = await screen.findByRole("button", { name: "Open PDF highlight actions, annotation 1" });
+    const second = await screen.findByRole("button", { name: "Open PDF highlight actions, annotation 2" });
+    first.getBoundingClientRect = () => new DOMRect(10, 10, 72, 16);
+    second.getBoundingClientRect = () => new DOMRect(26, 10, 40, 16);
+    const span = await screen.findByText("Quarterly revenue report");
+    const click = (clientX: number, detail = 1) => {
+      const point = { button: 0, pointerId: 1, clientX, clientY: 18, detail };
+      fireEvent.pointerDown(span, point);
+      fireEvent.mouseDown(span, point);
+      fireEvent.pointerUp(span, point);
+      fireEvent.click(span, point);
+      if (detail === 2) fireEvent.doubleClick(span, point);
+    };
+    window.getSelection()!.removeAllRanges();
+    click(44);
+    const picker = await screen.findByLabelText("PDF reference actions");
+    expect(picker.textContent).toBe("Copy reference1 of 2");
+    expect(screen.getByRole("button", { name: "red", pressed: true })).toBeTruthy();
+    const outline = () => document.querySelector(".pdf-highlight-selection polygon")?.getAttribute("points");
+    const smaller = outline();
+    expect(smaller).toBeTruthy();
+    click(44, 2);
+    expect(screen.getByText("2 of 2")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Open idea" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "blue", pressed: true })).toBeTruthy();
+    expect(outline()).not.toBe(smaller);
+    click(44);
+    expect(screen.getByText("1 of 2")).toBeTruthy();
+    expect(outline()).toBe(smaller);
+    expect(screen.queryByRole("button", { name: "Open idea" })).toBeNull();
+    const prev = screen.getByRole("button", { name: "Previous overlapping highlight" });
+    const next = screen.getByRole("button", { name: "Next overlapping highlight" });
+    expect(
+      createAgent()
+        .snapshot()
+        .map((entry) => entry.label),
+    ).toEqual(expect.arrayContaining(["Previous overlapping highlight", "Next overlapping highlight"]));
+    prev.focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByText("2 of 2")).toBeTruthy();
+    fireEvent.click(next);
+    expect(screen.getByText("1 of 2")).toBeTruthy();
+    click(15);
+    expect(screen.queryByRole("button", { name: "Next overlapping highlight" })).toBeNull();
+    expect(screen.getByRole("button", { name: "blue", pressed: true })).toBeTruthy();
+    click(44);
+    expect(screen.getByText("1 of 2")).toBeTruthy();
+    expect(savePdfAnnotation).not.toHaveBeenCalled();
+    savePdfAnnotation.mockResolvedValue({
+      success: true,
+      annotationId: "24R",
+      version: { mtimeMs: 11, sizeBytes: 300 },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "green" }));
+    await screen.findByRole("button", { name: "green", pressed: true });
+    expect(savePdfAnnotation).toHaveBeenCalledWith(expect.objectContaining({ annotationId: "24R", color: "green" }));
+    expect(screen.getByText("1 of 2")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Next overlapping highlight" }));
+    fireEvent.click(screen.getByRole("button", { name: "Previous overlapping highlight" }));
+    expect(screen.getByRole("button", { name: "green", pressed: true })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Copy reference" }));
+    expect(await navigator.clipboard.readText()).toContain("annotation=24R");
+  });
+
   it("switches saved annotations through a complete click on the underlying PDF text", async () => {
     const { store, annotation, version, readPdfAnnotations } = embeddedReferenceFixture();
     readPdfAnnotations.mockResolvedValue({
@@ -2032,6 +2136,7 @@ describe("PDFViewer", () => {
     expect(document.querySelectorAll(".pdf-reference-highlight")).toHaveLength(1);
     fireEvent.click(mark);
     expect(screen.getByRole("button", { name: "blue", pressed: true })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Next overlapping highlight" })).toBeNull();
     expect(screen.getByText("Line 1")).toBeTruthy();
     expect(screen.getByText("Line 2")).toBeTruthy();
     fireEvent.keyDown(screen.getByLabelText("PDF reference actions"), { key: "Escape" });

@@ -111,6 +111,7 @@ import { PdfHighlightSelection, type SelectedHighlight } from "./PdfHighlightSel
 import {
   applyPdfHitPolygon,
   pdfHighlightContains,
+  pdfHighlightAreaAt,
   pdfAnnotationSelection,
   pdfSelectionQuadPoints,
   pdfQuadPointRects,
@@ -141,8 +142,21 @@ const referenceKey = (ref: Pick<PdfViewerReference, "page" | "annotationId" | "s
     : ref.selection
       ? selectionKey(ref.page, ref.selection)
       : undefined;
+type HighlightPoint = { x: number; y: number };
+function highlightsAt(references: readonly PdfViewerReference[], point?: HighlightPoint) {
+  if (!point || references.length < 2) return [];
+  return references
+    .flatMap((reference) => {
+      if (reference.temporary || !reference.quadPoints) return [];
+      const area = pdfHighlightAreaAt(reference.quadPoints, point.x, point.y);
+      return area === null ? [] : [{ reference, area }];
+    })
+    .sort((a, b) => a.area - b.area)
+    .map(({ reference }) => reference);
+}
+
 type PdfReferencePopoverTarget =
-  | { kind: "annotation"; reference: PdfViewerReference; bounds: DOMRect; overlaps?: PdfViewerReference[] }
+  | { kind: "annotation"; reference: PdfViewerReference; bounds: DOMRect; point?: HighlightPoint }
   | { kind: "selection"; page: number; range: PdfTextSelection; bounds: DOMRect; quadPoints: number[] };
 type PickerDismissal = "outside" | "escape" | "action" | "invalidated";
 interface PdfReferencePopoverState {
@@ -363,6 +377,13 @@ class PageRenderQueue {
 }
 
 const pageViewports = new WeakMap<HTMLElement, ReturnType<PDFPageProxy["getViewport"]>>();
+function highlightPoint(page: HTMLElement, clientX: number, clientY: number) {
+  const viewport = pageViewports.get(page);
+  const origin = page.querySelector(".pdf-page-canvas")?.getBoundingClientRect();
+  if (!viewport || !origin) return;
+  const [x, y] = viewport.convertToPdfPoint(clientX - origin.left, clientY - origin.top);
+  return { x, y };
+}
 
 const PDFPage = memo(function PDFPage({
   pageNumber,
@@ -1153,6 +1174,17 @@ export const PDFViewer = ({
     }
     return { referencesByPage, citationsByTarget };
   }, [embeddedAnnotations, indexedCitations, measurements, pendingResize, selectionsByPage]);
+  const overlaps = useMemo(
+    () =>
+      activeAnnotation
+        ? highlightsAt(referencesByPage.get(activeAnnotation.reference.page) ?? NO_REFERENCES, activeAnnotation.point)
+        : [],
+    [activeAnnotation, referencesByPage],
+  );
+  const overlapIndex = activeAnnotation
+    ? overlaps.findIndex((mark) => referenceKey(mark) === referenceKey(activeAnnotation.reference))
+    : -1;
+  const hasOverlap = overlaps.length > 1 && overlapIndex >= 0;
   const matchingReferences = useMemo(() => {
     const key = selectedText
       ? selectionKey(selectedText.page, selectedText.range)
@@ -1325,7 +1357,10 @@ export const PDFViewer = ({
       const viewport = page && pageViewports.get(page);
       const origin = page?.querySelector(".pdf-page-canvas")?.getBoundingClientRect();
       if (!viewport || !origin) return bounds;
-      const lines = pdfQuadPointRects(mark.quadPoints, viewport);
+      // Keep the arrows stationary while cycling through differently sized marks.
+      const lines = hasOverlap
+        ? overlaps.flatMap((ref) => pdfQuadPointRects(ref.quadPoints!, viewport))
+        : pdfQuadPointRects(mark.quadPoints, viewport);
       if (!lines.length) return bounds;
       const left = Math.min(...lines.map((line) => line.left));
       const top = Math.min(...lines.map((line) => line.top));
@@ -1334,7 +1369,7 @@ export const PDFViewer = ({
       return new DOMRect(origin.left + left, origin.top + top, right - left, bottom - top);
     };
     return { current: { getBoundingClientRect } };
-  }, [activeAnnotation, selectedMark, selectedText]);
+  }, [activeAnnotation, selectedMark, selectedText, hasOverlap, overlaps]);
   useEffect(() => {
     if (!linkedSelection) return;
     if (indexedCitations.has(linkedSelection.key)) {
@@ -1571,7 +1606,12 @@ export const PDFViewer = ({
           if (picker && targetIsCurrent(target)) {
             const next: PdfReferencePopoverState = {
               ...picker,
-              target: { kind: "annotation", reference: saved, bounds: target.bounds },
+              target: {
+                kind: "annotation",
+                reference: saved,
+                bounds: target.bounds,
+                point: target.kind === "annotation" ? target.point : undefined,
+              },
             };
             referencePopoverRef.current = next;
             setReferencePopover(next);
@@ -2206,26 +2246,38 @@ export const PDFViewer = ({
     viewportRef.current?.focus({ preventScroll: true });
   };
 
-  const referenceAtPoint = (event: { target: EventTarget | null; clientX: number; clientY: number }, all = false) => {
+  const referenceAtPoint = (event: { target: EventTarget | null; clientX: number; clientY: number }) => {
     if (!(event.target instanceof Element) || !viewerRef.current?.contains(event.target)) return null;
     if (event.target.closest("a[href], input, select, textarea, [contenteditable=true]")) return null;
     const page = event.target.closest<HTMLElement>(".pdf-page");
-    const paints: HTMLElement[] = [];
-    for (const candidate of page?.querySelectorAll<HTMLElement>(".pdf-reference-highlight[data-reference-index]") ??
-      []) {
-      if (candidate.closest("[data-pdf-highlight-staging]")) continue;
-      if (pdfHighlightContains(candidate, event.clientX, event.clientY)) {
-        paints.push(candidate);
-        if (!all) break;
-      }
+    if (!page) return null;
+    for (const paint of page.querySelectorAll<HTMLElement>(".pdf-reference-highlight[data-reference-index]")) {
+      if (pdfHighlightContains(paint, event.clientX, event.clientY)) return { page, paint };
     }
-    // Prefer a saved mark when highlights partially overlap.
-    paints.sort((a, b) => Number(!!b.dataset.annotationId) - Number(!!a.dataset.annotationId));
-    const paint = paints[0];
-    const pageRefs = referencesByPage.get(Number(page?.dataset.pageNumber)) ?? [];
-    const overlaps = [...new Set(paints.map((el) => pageRefs[Number(el.dataset.referenceIndex)]).filter(Boolean))];
-    const reference = overlaps[0];
-    return paint && reference ? { page, paint, reference, overlaps } : null;
+    return null;
+  };
+
+  const showHit = (
+    page: HTMLElement,
+    reference: PdfViewerReference,
+    point: HighlightPoint | undefined,
+    invocation: "pointer" | "keyboard",
+  ) => {
+    const index = referencesByPage.get(reference.page)?.indexOf(reference);
+    const button = page.querySelector<HTMLButtonElement>(`button[data-reference-index="${index}"]`);
+    if (!button) return;
+    showReferencePopover(
+      { kind: "annotation", reference, bounds: button.getBoundingClientRect(), point },
+      invocation,
+      button,
+    );
+  };
+
+  const cycleOverlap = (direction: 1 | -1) => {
+    if (!activeAnnotation || !hasOverlap || annotationBusy) return;
+    const page = pageElementsRef.current.get(activeAnnotation.reference.page);
+    const next = overlaps[(overlapIndex + direction + overlaps.length) % overlaps.length];
+    if (page) showHit(page, next, activeAnnotation.point, "keyboard");
   };
 
   const beginSelectionGesture = (event: PointerEvent<HTMLElement>) => {
@@ -2289,18 +2341,21 @@ export const PDFViewer = ({
     }
     if (!gesture.dragged && !selection?.isCollapsed && !unchanged) return;
     if (!gesture.dragged && !draggedOnText && selection?.isCollapsed) {
-      const hit = referenceAtPoint(event, true);
-      if (hit) {
-        const { page, paint, reference } = hit;
-        showReferencePopover(
-          { kind: "annotation", reference, bounds: paint.getBoundingClientRect(), overlaps: hit.overlaps },
-          "pointer",
-          paint instanceof HTMLButtonElement
-            ? paint
-            : (page?.querySelector<HTMLButtonElement>(
-                `button[data-reference-index="${paint.dataset.referenceIndex}"]`,
-              ) ?? null),
-        );
+      const hit = referenceAtPoint(event);
+      if (!hit) return;
+      const { page, paint } = hit;
+      const refs = referencesByPage.get(Number(page.dataset.pageNumber)) ?? [];
+      const point = highlightPoint(page, event.clientX, event.clientY);
+      const hits = highlightsAt(refs, point);
+      const repeat =
+        referencePopover?.open &&
+        hasOverlap &&
+        hits.length === overlaps.length &&
+        hits.every((mark, i) => referenceKey(mark) === referenceKey(overlaps[i]));
+      if (repeat) cycleOverlap(1);
+      else {
+        const reference = hits[0] ?? refs[Number(paint.dataset.referenceIndex)];
+        if (reference) showHit(page, reference, point, "pointer");
       }
     }
   };
@@ -2830,11 +2885,13 @@ export const PDFViewer = ({
     loadProgress?.total && loadProgress.total > 0 ? Math.round((loadProgress.loaded / loadProgress.total) * 100) : null;
   const activateReference = useCallback(
     (reference: PdfViewerReference, anchor: HTMLElement, invocation: "pointer" | "keyboard") => {
-      showReferencePopover(
-        { kind: "annotation", reference, bounds: anchor.getBoundingClientRect() },
-        invocation,
-        anchor,
-      );
+      const bounds = anchor.getBoundingClientRect();
+      const page = anchor.closest<HTMLElement>(".pdf-page");
+      const point =
+        page && bounds.width && bounds.height
+          ? highlightPoint(page, bounds.left + bounds.width / 2, bounds.top + bounds.height / 2)
+          : undefined;
+      showReferencePopover({ kind: "annotation", reference, bounds, point }, invocation, anchor);
     },
     [showReferencePopover],
   );
@@ -3235,7 +3292,11 @@ export const PDFViewer = ({
         selectionGestureRef.current = null;
         viewerRef.current?.removeAttribute("data-reference-hover");
       }}
+      onMouseDownCapture={(event) => {
+        if (event.detail > 1 && referencePopover?.open && hasOverlap && referenceAtPoint(event)) event.preventDefault();
+      }}
       onDoubleClickCapture={(event) => {
+        if (referencePopover?.open && hasOverlap && referenceAtPoint(event)) return;
         if (event.target instanceof Element && event.target.closest(".pdf-page-text [data-pdf-text-item-index]"))
           captureSelection();
       }}
@@ -3300,6 +3361,7 @@ export const PDFViewer = ({
             const original = event.detail.originalEvent;
             // Radix defers this pointerdown until click, after pointerup has opened the new reference.
             if (
+              (original.target === viewportRef.current && selectionGestureRef.current && hasOverlap) ||
               (original.target instanceof Element &&
                 original.target.closest(".pdf-highlight-handle") &&
                 viewerRef.current?.contains(original.target)) ||
@@ -3355,20 +3417,25 @@ export const PDFViewer = ({
               onFocus={(event) => event.target.select()}
             />
           )}
-          {activeAnnotation?.overlaps && activeAnnotation.overlaps.length > 1 && (
-            <div className="pdf-viewer-reference-notes">
-              <strong>Overlapping highlights</strong>
-              {activeAnnotation.overlaps.map((mark, i) => (
-                <Button
-                  key={referenceKey(mark)}
-                  size="xs"
-                  variant="ghost"
-                  aria-pressed={mark === activeAnnotation.reference}
-                  onClick={() => showReferencePopover({ ...activeAnnotation, reference: mark }, "keyboard")}
-                >
-                  {mark.contents || mark.color + " highlight " + (i + 1)}
-                </Button>
-              ))}
+          {hasOverlap && (
+            <div className="pdf-overlap-controls">
+              <PdfButton
+                aria-label="Previous overlapping highlight"
+                disabled={annotationBusy}
+                onClick={() => cycleOverlap(-1)}
+              >
+                <IconChevron size={14} className="rotate-90" aria-hidden="true" />
+              </PdfButton>
+              <span aria-live="polite" aria-atomic="true">
+                {overlapIndex + 1} of {overlaps.length}
+              </span>
+              <PdfButton
+                aria-label="Next overlapping highlight"
+                disabled={annotationBusy}
+                onClick={() => cycleOverlap(1)}
+              >
+                <IconChevron size={14} className="-rotate-90" aria-hidden="true" />
+              </PdfButton>
             </div>
           )}
           {renderBacklinks(matchingReferences)}

@@ -3,6 +3,7 @@ import {
   applyPdfHitPolygon,
   pdfAnnotationSelection,
   pdfHighlightContains,
+  pdfHighlightAreaAt,
   pdfQuadPointRects,
   pdfQuadPointsEqual,
   pdfSelectionQuadPoints,
@@ -35,6 +36,16 @@ const fixture = () => {
 };
 
 describe("native PDF annotation geometry", () => {
+  it("ranks a hit by all its quads, respecting rotation and vertex order", () => {
+    const slanted = [10, 0, 30, 20, 0, 10, 20, 30];
+    expect(pdfHighlightAreaAt(slanted, 15, 15)).toBe(400);
+    expect(pdfHighlightAreaAt(slanted, 1, 1)).toBeNull();
+    const multiline = [...slanted, 5, 50, 25, 50, 25, 55, 5, 55];
+    expect(pdfHighlightAreaAt(multiline, 15, 15)).toBe(500);
+    expect(pdfHighlightAreaAt(multiline, 15, 51)).toBe(500);
+    expect(pdfHighlightAreaAt(multiline, 15, 40)).toBeNull();
+  });
+
   it("paints and hits a slanted quad only inside its four corners", () => {
     const [rect] = pdfQuadPointRects([10, 0, 30, 20, 0, 10, 20, 30], { convertToViewportPoint: (x, y) => [x, y] });
     const el = document.createElement("button");

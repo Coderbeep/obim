@@ -497,9 +497,38 @@
   transform: rotate(45deg);
 }
 
-.pdf-viewer-reference-notes {
+.pdf-overlap-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 6px;
   border-top: 1px solid var(--border);
-  padding: 5px;
+  color: var(--muted-foreground);
+  font-size: var(--text-ui-control);
+  font-variant-numeric: tabular-nums;
+}
+
+.pdf-overlap-controls span {
+  min-width: 6ch;
+  text-align: center;
+}
+
+.pdf-overlap-controls button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 24px;
+  border-radius: var(--radius-control);
+  color: var(--foreground);
+}
+
+.pdf-overlap-controls button:enabled:hover {
+  background: var(--accent);
+}
+
+.pdf-overlap-controls button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
 }
 
 .pdf-backlinks {
