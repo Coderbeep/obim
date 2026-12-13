@@ -3590,6 +3590,58 @@ describe("PDFViewer", () => {
     await waitFor(() => expect(observedRoot).toBe(viewport));
   });
 
+  it("paints one page at a time, follows the viewport, and releases a paint superseded by zoom", async () => {
+    const resetLayout = mockPdfPageLayout();
+    const firstPaint = Promise.withResolvers<void>();
+    const thirdPaint = Promise.withResolvers<void>();
+    const cancelThirdPaint = vi.fn(() => thirdPaint.reject(new Error("Render cancelled")));
+    const firstRender = vi.fn(() => ({ promise: firstPaint.promise, cancel: firstPaint.resolve }));
+    const secondRender = vi.fn(() => ({ promise: Promise.resolve(), cancel: vi.fn() }));
+    const thirdRender = vi.fn<(options: { canvas: HTMLCanvasElement }) => ReturnType<typeof secondRender>>(() => ({
+      promise: Promise.resolve(),
+      cancel: vi.fn(),
+    }));
+    thirdRender.mockReturnValueOnce({ promise: thirdPaint.promise, cancel: cancelThirdPaint });
+    const pages = [firstRender, secondRender, thirdRender].map((render, index) => ({
+      ...page(index + 1),
+      render,
+    }));
+    pdfMocks.getDocument.mockReturnValue(
+      loadingTaskFor({ numPages: 3, getPage: (pageNumber: number) => Promise.resolve(pages[pageNumber - 1]) }),
+    );
+
+    try {
+      render(<PDFViewer file={file} initialViewState={{ scale: 1, zoomMode: "custom" }} />);
+      const viewport = screen.getByLabelText(/PDF pages/);
+      const thirdPage = await waitFor(() => {
+        const element = viewport.querySelector<HTMLElement>('[data-page-number="3"]');
+        expect(element?.querySelector(".pdf-page-text span")).toBeTruthy();
+        expect(firstRender).toHaveBeenCalledTimes(1);
+        return element!;
+      });
+      expect(secondRender).not.toHaveBeenCalled();
+      expect(thirdRender).not.toHaveBeenCalled();
+
+      viewport.scrollTop = thirdPage.offsetTop;
+      fireEvent.scroll(viewport);
+      await act(async () => firstPaint.resolve());
+      await waitFor(() => expect(thirdRender).toHaveBeenCalledTimes(1));
+      expect(secondRender).not.toHaveBeenCalled();
+      const abandonedCanvas = thirdRender.mock.calls[0][0].canvas;
+
+      fireEvent.keyDown(viewport, { key: "+" });
+      await waitFor(() => {
+        const canvas = thirdPage.querySelector("canvas");
+        expect(canvas?.width).toBe(Math.floor(600 * 1.15));
+        expect(cancelThirdPaint).toHaveBeenCalledTimes(1);
+        expect([abandonedCanvas.width, abandonedCanvas.height]).toEqual([0, 0]);
+      });
+    } finally {
+      cleanup();
+      resetLayout();
+    }
+  });
+
   it("renders PDF hyperlinks and routes external URLs through the safe application handler", async () => {
     const firstPage = page(1);
     firstPage.getAnnotations.mockResolvedValue([

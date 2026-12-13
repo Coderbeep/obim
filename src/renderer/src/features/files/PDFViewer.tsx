@@ -240,7 +240,6 @@ const ZOOM_STEP = 1.15;
 const MAX_CANVAS_PIXELS = 16_000_000;
 const MAX_CANVAS_DIMENSION = 8192;
 const MAX_CACHED_PAGES = 32;
-const MAX_CONCURRENT_PAGE_RENDERS = 2;
 const PAGE_TRACK_INTERVAL_MS = 80;
 const PDF_ASSET_BASE_URL = new URL("pdfjs-assets/", document.baseURI).toString();
 
@@ -334,46 +333,45 @@ const clearCanvasHost = (host: HTMLElement | null) => {
 };
 
 interface PageRenderJob {
-  cancelled: boolean;
-  priority: number;
+  priority: () => number;
   run: () => Promise<void>;
 }
 
 class PageRenderQueue {
-  private active = 0;
+  private active = false;
+  private frame: number | null = null;
   private jobs: PageRenderJob[] = [];
 
-  schedule(priority: number, run: () => Promise<void>) {
-    const job: PageRenderJob = { cancelled: false, priority, run };
+  schedule(priority: () => number, run: () => Promise<void>) {
+    const job: PageRenderJob = { priority, run };
     this.jobs.push(job);
     this.pump();
     return () => {
-      job.cancelled = true;
       const index = this.jobs.indexOf(job);
       if (index >= 0) this.jobs.splice(index, 1);
     };
   }
 
   clear() {
-    this.jobs.forEach((job) => {
-      job.cancelled = true;
-    });
+    if (this.frame !== null) window.cancelAnimationFrame(this.frame);
+    this.frame = null;
     this.jobs = [];
   }
 
   private pump() {
-    this.jobs.sort((left, right) => left.priority - right.priority);
-    while (this.active < MAX_CONCURRENT_PAGE_RENDERS && this.jobs.length) {
+    if (this.active || this.frame !== null || !this.jobs.length) return;
+    // Let newly visible pages enter the queue before choosing the next one to paint.
+    this.frame = window.requestAnimationFrame(() => {
+      this.frame = null;
+      this.jobs.sort((left, right) => left.priority() - right.priority());
       const job = this.jobs.shift();
-      if (!job || job.cancelled) continue;
-      this.active += 1;
-      void Promise.resolve()
-        .then(() => (job.cancelled ? undefined : job.run()))
-        .finally(() => {
-          this.active -= 1;
-          this.pump();
-        });
-    }
+      if (!job) return;
+      this.active = true;
+      void job.run().finally(() => {
+        this.active = false;
+        this.pump();
+      });
+    });
   }
 }
 
@@ -682,16 +680,15 @@ const PDFPage = memo(function PDFPage({
     const host = canvasHostRef.current;
 
     const beginRender = async () => {
-      const cssViewport = page.getViewport({ scale });
-      const pixelRatio = outputPixelRatio(cssViewport.width, cssViewport.height);
-      const renderViewport = page.getViewport({ scale: scale * pixelRatio });
       const canvas = document.createElement("canvas");
-      canvas.width = Math.max(1, Math.floor(renderViewport.width));
-      canvas.height = Math.max(1, Math.floor(renderViewport.height));
-      canvas.setAttribute("aria-hidden", "true");
-      setRendering(true);
-
       try {
+        const cssViewport = page.getViewport({ scale });
+        const pixelRatio = outputPixelRatio(cssViewport.width, cssViewport.height);
+        const renderViewport = page.getViewport({ scale: scale * pixelRatio });
+        canvas.width = Math.max(1, Math.floor(renderViewport.width));
+        canvas.height = Math.max(1, Math.floor(renderViewport.height));
+        canvas.setAttribute("aria-hidden", "true");
+        setRendering(true);
         renderTask = page.render({ canvas, viewport: renderViewport, annotationMode: AnnotationMode.ENABLE_STORAGE });
         await renderTask.promise;
         if (!cancelled && canvasHostRef.current === host) {
@@ -705,17 +702,24 @@ const PDFPage = memo(function PDFPage({
           setPageError(errorMessage(error));
         }
       } finally {
+        renderTask = null;
+        if (canvas.parentNode !== host) canvas.width = canvas.height = 0;
         if (!cancelled) setRendering(false);
       }
     };
 
+    const getPriority = () => {
+      const root = scrollRootRef.current;
+      const pageElement = pageElementRef.current;
+      if (!root || !pageElement) return Number.POSITIVE_INFINITY;
+      const center = root.scrollTop + root.clientHeight / 2;
+      const top = pageElement.offsetTop;
+      return Math.max(0, top - center, center - top - pageElement.offsetHeight);
+    };
     let cancelQueuedRender: () => void = () => undefined;
     renderTimer = window.setTimeout(
       () => {
-        const root = scrollRootRef.current;
-        const pageElement = pageElementRef.current;
-        const priority = root && pageElement ? Math.abs(pageElement.offsetTop - root.scrollTop) : pageNumber;
-        cancelQueuedRender = renderQueue.schedule(priority, beginRender);
+        cancelQueuedRender = renderQueue.schedule(getPriority, beginRender);
       },
       host.childElementCount ? 80 : 0,
     );
