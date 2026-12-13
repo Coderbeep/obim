@@ -243,7 +243,7 @@
   pointer-events: none;
 }
 
-.pdf-passage-selection {
+.pdf-selection-preview {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -252,7 +252,7 @@
   fill: color-mix(in srgb, var(--primary) 36%, transparent);
   pointer-events: none;
 }
-.pdf-page:has(.pdf-passage-selection) .pdf-page-text ::selection {
+.pdf-page:has(.pdf-selection-preview) .pdf-page-text ::selection {
   background: transparent;
 }
 
@@ -424,13 +424,6 @@
   background: transparent;
 }
 
-.pdf-page-search-highlights .pdf-reference-highlight::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 0;
-  border-bottom: 2px dotted var(--color-blue-700);
-}
-
 .pdf-reference-highlight[data-reference-index] {
   border: 0;
   padding: 0;
@@ -443,7 +436,6 @@
 .pdf-reference-highlight-linked-hover[data-reference-index] {
   outline: 2px solid var(--color-blue-700);
   outline-offset: 1px;
-  background: color-mix(in srgb, var(--color-blue-400) 15%, transparent);
 }
 
 .pdf-viewer-reference-popover {
@@ -768,24 +760,24 @@
   flex: 1;
 }
 
-.pdf-passage-panel {
+.pdf-highlight-panel {
   overflow: auto;
 }
-.pdf-passage-panel p,
-.pdf-passage-row {
+.pdf-highlight-panel p,
+.pdf-highlight-row {
   padding: 0.5rem 0.75rem;
 }
-.pdf-passage-row {
+.pdf-highlight-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: start;
   border-block-start: 1px solid var(--border);
 }
-.pdf-passage-row details {
+.pdf-highlight-row details {
   grid-column: 1 / -1;
 }
-.pdf-passage-row > button:first-child,
-.pdf-passage-row details button {
+.pdf-highlight-row > button:first-child,
+.pdf-highlight-row details button {
   overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
@@ -795,12 +787,12 @@
   white-space: normal;
   text-align: start;
 }
-.pdf-passage-row small,
-.pdf-passage-row summary {
+.pdf-highlight-row small,
+.pdf-highlight-row summary {
   color: var(--muted-foreground);
   font-size: 0.75rem;
 }
-.pdf-passage-row summary {
+.pdf-highlight-row summary {
   cursor: pointer;
 }
 .pdf-viewer-reference-notes li > strong {
@@ -813,7 +805,7 @@
   .pdf-viewer-body {
     position: relative;
   }
-  .pdf-passage-panel {
+  .pdf-highlight-panel {
     position: absolute;
     inset-block: 0;
     inset-inline-start: 0;

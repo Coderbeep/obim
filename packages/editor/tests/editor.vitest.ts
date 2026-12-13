@@ -129,8 +129,9 @@ test("PDF links decorate only the label and preserve Obsidian targets in prose a
   const view = createView(doc, { openWikiResource, openResource, onHoverPdfReference });
   const links = view.dom.querySelectorAll<HTMLAnchorElement>("a.cm-pdf-reference");
   expect(Array.from(links, (link) => link.textContent)).toEqual(["Canopy study, p. 2", "Result", "Page"]);
-  expect(links[0].title).toBe("Papers/Canopy study.pdf · Page 2 · Saved highlight");
-  expect(links[1].title).toContain("Cited passage");
+  expect(links[0].title).toBe("Papers/Canopy study.pdf · Page 2 · Highlight");
+  expect(links[1].title).toBe("../Papers/Canopy study.pdf · Page 2 · Highlight");
+  expect(links[2].title).toBe("x.pdf · Page 1");
   links[0].focus();
   expect(onHoverPdfReference).toHaveBeenLastCalledWith("Papers/Canopy%20study.pdf#page=2&annotation=13R");
   links[0].click();

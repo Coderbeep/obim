@@ -9,7 +9,7 @@ The example uses invented temperature readings. The walkthrough simulates a sing
 ## What the reader sees
 
 1. Drag over “At noon, shaded pavement was 8 °C cooler than exposed pavement.” The selection preview shows exactly which lines will be saved. A small popover opens beside the last selected line, flipped above if needed.
-2. Choose yellow, green, blue, purple or red. The picker shows **Saving…** until the PDF write succeeds. Keep the picker anchored and show a check on the chosen swatch. The saved highlight has a single row with **Copy reference** and the five colors. The user can copy immediately or continue reading. No surprise clipboard changes.
+2. Choose yellow, green, blue, purple or red. Keep the picker anchored and show a check on the chosen swatch. The saved highlight has a single row with **Copy reference** and the five colors. The user can copy immediately or continue reading. No surprise clipboard changes.
 3. Choose **Copy reference**. Close on successful copy, give brief confirmation and leave the PDF untouched. On failure keep the actions and offer selectable link text. Clicking any saved mark later exposes the same controls and any backlinks under **Referenced in**. There is no need to reselect text.
 4. Click a saved highlight once. A dashed outline follows the selected lines, with handles at the start and end. Drag either handle to shorten or extend the highlight on the same page. Release to save in place or press Escape to cancel. A focused handle also accepts Left and Right. Handles only appear when the reader can map an editable mark to a continuous text range. The menu and outline remain available otherwise.
 5. Paste into any note. Only the link is inserted. In the example, “The largest gap was at noon.” is the writer's existing prose. The new link reads [Canopy study, p. 2](example/Papers/Canopy%20study.pdf#page=2).
@@ -24,17 +24,13 @@ In the rendered editor, use the [internal link treatment](../../packages/editor/
 
 The icon and tint exist only in the editor. Keep the icon decorative, expose one accessible link with the full alias, allow long labels to wrap and keep the page suffix together when space permits. Apply the same decoration to wiki and Markdown references. When editing the link, expose its original syntax and editable alias. Use the path, page and target type for hover details. No PDF text extraction or background document load is needed to render a reference.
 
-### Make ownership visible
+### One highlight style
 
-| What exists | In the reader | What happens when the final link is removed |
-| --- | --- | --- |
-| Native PDF highlight | Translucent color and checked swatch | The highlight stays, including in external readers |
-| Citation to selected text | Dotted underline, **Cited in notes** | The underline disappears |
-| Page link | Page navigation only | No visual change to the page |
+A text range linked from Markdown appears as a yellow highlight. This works for typed links, pasted links and existing notes, with either Markdown or wiki syntax. Show the same dashed outline, checked swatch, **Copy reference** and **Referenced in** controls as for a highlight saved in the PDF. The link defines the range, so removing its last occurrence clears the highlight. Page links only navigate.
 
-Keep all three in the existing navigation model. In **Highlights**, show saved and cited passages in page order with a page number and text label for their kind. Give each saved row a keyboard-accessible **Copy reference** action. Page links never create empty highlight rows. Show **Copy page link** even on scans.
+Choosing a color saves a PDF highlight and enables resizing when the text can be mapped. An existing PDF highlight keeps its color and survives removal of the last link. When the measured ranges coincide, use one fill, one entry in **Highlights** and one set of backlinks. **Copy reference** on the saved mark targets its annotation. Keep existing Markdown links intact. A text range link continues to point to its original text if the PDF highlight moves.
 
-A selection cited first and highlighted later still has a passage link. When its measured quads coincide with a saved mark, show one fill, with separately labeled passage and highlight citations in the popover. **Copy reference** on the saved mark targets the mark. Never rewrite a citation to promote it. Partial overlaps keep distinct targets and a small chooser. A swatch on an exact, unique existing mark recolors it. If two coincide, ask which to edit.
+List highlights in page order. Give every row a keyboard-accessible **Copy reference** action. Keep **Copy page link** available on scans. Partially overlapping highlights retain their own targets and appear in a small chooser.
 
 ## The link on disk
 
@@ -46,7 +42,7 @@ For a **saved highlight**, use its PDF.js object reference. The example PDF's pa
 [[Papers/Canopy study.pdf#page=2&annotation=13R|Canopy study, p. 2]]
 ```
 
-For an **unsaved selection**, use the four PDF.js text positions. The same sentence in the example occupies item 15 from offset 0 to 63. For a **page link**, omit the precise locator.
+For a **text range**, use the four PDF.js text positions. The same sentence in the example occupies item 15 from offset 0 to 63. For a **page link**, omit the precise locator.
 
 ```markdown
 [[Papers/Canopy study.pdf#page=2&selection=15,0,15,63|Canopy study, p. 2]]

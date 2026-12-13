@@ -71,31 +71,6 @@ describe("bounded PDF highlight publication", () => {
     return { host, previous, span };
   };
 
-  it("publishes one keyboard action for a logical highlight spanning several rectangles", async () => {
-    const { host, previous, span } = fixture();
-    await renderPdfHighlightRects(
-      [span],
-      [{ str: "Example" }],
-      [null],
-      [
-        {
-          itemIndex: 0,
-          start: 0,
-          end: 7,
-          active: false,
-          reference: true,
-          referenceIndex: 0,
-          resultKey: "saved-reference-0",
-        },
-      ],
-      host,
-    );
-    expect(previous.isConnected).toBe(false);
-    expect(host.querySelectorAll(".pdf-reference-highlight")).toHaveLength(2);
-    expect(host.querySelectorAll("button")).toHaveLength(1);
-    expect(host.querySelector("[data-pdf-highlight-staging]")).toBeNull();
-  });
-
   it("yields during measurement and insertion, then discards an aborted stage without replacing valid paint", async () => {
     const { host, previous, span } = fixture();
     const controller = new AbortController();

@@ -1,9 +1,4 @@
-import {
-  applyPdfHitPolygon,
-  pdfSelectionQuadPoints,
-  pdfQuadPointRects,
-  type PdfAnnotationRect,
-} from "./pdfAnnotationGeometry";
+import type { PdfAnnotationRect } from "./pdfAnnotationGeometry";
 import { checkPdfGeometrySignal, runPdfGeometrySteps, type PdfGeometryTaskOptions } from "./pdfGeometry";
 import {
   pdfTextItemMatchGeometry,
@@ -15,8 +10,6 @@ import {
 export interface PdfPageHighlight extends PdfItemMatchRange {
   active: boolean;
   resultKey: string;
-  reference?: boolean;
-  referenceIndex?: number;
 }
 
 interface HighlightRect extends PdfAnnotationRect {
@@ -59,32 +52,10 @@ export const renderPdfHighlightRects = async (
           height: bounds.height,
         });
     };
-    const passages = new Map<string, PdfPageHighlight[]>();
-    for (const highlight of highlights)
-      if (highlight.reference) {
-        const group = passages.get(highlight.resultKey);
-        if (group) group.push(highlight);
-        else passages.set(highlight.resultKey, [highlight]);
-      }
-    const page = host.closest<HTMLElement>(".pdf-page");
     for (const highlight of highlights) {
       yield;
       const textDiv = textDivs[highlight.itemIndex];
       if (!textDiv) continue;
-      if (page && highlight.reference) {
-        const parts = passages.get(highlight.resultKey);
-        if (parts?.[0] !== highlight) continue;
-        const end = parts.at(-1)!;
-        const points = pdfSelectionQuadPoints(
-          page,
-          { startItem: highlight.itemIndex, startOffset: highlight.start, endItem: end.itemIndex, endOffset: end.end },
-          { convertToPdfPoint: (x, y) => [x, y] },
-          textDivs,
-        );
-        for (const rect of pdfQuadPointRects(points, { convertToViewportPoint: (x, y) => [x, y] }))
-          result.push({ highlight, ...rect });
-        continue;
-      }
       const item = textItems[highlight.itemIndex];
       const transform = item?.transform;
       const pageRotation = Number(textDiv.closest<HTMLElement>(".textLayer")?.dataset.mainRotation ?? 0);
@@ -154,29 +125,18 @@ export const renderPdfHighlightRects = async (
   staging.inert = true;
   host.append(staging);
   const insert = function* (): Generator<void, void> {
-    const actionTargets = new Set<number>();
-    for (const { highlight, left, top, width, height, polygon } of rects) {
+    for (const { highlight, left, top, width, height } of rects) {
       yield;
-      const action = highlight.referenceIndex !== undefined && !actionTargets.has(highlight.referenceIndex);
-      const element = document.createElement(action ? "button" : "div");
-      element.className = highlight.reference
-        ? "pdf-search-highlight pdf-reference-highlight"
-        : highlight.active
-          ? "pdf-search-highlight pdf-search-highlight-active"
-          : "pdf-search-highlight";
+      const element = document.createElement("div");
+      element.className = highlight.active
+        ? "pdf-search-highlight pdf-search-highlight-active"
+        : "pdf-search-highlight";
       element.dataset.searchResultKey = highlight.resultKey;
-      if (highlight.referenceIndex !== undefined) element.dataset.referenceIndex = String(highlight.referenceIndex);
-      if (action && highlight.referenceIndex !== undefined) {
-        actionTargets.add(highlight.referenceIndex);
-        element.setAttribute("type", "button");
-        element.setAttribute("aria-label", `Open PDF highlight actions, annotation ${highlight.referenceIndex + 1}`);
-        element.setAttribute("title", "PDF highlight actions");
-      } else element.setAttribute("aria-hidden", "true");
+      element.setAttribute("aria-hidden", "true");
       element.style.left = `${left}px`;
       element.style.top = `${top}px`;
       element.style.width = `${width}px`;
       element.style.height = `${height}px`;
-      if (polygon) applyPdfHitPolygon(element, polygon);
       staging.append(element);
     }
   };

@@ -236,12 +236,8 @@ article p {
 #passage[data-kind="selection"] {
   background: #bfdcff;
 }
-#passage[data-kind="saved"] {
+#passage[data-kind="highlight"] {
   background: color-mix(in srgb, var(--tone) 39%, white);
-}
-#passage[data-kind="cited"] {
-  text-decoration: underline dotted #33577a 2px;
-  text-underline-offset: 3px;
 }
 #passage[data-kind="missing"] {
   cursor: text;
@@ -348,11 +344,6 @@ svg {
   box-shadow:
     0 0 0 1px var(--base),
     0 0 0 2px var(--ink);
-}
-#caption {
-  padding: 6px 6px 0;
-  font-size: 12px;
-  color: var(--dim);
 }
 #mentions {
   margin: 8px -8px -4px;
@@ -569,9 +560,9 @@ code {
 }
 </style>
 <header>
-<div><h1>PDF references</h1><aside>Interactive design study · One sample passage, simulated files and clipboard</aside></div>
+<div><h1>PDF references</h1><aside>Interactive design study · One sample paragraph, simulated files and clipboard</aside></div>
 <div class="row"><label for="stage">Try a scenario</label><select id="stage">
-<option value="saved">Saved highlight</option><option value="fresh">New selection</option><option value="cited">Cited passage</option><option value="missing">Missing highlight</option>
+<option value="saved">Saved highlight</option><option value="fresh">New selection</option><option value="cited">Highlight from Markdown</option><option value="missing">Missing highlight</option>
 </select><button id="reset">Reset</button></div>
 </header>
 <main>
@@ -605,7 +596,6 @@ code {
 <button id="end" class="endpoint" aria-label="Resize highlight end" hidden></button>
 <div id="picker">
 <div class="actions"><button id="copy"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="5" y="1" width="10" height="11" rx="1.5"/><path d="M3 4H2Q1 4 1 5V14Q1 15 2 15H11V14"/></svg>Copy reference</button><div id="colors"></div></div>
-<div id="caption"></div>
 <div id="mentions"><button id="back"><span>Referenced in <b>Reading</b><br><span class="muted">Surface temperature</span></span>↗</button></div>
 </div>
 </div>
@@ -647,7 +637,7 @@ function setRange([start, end]) {
 }
 function position() {
   const active = !picker.hidden && !!color;
-  passage.toggleAttribute("data-active", active);
+  passage.toggleAttribute("data-active", !picker.hidden && (!!color || note === selected));
   const lines = passage.getClientRects(), origin = reader.getBoundingClientRect();
   for (const id of ["start", "end"]) {
     const handle = el(id);
@@ -710,30 +700,21 @@ function paint() {
   el("prev").disabled = current === 1;
   el("next").disabled = current === 2;
   picker.hidden = !open || missing || current !== 2;
-  passage.dataset.kind = missing
-    ? "missing"
-    : color
-      ? "saved"
-      : cited
-        ? "cited"
-        : open
-          ? "selection"
-          : "plain";
-  passage.style.setProperty("--tone", "var(--" + (color || "yellow") + ")");
+  const highlightColor = color || (cited ? "yellow" : null);
+  passage.dataset.kind = missing ? "missing" : highlightColor ? "highlight" : open ? "selection" : "plain";
+  passage.style.setProperty("--tone", "var(--" + (highlightColor || "yellow") + ")");
   passage.tabIndex = missing ? -1 : 0;
-  el("caption").hidden = !!color;
-  el("caption").textContent = cited ? "Cited in notes · PDF unchanged" : "Choose a color to save in PDF";
   for (const b of el("colors").children) {
-    b.setAttribute("aria-pressed", b.dataset.color === color);
-    b.textContent = b.dataset.color === color ? "✓" : "";
+    b.setAttribute("aria-pressed", b.dataset.color === highlightColor);
+    b.textContent = b.dataset.color === highlightColor ? "✓" : "";
   }
   el("mentions").hidden = !note || (target !== note && !cited);
-  el("back").title = cited ? "Reference to the text selection" : "Reference to the saved highlight";
+  el("back").title = "Show reference in Reading";
   cite.hidden = !note;
   cite.href = "./example/Papers/Canopy%20study.pdf#page=2" +
     (cited ? "&selection=15,0,15,63" : "&annotation=13R");
   cite.title = "Papers/Canopy study.pdf · Page 2 · " +
-    (cite.classList.contains("broken") ? "Highlight missing" : cited ? "Cited passage" : "Saved highlight");
+    (cite.classList.contains("broken") ? "Highlight missing" : "Highlight");
   el("cursor").hidden = !!note;
   el("remove").hidden = !note;
   el("paste").disabled = !clip;
@@ -764,7 +745,7 @@ function reset() {
       fresh: "Choose a color, then copy and paste. Or copy immediately to cite without editing the PDF.",
       saved:
         "Drag either end or change the color. The link in Reading stays the same.",
-      cited: "The dotted line marks a citation. Remove its last reference and the line disappears.",
+      cited: "The link in Reading highlights the text in yellow. Remove the link to clear the highlight.",
       missing:
         "The highlight was removed in another reader. Click the reference in Reading to see the fallback.",
     }[s],
@@ -795,7 +776,7 @@ el("copy").onclick = () => {
   hint(
     color
       ? "Highlight link copied. Simulate paste to place it at the end of the sentence."
-      : "Passage link copied. Paste it to see the citation without changing the PDF.",
+      : "Reference copied. Paste it to highlight the text in yellow without changing the PDF.",
   );
   el("paste").focus({ preventScroll: true });
 };
@@ -840,7 +821,7 @@ cite.onclick = (event) => {
   } else {
     passage.className = "emphasis";
     timer = setTimeout(() => (passage.className = ""), 1900);
-    hint("Page 2 opened at the passage. Click the passage for its actions and backlink.");
+    hint("Page 2 opened at the highlight. Click it for its actions and backlink.");
   }
   (missing ? el("notice") : passage).scrollIntoView({ block: "nearest" });
 };

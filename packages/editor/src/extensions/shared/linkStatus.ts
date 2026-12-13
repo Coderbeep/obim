@@ -3,7 +3,7 @@ import { decodePdfWorkspaceUriPath, parsePdfDestination } from "../../shared/pdf
 export function pdfReferenceTitle(destination: string) {
   const ref = parsePdfDestination(destination);
   if (!ref || ref.invalidAnnotation || ref.invalidSelection) return;
-  const kind = ref.annotationId ? " · Saved highlight" : ref.selection ? " · Cited passage" : "";
+  const kind = ref.annotationId || ref.selection ? " · Highlight" : "";
   return `${decodePdfWorkspaceUriPath(ref.path)} · Page ${ref.page}${kind}`;
 }
 

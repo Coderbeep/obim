@@ -37,16 +37,17 @@ A paper and a place to think, next to each other.
   navigation, page links, zoom, and spread display
 - **Import articles** straight into the workspace with a DOI, `doi.org` URL, arXiv
   identifier, or arXiv link — the PDF lands in your workspace as an ordinary file
-- Select a passage and choose **Copy reference** to paste just a link into a Markdown
-  note. A dotted underline marks the passage while any note cites it. Copying and
-  pasting leave the PDF byte-for-byte intact. Use **Copy page link** for scans.
+- Select text and choose **Copy reference** to paste just a link into a Markdown
+  note. A link to a text range highlights it in yellow, even if you type the link
+  yourself. Removing the last link clears that highlight. The PDF stays unchanged.
+  Use **Copy page link** for scans.
 - Choose a color to save a highlight inside the PDF. The picker stays open so you
   can copy its link immediately. Removing a citation leaves the saved highlight intact.
 - Click a saved highlight to reveal its dashed outline and color menu. Drag either
   end to resize it on the same page. Release to save or press Escape to cancel.
   Existing links to the highlight stay intact.
-- Click a cited passage to see **Referenced in** and jump to the exact mention in
-  a note. **Highlights** lists saved highlights and cited passages in page order.
+- Click a highlight to see **Referenced in** and jump to the exact mention in
+  a note. **Highlights** lists all highlights in page order.
 
 An inline reference reads **Canopy study, p. 2**. Click it to open the PDF and
 reveal the target. In Markdown, Obim uses Obsidian-style links for a saved

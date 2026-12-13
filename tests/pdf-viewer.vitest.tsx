@@ -470,11 +470,12 @@ describe("PDF-owned annotations", () => {
       </Provider>,
     );
     await selectPdfPassage();
+    expect((await screen.findByLabelText("PDF selection actions")).textContent).toBe("Copy reference");
     fireEvent.click(await screen.findByRole("button", { name: "Copy reference" }));
     await waitFor(() =>
       expect(writeText).toHaveBeenCalledWith("[[documents/report.pdf#page=1&selection=0,0,0,9|report, p. 1]]"),
     );
-    await waitFor(() => expect(screen.queryByLabelText("PDF passage actions")).toBeNull());
+    await waitFor(() => expect(screen.queryByLabelText("PDF selection actions")).toBeNull());
     expect(savePdfAnnotation).not.toHaveBeenCalled();
     expect(readPdfAnnotations).toHaveBeenCalledTimes(1);
   });
@@ -1700,7 +1701,7 @@ describe("PDFViewer", () => {
       selection.removeAllRanges();
       selection.addRange(range);
       fireEvent.pointerUp(textNode.parentElement!);
-      const picker = await screen.findByLabelText("PDF passage actions");
+      const picker = await screen.findByLabelText("PDF selection actions");
       const position = picker.parentElement!.style.transform;
       expect(picker.hasAttribute("data-selection-only")).toBe(true);
       fireEvent.keyDown(picker, { key: "Escape" });
@@ -1731,7 +1732,7 @@ describe("PDFViewer", () => {
     selection.removeAllRanges();
     selection.addRange(range);
     fireEvent.pointerUp(textNode.parentElement!);
-    await screen.findByLabelText("PDF passage actions");
+    await screen.findByLabelText("PDF selection actions");
     // Allow Radix's outside-pointer listener to attach.
     await act(async () => {
       await new Promise((resolve) => window.setTimeout(resolve, 0));
@@ -1742,13 +1743,13 @@ describe("PDFViewer", () => {
     selection.removeAllRanges();
     selection.addRange(range);
     fireEvent.pointerDown(blankPage, { button: 0 });
-    await waitFor(() => expect(screen.queryByLabelText("PDF passage actions")).toBeNull());
+    await waitFor(() => expect(screen.queryByLabelText("PDF selection actions")).toBeNull());
     // jsdom's focus restoration clears the range; Electron retains it in the
     // reported dismissal sequence, so reproduce that pointerup state explicitly.
     selection.removeAllRanges();
     selection.addRange(range);
     fireEvent.pointerUp(blankPage);
-    expect(screen.queryByLabelText("PDF passage actions")).toBeNull();
+    expect(screen.queryByLabelText("PDF selection actions")).toBeNull();
 
     fireEvent.pointerDown(textNode.parentElement!, { button: 0 });
     const nextRange = document.createRange();
@@ -1757,7 +1758,7 @@ describe("PDFViewer", () => {
     selection.removeAllRanges();
     selection.addRange(nextRange);
     fireEvent.pointerUp(textNode.parentElement!);
-    expect((await screen.findByLabelText("PDF passage actions")).dataset.state).toBe("open");
+    expect((await screen.findByLabelText("PDF selection actions")).dataset.state).toBe("open");
     selection.removeAllRanges();
   });
 
@@ -1777,22 +1778,22 @@ describe("PDFViewer", () => {
     fireEvent.pointerDown(text, { button: 0 });
     restoreRange();
     fireEvent.pointerUp(text);
-    fireEvent.keyDown(await screen.findByLabelText("PDF passage actions"), { key: "Escape" });
-    await waitFor(() => expect(screen.queryByLabelText("PDF passage actions")).toBeNull());
+    fireEvent.keyDown(await screen.findByLabelText("PDF selection actions"), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByLabelText("PDF selection actions")).toBeNull());
     restoreRange();
     fireEvent.pointerDown(text, { button: 0, clientX: 10, clientY: 10 });
     fireEvent.pointerMove(text, { clientX: 90, clientY: 10 });
     restoreRange();
     fireEvent.pointerUp(text, { clientX: 90, clientY: 10 });
-    fireEvent.keyDown(await screen.findByLabelText("PDF passage actions"), { key: "Escape" });
-    await waitFor(() => expect(screen.queryByLabelText("PDF passage actions")).toBeNull());
+    fireEvent.keyDown(await screen.findByLabelText("PDF selection actions"), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByLabelText("PDF selection actions")).toBeNull());
     restoreRange();
     fireEvent.pointerDown(text, { button: 0 });
     restoreRange();
     fireEvent.pointerUp(text);
-    expect(screen.queryByLabelText("PDF passage actions")).toBeNull();
+    expect(screen.queryByLabelText("PDF selection actions")).toBeNull();
     fireEvent.doubleClick(text);
-    expect((await screen.findByLabelText("PDF passage actions")).dataset.state).toBe("open");
+    expect((await screen.findByLabelText("PDF selection actions")).dataset.state).toBe("open");
     selection.removeAllRanges();
   });
 
@@ -1807,15 +1808,15 @@ describe("PDFViewer", () => {
     selection.removeAllRanges();
     selection.addRange(range);
     fireEvent.pointerUp(text);
-    expect(screen.queryByLabelText("PDF passage actions")).toBeNull();
+    expect(screen.queryByLabelText("PDF selection actions")).toBeNull();
     fireEvent.pointerDown(text, { button: 0 });
     fireEvent.pointerCancel(text);
     selection.removeAllRanges();
     selection.addRange(range);
     fireEvent.pointerUp(text);
-    expect(screen.queryByLabelText("PDF passage actions")).toBeNull();
+    expect(screen.queryByLabelText("PDF selection actions")).toBeNull();
     fireEvent.keyUp(text, { key: "ArrowRight", shiftKey: true });
-    expect((await screen.findByLabelText("PDF passage actions")).dataset.state).toBe("open");
+    expect((await screen.findByLabelText("PDF selection actions")).dataset.state).toBe("open");
     selection.removeAllRanges();
   });
 
@@ -1841,7 +1842,7 @@ describe("PDFViewer", () => {
     select(10, 17);
     await act(async () => finishCopy());
     expect(screen.getByRole("button", { name: "Copy reference" })).toBeTruthy();
-    expect(screen.getByLabelText("PDF passage actions").dataset.state).toBe("open");
+    expect(screen.getByLabelText("PDF selection actions").dataset.state).toBe("open");
     selection.removeAllRanges();
   });
 
@@ -1871,7 +1872,7 @@ describe("PDFViewer", () => {
     selection.removeAllRanges();
   });
 
-  it("paints one cited passage for multiple occurrences, then removes it after the last edit", async () => {
+  it("shows repeated Markdown ranges as one yellow highlight until the last link is removed", async () => {
     const note = {
       ...file,
       id: "/notes/notes/idea.md",
@@ -1903,11 +1904,15 @@ describe("PDFViewer", () => {
           [note.path]: { savedText: one, editorText: source, version: { mtimeMs: 1, sizeBytes: one.length } },
         }),
       );
+    const mark = painted()[0] as HTMLElement;
+    expect(mark.style.backgroundColor).toBe("rgba(255, 217, 51, 0.35)");
     edit(two);
     fireEvent.click(await screen.findByRole("button", { name: "Open PDF highlight actions, annotation 1" }));
+    expect(screen.getByRole("button", { name: "yellow", pressed: true })).toBeTruthy();
+    expect(document.querySelector(".pdf-highlight-selection svg")?.getAttribute("fill")).toBe("rgb(255 217 51 / 0.35)");
+    expect(document.querySelector(".pdf-reference-caption")?.textContent ?? "").not.toContain("Cited");
+    fireEvent.click(screen.getByRole("button", { name: "Referenced in 1 note" }));
     await screen.findByText("Line 2");
-    expect(screen.getByText("Cited in notes · PDF unchanged")).toBeTruthy();
-    expect(painted()[0].hasAttribute("data-reference-color")).toBe(false);
     expect(painted()).toHaveLength(1);
     act(() => dispatchPdfDeepLink({ ...parsePdfDeepLink(destination)!, path: file.path }));
     await waitFor(() => expect(screen.queryByText("Opening the linked page…")).toBeNull());
@@ -1919,7 +1924,35 @@ describe("PDFViewer", () => {
     expect(fileCommands.readTextFile).not.toHaveBeenCalled();
   });
 
-  it("saves a cited passage as a highlight and keeps the existing selection link intact", async () => {
+  it("gives a multiline Markdown highlight a single keyboard action and leaves page links unmarked", async () => {
+    const note = { ...file, path: "/notes/idea.md", relativePath: "idea.md", mimeType: "text/markdown" };
+    const store = createStore();
+    const source = "[Result](documents/report.pdf#page=1&selection=0,0,1,5) [Page](documents/report.pdf#page=2)";
+    store.set(fileTreeAtom, [file, note]);
+    store.set(fileBuffersByPathAtom, {
+      [note.path]: { savedText: source, editorText: source, version: { mtimeMs: 1, sizeBytes: source.length } },
+    });
+    const first = page(1);
+    first.getTextContent.mockResolvedValue({
+      items: ["Quarterly", "rates"].map((str) => ({ str, width: 60, height: 10, transform: [10, 0, 0, 10, 10, 100] })),
+      styles: {},
+    });
+    pdfMocks.getDocument.mockReturnValue(
+      loadingTaskFor({ isPureXfa: false, numPages: 2, getPage: async (n: number) => (n === 1 ? first : page(n)) }),
+    );
+    render(
+      <Provider store={store}>
+        <PDFViewer file={file} />
+      </Provider>,
+    );
+    await waitFor(() => expect(document.querySelectorAll(".pdf-reference-highlight")).toHaveLength(2));
+    expect(document.querySelectorAll("button.pdf-reference-highlight")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Highlights" }));
+    expect(screen.getAllByText("Highlight · p. 1")).toHaveLength(1);
+    expect(screen.queryByText("Highlight · p. 2")).toBeNull();
+  });
+
+  it("recolors a yellow highlight from an explicit wikilink without rewriting the note or duplicating the mark", async () => {
     const { store, annotation, readPdfAnnotations, savePdfAnnotation, version } = embeddedReferenceFixture();
     const content = new Uint8Array([37, 80, 68, 70]);
     const savedVersion = { mtimeMs: 11, sizeBytes: 300 };
@@ -1951,8 +1984,18 @@ describe("PDFViewer", () => {
       </Provider>,
     );
     fireEvent.click(await screen.findByRole("button", { name: "Open PDF highlight actions, annotation 1" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Highlight in green" }));
+    expect(screen.getByRole("button", { name: "yellow", pressed: true })).toBeTruthy();
+    expect(document.querySelector(".pdf-reference-caption")).toBeNull();
+    expect(savePdfAnnotation).not.toHaveBeenCalled();
+    expect(
+      createAgent()
+        .snapshot()
+        .map((entry) => entry.label),
+    ).toContain("Open PDF highlight actions, annotation 1");
+    fireEvent.click(screen.getByRole("button", { name: "green" }));
     await screen.findByRole("button", { name: "green", pressed: true });
+    expect(document.querySelectorAll(".pdf-reference-highlight")).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Referenced in 1 note" })).toBeTruthy();
     expect(writeText).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Copy reference" }));
     await waitFor(() =>
@@ -1963,7 +2006,7 @@ describe("PDFViewer", () => {
     expect(fileCommands.saveFile).not.toHaveBeenCalled();
   });
 
-  it("keeps independent native highlights when a note cites and then uncites the same text", async () => {
+  it("keeps the saved color and merges both backlinks when a Markdown range matches a PDF highlight", async () => {
     const { store, savePdfAnnotation } = embeddedReferenceFixture();
     const note = {
       ...file,
@@ -1973,7 +2016,8 @@ describe("PDFViewer", () => {
       filename: "idea",
       mimeType: "text/markdown",
     };
-    const source = "[[documents/report.pdf#page=1&selection=0,0,0,9|Quarterly]]";
+    const source =
+      "[[documents/report.pdf#page=1&selection=0,0,0,9|Quarterly]]\n[Also](documents/report.pdf#page=1&annotation=23R)";
     store.set(fileTreeAtom, [file, note]);
     store.set(fileBuffersByPathAtom, {
       [note.path]: { savedText: source, editorText: source, version: { mtimeMs: 1, sizeBytes: source.length } },
@@ -1983,7 +2027,18 @@ describe("PDFViewer", () => {
         <PDFViewer file={file} />
       </Provider>,
     );
-    await waitFor(() => expect(document.querySelectorAll(".pdf-reference-highlight")).toHaveLength(2));
+    const mark = await screen.findByRole("button", { name: "Open PDF highlight actions, annotation 1" });
+    await waitFor(() => expect(mark.dataset.searchResultKey).toBe("linked-reference-1-0,0,0,9"));
+    expect(document.querySelectorAll(".pdf-reference-highlight")).toHaveLength(1);
+    fireEvent.click(mark);
+    expect(screen.getByRole("button", { name: "blue", pressed: true })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Referenced in 1 note" }));
+    expect(screen.getByText("Line 1")).toBeTruthy();
+    expect(screen.getByText("Line 2")).toBeTruthy();
+    fireEvent.keyDown(screen.getByLabelText("PDF reference actions"), { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: "Highlights" }));
+    expect(screen.getAllByText("Highlight · p. 1")).toHaveLength(1);
+    expect(screen.getByText("Referenced in (2)")).toBeTruthy();
     act(() =>
       store.set(fileBuffersByPathAtom, {
         [note.path]: { savedText: source, editorText: "", version: { mtimeMs: 1, sizeBytes: source.length } },
@@ -2394,6 +2449,7 @@ describe("PDFViewer", () => {
     selection.removeAllRanges();
     act(() => dispatchPdfDeepLink(pdfNavigation(`#page=1&selection=10,0,12,19`)!));
     await waitFor(() => expect(document.querySelectorAll(".pdf-reference-highlight")).toHaveLength(2));
+    expect(document.querySelectorAll("button.pdf-reference-highlight")).toHaveLength(0);
     act(() => dispatchPdfDeepLink(pdfNavigation(`#page=1&selection=5,0,6,19`)!));
     await waitFor(() => expect(document.querySelectorAll(".pdf-reference-highlight")).toHaveLength(0));
   });
@@ -3392,7 +3448,7 @@ describe("PDFViewer", () => {
   it("dismisses a selection picker on either scroll axis and ignores its stale pointerup", async () => {
     render(<PDFViewer file={file} />);
     const { span, range } = await selectPdfPassage();
-    await screen.findByLabelText("PDF passage actions");
+    await screen.findByLabelText("PDF selection actions");
     const viewport = screen.getByLabelText(/PDF pages/);
     fireEvent.pointerDown(span, { button: 0 });
     viewport.scrollLeft = 100;
@@ -3400,19 +3456,19 @@ describe("PDFViewer", () => {
     window.getSelection()!.removeAllRanges();
     window.getSelection()!.addRange(range);
     fireEvent.pointerUp(span);
-    await waitFor(() => expect(screen.queryByLabelText("PDF passage actions")).toBeNull());
+    await waitFor(() => expect(screen.queryByLabelText("PDF selection actions")).toBeNull());
     await selectPdfPassage(10, 17);
-    await screen.findByLabelText("PDF passage actions");
+    await screen.findByLabelText("PDF selection actions");
     viewport.scrollTop = 100;
     fireEvent.scroll(viewport);
-    await waitFor(() => expect(screen.queryByLabelText("PDF passage actions")).toBeNull());
+    await waitFor(() => expect(screen.queryByLabelText("PDF selection actions")).toBeNull());
     window.getSelection()!.removeAllRanges();
   });
 
   it("returns Escape focus to the viewer without moving the reading position", async () => {
     render(<PDFViewer file={file} />);
     await selectPdfPassage();
-    const picker = await screen.findByLabelText("PDF passage actions");
+    const picker = await screen.findByLabelText("PDF selection actions");
     const viewport = screen.getByLabelText(/PDF pages/);
     viewport.scrollTop = 250;
     fireEvent.keyDown(picker, { key: "Escape" });
@@ -3429,11 +3485,11 @@ describe("PDFViewer", () => {
       </>,
     );
     await selectPdfPassage();
-    await screen.findByLabelText("PDF passage actions");
+    await screen.findByLabelText("PDF selection actions");
     const outside = screen.getByRole("button", { name: "Other pane" });
     fireEvent.pointerDown(outside, { button: 0 });
     outside.focus();
-    await waitFor(() => expect(screen.queryByLabelText("PDF passage actions")).toBeNull());
+    await waitFor(() => expect(screen.queryByLabelText("PDF selection actions")).toBeNull());
     expect(document.activeElement).toBe(outside);
     window.getSelection()!.removeAllRanges();
   });
@@ -3443,7 +3499,7 @@ describe("PDFViewer", () => {
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
     render(<PDFViewer file={file} />);
     const { span, range } = await selectPdfPassage();
-    fireEvent.keyDown(await screen.findByLabelText("PDF passage actions"), { key: "Escape" });
+    fireEvent.keyDown(await screen.findByLabelText("PDF selection actions"), { key: "Escape" });
     window.getSelection()!.removeAllRanges();
     window.getSelection()!.addRange(range);
     fireEvent.keyUp(span, { key: "ArrowRight", shiftKey: true });
@@ -3451,7 +3507,7 @@ describe("PDFViewer", () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Copy reference" })));
     window.getSelection()!.removeAllRanges();
     fireEvent(document, new Event("selectionchange"));
-    expect(screen.getByLabelText("PDF passage actions").dataset.state).toBe("open");
+    expect(screen.getByLabelText("PDF selection actions").dataset.state).toBe("open");
     fireEvent.click(copy);
     await waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringContaining("selection=0,0,0,9")));
     await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(/PDF pages/)));
@@ -3469,25 +3525,25 @@ describe("PDFViewer", () => {
       </Provider>,
     );
     await selectPdfPassage();
-    await screen.findByLabelText("PDF passage actions");
+    await screen.findByLabelText("PDF selection actions");
     fireEvent(window, new Event("resize"));
-    await waitFor(() => expect(screen.queryByLabelText("PDF passage actions")).toBeNull());
+    await waitFor(() => expect(screen.queryByLabelText("PDF selection actions")).toBeNull());
     await selectPdfPassage(10, 17);
-    await screen.findByLabelText("PDF passage actions");
+    await screen.findByLabelText("PDF selection actions");
     fireEvent.wheel(screen.getByLabelText(/PDF pages/), { ctrlKey: true, deltaY: -100 });
-    await waitFor(() => expect(screen.queryByLabelText("PDF passage actions")).toBeNull());
+    await waitFor(() => expect(screen.queryByLabelText("PDF selection actions")).toBeNull());
     await selectPdfPassage();
-    await screen.findByLabelText("PDF passage actions");
+    await screen.findByLabelText("PDF selection actions");
     view.rerender(
       <Provider store={store}>
         <PDFViewer file={{ ...file, version: { mtimeMs: 2, sizeBytes: 200 } }} tabId="pdf-tab" />
       </Provider>,
     );
-    await waitFor(() => expect(screen.queryByLabelText("PDF passage actions")).toBeNull());
+    await waitFor(() => expect(screen.queryByLabelText("PDF selection actions")).toBeNull());
     await selectPdfPassage(10, 17);
-    await screen.findByLabelText("PDF passage actions");
+    await screen.findByLabelText("PDF selection actions");
     act(() => store.set(activePaneIdAtom, "pane-2"));
-    await waitFor(() => expect(screen.queryByLabelText("PDF passage actions")).toBeNull());
+    await waitFor(() => expect(screen.queryByLabelText("PDF selection actions")).toBeNull());
     window.getSelection()!.removeAllRanges();
   });
 
@@ -3555,7 +3611,7 @@ describe("PDFViewer", () => {
     window.getSelection()!.addRange(range);
     expect(window.getSelection()!.toString()).toBe("Quarterly revenue");
     fireEvent.pointerUp(span, { button: 0, clientX: 150, clientY: 20 });
-    expect((await screen.findByLabelText("PDF passage actions")).dataset.state).toBe("open");
+    expect((await screen.findByLabelText("PDF selection actions")).dataset.state).toBe("open");
     expect(screen.queryByLabelText("PDF reference actions")).toBeNull();
     window.getSelection()!.removeAllRanges();
   });
@@ -3582,7 +3638,7 @@ describe("PDFViewer", () => {
     window.getSelection()!.removeAllRanges();
     window.getSelection()!.addRange(range);
     fireEvent.pointerUp(span, { button: 0, clientX: 150, clientY: 20 });
-    expect((await screen.findByLabelText("PDF passage actions")).dataset.state).toBe("open");
+    expect((await screen.findByLabelText("PDF selection actions")).dataset.state).toBe("open");
     expect(screen.queryByLabelText("PDF reference actions")).toBeNull();
     window.getSelection()!.removeAllRanges();
   });
