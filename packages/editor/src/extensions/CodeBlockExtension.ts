@@ -3,6 +3,7 @@ import type { Range } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import type { SyntaxNodeRef } from "@lezer/common";
 import icons from "../shared/assets/icons.json";
+import { MermaidDiagramExtension, mermaidFencePresentation } from "./MermaidDiagramExtension.js";
 import {
   createSyntaxDecorationPlugin,
   decorationSet,
@@ -171,7 +172,9 @@ function addCodeLineDecorations(
 }
 
 function addFencedCodeDecorations(view: EditorView, node: SyntaxNodeRef, decorations: Range<Decoration>[]) {
-  const isActive = isSyntaxRangeActive(view.state, node.from, node.to);
+  const mermaid = mermaidFencePresentation(view.state, node.from);
+  if (mermaid === "preview") return;
+  const isActive = mermaid === "source" || isSyntaxRangeActive(view.state, node.from, node.to);
   const firstLine = view.state.doc.lineAt(node.from);
   const lastLine = lastLineInNode(view, node);
   const closingMark = directChildren(node, "CodeMark")[1];
@@ -242,7 +245,10 @@ export function buildCodeBlockDecorations(view: EditorView) {
   return decorationSet(decorations);
 }
 
-export const CodeBlockExtension = createSyntaxDecorationPlugin(buildCodeBlockDecorations);
+export const CodeBlockExtension = createSyntaxDecorationPlugin(buildCodeBlockDecorations, {
+  shouldRebuild: ({ startState, state }) =>
+    startState.field(MermaidDiagramExtension, false) !== state.field(MermaidDiagramExtension, false),
+});
 
 class CodeLanguageIndicatorWidget extends WidgetType {
   constructor(

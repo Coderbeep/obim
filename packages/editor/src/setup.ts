@@ -23,6 +23,7 @@ import { createFormattingKeymap } from "./extensions/InlineFormattingWrap.js";
 import { createLinkExtension } from "./extensions/LinkExtension.js";
 import { createListsExtension } from "./extensions/ListsExtension.js";
 import { MathBlockExtension, MathBlockParser } from "./extensions/MathExpression.js";
+import { MermaidDiagramExtension } from "./extensions/MermaidDiagramExtension.js";
 import { OutlineNavigationExtension } from "./extensions/OutlineNavigationExtension.js";
 import { createPasteExtension } from "./extensions/PasteExtension.js";
 import { tableExtensions } from "./extensions/TableExtension.js";
@@ -274,7 +275,7 @@ export function createEditorExtensions({
         lineWrapping: EditorView.lineWrapping,
         visualLineNavigation: visualLineNavigationKeymap,
         blockQuote: BlockQuoteExtension,
-        codeBlock: CodeBlockExtension,
+        codeBlock: [CodeBlockExtension, MermaidDiagramExtension],
         emphasis: EmphasisExtension,
         frontmatter: [FrontmatterExtension, frontmatterSourceEditingDefault.of(noteHeader === undefined)],
         heading: HeadingExtension,

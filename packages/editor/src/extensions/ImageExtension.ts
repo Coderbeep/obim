@@ -12,7 +12,12 @@ import {
 } from "./shared/OverlayMarkdown.js";
 import { createBufferedViewport } from "./shared/bufferedViewport.js";
 import type { DocumentRange } from "./shared/documentRange.js";
-import { ancestorNodeAt, blockquoteDepthClass, selectSyntaxRange } from "./shared/syntaxDecorationPlugin.js";
+import {
+  ancestorNodeAt,
+  blockquoteDepthClass,
+  createSyntaxSourceButton,
+  selectSyntaxRange,
+} from "./shared/syntaxDecorationPlugin.js";
 
 export interface ImageActions {
   sourceUrl?(src: string): string;
@@ -281,18 +286,9 @@ class ImageWidget extends WidgetType {
         this.loadState?.status === "missing" ? `Image '${this.src}' not found` : `Loading image '${this.src}'`;
     }
 
-    const source = document.createElement("button");
-    source.type = "button";
-    source.className = `${view.state.facet(imageActions)?.sourceButtonClassName ?? ""} cm-image-source`.trim();
-    source.title = "Edit image source";
-    source.setAttribute("aria-label", "Edit image source");
-    source.innerHTML =
-      '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m8 6-6 6 6 6m8-12 6 6-6 6m-3-15-2 18"/></svg>';
-    source.addEventListener("click", (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      selectImageSyntax(view, this.from, this.to);
-    });
+    const source = createSyntaxSourceButton("Edit image source", () => selectImageSyntax(view, this.from, this.to));
+    source.className =
+      `${view.state.facet(imageActions)?.sourceButtonClassName ?? ""} cm-image-source ${source.className}`.trim();
     container.appendChild(source);
     return container;
   }

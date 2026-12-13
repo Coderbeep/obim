@@ -179,6 +179,22 @@ export function selectSyntaxRange(view: EditorView, anchor: number, head = ancho
   return true;
 }
 
+export function createSyntaxSourceButton(label: string, edit: () => void) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "cm-widget-source";
+  button.title = label;
+  button.setAttribute("aria-label", label);
+  button.innerHTML =
+    '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m8 6-6 6 6 6m8-12 6 6-6 6m-3-15-2 18"/></svg>';
+  button.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    edit();
+  });
+  return button;
+}
+
 export function blockquoteMarkerColumns(lineText: string) {
   return /^(\s*(?:>\s*)+)/.exec(lineText)?.[1].length ?? 0;
 }

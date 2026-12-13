@@ -6,6 +6,32 @@
   font-family: var(--font-mono);
 }
 
+.cm-mermaid-preview {
+  --pele-bg: transparent;
+  --pele-fg: var(--foreground, currentColor);
+  --pele-muted: var(--muted-foreground, #68645e);
+  --pele-line: var(--pele-muted);
+  --pele-border: var(--pele-muted);
+  --pele-surface: var(--editor-widget-background, #f1efeb);
+  --pele-surface-alt: var(--surface-hover, #e8e5df);
+
+  position: relative;
+  padding: 0.5rem 0;
+
+  > svg {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin-inline: auto;
+  }
+}
+
+.cm-mermaid-error {
+  color: var(--status-danger, #a52a2a);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 .cm-formatting-inline-code-text {
   background: transparent !important;
   padding: 0;
