@@ -57,22 +57,35 @@ vi.mock("pdfjs-dist", () => {
   class MockTextLayer {
     textContentItemsStr: string[] = [];
     textDivs: HTMLElement[] = [];
-    private content: { items: Array<{ str?: string }> };
+    private content: MockTextContent | ReadableStream<MockTextContent>;
+    private reader?: ReadableStreamDefaultReader<MockTextContent>;
     private container: HTMLElement;
 
     constructor({
       textContentSource,
       container,
     }: {
-      textContentSource: { items: Array<{ str?: string }> };
+      textContentSource: MockTextContent | ReadableStream<MockTextContent>;
       container: HTMLElement;
     }) {
       this.content = textContentSource;
       this.container = container;
     }
 
-    render() {
-      for (const item of this.content.items) {
+    async render() {
+      if (this.content instanceof ReadableStream) {
+        this.reader = this.content.getReader();
+        for (;;) {
+          const batch = await this.reader.read();
+          if (batch.done) return;
+          this.append(batch.value.items);
+        }
+      }
+      this.append(this.content.items);
+    }
+
+    private append(items: MockTextContent["items"]) {
+      for (const item of items) {
         if (item.str === undefined) continue;
         const span = document.createElement("span");
         span.textContent = item.str;
@@ -101,11 +114,12 @@ vi.mock("pdfjs-dist", () => {
         this.textDivs.push(span);
         if (item.str) this.container.append(span);
       }
-      return Promise.resolve();
     }
 
     update() {}
-    cancel() {}
+    cancel() {
+      void this.reader?.cancel();
+    }
   }
 
   return {
@@ -2799,6 +2813,39 @@ describe("PDFViewer", () => {
     result.unmount();
     expect(pdfMocks.drawLayerDestroy).toHaveBeenCalled();
     expect(selectionOverlay?.isConnected).toBe(false);
+  });
+
+  it("makes each finished text batch selectable while the rest of the page is pending", async () => {
+    const tasks: Array<() => void> = [];
+    vi.stubGlobal("scheduler", {
+      postTask: (run: () => void) =>
+        new Promise<void>((resolve) => {
+          tasks.push(() => {
+            run();
+            resolve();
+          });
+        }),
+    });
+    const densePage = page(1);
+    densePage.getTextContent.mockResolvedValue({
+      items: Array.from({ length: 9 }, (_, index) => ({
+        str: `Label ${index}`,
+        width: 40,
+        height: 10,
+        transform: [10, 0, 0, 10, 10, 100 - index * 10],
+      })),
+      styles: {},
+    });
+    pdfMocks.getDocument.mockReturnValue(loadingTaskFor({ numPages: 1, getPage: () => Promise.resolve(densePage) }));
+
+    render(<PDFViewer file={file} />);
+    await waitFor(() => expect(tasks).toHaveLength(1));
+    await act(async () => tasks.shift()?.());
+    expect(document.querySelector('[data-pdf-text-item-index="7"]')?.textContent).toBe("Label 7");
+    expect(document.querySelector('[data-pdf-text-item-index="8"]')).toBeNull();
+
+    await act(async () => tasks.shift()?.());
+    expect(document.querySelector('[data-pdf-text-item-index="8"]')?.textContent).toBe("Label 8");
   });
 
   it("loads pages, zooms with controls and Ctrl+wheel, and searches indexed text", async () => {

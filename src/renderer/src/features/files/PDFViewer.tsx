@@ -108,6 +108,7 @@ import { renderPdfHighlightRects, type PdfPageHighlight as PageHighlight } from 
 import { runPdfGeometrySteps } from "./pdfGeometry";
 import { createHighlightLayer, highlightFill, type ViewerHighlight } from "./pdfHighlightLayer";
 import { PdfHighlightSelection, type SelectedHighlight } from "./PdfHighlightSelection";
+import { createPdfTextLayerSource } from "./pdfTextLayer";
 import {
   applyPdfHitPolygon,
   pdfHighlightContains,
@@ -540,13 +541,20 @@ const PDFPage = memo(function PDFPage({
         textHost.classList.remove("selectionRendering");
         textHost.replaceChildren();
         selectionHostRef.current?.replaceChildren();
-        layer = new TextLayer({ textContentSource: content, container: textHost, viewport });
+        let indexedTextItems = 0;
+        const indexTextItems = () => {
+          if (cancelled || !layer) return;
+          const textDivs = layer.textDivs;
+          for (; indexedTextItems < textDivs.length; indexedTextItems++) {
+            textDivs[indexedTextItems].dataset.pdfTextItemIndex = String(indexedTextItems);
+          }
+        };
+        const textContentSource = createPdfTextLayerSource(content, indexTextItems);
+        layer = new TextLayer({ textContentSource, container: textHost, viewport });
         textLayerRef.current = layer;
         await layer.render();
         if (cancelled) return;
-        layer.textDivs.forEach((textDiv, itemIndex) => {
-          textDiv.dataset.pdfTextItemIndex = String(itemIndex);
-        });
+        indexTextItems();
         if (!almostEqual(latestScaleRef.current, viewport.scale)) {
           layer.update({ viewport: page.getViewport({ scale: latestScaleRef.current }) });
         }
