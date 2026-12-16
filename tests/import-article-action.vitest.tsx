@@ -12,12 +12,14 @@ const mocks = vi.hoisted(() => ({
   workspace: "/notes",
 }));
 
-vi.mock("@renderer/features/files/fileActions", () => ({ useFileOpen: () => ({ open: mocks.open }) }));
+vi.mock("@renderer/features/files/useFileOpen", () => ({ useFileOpen: () => ({ open: mocks.open }) }));
 vi.mock("@renderer/features/files/workspaceFileService", () => ({ importExternalFiles: mocks.importFiles }));
 
 import { ImportArticleAction } from "../src/renderer/src/features/actions/ImportArticleAction";
 import { NotificationHost } from "../src/renderer/src/features/notifications/NotificationHost";
 import { notificationsAtom } from "../src/renderer/src/store/NotificationsStore";
+import { reloadRevisionAtom } from "../src/renderer/src/store/fileExplorerStore";
+import { beginWorkspaceTransition, workspaceTransitionAtom } from "../src/renderer/src/store/workspaceTransitionStore";
 import type { FileItem } from "../src/shared/file-item";
 
 const importedPdf: FileItem = {
@@ -73,6 +75,75 @@ const showRecovery = async () => {
 };
 
 describe("article import recovery", () => {
+  it.each(["switched", "returned", "cancelled", "dismissed"])("ignores a stale download (%s)", async (event) => {
+    const pending = Promise.withResolvers<void>();
+    mocks.download.mockImplementationOnce(async () => {
+      await pending.promise;
+      return { success: true, file: importedPdf };
+    });
+    const { store, close, unmount } = setup();
+    const revision = store.get(reloadRevisionAtom);
+    fireEvent.click(screen.getByRole("button", { name: "Download PDF" }));
+    expect(mocks.download).toHaveBeenCalledOnce();
+    if (event === "dismissed") unmount();
+    else if (event === "switched") mocks.workspace = "/other";
+    else if (event === "cancelled") {
+      beginWorkspaceTransition(store, "Switch workspace");
+      store.get(workspaceTransitionAtom)!.cancel();
+    } else {
+      for (const root of ["/other", "/notes"]) {
+        const lease = beginWorkspaceTransition(store, "Switch workspace")!;
+        lease.commit();
+        mocks.workspace = root;
+        lease.release();
+      }
+    }
+    await act(async () => pending.resolve());
+    expect(store.get(reloadRevisionAtom)).toBe(revision);
+    expect(store.get(notificationsAtom)).toEqual([]);
+    expect(close).not.toHaveBeenCalled();
+    if (event === "cancelled") {
+      mocks.download.mockResolvedValueOnce({ success: true, file: importedPdf });
+      fireEvent.click(screen.getByRole("button", { name: "Download PDF" }));
+      await waitFor(() => expect(close).toHaveBeenCalledOnce());
+      expect(store.get(reloadRevisionAtom)).toBe(revision + 1);
+    }
+  });
+
+  it("drops the previous workspace's partial local copy and its error", async () => {
+    const pending = Promise.withResolvers<void>();
+    mocks.importFiles.mockImplementationOnce(async () => {
+      await pending.promise;
+      return { importedPaths: [importedPdf.path], errors: ["Another PDF failed"] };
+    });
+    const { store, close } = setup();
+    const revision = store.get(reloadRevisionAtom);
+    fireEvent.change(screen.getByLabelText("Choose PDF files"), {
+      target: { files: [new File(["%PDF"], "article.pdf")] },
+    });
+    expect(mocks.importFiles).toHaveBeenCalledOnce();
+    mocks.workspace = "/other";
+    await act(async () => pending.resolve());
+    expect(store.get(notificationsAtom)).toEqual([]);
+    expect(store.get(reloadRevisionAtom)).toBe(revision);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(close).not.toHaveBeenCalled();
+  });
+
+  it("keeps late lookup failures and manual recovery out of the next workspace", async () => {
+    const pending = Promise.withResolvers<void>();
+    mocks.download.mockImplementationOnce(async () => {
+      await pending.promise;
+      return { success: false, error: "No PDF", landingPage: "https://doi.org/10.1000/example" };
+    });
+    setup();
+    fireEvent.click(screen.getByRole("button", { name: "Download PDF" }));
+    mocks.workspace = "/other";
+    await act(async () => pending.resolve());
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("region", { name: "Article download recovery" })).toBeNull();
+  });
+
   it("keeps the reference and manual recovery together when automatic download is unavailable", async () => {
     const { close, input, store } = await showRecovery();
     expect(close).not.toHaveBeenCalled();

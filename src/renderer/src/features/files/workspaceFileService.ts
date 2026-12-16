@@ -121,6 +121,15 @@ export const readLargeTextPreview = async (
   return { success: true, preview: result.data };
 };
 
+type SaveListener = (path: string, previous: WorkspaceFileVersion, saved: WorkspaceFileVersion) => void;
+const saveListeners = new Set<SaveListener>();
+
+/** Atomic saves can replace a file's native ID. Publish only confirmed version transitions. */
+export const subscribeFileSaves = (listener: SaveListener) => {
+  saveListeners.add(listener);
+  return () => saveListeners.delete(listener);
+};
+
 /** Writes text content to a file path. */
 export const saveFile = async (
   filename: string,
@@ -136,6 +145,15 @@ export const saveFile = async (
   );
   if (saveResult.error) {
     return { success: false, error: String(saveResult.error) };
+  }
+  if (saveResult.data.success) {
+    for (const listener of saveListeners) {
+      try {
+        listener(filename, expectedVersion, saveResult.data.version);
+      } catch (error) {
+        console.warn("Could not notify a file save listener", error);
+      }
+    }
   }
   return saveResult.data;
 };

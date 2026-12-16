@@ -13,17 +13,14 @@ import {
 } from "../src/renderer/src/shared/taskBoard";
 import {
   applyTaskOrder,
-  boardColumnIndexToGlobalIndex,
-  moveTaskInSequence,
-  replaceTaskOrderSlots,
-} from "../src/renderer/src/features/task-board/taskBoardModel";
-import {
   deriveTaskBoardProjects,
   deriveTaskBoardWorkflowColumns,
   filterTaskBoardTasks,
+  moveTaskInSequence,
+  replaceTaskOrderSlots,
   sortTaskBoardTasks,
+  type TaskBoardTask,
 } from "../src/renderer/src/features/task-board/taskBoardModel";
-import type { TaskBoardTask } from "../src/renderer/src/features/task-board/taskBoardModel";
 import { toDateInputValue } from "../src/renderer/src/shared/date";
 
 const task = (id: string, project?: string): TaskBoardTask => ({
@@ -190,7 +187,12 @@ describe("Task Board manual order", () => {
       moveTaskInSequence(tasks, tasks[0], { kind: "board", project: "Research", index: 1 }).map(({ id }) => id),
       ["r1", "b", "a", "r2"],
     );
-    assert.equal(boardColumnIndexToGlobalIndex(tasks, "Writing", 0), 0);
+    assert.deepEqual(moveTaskInSequence(tasks, tasks[3], { kind: "board", project: "Writing", index: 0 }), [
+      task("r2", "Writing"),
+      task("a"),
+      task("r1", "Research"),
+      task("b"),
+    ]);
   });
 
   test("retains hidden lifecycle slots while active tasks reorder", () => {

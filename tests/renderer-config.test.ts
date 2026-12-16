@@ -61,3 +61,18 @@ it("accepts only supported task opening modes", () => {
   expect(validateRendererConfigUpdate("taskBoardOpenMode", "hover")).toBe("taskBoardOpenMode");
   expect(() => validateRendererConfigUpdate("taskBoardOpenMode", "external")).toThrow();
 });
+
+it.each(["taskCreationDirectory", "dailyNoteCreationDirectory"])("allows root and nested paths for %s", (key) => {
+  for (const value of ["", "Notes/Work"]) expect(validateRendererConfigUpdate(key, value)).toBe(key);
+  for (const value of ["../Notes", 1]) expect(() => validateRendererConfigUpdate(key, value)).toThrow();
+});
+
+it.each(["mainDirectory", "recentWorkspaces"])("keeps %s readable through the generic API", (key) => {
+  expect(() => assertRendererConfigKey(key)).not.toThrow();
+  expect(() => validateRendererConfigUpdate(key, 1)).toThrow();
+});
+
+it.each(["constructor", "toString", "__proto__"])("rejects object prototype key %s for reads and writes", (key) => {
+  expect(() => assertRendererConfigKey(key)).toThrow();
+  expect(() => validateRendererConfigUpdate(key, 1)).toThrow();
+});

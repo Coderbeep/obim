@@ -8,8 +8,7 @@ import {
   assertRemindersListOwner,
   requireRemindersWorkspace,
 } from "./reminders-ownership";
-import { readRawRemindersSyncState } from "./reminders-sync-state";
-import { readRawRemindersSectionSyncState } from "./reminders-section-state";
+import { readRawRemindersSectionSyncState, readRawRemindersSyncState } from "./reminders-state-files";
 import { remindersSectionEngineIsEmpty } from "@shared/reminders-section-sync";
 
 const assertSectionRequestScope = (workspacePath: unknown, request: AppleRemindersSectionRequest) => {

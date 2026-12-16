@@ -7,7 +7,7 @@ import { type TaskBoardTask } from "../src/renderer/src/features/task-board/task
 const mocks = vi.hoisted(() => ({ read: vi.fn(), save: vi.fn(), open: vi.fn(), linked: vi.fn(), menu: vi.fn() }));
 vi.mock("../src/renderer/src/features/files/workspaceFileService", () => ({ readTextFile: mocks.read }));
 vi.mock("../src/renderer/src/features/files/dirtyFileBuffers", () => ({ saveDirtyFileBuffers: mocks.save }));
-vi.mock("../src/renderer/src/features/files/fileActions", () => ({
+vi.mock("../src/renderer/src/features/files/useFileOpen", () => ({
   useFileOpen: () => ({ open: mocks.open, openLinkedFile: mocks.linked }),
 }));
 vi.mock("../src/renderer/src/features/files/menus/useFileHeaderMenu", () => ({

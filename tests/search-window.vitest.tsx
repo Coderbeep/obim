@@ -11,9 +11,7 @@ vi.mock("@renderer/features/search/useSearchTaskStatuses", () => ({
   useSearchTaskStatuses: () => ({ statuses: search.statuses, error: null, loading: false }),
 }));
 
-vi.mock("@renderer/features/files/fileActions", () => ({
-  useFileOpen: () => ({ open: vi.fn() }),
-}));
+vi.mock("@renderer/features/files/useFileOpen", () => ({ useFileOpen: () => ({ open: vi.fn() }) }));
 
 vi.mock("@renderer/features/search/useFileSearch", () => ({
   useFileSearch: () => ({

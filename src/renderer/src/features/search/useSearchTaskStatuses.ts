@@ -57,16 +57,19 @@ export function useSearchTaskStatuses(enabled: boolean) {
       cancelled = true;
     };
   }, [enabled, revision, workspace]);
-  const statuses = useMemo(() => {
-    if (!enabled) return EMPTY_STATUSES;
+  const { statuses, bufferedTaskCompletion } = useMemo(() => {
+    if (!enabled) return { statuses: EMPTY_STATUSES };
     const result = new Map(indexed.workspace === workspace ? indexed.statuses : []);
+    const overrides: Record<string, boolean> = {};
     for (const [path, buffer] of Object.entries(buffers)) {
       if (!buffer || !isMarkdownFile(null, path)) continue;
       const task = parseTaskMarkdown(buffer.editorText, createBufferedWorkspaceIndexFile(path, workspace));
+      const done = task?.status === "done";
+      if (buffer.editorText !== buffer.savedText || done !== (result.get(path) === "done")) overrides[path] = done;
       if (task) result.set(path, task.status);
       else result.delete(path);
     }
-    return result;
+    return { statuses: result, bufferedTaskCompletion: Object.keys(overrides).length ? overrides : undefined };
   }, [buffers, enabled, indexed, workspace]);
-  return { statuses, error, loading };
+  return { statuses, bufferedTaskCompletion, error, loading };
 }

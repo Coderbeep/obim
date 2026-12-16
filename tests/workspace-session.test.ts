@@ -100,6 +100,20 @@ const session = (): WorkspaceSession => ({
 });
 
 describe("workspace session", () => {
+  test("rejects malformed or out-of-workspace PDF repair choices without silently stripping the save guard", () => {
+    const destination = "./Paper.pdf#page=1";
+    const draft = { path: note.path, savedText: "", editorText: `[paper](${destination})` };
+    const parse = (pdfLinkConflicts: unknown) =>
+      parseWorkspaceSession({ ...session(), conflictedDrafts: [{ ...draft, pdfLinkConflicts }] });
+    for (const candidate of ["../Paper.pdf", "/Paper.pdf", "C:\\Paper.pdf", "folder/../Paper.pdf", 42]) {
+      assert.equal(parse([{ destination, candidates: ["Paper.pdf", candidate] }]), null);
+    }
+    assert.equal(parse([{ destination, candidates: [] }]), null);
+    assert.equal(parse([{ destination: 42, candidates: ["Paper.pdf"] }]), null);
+    assert.equal(parse([{ destination, candidates: Array(101).fill("Paper.pdf") }]), null);
+    assert.deepEqual(parse(undefined)?.conflictedDrafts, [draft]);
+  });
+
   test("ignores the retired board layout field without losing workspace preferences", () => {
     const current = session();
     for (const layoutView of ["list", "kanban", undefined, null, "table"]) {

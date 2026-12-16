@@ -2,7 +2,7 @@ import { IconSearch, IconX } from "@pierre/icons";
 import { useAtom, useAtomValue } from "jotai";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { useFileOpen } from "@renderer/features/files/fileActions";
+import { useFileOpen } from "@renderer/features/files/useFileOpen";
 import { Button } from "@renderer/shared/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@renderer/shared/ui/dialog";
 import { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyMedia } from "@renderer/shared/ui/empty";
@@ -40,7 +40,12 @@ const SearchWindow = () => {
   const [filter, setFilter] = useState<FileSearchFilter>("all");
   const [query, setQuery] = useState("");
   const [hideCompletedTasks, setHideCompletedTasks] = useState(false);
-  const { statuses: taskStatuses, error: taskStatusError, loading: statusesLoading } = useSearchTaskStatuses(isVisible);
+  const {
+    statuses: taskStatuses,
+    bufferedTaskCompletion,
+    error: taskStatusError,
+    loading: statusesLoading,
+  } = useSearchTaskStatuses(isVisible);
   const completedPaths = useMemo(
     () => new Set([...taskStatuses].filter(([, status]) => status === "done").map(([path]) => path)),
     [taskStatuses],
@@ -79,9 +84,19 @@ const SearchWindow = () => {
       includeContent: true,
       hideCompletedTasks,
       completedPaths,
+      bufferedTaskCompletion,
     });
     setCurrentlySelected(0);
-  }, [isVisible, query, filter, hideCompletedTasks, completedPaths, onQueryChange, setCurrentlySelected]);
+  }, [
+    isVisible,
+    query,
+    filter,
+    hideCompletedTasks,
+    completedPaths,
+    bufferedTaskCompletion,
+    onQueryChange,
+    setCurrentlySelected,
+  ]);
 
   const close = () => {
     setIsVisible(false);

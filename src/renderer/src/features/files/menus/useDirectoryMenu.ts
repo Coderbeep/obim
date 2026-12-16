@@ -1,5 +1,4 @@
 import {
-  IconBookmark,
   IconFilePlus,
   IconFiles,
   IconFolder,
@@ -13,20 +12,15 @@ import type { MouseEvent } from "react";
 
 import { contextMenuRequestAtom, openContextMenuAtom } from "@renderer/store/contextMenuStore";
 import type { ContextMenuEntry } from "@renderer/shared/contextMenu";
-import {
-  ACTION_LABELS,
-  addBookmarksLabel,
-  moveItemsToFolderLabel,
-  moveItemsToTrashLabel,
-  removeBookmarksLabel,
-} from "@renderer/shared/actionLabels";
+import { ACTION_LABELS, moveItemsToFolderLabel, moveItemsToTrashLabel } from "@renderer/shared/actionLabels";
 import { getWorkspacePath } from "@renderer/config";
 
-import { useDirectoryCreate, useFileCreate, useFileRemove, useFileRename, useManageFileBookmark } from "../fileActions";
+import { useDirectoryCreate, useFileRemove, useManageFileBookmark } from "../fileActions";
+import { useFileCreate } from "../useFileCreate";
+import { useFileRename } from "../fileMoveActions";
 import { revealInSystemFileManager } from "../workspaceFileService";
-import { IconBookmarkX } from "../icons/IconBookmarkX";
 import { useFileClipboard } from "../useFileClipboard";
-import { createCopyMenuEntry } from "./copyMenuEntry";
+import { createBatchBookmarkMenuEntries, createCopyMenuEntry } from "./fileMenuEntries";
 import { type FileMenuPlacement, type FileMenuTarget, useFileMenuTargets } from "./fileMenuTargets";
 import { useActionRunner } from "@renderer/features/actions/useActionRunner";
 
@@ -65,7 +59,6 @@ export const useDirectoryMenu = () => {
     includeRenameAndTrash = true,
   ) => {
     const multi = targets.length > 1;
-    const bookmarkable = targets.filter((item) => !item.isDirectory);
     const entries: ContextMenuEntry[] = [];
 
     if (!multi) {
@@ -133,24 +126,8 @@ export const useDirectoryMenu = () => {
           },
         );
       }
-    } else if (bookmarkable.length > 0) {
-      entries.push(
-        {
-          kind: "action",
-          id: "add-bookmarks",
-          label: addBookmarksLabel(bookmarkable.length),
-          icon: IconBookmark,
-          onSelect: () => addBookmarks(bookmarkable),
-        },
-        {
-          kind: "action",
-          id: "remove-bookmarks",
-          label: removeBookmarksLabel(bookmarkable.length),
-          icon: IconBookmarkX,
-          onSelect: () => removeBookmarks(bookmarkable),
-        },
-        { kind: "separator" },
-      );
+    } else {
+      entries.push(...createBatchBookmarkMenuEntries(targets, addBookmarks, removeBookmarks));
     }
 
     if (includeRenameAndTrash) {

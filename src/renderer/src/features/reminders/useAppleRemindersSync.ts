@@ -7,7 +7,6 @@ import {
   type RemindersSectionSyncState,
 } from "@shared/reminders-section-sync";
 import { createRemindersSectionsAdapter } from "./remindersSections";
-import { setReminderNotes } from "./remindersNotes";
 import { getTaskCreationDirectory, getWorkspacePath } from "@renderer/config";
 import { taskBoardProjectNameKey } from "@renderer/shared/taskBoard";
 import { joinFsPath } from "@shared/pathUtils";
@@ -31,6 +30,7 @@ import { deriveTaskBoardProjects } from "@renderer/features/task-board/taskBoard
 import {
   createTaskMarkdown,
   parseTaskMarkdown,
+  replaceTaskBody,
   setTaskLifecycle,
   taskFilenameForTitle,
 } from "@renderer/features/task-board/taskBoardFiles";
@@ -67,7 +67,7 @@ export const useAppleRemindersSync = () => {
   const projectActions = useTaskBoardProjects({
     workspace,
     mutateTaskFile,
-    syncReminders: false,
+    origin: "reminders",
     notifyError: (...args) => store.set(appleRemindersSyncAtom, (value) => ({ ...value, error: args[1] })),
   });
   const latestProjects = useRef(projectActions);
@@ -506,7 +506,7 @@ export const useAppleRemindersSync = () => {
           });
           if (fields.completed) source = setTaskLifecycle(source, "done");
           source = setRemindersSyncId(source, taskId);
-          if (fields.notes !== undefined) source = setReminderNotes(source, fields.notes);
+          if (fields.notes !== undefined) source = replaceTaskBody(source, fields.notes);
           const slash = path.lastIndexOf("/");
           const directory = slash < 0 ? "" : path.slice(0, slash);
           const result = await createFile(joinFsPath(workspacePath, directory), path.slice(slash + 1), source);

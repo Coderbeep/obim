@@ -22,7 +22,32 @@ const mountEditor = (doc: string, readOnly = false) => {
     parent: pane,
     state: EditorState.create({ doc, extensions: [obimMarkdown(), EditorState.readOnly.of(readOnly)] }),
   });
+  return pane;
 };
+it("navigates and edits only the pane active when the inspector action runs", () => {
+  const doc = "Title\n\n- [ ] Task";
+  const firstPane = mountEditor(doc);
+  const secondPane = document.body.appendChild(document.createElement("div"));
+  const second = new EditorView({ parent: secondPane, state: view.state });
+  try {
+    render(<NoteTasks tasks={getMarkdownSidebarInfo(doc).tasks} />);
+    firstPane.classList.remove("pane-card-active");
+    secondPane.classList.add("pane-card-active");
+    fireEvent.click(screen.getByText("Task"));
+    expect(second.state.selection.main.head).toBe(second.state.doc.line(3).from);
+    expect(view.state.selection.main.head).toBe(0);
+    fireEvent.click(screen.getByRole("checkbox", { name: "Task" }));
+    expect(second.state.doc.toString()).toBe(doc.replace("[ ]", "[x]"));
+    expect(view.state.doc.toString()).toBe(doc);
+
+    secondPane.classList.remove("pane-card-active");
+    firstPane.classList.add("pane-card-active");
+    fireEvent.click(screen.getByText("Task"));
+    expect(view.state.selection.main.head).toBe(view.state.doc.line(3).from);
+  } finally {
+    second.destroy();
+  }
+});
 it("navigates to a nested task from its text and row without changing completion", () => {
   const doc = "- [ ] Parent\n  - [ ] Child\n- [x] Sibling";
   mountEditor(doc);

@@ -5,7 +5,8 @@ import { parsePdfDeepLink } from "@renderer/shared/pdfDeepLink";
 import { fileBuffersByPathAtom, pdfLinkConflict, type FileBufferState } from "@renderer/store/fileBufferStore";
 import { fileTreeAtom, reloadRevisionAtom, workspaceFilesAtom } from "@renderer/store/fileExplorerStore";
 import { pdfReferenceTargetBasenames, pdfCitationOccurrences } from "@shared/pdf-reference-links";
-import { WORKSPACE_INDEX_PAGE_SIZE, type IndexedPdfReference } from "@shared/workspace-index";
+import type { IndexedPdfReference } from "@shared/workspace-index";
+import { readIndexedDocuments } from "@renderer/features/workspace/workspaceIndexOverlay";
 import { isMarkdownFile } from "@shared/mime-types";
 
 import { resolveLinkedWorkspaceItem } from "./workspaceFileResolver";
@@ -17,6 +18,20 @@ const linksForBuffer = (buffer: FileBufferState) => {
   const links = pdfCitationOccurrences(buffer.editorText);
   parsedBufferLinks.set(buffer, links);
   return links;
+};
+
+const referencesInNote = (
+  note: { path: string; relativePath: string },
+  links: ReturnType<typeof pdfCitationOccurrences>,
+  basename: string,
+  buffer?: FileBufferState,
+): IndexedPdfReference[] => {
+  const references: IndexedPdfReference[] = [];
+  for (const { destination, label, line, occurrence } of links) {
+    if (pdfLinkConflict(buffer, destination) || !pdfReferenceTargetBasenames(destination).includes(basename)) continue;
+    references.push({ notePath: note.path, noteRelativePath: note.relativePath, destination, label, line, occurrence });
+  }
+  return references;
 };
 
 export interface PdfNoteReference extends IndexedPdfReference {
@@ -45,33 +60,13 @@ export const usePdfReferences = (pdfPath: string) => {
     // A running Electron window can hot-reload the renderer before main/preload
     // restart with the new projection. Read the existing disposable index in
     // bounded batches in that case, then use the dedicated lookup after restart.
-    const fallbackLookup = () =>
-      window.api.readIndexedDocuments
-        ? Promise.all(
-            Array.from({ length: Math.ceil(notePaths.length / WORKSPACE_INDEX_PAGE_SIZE) }, (_, index) =>
-              window.api.readIndexedDocuments(
-                notePaths.slice(index * WORKSPACE_INDEX_PAGE_SIZE, (index + 1) * WORKSPACE_INDEX_PAGE_SIZE),
-              ),
-            ),
-          ).then((batches) =>
-            batches.flatMap((documents) =>
-              documents.flatMap(({ file, source }) =>
-                pdfCitationOccurrences(source)
-                  .filter((link) =>
-                    pdfReferenceTargetBasenames(link.destination).includes(basename.toLocaleLowerCase()),
-                  )
-                  .map((link) => ({
-                    notePath: file.path,
-                    noteRelativePath: file.relativePath,
-                    destination: link.destination,
-                    label: link.label,
-                    line: link.line,
-                    occurrence: link.occurrence,
-                  })),
-              ),
-            ),
-          )
-        : Promise.resolve([]);
+    const fallbackLookup = async () => {
+      if (!window.api.readIndexedDocuments) return [];
+      const documents = await readIndexedDocuments(notePaths);
+      return documents.flatMap(({ file, source }) =>
+        referencesInNote(file, pdfCitationOccurrences(source), basename.toLocaleLowerCase()),
+      );
+    };
     const lookup = window.api.queryPdfReferences
       ? window.api.queryPdfReferences(basename).catch(fallbackLookup)
       : fallbackLookup();
@@ -109,17 +104,8 @@ export const usePdfReferences = (pdfPath: string) => {
     for (const [notePath, buffer] of Object.entries(buffers)) {
       const note = files.find((candidate) => candidate.path === notePath);
       if (!note || !isMarkdownFile(note.mimeType, note.path)) continue;
-      for (const link of linksForBuffer(buffer)) {
-        if (pdfLinkConflict(buffer, link.destination)) continue;
-        if (!pdfReferenceTargetBasenames(link.destination).includes(basename.toLocaleLowerCase())) continue;
-        combined.push({
-          notePath,
-          noteRelativePath: note.relativePath,
-          destination: link.destination,
-          label: link.label,
-          line: link.line,
-          occurrence: link.occurrence,
-        });
+      for (const ref of referencesInNote(note, linksForBuffer(buffer), basename.toLocaleLowerCase(), buffer)) {
+        combined.push(ref);
       }
     }
     return combined

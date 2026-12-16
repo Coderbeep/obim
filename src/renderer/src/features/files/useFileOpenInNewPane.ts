@@ -6,7 +6,7 @@ import { activePaneIdAtom, workspacePanesAtom } from "@renderer/store/editorPane
 import { insertWorkspacePaneAtom, removeEmptyWorkspacePaneAtom } from "@renderer/store/workspaceActionStore";
 import type { FileItem } from "@shared/file-item";
 
-import { useFileOpen } from "./fileActions";
+import { useFileOpen } from "./useFileOpen";
 
 export const useFileOpenInNewPane = () => {
   const store = useStore();

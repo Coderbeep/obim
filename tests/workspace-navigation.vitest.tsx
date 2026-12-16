@@ -1,8 +1,9 @@
+import { fileBuffersByPathAtom } from "../src/renderer/src/store/fileBufferStore";
 import { act, renderHook } from "@testing-library/react";
 import { createStore, Provider } from "jotai";
 import type { PropsWithChildren } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { useFileOpen } from "../src/renderer/src/features/files/fileActions";
+import { useFileOpen } from "../src/renderer/src/features/files/useFileOpen";
 import { useWorkspaceTabNavigation } from "../src/renderer/src/features/workspace/useWorkspaceTabNavigation";
 import { activePaneIdAtom, workspacePanesAtom } from "../src/renderer/src/store/editorPaneStore";
 import { createEditorTab, workspaceTabsByIdAtom } from "../src/renderer/src/store/editorTabStore";
@@ -48,8 +49,10 @@ const setup = () => {
   const hook = renderHook(
     () => {
       const open = useFileOpen();
+      const otherOpen = useFileOpen();
       return {
         ...open,
+        otherOpen,
         ...useWorkspaceTabNavigation({ openWorkspaceItem: open.openWorkspaceItem, resolveWorkspaceItem: resolveItem }),
       };
     },
@@ -64,6 +67,39 @@ beforeEach(() => {
 });
 
 describe("ordered per-tab navigation", () => {
+  it("lets the latest open win across separate hook instances sharing a store", async () => {
+    const { store, result } = setup();
+    const firstLoad = deferred();
+    const secondLoad = deferred();
+    service.readTextFile.mockImplementation((path) => (path === c.file.path ? firstLoad.promise : secondLoad.promise));
+    const first = result.current.openWorkspaceItem(c, { skipSave: true });
+    const second = result.current.otherOpen.openWorkspaceItem(d, { skipSave: true });
+    firstLoad.resolve(loaded);
+    expect(await act(() => first)).toBe(false);
+    expect(store.get(fileBuffersByPathAtom)[c.file.path]).toBeUndefined();
+    expect(store.get(workspaceTabsByIdAtom)["tab-a"]).toMatchObject({ currentResourceKey: a.key, backStack: [a.key] });
+    secondLoad.resolve(loaded);
+    expect(await act(() => second)).toBe(true);
+    expect(store.get(workspaceTabsByIdAtom)["tab-a"]).toMatchObject({
+      currentResourceKey: d.key,
+      backStack: [a.key, d.key],
+    });
+  });
+
+  it("refuses an open after a failed save and honors skipSave", async () => {
+    const { store, result } = setup();
+    store.set(fileBuffersByPathAtom, { [a.file.path]: { savedText: "old", editorText: "draft", version } });
+    service.saveFile.mockResolvedValue({ success: false, error: "write failed" });
+    expect(await act(() => result.current.openWorkspaceItem(c))).toBe(false);
+    expect(service.readTextFile).not.toHaveBeenCalled();
+    expect(store.get(workspaceTabsByIdAtom)["tab-a"].currentResourceKey).toBe(a.key);
+    expect(service.saveFile).toHaveBeenCalledWith(a.file.path, "draft", version);
+    service.saveFile.mockClear();
+    expect(await act(() => result.current.openWorkspaceItem(c, { skipSave: true }))).toBe(true);
+    expect(service.saveFile).not.toHaveBeenCalled();
+    expect(store.get(fileBuffersByPathAtom)[a.file.path].editorText).toBe("draft");
+  });
+
   it("finishes an ordinary slow open in the initiating tab when another tab becomes active", async () => {
     const { store, result } = setup();
     const load = deferred();

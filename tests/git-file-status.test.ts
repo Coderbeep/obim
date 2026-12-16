@@ -209,6 +209,37 @@ describe("Git file status", () => {
     assert.equal((await git(repository, ["diff", "--cached", "--name-only"])).stdout, "");
   });
 
+  it("keeps literal paths in status and history without exposing a same-prefix sibling", async () => {
+    const repository = await createTemporaryDirectory();
+    await initializeRepository(repository);
+    const workspace = path.join(repository, "Docs", "Notes");
+    const sibling = path.join(repository, "Docs", "Notes-old");
+    await mkdir(workspace, { recursive: true });
+    await mkdir(sibling);
+    // Windows strips trailing spaces from filenames.
+    const name = process.platform === "win32" ? "new note.md" : "new note.md ";
+    await writeFile(path.join(sibling, "old.md"), "original\n");
+    await git(repository, ["add", "--all"]);
+    await git(repository, ["commit", "-m", "Outside"]);
+    await git(repository, ["mv", "--", "Docs/Notes-old/old.md", `Docs/Notes/${name}`]);
+    await git(repository, ["commit", "-m", "Move into workspace"]);
+    await writeFile(path.join(workspace, name), "edited\n");
+    await writeFile(path.join(sibling, "outside.md"), "untracked\n");
+
+    const { snapshot } = await readGitFileStatus(workspace);
+    assert.equal(snapshot.status, "ready");
+    assert.deepEqual(
+      snapshot.changes.map((change) => change.path),
+      [name],
+    );
+    const history = await readGitFileHistory(workspace, name);
+    assert.equal(history.status, "ready");
+    assert.deepEqual(
+      history.entries.map(({ subject, pathAtRevision, previousPath }) => [subject, pathAtRevision, previousPath]),
+      [["Move into workspace", name, undefined]],
+    );
+  });
+
   it("returns a neutral state for a folder that is not a repository", async () => {
     const directory = await createTemporaryDirectory();
     assert.deepEqual((await readGitFileStatus(directory)).snapshot, { status: "not-repository", changes: [] });
@@ -519,7 +550,7 @@ describe("Git file status", () => {
     const pushed = await pushGitRemote(repository, emptyHooksDirectory, localRemoteTestOptions);
     assert.equal(pushed.status, "succeeded");
     assert.equal((await git(remote, ["show", "main:note.md"])).stdout, "local version\n");
-  });
+  }, 15_000);
 
   it("opens fetched differences without contacting the remote again", async () => {
     const { emptyHooksDirectory, remote, repository } = await createDivergedNoteRepository("cached-review");

@@ -15,20 +15,15 @@ import {
 import {
   editFrontmatterSource,
   getFrontmatterProperty,
-  locateFrontmatter,
   parseFrontmatter,
   type FrontmatterEdit,
   type FrontmatterInput,
   type FrontmatterProperty,
   type FrontmatterValue,
 } from "@shared/frontmatter";
+import { isTaskCandidate } from "@shared/task-candidate";
 import type { FileItem } from "@shared/file-item";
-import {
-  TASK_NOTE_FIELD_KEYS,
-  TASK_NOTE_STATUSES,
-  TASK_NOTE_TYPE,
-  instantiateTaskNoteFrontmatter,
-} from "@shared/note-type-templates";
+import { TASK_NOTE_FIELD_KEYS, TASK_NOTE_STATUSES, instantiateTaskNoteFrontmatter } from "@shared/note-type-templates";
 import {
   normalizeTaskTags,
   getTaskNameValidationMessage,
@@ -112,11 +107,6 @@ export const setTaskTitle = (source: string, title: string) => {
 
 const TASK_STATUS_VALUES = new Set<TaskLifecycleStatus>(TASK_NOTE_STATUSES);
 
-const RAW_INVALID_TASK_PATTERN = new RegExp(
-  `^${TASK_NOTE_FIELD_KEYS.type}:[ \\t]+(?:${TASK_NOTE_TYPE}|"${TASK_NOTE_TYPE}"|'${TASK_NOTE_TYPE}')[ \\t]*(?:#.*)?$`,
-  "m",
-);
-
 const TASK_DATE_FIELD_KEYS = new Set<string>([
   TASK_NOTE_FIELD_KEYS.created,
   TASK_NOTE_FIELD_KEYS.closed,
@@ -180,12 +170,6 @@ const setOptionalProperty = (
   return applyEdit(source, { type: "upsert", key, value });
 };
 
-const rawInvalidTask = (source: string) => {
-  const envelope = locateFrontmatter(source);
-  if (!envelope) return false;
-  return RAW_INVALID_TASK_PATTERN.test(source.slice(envelope.bodyRange.from, envelope.bodyRange.to));
-};
-
 const dateOnlyProperty = (frontmatter: ReturnType<typeof parseFrontmatter>, key: string, metadataIssues: string[]) => {
   const property = getFrontmatterProperty(frontmatter, key);
   if (!property) return undefined;
@@ -236,12 +220,7 @@ const bodyPreview = (source: string, bodyFrom: number, title: string, subtasks: 
 
 export const parseTaskMarkdown = (source: string, file: TaskFile): TaskBoardTask | null => {
   const frontmatter = parseFrontmatter(source);
-  const type = getFrontmatterProperty(frontmatter, TASK_NOTE_FIELD_KEYS.type)?.value;
-  if (
-    (type?.kind !== "string" || type.value !== TASK_NOTE_TYPE) &&
-    !(frontmatter.kind === "invalid" && rawInvalidTask(source))
-  )
-    return null;
+  if (!isTaskCandidate(source, frontmatter)) return null;
   const metadataIssues: string[] = [];
   if (frontmatter.kind === "invalid")
     metadataIssues.push(frontmatter.diagnostics[0]?.message ?? "Task frontmatter is invalid.");

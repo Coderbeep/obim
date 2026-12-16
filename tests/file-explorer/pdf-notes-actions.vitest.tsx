@@ -4,7 +4,8 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { useFileCreate, useFileMove, useFileRename } from "../../src/renderer/src/features/files/fileActions";
+import { useFileCreate } from "../../src/renderer/src/features/files/useFileCreate";
+import { useFileMove, useFileRename } from "../../src/renderer/src/features/files/fileMoveActions";
 import { attachPdfNote, createPdfNote, getExplorerSnapshot, movePdfWithNotes } from "../../src/main/explorer-pdf-notes";
 import { moveWorkspaceItemWithLinks } from "../../src/main/workspace-linked-move";
 import { readWorkspaceTextFile } from "../../src/main/workspace-files";
@@ -32,12 +33,17 @@ import { currentFilePathAtom, openWorkspaceItemsByKeyAtom } from "../../src/rend
 import { createFileWorkspaceItem } from "../../src/shared/workspace";
 import { notificationsAtom } from "../../src/renderer/src/store/NotificationsStore";
 import type { FileItem } from "../../src/shared/file-item";
-const state = vi.hoisted(() => ({ taskMoves: vi.fn(async () => true), bookmarks: vi.fn(async () => {}) }));
+const state = vi.hoisted(() => ({
+  taskMoves: vi.fn(async () => true),
+  bookmarks: vi.fn<(bookmarks: readonly FileItem[]) => Promise<void>>().mockResolvedValue(undefined),
+}));
 vi.mock("@renderer/features/workspace/taskBoardConfig", () => ({
   remapTaskBoardOrderAfterFileMoves: state.taskMoves,
   remapTaskBoardOrderAfterFileMove: vi.fn(async () => true),
 }));
-vi.mock("@renderer/features/files/bookmarkPersistence", () => ({ saveBookmarks: state.bookmarks }));
+vi.mock("@renderer/features/files/bookmarkPersistence", () => ({
+  persistCurrentBookmarks: (store: ReturnType<typeof createStore>) => state.bookmarks(store.get(bookmarksAtom)),
+}));
 const roots: string[] = [];
 const originalApi = window.api;
 afterEach(async () => {

@@ -871,7 +871,9 @@ it("preserves the latest valid duration when moving a partly typed start across 
   expect(screen.getByLabelText<HTMLInputElement>("End date").value).toBe("11-11-2026");
   expect(screen.getByLabelText<HTMLInputElement>("End time").value).toBe("00:30");
   fireEvent.change(screen.getByLabelText("End time"), { target: { value: "00:45" } });
+  fireEvent.change(screen.getByLabelText("End date"), { target: { value: "10-11-2026" } });
   fireEvent.change(start, { target: { value: "23:35" } });
+  expect(screen.getByLabelText<HTMLInputElement>("End date").value).toBe("11-11-2026");
   expect(screen.getByLabelText<HTMLInputElement>("End time").value).toBe("00:50");
 });
 
@@ -899,6 +901,28 @@ it("moves a multi-day all-day event across a month and confirms before discardin
   fireEvent.click(screen.getByRole("button", { name: "Open editor" }));
   await loaded();
   expect(screen.getByLabelText<HTMLInputElement>("Start date").value).toBe("10-11-2026");
+});
+
+it("keeps the last all-day span when the typed end precedes the start", async () => {
+  setup(event);
+  await loaded();
+  fireEvent.click(screen.getByRole("switch", { name: "All day" }));
+  const end = screen.getByLabelText<HTMLInputElement>("End date");
+  fireEvent.change(end, { target: { value: "12-11-2026" } });
+  fireEvent.change(end, { target: { value: "09-11-2026" } });
+  expect(end.value).toBe("09-11-2026");
+  fireEvent.change(screen.getByLabelText("Start date"), { target: { value: "27-03-2027" } });
+  expect(end.value).toBe("29-03-2027");
+  fireEvent.click(screen.getByRole("button", { name: "Save event" }));
+  await waitFor(() =>
+    expect(read).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "update",
+        patch: { interval: { allDay: true, startDay: "2027-03-27", endDayExclusive: "2027-03-30" } },
+      }),
+      "/notes",
+    ),
+  );
 });
 
 it("preserves elapsed duration across a spring clock change in the event's timezone", async () => {

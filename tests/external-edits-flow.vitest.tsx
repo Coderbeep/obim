@@ -24,9 +24,6 @@ import type { AgentTaskEnvelope, AgentTaskRequest, AgentTaskResult } from "../sr
 import type { WorkspaceFileChange } from "../src/shared/workspace-change";
 import type { WorkspacePropertyQuery } from "../src/shared/workspace-index";
 
-const io = vi.hoisted(() => ({ readTextFile: vi.fn(), saveFile: vi.fn(), createFile: vi.fn() }));
-vi.mock("@renderer/features/files/workspaceFileService", () => io);
-
 let directory: string;
 let watcher: WorkspaceIndexWatcher | undefined;
 let server: Awaited<ReturnType<typeof startAgentTaskServer>> | undefined;
@@ -47,21 +44,13 @@ test("real MCP, renderer mutations, atomic disk saves and native watcher preserv
   const source = createTaskMarkdown({ taskName: "Original" }) + "Original body\n";
   await writeFile(path, source);
   const file = toFileItem(path, await lstat(path), directory);
-  io.readTextFile.mockImplementation(async (candidate: string) => {
-    try {
-      return { success: true, ...(await readWorkspaceTextFile(candidate)) };
-    } catch (error) {
-      return { success: false, error: String(error) };
-    }
-  });
-  io.saveFile.mockImplementation(async (candidate, content, version) =>
-    overwriteWorkspaceFileIfVersion(candidate, content, version),
-  );
   const listeners = new Set<(changes: WorkspaceFileChange[]) => void>();
   let command!: (envelope: AgentTaskEnvelope) => void | Promise<void>;
   const pending = new Map<string, (result: AgentTaskResult) => void>();
   window.config = { getMainDirectoryPathSync: () => directory } as Window["config"];
   window.api = {
+    openTextFile: readWorkspaceTextFile,
+    saveFile: overwriteWorkspaceFileIfVersion,
     doesFileExist: async () => false,
     readIndexedDocuments: async (paths: string[]) =>
       paths.includes(path) ? [{ file, source: await readFile(path, "utf8") }] : [],

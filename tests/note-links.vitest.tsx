@@ -1,8 +1,11 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 const { jump, openFile } = vi.hoisted(() => ({ jump: vi.fn(), openFile: vi.fn() }));
-vi.mock("../src/renderer/src/features/editor/inspector/DocumentOutline", () => ({ focusActiveEditorLine: jump }));
-vi.mock("../src/renderer/src/features/files/fileActions", () => ({
+vi.mock("../src/renderer/src/features/editor/inspector/activeEditor", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  focusActiveEditorLine: jump,
+}));
+vi.mock("../src/renderer/src/features/files/useFileOpen", () => ({
   useFileOpen: () => ({ openLinkedFile: openFile }),
 }));
 import { NoteLinks } from "../src/renderer/src/features/editor/inspector/NoteLinks";
@@ -70,6 +73,17 @@ it("cancels pending requests when the note leaves and ignores their late result"
   expect(cancelWebsitePreview).toHaveBeenCalledWith(getWebsitePreview.mock.calls[0][1].requestId);
   resolve({ imageDataUrl: "data:image/png;base64,aGVsbG8=", url: links[0].destination });
   await Promise.resolve();
+});
+it("reports an unavailable section when the active pane has no editor", () => {
+  render(
+    <NoteLinks
+      sourcePath="/notes/a.md"
+      links={[{ kind: "internal", text: "Intro", destination: "#intro", line: 2 }]}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Open Intro" }));
+  expect(screen.getByRole("alert").textContent).toBe("Section not found in this note.");
+  expect(openFile).not.toHaveBeenCalled();
 });
 it("opens relative note links using the source note path", () => {
   render(

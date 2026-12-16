@@ -1,6 +1,6 @@
 # Agent access · `agent`
 
-[Map](../README.md) · [File index](../inventory.md) · [task update](../flows.md#task-update) · [create retry](../flows.md#create-retry) · [switch](../flows.md#switch) · [Later work](../simplification.md#creation)
+[Map](../README.md) · [File index](../inventory.md) · [task update](../flows.md#task-update) · [create retry](../flows.md#create-retry) · [switch](../flows.md#switch) · [Decisions](../simplification.md#creation)
 
 Own the opt-in local MCP endpoint and retry/version contract for five task tools. [tasks](tasks.md) owns Markdown semantics. The endpoint depends on a live workspace renderer even when no board pane is visible.
 
@@ -17,9 +17,11 @@ Own the opt-in local MCP endpoint and retry/version contract for five task tools
 
 Access defaults off. Main stores workspace and generated token through config, listens on loopback port 47823 at `/mcp`, checks host, optional origin and bearer, correlates responses to the registered WebContents. Handler replacement, destruction or access changes fail pending work. Timeout is ambiguous about completion. Unmount unregisters the listener and readiness. Workspace switch cannot transfer credentials to another root.
 
-`taskSourceVersion` hashes UTF-8 source with SHA-256, including a stable dirty draft. `expectedVersion` and a second latest-source check protect intent. On `stale_version`, reread and reconsider. README’s blanket unsaved-edit rejection conflicts with `agent-task-handler.vitest.tsx`. The code accepts stable drafts. Pin cleanup can warn after successful persistence.
+`taskSourceVersion` hashes UTF-8 source with SHA-256, including a stable dirty draft. `expectedVersion` and a second latest-source check protect intent. On `stale_version`, reread and reconsider. [`agent-task-handler.vitest.tsx`](../../../tests/agent-task-handler.vitest.tsx) covers saving a matching unsaved draft while preserving later typing in memory. Pin cleanup can warn after successful persistence.
 
-Renderer localStorage keys include workspace and requestId. Write input hash before creating, then relative path. Same arguments reuse the current task at that path. Missing path, changed input, corrupt or incomplete receipt blocks blind recreation. Receipt completion failure warns. Clearing storage loses deduplication. Path reuse by a different task is an identity limitation, not a proven incident.
+[Creation receipts](../../../src/renderer/src/features/task-board/agentTaskReceipts.ts) use two workspace-scoped localStorage keys. Reserve the request ID with an input hash before creating. Bind the path to the request ID and file version before completing the request with its relative path. A later agent creation at that path replaces the binding. Failed completion warns and leaves the intent reserved.
+
+On retry, read disk even with an open draft. Check the owning request and native file ID, or the full version when there is no native ID. Use a draft only if its base version matches disk. [Files](files.md) publishes successful conditional save transitions so an atomic save can change the ID. A missing binding, including a legacy path-only receipt, requires checking `list_tasks`. Clearing local storage loses deduplication. See [identity limits](../simplification.md#creation).
 
 ## Change guide
 
@@ -29,7 +31,7 @@ To return another existing read-only field, update `summary` or the detail build
 
 Check wrong workspace, caller and token, remount, interrupted creation, stale intent and stable draft with concurrent typing. Server tests can bind a local test socket. No real client, credentials or user folders required.
 
-From the root with installed dependencies and a current editor build ([prerequisites](delivery.md#checks)). Recommended filter
+From the repository root with [dependencies installed](delivery.md#checks), run
 
 ```sh
 pnpm exec vitest run tests/agent-task-access.test.ts tests/agent-task-server.test.ts tests/agent-task-commands.test.ts tests/agent-task-handler.vitest.tsx tests/agent-task-settings.vitest.tsx tests/external-edits-flow.vitest.tsx

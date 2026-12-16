@@ -1,7 +1,8 @@
+import type { PdfTextItem } from "./pdfSearch";
 import type { PDFPageProxy } from "pdfjs-dist";
 import { yieldPdfGeometryTask } from "./pdfGeometry";
 
-type PdfTextContent = Awaited<ReturnType<PDFPageProxy["getTextContent"]>>;
+export type PdfTextContent = Awaited<ReturnType<PDFPageProxy["getTextContent"]>>;
 const TEXT_ITEMS_PER_TASK = 8;
 
 export const createPdfTextLayerSource = (content: PdfTextContent, onBatchRendered?: () => void) => {
@@ -35,4 +36,17 @@ export const createPdfTextLayerSource = (content: PdfTextContent, onBatchRendere
     },
     { highWaterMark: 0 },
   );
+};
+
+export const textItemsFromContent = (content: PdfTextContent): PdfTextItem[] =>
+  content.items.filter((item): item is PdfTextItem & (typeof content.items)[number] => "str" in item);
+
+export const pdfTextBoundary = (nodes: readonly Text[], requested: number) => {
+  let offset = Math.max(0, requested);
+  for (const node of nodes) {
+    if (offset <= node.data.length) return { node, offset };
+    offset -= node.data.length;
+  }
+  const node = nodes.at(-1);
+  return node ? { node, offset: node.data.length } : null;
 };

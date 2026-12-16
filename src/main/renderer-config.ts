@@ -9,49 +9,36 @@ import {
   type ConfigKey,
 } from "@shared/config";
 import { isShortcutOverrides } from "@shared/keyboard-shortcuts";
-const creationKeys = new Set(["taskCreationDirectory", "dailyNoteCreationDirectory"]);
-const writableKeys = new Set([
-  ...creationKeys,
-  "appleCalendarEnabled",
-  "appleCalendarPreferences",
-  "keyboardShortcuts",
-  "focusModeLayout",
-  "taskBoardOpenMode",
-  "taskBoardHideCompletedAfterDays",
-  "showWindowControls",
-  "theme",
-  "sidebarPlacement",
-  "zoomFactor",
-]);
-const readableKeys = new Set([...writableKeys, "mainDirectory", "recentWorkspaces"]);
+
+const isCreationDirectory = (value: unknown) => normalizeCreationDirectory(value) !== null;
+const isBoolean = (value: unknown) => typeof value === "boolean";
+
+// A key becomes writable only when it has its own validator.
+const validators = {
+  dailyNoteCreationDirectory: isCreationDirectory,
+  taskCreationDirectory: isCreationDirectory,
+  appleCalendarEnabled: isBoolean,
+  appleCalendarPreferences: isAppleCalendarPreferences,
+  keyboardShortcuts: isShortcutOverrides,
+  focusModeLayout: isFocusModeLayout,
+  taskBoardOpenMode: (value) => value === "tab" || value === "hover",
+  taskBoardHideCompletedAfterDays: isTaskBoardHideCompletedAfterDays,
+  showWindowControls: isBoolean,
+  theme: isAppTheme,
+  sidebarPlacement: isSidebarPlacement,
+  zoomFactor: (value) => normalizeZoomFactor(value) !== null,
+} satisfies Partial<Record<ConfigKey, (value: unknown) => boolean>>;
+
+const isWritableKey = (key: unknown): key is keyof typeof validators =>
+  typeof key === "string" && Object.hasOwn(validators, key);
 
 export function assertRendererConfigKey(key: unknown): asserts key is ConfigKey {
-  if (typeof key !== "string" || !readableKeys.has(key))
+  if (key !== "mainDirectory" && key !== "recentWorkspaces" && !isWritableKey(key))
     throw new TypeError("This setting is not exposed to the renderer.");
 }
+
 export function validateRendererConfigUpdate(key: unknown, value: unknown): ConfigKey {
-  if (typeof key !== "string" || !writableKeys.has(key))
-    throw new TypeError("This setting must use its dedicated application action.");
-  const valid =
-    key === "appleCalendarPreferences"
-      ? isAppleCalendarPreferences(value)
-      : key === "taskBoardOpenMode"
-        ? value === "tab" || value === "hover"
-        : key === "taskBoardHideCompletedAfterDays"
-          ? isTaskBoardHideCompletedAfterDays(value)
-          : key === "focusModeLayout"
-            ? isFocusModeLayout(value)
-            : key === "keyboardShortcuts"
-              ? isShortcutOverrides(value)
-              : creationKeys.has(key)
-                ? normalizeCreationDirectory(value) !== null
-                : key === "showWindowControls" || key === "appleCalendarEnabled"
-                  ? typeof value === "boolean"
-                  : key === "theme"
-                    ? isAppTheme(value)
-                    : key === "sidebarPlacement"
-                      ? isSidebarPlacement(value)
-                      : normalizeZoomFactor(value) !== null;
-  if (!valid) throw new TypeError("Invalid setting value.");
-  return key as ConfigKey;
+  if (!isWritableKey(key)) throw new TypeError("This setting must use its dedicated application action.");
+  if (!validators[key](value)) throw new TypeError("Invalid setting value.");
+  return key;
 }

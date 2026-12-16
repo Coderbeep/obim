@@ -6,7 +6,7 @@ import { IconArrowUpRight, IconEllipsisSm, IconX } from "@pierre/icons";
 import { Suspense, memo, useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
 import { useAtomValue, useStore } from "jotai";
 import { getWorkspacePath } from "@renderer/config";
-import { useFileOpen } from "@renderer/features/files/fileActions";
+import { useFileOpen } from "@renderer/features/files/useFileOpen";
 import { useFileHeaderMenu } from "@renderer/features/files/menus/useFileHeaderMenu";
 import { readTextFile } from "@renderer/features/files/workspaceFileService";
 import { saveDirtyFileBuffers } from "@renderer/features/files/dirtyFileBuffers";

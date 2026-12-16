@@ -1,3 +1,5 @@
+import type { useStore } from "jotai";
+import { bookmarksAtom } from "@renderer/store/bookmarkStore";
 import { workspaceMutationApi } from "@renderer/features/files/workspaceMutationApi";
 import type { FileItem } from "@shared/file-item";
 
@@ -40,5 +42,13 @@ export const saveBookmarks = async (bookmarks: readonly FileItem[]): Promise<voi
 
   if (!(await workspaceMutationApi.upsertFile(BOOKMARKS_RELATIVE_PATH, `${content}\n`))) {
     throw new Error(`Could not write ${BOOKMARKS_RELATIVE_PATH}`);
+  }
+};
+
+export const persistCurrentBookmarks = async (store: ReturnType<typeof useStore>) => {
+  try {
+    await saveBookmarks(store.get(bookmarksAtom));
+  } catch (error) {
+    console.error("Could not persist bookmarks:", error);
   }
 };

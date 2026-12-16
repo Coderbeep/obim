@@ -2,7 +2,7 @@ import { afterEach, expect, it } from "vitest";
 import { link, lstat, mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { moveWorkspaceItem } from "../src/main/workspace-mutations";
+import { moveWorkspaceItemWithLinks } from "../src/main/workspace-linked-move";
 
 const roots: string[] = [];
 afterEach(async () => {
@@ -22,7 +22,7 @@ it.each(["file", "folder"])("F07 updates the directory spelling of a %s", async 
     await mkdir(source);
     await writeFile(path.join(source, "child.md"), "draft");
   } else await writeFile(source, "draft");
-  expect(await moveWorkspaceItem(source, destination)).toBe(true);
+  expect((await moveWorkspaceItemWithLinks(root, source, destination))?.output).toBe(destination);
   expect(await readdir(root)).toEqual([path.basename(destination)]);
   expect(await readFile(kind === "file" ? destination : path.join(destination, "child.md"), "utf8")).toBe("draft");
 });
@@ -34,6 +34,6 @@ it("rejects distinct hard-link directory entries even when inode identity matche
   await writeFile(source, "draft");
   await link(source, destination);
   expect((await lstat(source)).ino).toBe((await lstat(destination)).ino);
-  expect(await moveWorkspaceItem(source, destination)).toBe(false);
+  expect(await moveWorkspaceItemWithLinks(root, source, destination)).toBeNull();
   expect((await readdir(root)).sort()).toEqual(["Note.md", "Other.md"]);
 });

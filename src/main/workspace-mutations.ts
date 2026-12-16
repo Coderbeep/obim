@@ -1,5 +1,5 @@
 import { randomUUID } from "crypto";
-import { lstat, mkdir, open, readFile, readdir, rename, rm, writeFile } from "fs/promises";
+import { lstat, mkdir, open, readFile, rename, rm, writeFile } from "fs/promises";
 import path from "path";
 import { workspaceFileVersionsEqual, type WorkspaceFileVersion } from "@shared/file-item";
 import type { WorkspaceFileSaveResult } from "@shared/file-operations";
@@ -101,39 +101,6 @@ export const getUniqueWorkspacePath = async (desiredPath: string) => {
   }
 };
 
-export const moveWorkspaceItem = (sourcePath: string, destinationPath: string) =>
-  queueWorkspaceMutation(async () => {
-    if (await destinationExists(destinationPath)) {
-      const source = path.resolve(sourcePath);
-      const destination = path.resolve(destinationPath);
-      const sourceName = path.basename(source);
-      const destinationName = path.basename(destination);
-      if (
-        path.dirname(source) !== path.dirname(destination) ||
-        sourceName === destinationName ||
-        sourceName.toLowerCase() !== destinationName.toLowerCase()
-      )
-        return false;
-      // Equal inode IDs alone also match distinct hard links. Verify the actual
-      // directory spelling: only the original entry may exist under either case.
-      const entries = await readdir(path.dirname(source));
-      if (!entries.includes(sourceName) || entries.includes(destinationName)) return false;
-      const [sourceStat, destinationStat] = await Promise.all([lstat(source), lstat(destination)]);
-      if (sourceStat.dev !== destinationStat.dev || sourceStat.ino !== destinationStat.ino) return false;
-      // Supported case-insensitive filesystems rename the same entry directly;
-      // this avoids an intermediate path that could strand an open note.
-    }
-    await rename(sourcePath, destinationPath);
-    return true;
-  });
-
-export const moveWorkspaceItemUniquely = (sourcePath: string, desiredDestinationPath: string) =>
-  queueWorkspaceMutation(async () => {
-    const destinationPath = await getUniqueWorkspacePath(desiredDestinationPath);
-    await rename(sourcePath, destinationPath);
-    return destinationPath;
-  });
-
 export const createWorkspaceFile = (filePath: string, content: WorkspaceFileContent) =>
   queueWorkspaceMutation(async () => {
     try {
@@ -161,19 +128,6 @@ export const createWorkspaceFileUniquely = (desiredPath: string, content: Worksp
       typeof content === "string" ? { encoding: "utf-8", flag: "wx" } : { flag: "wx" },
     );
     return filePath;
-  });
-
-/** Overwrites an existing file, but never recreates a path that was moved or deleted. */
-export const overwriteWorkspaceFile = (filePath: string, content: WorkspaceFileContent) =>
-  queueWorkspaceMutation(async () => {
-    if (!(await destinationExists(filePath))) return false;
-    try {
-      await atomicWriteWorkspaceFile(filePath, content, false);
-      return true;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
-      throw error;
-    }
   });
 
 class WorkspaceFileConflictError extends Error {}

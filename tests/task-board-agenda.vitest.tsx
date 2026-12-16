@@ -9,7 +9,7 @@ vi.mock("react-resizable-panels", () => ({
   useDefaultLayout: () => ({ defaultLayout: undefined, onLayoutChanged: vi.fn() }),
 }));
 const openNote = vi.hoisted(() => vi.fn());
-vi.mock("@renderer/features/files/fileActions", () => ({ useFileOpen: () => ({ open: openNote }) }));
+vi.mock("@renderer/features/files/useFileOpen", () => ({ useFileOpen: () => ({ open: openNote }) }));
 import { TaskBoardInspector } from "../src/renderer/src/features/task-board/TaskBoardInspector";
 import { AppDndProvider } from "../src/renderer/src/shared/dnd/AppDndProvider";
 import {

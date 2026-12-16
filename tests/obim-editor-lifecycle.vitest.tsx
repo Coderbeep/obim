@@ -2,7 +2,7 @@ import type { LinkStatusPort } from "@obim/editor/extensions/shared/linkStatus";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { editorHeadingRequestAtom } from "../src/renderer/src/store/editorPaneStore";
 import { EditorSelection, EditorState } from "@codemirror/state";
-import { EditorView } from "@codemirror/view";
+import { EditorView, type ViewUpdate } from "@codemirror/view";
 import { createEditorTab, workspaceTabsByIdAtom } from "../src/renderer/src/store/editorTabStore";
 import {
   workspaceViewPositionsAtom,
@@ -95,16 +95,23 @@ vi.mock("@uiw/react-codemirror", async (importOriginal) => ({
   default: ({
     theme,
     value,
-    onChange,
+    onUpdate,
     onCreateEditor,
   }: {
     theme: string;
     value: string;
-    onChange(value: string): void;
+    onUpdate(update: Pick<ViewUpdate, "docChanged" | "state" | "transactions">): void;
     onCreateEditor(view: typeof codeMirrorState.editorView): void;
   }) => {
     const instanceId = useRef(++codeMirrorState.nextInstanceId);
-    codeMirrorState.onChange = onChange;
+    codeMirrorState.onChange = (nextValue) => {
+      const state = codeMirrorState.editorView.state;
+      const tr = state.update({
+        changes: { from: 0, to: state.doc.length, insert: nextValue },
+        userEvent: "input.type",
+      });
+      onUpdate({ docChanged: tr.docChanged, state: tr.state, transactions: [tr] });
+    };
     useEffect(() => onCreateEditor(codeMirrorState.editorView), [onCreateEditor]);
     return createElement("div", {
       className: "cm-editor",
@@ -126,8 +133,8 @@ vi.mock("../src/renderer/src/features/editor/extensions/NoteHeaderExtension", ()
   requestNoteTitleEditEffect: codeMirrorState.requestNoteTitleEditEffect,
 }));
 
-vi.mock("@renderer/features/files/fileActions", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../src/renderer/src/features/files/fileActions")>()),
+vi.mock("@renderer/features/files/fileMoveActions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/renderer/src/features/files/fileMoveActions")>()),
   useFileRename: () => ({ saveRename: fileActionState.saveRename, stopRenaming: fileActionState.stopRenaming }),
 }));
 

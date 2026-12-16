@@ -9,7 +9,8 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import type { DatabaseSync as NativeDatabase } from "node:sqlite";
 
-import { parseFrontmatter, type FrontmatterValue } from "@shared/frontmatter";
+import { isTaskCandidate } from "@shared/task-candidate";
+import { parseFrontmatter, type FrontmatterResult, type FrontmatterValue } from "@shared/frontmatter";
 import { pdfReferenceTargetBasenames, pdfCitationOccurrences } from "@shared/pdf-reference-links";
 import { frontmatterFieldType, type FrontmatterFieldType } from "@shared/frontmatter-fields";
 import { MAX_FULL_TEXT_EDITOR_BYTES } from "@shared/large-files";
@@ -173,9 +174,8 @@ const projectScalarValue = (
  * values while preserving authored property and list-item ordering.
  */
 const projectFrontmatter = (
-  source: string,
+  parsed: FrontmatterResult,
 ): { keys: ProjectedFrontmatterKey[]; values: ProjectedFrontmatterValue[] } => {
-  const parsed = parseFrontmatter(source);
   if (parsed.kind !== "valid") return { keys: [], values: [] };
   return {
     keys: parsed.properties.map(({ key, value }, ordinal) => ({
@@ -193,7 +193,7 @@ const projectFrontmatter = (
 
 /** Returns the scalar frontmatter values that would be stored for a document. */
 export const projectFrontmatterValues = (source: string): ProjectedFrontmatterValue[] =>
-  projectFrontmatter(source).values;
+  projectFrontmatter(parseFrontmatter(source)).values;
 
 // Database row mapping --------------------------------------------------------
 
@@ -455,34 +455,44 @@ export class WorkspaceIndex {
   // Queries -------------------------------------------------------------------
 
   /** Searches indexed filenames and document content using SQLite trigram FTS. */
-  searchText(query: string, limit = 30, hideCompletedTasks = false): WorkspaceTextSearchResult[] {
+  searchText(
+    query: string,
+    limit = 30,
+    hideCompletedTasks = false,
+    bufferedTaskCompletion?: Record<string, boolean>,
+  ): WorkspaceTextSearchResult[] {
     const value = query.trim();
     if (value.length < 3) return [];
     const literal = `"${value.replace(/"/g, '""')}"`;
     const normalizedValue = value.toLocaleLowerCase();
+    const overrides = hideCompletedTasks && bufferedTaskCompletion ? JSON.stringify(bufferedTaskCompletion) : undefined;
+    // Apply live status before LIMIT without changing which saved text matches.
+    const visible = `NOT (
+      EXISTS (SELECT 1 FROM frontmatter_values v JOIN frontmatter_keys k
+        ON k.document_id = v.document_id AND k.ordinal = v.property_ordinal
+        WHERE v.document_id = d.id AND v.key = 'type' AND k.field_type = 'text'
+          AND v.value_type = 'string' AND v.text_value = 'task')
+      AND EXISTS (SELECT 1 FROM frontmatter_values v JOIN frontmatter_keys k
+        ON k.document_id = v.document_id AND k.ordinal = v.property_ordinal
+        WHERE v.document_id = d.id AND v.key = 'task-status' AND k.field_type = 'text'
+          AND v.value_type = 'string' AND v.text_value = 'done')
+    )`;
+    const filter = overrides
+      ? `AND (d.path IN (SELECT key FROM json_each(?) WHERE value = 0) OR ${visible})
+         AND d.path NOT IN (SELECT key FROM json_each(?) WHERE value = 1)`
+      : hideCompletedTasks
+        ? `AND ${visible}`
+        : "";
     return this.database
       .prepare(
         `SELECT d.*, bm25(documents_fts, 8.0, 1.0) AS rank
            FROM documents_fts JOIN documents d ON d.id = documents_fts.rowid
           WHERE documents_fts MATCH ?
-          ${
-            hideCompletedTasks
-              ? `AND NOT (
-            EXISTS (SELECT 1 FROM frontmatter_values v JOIN frontmatter_keys k
-              ON k.document_id = v.document_id AND k.ordinal = v.property_ordinal
-              WHERE v.document_id = d.id AND v.key = 'type' AND k.field_type = 'text'
-                AND v.value_type = 'string' AND v.text_value = 'task')
-            AND EXISTS (SELECT 1 FROM frontmatter_values v JOIN frontmatter_keys k
-              ON k.document_id = v.document_id AND k.ordinal = v.property_ordinal
-              WHERE v.document_id = d.id AND v.key = 'task-status' AND k.field_type = 'text'
-                AND v.value_type = 'string' AND v.text_value = 'done')
-          )`
-              : ""
-          }
+          ${filter}
           ORDER BY rank, d.relative_path COLLATE NOCASE
           LIMIT ?`,
       )
-      .all(literal, limit)
+      .all(literal, ...(overrides ? [overrides, overrides] : []), limit)
       .map((raw) => {
         const row = asDatabaseRow<DocumentRow & { rank: number }>(raw);
         const filenameMatch = row.filename.toLocaleLowerCase().includes(normalizedValue);
@@ -660,6 +670,7 @@ export class WorkspaceIndex {
 
   /** Replaces one document together with its FTS and frontmatter records. */
   private upsert(note: MarkdownFileEntry, source: string, keySource = source) {
+    const parsed = parseFrontmatter(source);
     const previous = this.database.prepare("SELECT id FROM documents WHERE path = ?").get(note.file.path);
     if (previous) this.deleteDocument(Number(previous.id));
     const inserted = this.database
@@ -677,15 +688,15 @@ export class WorkspaceIndex {
         note.mtimeMs,
         note.size,
         source,
-        this.isTaskCandidate(source) ? 1 : 0,
+        isTaskCandidate(source, parsed) ? 1 : 0,
         Date.now(),
       );
     const id = Number(inserted.lastInsertRowid);
     this.database
       .prepare("INSERT INTO documents_fts(rowid,filename,source) VALUES(?,?,?)")
       .run(id, note.file.filename, source);
-    const frontmatter = projectFrontmatter(source);
-    const keys = keySource === source ? frontmatter.keys : projectFrontmatter(keySource).keys;
+    const frontmatter = projectFrontmatter(parsed);
+    const keys = keySource === source ? frontmatter.keys : projectFrontmatter(parseFrontmatter(keySource)).keys;
     const insertKey = this.database.prepare(
       "INSERT INTO frontmatter_keys(document_id,key,field_type,ordinal) VALUES(?,?,?,?)",
     );
@@ -790,19 +801,6 @@ export class WorkspaceIndex {
         mimeType: lookup(fsPath) || "text/markdown",
       },
     };
-  }
-
-  /** Includes valid task metadata and the renderer's malformed-frontmatter recovery marker. */
-  private isTaskCandidate(source: string) {
-    const parsed = parseFrontmatter(source);
-    if (parsed.kind === "valid") {
-      const type = parsed.properties.find(({ key }) => key === "type")?.value;
-      return type?.kind === "string" && type.value === "task";
-    }
-    if (parsed.kind !== "invalid" || !parsed.envelope) return false;
-    return /^type:[ \t]+(?:task|"task"|'task')[ \t]*(?:#.*)?$/m.test(
-      source.slice(parsed.envelope.bodyRange.from, parsed.envelope.bodyRange.to),
-    );
   }
 
   /** Recursively discovers Markdown files while skipping hidden directories and symbolic links. */

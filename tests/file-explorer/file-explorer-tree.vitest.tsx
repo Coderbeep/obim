@@ -88,10 +88,8 @@ vi.mock("../../src/renderer/src/features/files/explorer/useFileExplorerTreeDnd",
   },
 }));
 
-vi.mock("@renderer/features/files/fileActions", () => ({
-  useFileOpen: () => ({ open: state.open }),
-  useFileRemove: () => ({ removeMany: state.removeMany }),
-}));
+vi.mock("@renderer/features/files/useFileOpen", () => ({ useFileOpen: () => ({ open: state.open }) }));
+vi.mock("@renderer/features/files/fileActions", () => ({ useFileRemove: () => ({ removeMany: state.removeMany }) }));
 
 vi.mock("@renderer/features/files/menus/useDirectoryMenu", () => ({
   useDirectoryMenu: () => ({

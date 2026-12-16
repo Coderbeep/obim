@@ -32,6 +32,8 @@ vi.mock("@pierre/icons", () => ({
 
 vi.mock("@renderer/features/files/fileActions", () => ({
   useDirectoryCreate: () => ({ createDirectory: state.createDirectory }),
+}));
+vi.mock("@renderer/features/files/useFileCreate", () => ({
   useFileCreate: () => ({ createNewFile: state.createNewFile }),
 }));
 

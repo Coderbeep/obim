@@ -25,7 +25,9 @@ import {
   type CreateTaskInput,
   type UpdateTaskMetadataInput,
 } from "./taskBoardModel";
-import { useFileCreate, useFileOpen, useFileRemove } from "@renderer/features/files/fileActions";
+import { useFileCreate } from "@renderer/features/files/useFileCreate";
+import { useFileOpen } from "@renderer/features/files/useFileOpen";
+import { useFileRemove } from "@renderer/features/files/fileActions";
 import { NotificationLevel, addNotificationAtom } from "@renderer/store/NotificationsStore";
 import { taskBoardPreferencesAtom } from "@renderer/store/taskBoardPreferencesStore";
 import {

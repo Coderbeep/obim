@@ -86,16 +86,14 @@ export const notifyFileSaveFailure = (
 export const saveFileTracked = (
   path: string,
   content: string,
-  versionOrSave?: WorkspaceFileVersion | FileSave,
+  version: WorkspaceFileVersion | undefined,
   save: FileSave = saveFile,
 ) => {
-  const version = typeof versionOrSave === "function" ? undefined : versionOrSave;
-  const saveOperation = typeof versionOrSave === "function" ? versionOrSave : save;
   const previous = pendingSaves.get(path);
   const operation = (async (): Promise<FileSaveResult> => {
     await previous;
     try {
-      return version ? await saveOperation(path, content, version) : await saveOperation(path, content);
+      return version ? await save(path, content, version) : await save(path, content);
     } catch (error) {
       return { success: false, error: errorMessage(error) };
     }

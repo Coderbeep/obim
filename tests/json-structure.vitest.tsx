@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const jump = vi.hoisted(() => vi.fn());
 
-vi.mock("../src/renderer/src/features/editor/inspector/DocumentOutline", () => ({
+vi.mock("../src/renderer/src/features/editor/inspector/activeEditor", () => ({
   focusActiveEditorLine: jump,
 }));
 

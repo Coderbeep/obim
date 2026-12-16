@@ -7,13 +7,15 @@ import {
   getWorkspaceTransitionGeneration,
   isWorkspaceTransitionActive,
 } from "@renderer/store/workspaceTransitionStore";
-import { createFile, readTextFile } from "@renderer/features/files/workspaceFileService";
+import { createFile, readTextFile, subscribeFileSaves } from "@renderer/features/files/workspaceFileService";
+import { workspaceFileVersionsEqual } from "@shared/file-item";
 import { joinFsPath } from "@shared/pathUtils";
 import { deriveTaskBoardProjects } from "./taskBoardModel";
 import { parseTaskMarkdown, taskFilenameForTitle } from "./taskBoardFiles";
 import { useTaskBoardWorkspace } from "./taskBoardWorkspace";
 import { useTaskFileMutation } from "./useTaskActions";
 import { createAgentTaskHandler } from "./agentTaskCommands";
+import { agentTaskReceipts } from "./agentTaskReceipts";
 
 /** One handler per loaded workspace, independent of which pane is visible. */
 export const useAgentTaskAccess = () => {
@@ -30,7 +32,8 @@ export const useAgentTaskAccess = () => {
     if (typeof window.api?.onAgentTaskCommand !== "function") return;
     let active = true;
     const current = () => active && getWorkspacePath() === workspacePath && !isWorkspaceTransitionActive();
-    const creationKey = (requestId: string) => `obim:agent-task-creation:${JSON.stringify([workspacePath, requestId])}`;
+    const receipts = agentTaskReceipts(workspacePath);
+    const stopTracking = subscribeFileSaves(receipts.onSave);
     const handler = createAgentTaskHandler({
       current,
       generation: getWorkspaceTransitionGeneration,
@@ -48,17 +51,24 @@ export const useAgentTaskAccess = () => {
         const buffer = store.get(fileBuffersByPathAtom)[path];
         return Boolean(buffer && buffer.editorText !== buffer.savedText);
       },
-      read: async (task) => {
+      read: async (task, creationRequestId) => {
         const buffer = store.get(fileBuffersByPathAtom)[task.path];
-        if (buffer) return buffer.editorText;
+        if (buffer && creationRequestId === undefined) return buffer.editorText;
         const result = await readTextFile(task.path);
         if (!result.success) throw new Error(result.error ?? "Could not read the task.");
-        return store.get(fileBuffersByPathAtom)[task.path]?.editorText ?? result.content;
+        const latestBuffer = store.get(fileBuffersByPathAtom)[task.path];
+        if (creationRequestId !== undefined) {
+          if (
+            !receipts.matches(creationRequestId, task.path, result.version) ||
+            (latestBuffer &&
+              (!latestBuffer.version || !workspaceFileVersionsEqual(latestBuffer.version, result.version)))
+          ) {
+            throw new Error("Cannot verify the previously created task. Refresh list_tasks before retrying.");
+          }
+        }
+        return latestBuffer?.editorText ?? result.content;
       },
-      creationStorage: {
-        getItem: (requestId) => window.localStorage.getItem(creationKey(requestId)),
-        setItem: (requestId, value) => window.localStorage.setItem(creationKey(requestId), value),
-      },
+      creationStorage: receipts.storage,
       create: async (title, source) => {
         const generation = getWorkspaceTransitionGeneration();
         const directory = await getTaskCreationDirectory();
@@ -81,7 +91,7 @@ export const useAgentTaskAccess = () => {
           // shortcut: new agent tasks use default board ordering, add placement when callers need manual insertion.
           latest.current.publishTaskSource(task, source, Date.now());
           store.set(reloadRevisionAtom, (value) => value + 1);
-          return task;
+          return { ...task, version: result.file.version };
         }
       },
       mutate: mutateTaskFile,
@@ -108,6 +118,7 @@ export const useAgentTaskAccess = () => {
       .catch((error) => console.warn("Task agent handler unavailable:", error));
     return () => {
       active = false;
+      stopTracking();
       unsubscribe();
       void window.api.setAgentTaskHandler(workspacePath, false).catch(() => undefined);
     };

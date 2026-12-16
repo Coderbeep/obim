@@ -62,7 +62,7 @@ const Harness = ({ enabled = true }: { enabled?: boolean }) => {
   const layout = useAtomValue(focusModeLayoutAtom);
   const focusedPane = useFocusMode({ enabled });
   useGlobalShortcuts({ enabled });
-  const workspace = usePaneWorkspace({ openDroppedFile: vi.fn(), resolveWorkspaceItem: resolve, views });
+  const workspace = usePaneWorkspace({ openDroppedFile: vi.fn(), resolveWorkspaceItem: resolve });
   return (
     <div
       className="app-shell"

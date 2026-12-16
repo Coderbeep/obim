@@ -42,9 +42,9 @@ vi.mock("@pierre/trees/react", async (original) => {
     },
   };
 });
-vi.mock("@renderer/features/files/fileActions", () => ({
-  useFileOpen: () => ({ open: state.open }),
-  useFileRemove: () => ({ removeMany: state.remove }),
+vi.mock("@renderer/features/files/useFileOpen", () => ({ useFileOpen: () => ({ open: state.open }) }));
+vi.mock("@renderer/features/files/fileActions", () => ({ useFileRemove: () => ({ removeMany: state.remove }) }));
+vi.mock("@renderer/features/files/fileMoveActions", () => ({
   useFileRename: () => ({ saveRename: state.rename, stopRenaming: vi.fn() }),
   useFileMove: () => ({ moveManyToDirectory: state.move, attachManyToPdf: state.attach }),
 }));

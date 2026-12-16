@@ -29,14 +29,12 @@ import {
   createWorkspaceFile,
   createWorkspaceFileUniquely,
   getWorkspaceSnapshot,
-  moveWorkspaceItem,
-  moveWorkspaceItemUniquely,
-  overwriteWorkspaceFile,
   overwriteWorkspaceFileIfVersion,
   trashWorkspaceItem,
   upsertWorkspaceFile,
 } from "../src/main/workspace-mutations";
 import { readWorkspaceTextFile } from "../src/main/workspace-files";
+import { moveWorkspaceItemWithLinks } from "../src/main/workspace-linked-move";
 
 afterEach(() => {
   fsMockState.failAtomicWrite = false;
@@ -63,10 +61,12 @@ test("concurrent moves cannot overwrite an existing destination", async () => {
     ]);
     await Promise.all([writeFile(firstSource, "first"), writeFile(secondSource, "second")]);
 
-    assert.deepEqual(
-      await Promise.all([moveWorkspaceItem(firstSource, destination), moveWorkspaceItem(secondSource, destination)]),
-      [true, false],
-    );
+    const [first, second] = await Promise.all([
+      moveWorkspaceItemWithLinks(rootPath, firstSource, destination),
+      moveWorkspaceItemWithLinks(rootPath, secondSource, destination),
+    ]);
+    assert.equal(first?.output, destination);
+    assert.equal(second, null);
     assert.equal(await readFile(destination, "utf8"), "first");
     assert.equal(await readFile(secondSource, "utf8"), "second");
   });
@@ -89,18 +89,17 @@ test("colliding moves receive consecutive numbered names without overwriting", a
       writeFile(desiredDestination, "existing"),
     ]);
 
-    const movedPaths = await Promise.all([
-      moveWorkspaceItemUniquely(firstSource, desiredDestination),
-      moveWorkspaceItemUniquely(secondSource, desiredDestination),
+    const [first, second] = await Promise.all([
+      moveWorkspaceItemWithLinks(rootPath, firstSource, desiredDestination, true),
+      moveWorkspaceItemWithLinks(rootPath, secondSource, desiredDestination, true),
     ]);
 
-    assert.deepEqual(movedPaths, [
-      path.join(destinationDirectory, "Note 1.md"),
-      path.join(destinationDirectory, "Note 2.md"),
-    ]);
+    assert.ok(first && second);
+    assert.equal(first.output, path.join(destinationDirectory, "Note 1.md"));
+    assert.equal(second.output, path.join(destinationDirectory, "Note 2.md"));
     assert.equal(await readFile(desiredDestination, "utf8"), "existing");
-    assert.equal(await readFile(movedPaths[0], "utf8"), "first");
-    assert.equal(await readFile(movedPaths[1], "utf8"), "second");
+    assert.equal(await readFile(first.output, "utf8"), "first");
+    assert.equal(await readFile(second.output, "utf8"), "second");
   });
 });
 
@@ -112,10 +111,11 @@ test("directory move collisions use the same numbered naming", async () => {
     await Promise.all([mkdir(source, { recursive: true }), mkdir(desiredDestination, { recursive: true })]);
     await writeFile(path.join(source, "child.md"), "content");
 
-    const movedPath = await moveWorkspaceItemUniquely(source, desiredDestination);
+    const moved = await moveWorkspaceItemWithLinks(rootPath, source, desiredDestination, true);
 
-    assert.equal(movedPath, path.join(destinationDirectory, "Note 1"));
-    assert.equal(await readFile(path.join(movedPath, "child.md"), "utf8"), "content");
+    assert.ok(moved);
+    assert.equal(moved.output, path.join(destinationDirectory, "Note 1"));
+    assert.equal(await readFile(path.join(moved.output, "child.md"), "utf8"), "content");
   });
 });
 
@@ -130,10 +130,11 @@ test("a colliding name that already ends in a number gets another numbered suffi
     ]);
     await Promise.all([writeFile(source, "moved"), writeFile(desiredDestination, "existing")]);
 
-    const movedPath = await moveWorkspaceItemUniquely(source, desiredDestination);
+    const moved = await moveWorkspaceItemWithLinks(rootPath, source, desiredDestination, true);
 
-    assert.equal(movedPath, path.join(destinationDirectory, "Untitled 1 1.md"));
-    assert.equal(await readFile(movedPath, "utf8"), "moved");
+    assert.ok(moved);
+    assert.equal(moved.output, path.join(destinationDirectory, "Untitled 1 1.md"));
+    assert.equal(await readFile(moved.output, "utf8"), "moved");
     assert.equal(await readFile(desiredDestination, "utf8"), "existing");
   });
 });
@@ -170,8 +171,12 @@ test("a stale save cannot recreate a path after it was moved", async () => {
     const destination = path.join(rootPath, "archive.md");
     await writeFile(source, "before");
 
-    assert.equal(await moveWorkspaceItem(source, destination), true);
-    assert.equal(await overwriteWorkspaceFile(source, "stale edit"), false);
+    const opened = await readWorkspaceTextFile(source);
+    assert.equal((await moveWorkspaceItemWithLinks(rootPath, source, destination))?.output, destination);
+    const result = await overwriteWorkspaceFileIfVersion(source, "stale edit", opened.version);
+    assert.equal(result.success, false);
+    assert.equal(result.errorCode, "conflict");
+    await assert.rejects(stat(source), { code: "ENOENT" });
     assert.equal(await readFile(destination, "utf8"), "before");
   });
 });
@@ -182,7 +187,9 @@ test("overwriting an existing file replaces old trailing content", async () => {
     await writeFile(filePath, "long previous content");
     if (process.platform !== "win32") await chmod(filePath, 0o640);
 
-    assert.equal(await overwriteWorkspaceFile(filePath, "short"), true);
+    const opened = await readWorkspaceTextFile(filePath);
+    const result = await overwriteWorkspaceFileIfVersion(filePath, "short", opened.version);
+    assert.equal(result.success, true);
     assert.equal(await readFile(filePath, "utf8"), "short");
     if (process.platform !== "win32") assert.equal((await stat(filePath)).mode & 0o777, 0o640);
   });
@@ -243,9 +250,13 @@ test("a failed atomic replacement preserves the original and removes its tempora
   await withTemporaryDirectory(async (rootPath) => {
     const filePath = path.join(rootPath, "note.md");
     await writeFile(filePath, "original content");
+    const opened = await readWorkspaceTextFile(filePath);
     fsMockState.failAtomicWrite = true;
 
-    await assert.rejects(overwriteWorkspaceFile(filePath, "replacement content"), /simulated atomic write failure/);
+    await assert.rejects(
+      overwriteWorkspaceFileIfVersion(filePath, "replacement content", opened.version),
+      /simulated atomic write failure/,
+    );
 
     assert.equal(await readFile(filePath, "utf8"), "original content");
     assert.deepEqual(

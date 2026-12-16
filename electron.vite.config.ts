@@ -1,5 +1,6 @@
 import react from "@vitejs/plugin-react";
 import { defineConfig, externalizeDepsPlugin } from "electron-vite";
+import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "fs";
 import { extname, join, resolve } from "path";
 import type { Plugin, BuildOptions } from "vite";
@@ -97,6 +98,17 @@ export default defineConfig({
     plugins: [
       react(),
       ...pdfAssetsPlugins(),
+      {
+        name: "obim-mac-dev-launcher",
+        apply: "serve",
+        configureServer() {
+          if (process.platform !== "darwin" || process.env.ELECTRON_EXEC_PATH) return;
+          // Electron Vite spawns this executable after it has set ELECTRON_RENDERER_URL.
+          process.env.ELECTRON_EXEC_PATH = execFileSync(process.execPath, ["scripts/prepare-mac-dev.mjs"], {
+            encoding: "utf8",
+          }).trim();
+        },
+      },
       {
         name: "obim-development-csp",
         apply: "serve",

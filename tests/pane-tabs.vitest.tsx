@@ -7,19 +7,13 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { fileTreeAtom } from "../src/renderer/src/store/fileExplorerStore";
 const openFile = vi.hoisted(() => vi.fn(async () => true));
-vi.mock("../src/renderer/src/features/files/fileActions", () => ({
-  useFileOpen: () => ({ open: openFile }),
-}));
+vi.mock("../src/renderer/src/features/files/useFileOpen", () => ({ useFileOpen: () => ({ open: openFile }) }));
 
 import { PaneTabs } from "../src/renderer/src/features/workspace/PaneTabs";
 import { contextMenuRequestAtom } from "../src/renderer/src/store/contextMenuStore";
 import type { WorkspacePaneState } from "../src/renderer/src/store/editorPaneStore";
 import { createEditorTab } from "../src/renderer/src/store/editorTabStore";
-import {
-  createFileWorkspaceItem,
-  createTaskBoardWorkspaceItem,
-  isFileWorkspaceItem,
-} from "../src/shared/workspace";
+import { createFileWorkspaceItem, createTaskBoardWorkspaceItem, isFileWorkspaceItem } from "../src/shared/workspace";
 import type { FileItem } from "../src/shared/file-item";
 
 const note = (name: string): Extract<FileItem, { isDirectory: false }> => ({

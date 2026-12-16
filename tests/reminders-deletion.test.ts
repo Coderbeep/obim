@@ -5,10 +5,11 @@ import { remindersContentHash, type RemindersSyncState } from "../src/shared/rem
 import {
   createTaskMarkdown,
   parseTaskMarkdown,
+  readTaskBody,
+  replaceTaskBody,
   setTaskTags,
 } from "../src/renderer/src/features/task-board/taskBoardFiles";
 import { setRemindersSyncId, taskReminderFields } from "../src/renderer/src/features/reminders/remindersSync";
-import { readReminderNotes, setReminderNotes } from "../src/renderer/src/features/reminders/remindersNotes";
 import {
   prepareRemindersContainerDeletion,
   finishRemindersContainerDeletion,
@@ -152,7 +153,7 @@ test("a newer phone-only notes or alarm revision blocks list deletion even when 
 
 test("shared note changes stop whole-project deletion even when a native revision is unchanged", async () => {
   const h = await setup();
-  h.state.links[ID].base.notes = readReminderNotes(source);
+  h.state.links[ID].base.notes = readTaskBody(source);
   h.snapshot.reminders[0].notes = "New phone notes not yet imported\n";
   await assert.rejects(
     prepareRemindersContainerDeletion(h.state, "Research", "to-apple", h.snapshot, h.ports),
@@ -164,10 +165,10 @@ test("shared note changes stop whole-project deletion even when a native revisio
 
 test("whole-project deletion compares the current authored body as well as its file hash", async () => {
   const h = await setup();
-  const notes = readReminderNotes(source);
+  const notes = readTaskBody(source);
   h.state.links[ID].base.notes = notes;
   h.snapshot.reminders[0].notes = notes;
-  const changed = setReminderNotes(source, "New body requiring sync\n");
+  const changed = replaceTaskBody(source, "New body requiring sync\n");
   h.files.set(file.relativePath, changed);
   h.state.links[ID].sourceHash = await remindersContentHash(changed);
   await assert.rejects(

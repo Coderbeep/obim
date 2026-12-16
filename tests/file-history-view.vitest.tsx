@@ -3,9 +3,11 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { FileHistoryView } from "../src/renderer/src/features/git/FileHistoryView";
+import { recordFileConflict } from "../src/renderer/src/features/files/fileReconciliation";
 import { createWorkspaceItemViews } from "../src/renderer/src/app/workspaceItemViews";
 import { fileBuffersByPathAtom } from "../src/renderer/src/store/fileBufferStore";
 import { reloadRevisionAtom } from "../src/renderer/src/store/fileExplorerStore";
+import { fileSaveStatesByPathAtom } from "../src/renderer/src/store/fileSaveStore";
 import { createFileHistoryWorkspaceItem, WORKSPACE_ITEM_KINDS } from "../src/shared/workspace";
 import type { FileItem } from "../src/shared/file-item";
 
@@ -91,6 +93,45 @@ describe("file version history view", () => {
     expect(views[WORKSPACE_ITEM_KINDS.fileHistory].getTitle(historyItem)).toBe("Versions · note");
     expect(views[WORKSPACE_ITEM_KINDS.fileHistory].renderHeader).toBeUndefined();
     expect(views[WORKSPACE_ITEM_KINDS.file].renderHeader).toBeTypeOf("function");
+  });
+
+  it.each(["typing", "conflict", "closed view"])("respects %s during a history restore", async (change) => {
+    const store = createStore();
+    const initial = { editorText: "current", savedText: "current", version };
+    if (change !== "closed view") store.set(fileBuffersByPathAtom, { [file.path]: initial });
+    const restore = Promise.withResolvers<void>();
+    restoreGitFileRevision.mockImplementationOnce(async () => {
+      await restore.promise;
+      return { status: "succeeded", content: "old", version: { ...version, mtimeMs: 20 } };
+    });
+    const view = render(
+      <Provider store={store}>
+        <FileHistoryView item={createFileHistoryWorkspaceItem(file)} />
+      </Provider>,
+    );
+    await screen.findByText("historical note");
+    fireEvent.click(screen.getByRole("button", { name: "Restore" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Restore as new change" }));
+    await waitFor(() => expect(restoreGitFileRevision).toHaveBeenCalledOnce());
+    const remote = { content: "external", version: { ...version, mtimeMs: 21 } };
+    if (change === "closed view") {
+      view.unmount();
+      await act(async () => restore.resolve());
+      expect(store.get(fileBuffersByPathAtom)[file.path]).toBeUndefined();
+      expect(store.get(fileSaveStatesByPathAtom)[file.path]).toBeUndefined();
+      return;
+    }
+    await act(async () => {
+      if (change === "typing") {
+        store.set(fileBuffersByPathAtom, { [file.path]: { ...initial, editorText: "later" } });
+        store.set(fileSaveStatesByPathAtom, { [file.path]: { phase: "dirty" } });
+      } else recordFileConflict(store, file.path, "Check disk version", remote);
+      restore.resolve();
+    });
+    expect(store.get(fileBuffersByPathAtom)[file.path].editorText).toBe(change === "typing" ? "later" : "current");
+    expect(store.get(fileSaveStatesByPathAtom)[file.path]).toMatchObject(
+      change === "typing" ? { phase: "dirty" } : { phase: "conflict", remote },
+    );
   });
 
   it("opens historical document content, refreshes deliberately, and restores as a local change", async () => {

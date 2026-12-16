@@ -2,7 +2,7 @@ import type { FileTreeDropResult, FileTree as FileTreeModel } from "@pierre/tree
 import { useStore } from "jotai";
 import { useCallback, useRef } from "react";
 
-import { useFileMove } from "../fileActions";
+import { useFileMove } from "../fileMoveActions";
 import { Notifications } from "@renderer/features/notifications/notifications";
 import { addNotificationAtom } from "@renderer/store/NotificationsStore";
 import {

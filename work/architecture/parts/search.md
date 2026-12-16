@@ -1,6 +1,6 @@
 # Indexing and search · `search`
 
-[Map](../README.md) · [File index](../inventory.md) · [index refresh](../flows.md#index-refresh) · [external edit](../flows.md#external-edit) · [Later work](../simplification.md#boundaries)
+[Map](../README.md) · [File index](../inventory.md) · [index refresh](../flows.md#index-refresh) · [external edit](../flows.md#external-edit) · [Decisions](../simplification.md#boundaries)
 
 Own disposable indexing, invalidation and query composition, file ranking, match presentation and navigation. [buffers](buffers.md) reconciles open text. The editor and PDF engine search the document independently.
 
@@ -15,9 +15,9 @@ Own disposable indexing, invalidation and query composition, file ranking, match
 
 ## State and contracts
 
-Main keeps `userData/workspace-<root hash>.sqlite` via `node:sqlite`. Schema 11 holds documents, frontmatter keys/values and PDF links/aliases. Schema replacement and reconciliation rebuild derived state. A root change on index access closes the previous pair. Watcher batches 150 ms, refreshes Markdown paths, reconciles unknown or qualifying directory changes, broadcasts `.todo/taskboard.json` separately from hidden-path indexing. Broadcast precedes the asynchronous refresh call. Queries and refresh use the workspace queue. On watcher error, degradation signals unknown changes and focus can resync.
+Indexing parses frontmatter once for projection and [task eligibility](../../../src/shared/task-candidate.ts). Main keeps `userData/workspace-<root hash>.sqlite` via `node:sqlite`. Schema 11 holds documents, frontmatter keys/values and PDF links/aliases. Schema replacement and reconciliation rebuild derived state. A root change on index access closes the previous pair. Watcher batches 150 ms, refreshes Markdown paths, reconciles unknown or qualifying directory changes, broadcasts `.todo/taskboard.json` separately from hidden-path indexing. Broadcast precedes the asynchronous refresh call. Queries and refresh use the workspace queue. On watcher error, degradation signals unknown changes and focus can resync.
 
-Property reads page via `WORKSPACE_INDEX_PAGE_SIZE`. Open Markdown overrides stale indexed observations. Content search does **not** substitute live prose through this overlay. Filename results arrive first. At three trimmed characters, eligible content requests merge direct filename hits, indexed matches and weaker fuzzy hits by path. Latest request wins. Failure can leave filename results with a warning. Links and images skip content. In-note Find uses package `createEditorFindPanel`. PDF uses `DocumentFindBar` with `pdfSearch.ts`.
+Property reads page via `WORKSPACE_INDEX_PAGE_SIZE`. `readIndexedDocuments` deduplicates paths and batches reads for document overlays and the PDF fallback. The PDF owner interprets the returned citations. Open Markdown overrides stale indexed observations. Full-text matches and excerpts come from saved text. With **Hide completed tasks** enabled, [`useSearchTaskStatuses`](../../../src/renderer/src/features/search/useSearchTaskStatuses.ts) supplies completion overrides for unsaved or stale buffers. Both filename ranking and SQLite apply that visibility before their result limits. Closing a task hides it immediately. Reopening it or removing the task type restores eligibility without a save. Other paths retain indexed status. Filename results arrive first. At three trimmed characters, eligible content requests merge direct filename hits, indexed matches and weaker fuzzy hits by path. Latest request wins. Failure can leave filename results with a warning. Links and images skip content. In-note Find uses package `createEditorFindPanel`. PDF uses `DocumentFindBar` with `pdfSearch.ts`.
 
 ## Change guide
 
@@ -27,7 +27,7 @@ For stronger filename-prefix ranking adjust `fileRanking.ts` and check `queryCon
 
 Check rename, unknown events, malformed candidates, paging, unsaved removal, late query and partial failures. Native recursive watching and SQLite availability depend on runtime. Event delivery alone is not proof of index freshness.
 
-From the root with installed dependencies and a current editor build ([prerequisites](delivery.md#checks)). Recommended filter
+From the repository root with [dependencies installed](delivery.md#checks), run
 
 ```sh
 pnpm exec vitest run tests/workspace-index.vitest.ts tests/workspace-properties.test.ts tests/file-ranking.test.ts tests/file-search.vitest.tsx tests/search-window.vitest.tsx tests/search-task-statuses.vitest.tsx tests/editor-search-overlay.vitest.tsx tests/document-find-bar.vitest.tsx tests/workspace-file-changes.vitest.tsx

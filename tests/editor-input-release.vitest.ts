@@ -18,16 +18,11 @@ vi.mock("@renderer/features/files/workspaceFileService", () => ({
 
 import { fileDropExtension, normalizeTabsOnPaste } from "../src/renderer/src/features/editor/editorInput";
 import { registerAppDndBridge } from "../src/renderer/src/shared/dnd/bridge";
-import {
-  markdownImagesInText,
-  markdownLinksInText,
-} from "@obim/editor/extensions/shared/OverlayMarkdown";
+import { markdownImagesInText, markdownLinksInText } from "@obim/editor/extensions/shared/OverlayMarkdown";
 import { FILE_DRAG_DATA_MIME } from "../src/shared/drag-data";
-import {
-  FrontmatterExtension,
-  setFrontmatterSourceEditingEffect,
-} from "@obim/editor/extensions/FrontmatterExtension";
-import { createPasteExtension } from "../src/renderer/src/features/editor/extensions/PasteExtension";
+import { FrontmatterExtension, setFrontmatterSourceEditingEffect } from "@obim/editor/extensions/FrontmatterExtension";
+import { createPasteExtension } from "@obim/editor/extensions/PasteExtension";
+import { createEditorPasteHost } from "../src/renderer/src/features/editor/editorAssetHost";
 import { installCodeMirrorDomPolyfills } from "./cm-extension-test-utils";
 import { beginWorkspaceTransition, waitForWorkspaceActivity } from "../src/renderer/src/store/workspaceTransitionStore";
 
@@ -35,12 +30,13 @@ installCodeMirrorDomPolyfills();
 const views: EditorView[] = [];
 const properties = "---\ntags: [important]\ncount: 12\n---\n";
 const notify = vi.fn();
+const pasteHost = createEditorPasteHost(notify);
 function createView(doc: string, extra: Extension = []) {
   const view = new EditorView({
     parent: document.body.appendChild(document.createElement("div")),
     state: EditorState.create({
       doc,
-      extensions: [history(), createPasteExtension(notify), normalizeTabsOnPaste(), FrontmatterExtension, extra],
+      extensions: [history(), createPasteExtension(pasteHost), normalizeTabsOnPaste(), FrontmatterExtension, extra],
     }),
   });
   views.push(view);
@@ -296,10 +292,10 @@ test.each(["reconfigure", "setState", "close"])(
     if (action === "reconfigure") {
       view.dispatch({
         changes: { from: 0, to: view.state.doc.length, insert: "Other note" },
-        effects: StateEffect.reconfigure.of(createPasteExtension(notify)),
+        effects: StateEffect.reconfigure.of(createPasteExtension(pasteHost)),
       });
     } else if (action === "setState") {
-      view.setState(EditorState.create({ doc: "Other note", extensions: createPasteExtension(notify) }));
+      view.setState(EditorState.create({ doc: "Other note", extensions: createPasteExtension(pasteHost) }));
     } else {
       view.destroy();
     }

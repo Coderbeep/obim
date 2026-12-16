@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EditorState } from "@obim/editor/codemirror-state";
 import { EditorView } from "@obim/editor/codemirror-view";
-import FormattingKeymap from "../src/renderer/src/features/editor/extensions/InlineFormattingWrap";
+import { createFormattingKeymap } from "@obim/editor/extensions/InlineFormattingWrap";
 import { KeyboardShortcutSettings } from "../src/renderer/src/app/KeyboardShortcutSettings";
 import { saveKeyboardShortcuts, isShortcut } from "../src/renderer/src/shared/keyboardShortcuts";
 import {
@@ -189,7 +189,11 @@ describe("editable keyboard shortcuts", () => {
     document.body.append(parent);
     const view = new EditorView({
       parent,
-      state: EditorState.create({ doc: "hello", selection: { anchor: 0, head: 5 }, extensions: [FormattingKeymap] }),
+      state: EditorState.create({
+        doc: "hello",
+        selection: { anchor: 0, head: 5 },
+        extensions: [createFormattingKeymap(isShortcut)],
+      }),
     });
     try {
       await act(async () => saveKeyboardShortcuts({ bold: ["Mod+J"] }));

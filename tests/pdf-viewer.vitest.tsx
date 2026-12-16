@@ -1,4 +1,5 @@
-import { StrictMode } from "react";
+import type { PDFDocumentLoadingTask } from "pdfjs-dist";
+import { StrictMode, Suspense, startTransition } from "react";
 import { createAgent } from "@ui-sdk/react/agent";
 import { Provider, createStore } from "jotai";
 // @vitest-environment jsdom
@@ -133,8 +134,8 @@ vi.mock("pdfjs-dist", () => {
   };
 });
 vi.mock("../src/renderer/src/features/files/workspaceFileService", () => fileCommands);
-vi.mock("../src/renderer/src/features/files/fileActions", () => ({
-  useFileOpen: () => ({ open: openNote }),
+vi.mock("../src/renderer/src/features/files/useFileOpen", () => ({ useFileOpen: () => ({ open: openNote }) }));
+vi.mock("../src/renderer/src/features/files/useFileCreate", () => ({
   useFileCreate: () => ({ createNewFile: vi.fn() }),
 }));
 
@@ -142,8 +143,10 @@ import { useGlobalShortcuts } from "../src/renderer/src/app/useGlobalShortcuts";
 import { saveKeyboardShortcuts } from "../src/renderer/src/shared/keyboardShortcuts";
 import { activePaneIdAtom, workspacePanesAtom } from "../src/renderer/src/store/editorPaneStore";
 import { focusModeLayoutAtom, focusModePaneIdAtom } from "../src/renderer/src/store/focusModeStore";
+import { captureWorkspaceViewPositions } from "../src/renderer/src/features/workspace/useWorkspaceViewPosition";
 import { PDFViewer } from "../src/renderer/src/features/files/PDFViewer";
 import { dispatchPdfDeepLink, parsePdfDeepLink } from "../src/renderer/src/shared/pdfDeepLink";
+import * as pdfDeepLinks from "../src/renderer/src/shared/pdfDeepLink";
 import { dispatchPdfReferenceHover } from "../src/renderer/src/shared/pdfReferenceHover";
 import type { FileItem } from "../src/shared/file-item";
 import { fileTreeAtom } from "../src/renderer/src/store/fileExplorerStore";
@@ -600,9 +603,41 @@ describe("PDF-owned annotations", () => {
     fireEvent.pointerUp(span, point(5));
     const start = await screen.findByRole("button", { name: "Resize highlight start" });
     const end = screen.getByRole("button", { name: "Resize highlight end" });
-    return { ...fixture, start, end, point, span, mark, notifyVersion, setValue };
+    return { ...fixture, start, end, point, span, mark, notifyVersion, setValue, rerender };
   };
 
+  it("a slow resize does not redraw an unrelated file sharing its object IDs", async () => {
+    const { savePdfAnnotation, store, end, point, rerender } = await openResizableHighlight();
+    const save = Promise.withResolvers();
+    savePdfAnnotation.mockReturnValueOnce(save.promise);
+    const width = () => document.querySelector<HTMLElement>(".pdf-native-highlight")?.style.width;
+    const original = width();
+    expect(original).toBeTruthy();
+    fireEvent.pointerDown(end, point(9));
+    fireEvent.pointerMove(end, point(17));
+    await waitFor(() => expect(document.querySelector(".pdf-highlight-selection[data-preview]")).toBeTruthy());
+    fireEvent.pointerUp(end, point(17));
+    await waitFor(() => expect(savePdfAnnotation).toHaveBeenCalledOnce());
+    const resized = width();
+    expect(resized).not.toBe(original);
+    rerender(
+      <Provider store={store}>
+        <PDFViewer file={{ ...file, path: "/notes/b.pdf", relativePath: "b.pdf" }} />
+      </Provider>,
+    );
+    await waitFor(() => expect(pdfMocks.getDocument).toHaveBeenCalledTimes(2));
+    const mark = await screen.findByRole("button", { name: "Open PDF highlight actions, annotation 1" });
+    const otherWidth = width();
+    fireEvent.click(mark);
+    const copy = await screen.findByRole("button", { name: "Copy reference" });
+    const disabled = copy.hasAttribute("disabled");
+    await act(async () =>
+      save.resolve({ success: true, annotationId: "23R", version: { mtimeMs: 11, sizeBytes: 300 } }),
+    );
+    expect.soft(otherWidth).toEqual(original);
+    expect.soft(disabled).toBe(false);
+    expect(width()).toBe(original);
+  });
   it("selects the whole mark on one click and commits one geometry-only update when released", async () => {
     const { savePdfAnnotation, version, end, point } = await openResizableHighlight();
     expect(screen.getByRole("button", { name: "Copy reference" })).toBeTruthy();
@@ -1653,6 +1688,43 @@ describe("PDFViewer", () => {
     expect(inputs.map((input) => input.value)).toEqual(["1", "1"]);
   });
 
+  it("zooms a dense annotation page without allocating a viewport for each mark", async () => {
+    const { store, annotation, version, readPdfAnnotations } = embeddedReferenceFixture();
+    const loadedPage = page(1);
+    const getViewport = vi.fn(loadedPage.getViewport);
+    loadedPage.getViewport = getViewport;
+    const annotations = Array.from({ length: 100 }, (_, index) => ({
+      ...annotation,
+      annotationId: `${index + 1}R`,
+      quadPoints: annotation.quadPoints.map((value, coordinate) => (coordinate % 2 ? value - index : value)),
+    }));
+    readPdfAnnotations.mockResolvedValue({
+      success: true,
+      content: new Uint8Array([37, 80, 68, 70]),
+      version,
+      annotations,
+    });
+    pdfMocks.getDocument.mockReturnValueOnce(loadingTaskFor({ numPages: 1, getPage: async () => loadedPage }));
+    render(
+      <Provider store={store}>
+        <PDFViewer file={file} initialViewState={{ scale: 1, zoomMode: "custom" }} />
+      </Provider>,
+    );
+    await screen.findByText("Quarterly revenue report");
+    const marks = () => document.querySelectorAll<HTMLElement>(".pdf-native-highlight");
+    await waitFor(() => expect(marks()).toHaveLength(annotations.length));
+    await act(async () => {});
+    expect(getViewport.mock.calls.length).toBeLessThan(annotations.length);
+    const width = Number.parseFloat(marks()[0].style.width);
+    getViewport.mockClear();
+    fireEvent.wheel(screen.getByLabelText(/PDF pages/), { deltaY: -150, ctrlKey: true });
+    await waitFor(() => expect(Number.parseFloat(marks()[0].style.width)).toBeGreaterThan(width));
+    await act(async () => {});
+    expect(marks()).toHaveLength(annotations.length);
+    expect(marks()[99].dataset.annotationId).toBe("100R");
+    expect(getViewport.mock.calls.length).toBeLessThan(annotations.length);
+  });
+
   it("keeps a pre-mount request through a replayed effect setup", async () => {
     dispatchPdfDeepLink({ path: file.path, page: 2 });
     render(
@@ -1663,6 +1735,28 @@ describe("PDFViewer", () => {
     await waitFor(() =>
       expect((screen.getByRole("textbox", { name: "Page number" }) as HTMLInputElement).value).toBe("2"),
     );
+  });
+
+  it("retains a pending claim after StrictMode replay and finishes it after real dismissal", async () => {
+    pdfMocks.getDocument.mockReturnValue({ ...loadingTaskFor({}), promise: new Promise(() => {}) });
+    const request = dispatchPdfDeepLink({ path: file.path, page: 2 });
+    const claims = vi.spyOn(pdfDeepLinks, "claimPdfDeepLink");
+    try {
+      const { unmount } = render(
+        <StrictMode>
+          <PDFViewer file={file} />
+        </StrictMode>,
+      );
+      await act(async () => {});
+      const owner = claims.mock.calls.at(-1)?.[2];
+      expect(owner).toBeDefined();
+      expect(pdfDeepLinks.claimPdfDeepLink(file.path, undefined, owner!)).toEqual(request);
+      unmount();
+      await act(async () => {});
+      expect(pdfDeepLinks.claimPdfDeepLink(file.path, undefined, owner!)).toBeNull();
+    } finally {
+      claims.mockRestore();
+    }
   });
 
   it("waits for the PDF document promise before applying a queued destination", async () => {
@@ -1728,7 +1822,7 @@ describe("PDFViewer", () => {
     act(() => dispatchPdfDeepLink({ path: file.path, page: 2 }));
     await screen.findByText(/The linked page could not be opened/);
     readable = true;
-    fireEvent.click(screen.getByRole("button", { name: "Retry link" }));
+    await userEvent.setup().click(screen.getByRole("button", { name: "Retry link" }));
     await waitFor(() =>
       expect((screen.getByRole("textbox", { name: "Page number" }) as HTMLInputElement).value).toBe("2"),
     );
@@ -3200,6 +3294,8 @@ describe("PDFViewer", () => {
   it("routes native primary-modifier zoom shortcuts to the focused PDF viewer", async () => {
     render(<PDFViewer file={file} />);
     await waitFor(() => expect(screen.getByText("/ 2")).toBeTruthy());
+    // The page count is available before the actual page size replaces the fallback fit scale.
+    await waitFor(() => expect(pdfMocks.render).toHaveBeenCalled());
 
     const viewport = screen.getByLabelText(/PDF pages/);
     const pages = document.querySelector<HTMLElement>(".pdf-viewer-pages");
@@ -4204,3 +4300,1196 @@ describe("PDFViewer", () => {
     }
   });
 });
+
+it.each(["rejection", "xfa"])("releases unusable task while fallback remains (%s)", async (kind) => {
+  const destroy = vi.fn(async () => {});
+  const reply = Promise.withResolvers<object>();
+  const task = { ...loadingTaskFor({}), promise: reply.promise, destroy };
+  pdfMocks.getDocument.mockReturnValueOnce(task);
+  const { unmount } = render(<PDFViewer file={file} />);
+  await waitFor(() => expect(pdfMocks.getDocument).toHaveBeenCalledOnce());
+  await act(async () => {
+    if (kind === "rejection") reply.reject(new Error("broken PDF"));
+    else reply.resolve({ isPureXfa: true, numPages: 1 });
+  });
+  expect(await screen.findByRole("alert")).toBeTruthy();
+  expect(destroy).toHaveBeenCalledOnce();
+  unmount();
+  expect(destroy).toHaveBeenCalledOnce();
+});
+it.each(
+  (["unmount", "path change", "refresh"] as const).flatMap((cancellation) =>
+    (["failure", "throw"] as const).map((outcome) => ({ cancellation, outcome })),
+  ),
+)("does not fall back after cancelled annotation $outcome on $cancellation", async ({ cancellation, outcome }) => {
+  const read = Promise.withResolvers<{ success: false; error: string }>();
+  const annotations = vi
+    .fn()
+    .mockImplementationOnce(() => read.promise)
+    .mockResolvedValue({
+      success: true,
+      content: new Uint8Array([37, 80, 68, 70]),
+      version: { mtimeMs: 2, sizeBytes: 4 },
+      annotations: [],
+    });
+  window.api.readPdfAnnotations = annotations;
+  const { unmount, rerender } = render(<PDFViewer file={file} />);
+  await waitFor(() => expect(annotations).toHaveBeenCalledOnce());
+  if (cancellation === "unmount") unmount();
+  else {
+    const next =
+      cancellation === "path change"
+        ? { ...file, path: "/notes/next.pdf", filename: "next.pdf", relativePath: "next.pdf" }
+        : { ...file, version: { mtimeMs: 2, sizeBytes: 4 } };
+    rerender(<PDFViewer file={next} />);
+    await waitFor(() => expect(annotations).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(pdfMocks.getDocument).toHaveBeenCalledOnce());
+  }
+  await act(async () => {
+    if (outcome === "throw") read.reject(new Error("cancelled"));
+    else read.resolve({ success: false, error: "cancelled" });
+  });
+  expect(fileCommands.readBinaryFile).not.toHaveBeenCalled();
+  expect(pdfMocks.getDocument).toHaveBeenCalledTimes(cancellation === "unmount" ? 0 : 1);
+});
+it("ignores late password after failed load", async () => {
+  const reply = Promise.withResolvers<object>();
+  const task = {
+    ...loadingTaskFor({}),
+    promise: reply.promise,
+    onPassword: null as PDFDocumentLoadingTask["onPassword"] | null,
+  };
+  pdfMocks.getDocument.mockReturnValueOnce(task);
+  const { unmount } = render(<PDFViewer file={file} />);
+  await waitFor(() => expect(pdfMocks.getDocument).toHaveBeenCalledOnce());
+  const latePassword = task.onPassword!;
+  expect(latePassword).toBeTypeOf("function");
+  await act(async () => {
+    reply.reject(new Error("broken PDF"));
+  });
+  expect(await screen.findByRole("alert")).toBeTruthy();
+  await act(async () => {
+    latePassword(vi.fn(), 1);
+  });
+  expect(screen.queryByLabelText("PDF password")).toBeNull();
+  unmount();
+});
+it("an old indexing job cannot publish into a different file", async () => {
+  const text = Promise.withResolvers<MockTextContent>();
+  const oldPage = page(1);
+  oldPage.getTextContent.mockImplementation(() => text.promise);
+  const first = { numPages: 1, getPage: async () => oldPage };
+  const second = { numPages: 1, getPage: async () => page(2) };
+  pdfMocks.getDocument.mockReturnValueOnce(loadingTaskFor(first)).mockReturnValueOnce(loadingTaskFor(second));
+  const { rerender } = render(<PDFViewer file={file} />);
+  const search = await openPdfSearch();
+  fireEvent.change(search, { target: { value: "revenue" } });
+  await screen.findByText("Searching…");
+  await waitFor(() => expect(oldPage.getTextContent).toHaveBeenCalled());
+  rerender(<PDFViewer file={{ ...file, path: "/notes/next.pdf", filename: "next.pdf", relativePath: "next.pdf" }} />);
+  await waitFor(() => expect(pdfMocks.getDocument).toHaveBeenCalledTimes(2));
+  expect(screen.queryByRole("searchbox")).toBeNull();
+  const next = await openPdfSearch();
+  expect(next.value).toBe("");
+  fireEvent.change(next, { target: { value: "revenue" } });
+  await screen.findByText("No results");
+  await act(async () => {
+    text.resolve(await page(1).getTextContent());
+  });
+  expect(screen.getByText("No results")).toBeTruthy();
+  fireEvent.change(next, { target: { value: "Appendix" } });
+  await screen.findByText("1 / 1");
+});
+it("failed replacement and late task callbacks cannot displace the displayed page", async () => {
+  const visibleDestroy = vi.fn(async () => {});
+  const doc = { numPages: 1, getPage: async () => page(1) };
+  pdfMocks.getDocument.mockReturnValueOnce({ ...loadingTaskFor(doc), destroy: visibleDestroy });
+  const { rerender, unmount } = render(<PDFViewer file={file} />);
+  await waitFor(() => expect(document.querySelector(".pdf-page-canvas canvas")).toBeTruthy());
+  const canvas = document.querySelector(".pdf-page-canvas canvas")!;
+  const next = Promise.withResolvers<object>();
+  const failedDestroy = vi.fn(async () => {});
+  const task = {
+    ...loadingTaskFor({}),
+    promise: next.promise,
+    destroy: failedDestroy,
+    onPassword: null as PDFDocumentLoadingTask["onPassword"] | null,
+    onProgress: null as PDFDocumentLoadingTask["onProgress"] | null,
+  };
+  pdfMocks.getDocument.mockReturnValueOnce(task);
+  rerender(<PDFViewer file={{ ...file, version: { mtimeMs: 2, sizeBytes: 8 } }} />);
+  await waitFor(() => expect(pdfMocks.getDocument).toHaveBeenCalledTimes(2));
+  const latePassword = task.onPassword!;
+  const lateProgress = task.onProgress!;
+  expect(latePassword).toBeTypeOf("function");
+  expect(lateProgress).toBeTypeOf("function");
+  await act(async () => {
+    next.reject(new Error("Cannot open replacement"));
+  });
+  await screen.findByText("Cannot open replacement");
+  expect(failedDestroy).toHaveBeenCalledOnce();
+  await act(async () => {
+    latePassword(vi.fn(), 1);
+    lateProgress({ loaded: 1, total: 99 });
+  });
+  expect(screen.queryByLabelText("PDF password")).toBeNull();
+  expect(screen.getByText("Cannot open replacement")).toBeTruthy();
+  expect(canvas.isConnected).toBe(true);
+  expect(visibleDestroy).not.toHaveBeenCalled();
+  unmount();
+  expect(visibleDestroy).toHaveBeenCalledOnce();
+  expect(failedDestroy).toHaveBeenCalledOnce();
+});
+it("deduplicates reads and reuses an index until document changes", async () => {
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  const first = page(1),
+    second = page(2);
+  const getPage = vi.fn(async (n: number) => (n === 1 ? first : second));
+  const oldDoc = { numPages: 2, getPage };
+  pdfMocks.getDocument.mockReturnValueOnce(loadingTaskFor(oldDoc));
+  const { rerender } = render(<PDFViewer file={file} />);
+  await screen.findByText("/ 2");
+  const search = await openPdfSearch();
+  fireEvent.change(search, { target: { value: "revenue" } });
+  await screen.findByText("1 / 1");
+  fireEvent.change(search, { target: { value: "Appendix" } });
+  await screen.findByText("1 / 1");
+  expect(first.getTextContent).toHaveBeenCalledOnce();
+  expect(second.getTextContent).toHaveBeenCalledOnce();
+  expect(getPage.mock.calls.map(([n]) => n)).toEqual([1, 2]);
+  const newer = page(1);
+  pdfMocks.getDocument.mockReturnValueOnce(loadingTaskFor({ numPages: 1, getPage: async () => newer }));
+  rerender(<PDFViewer file={{ ...file, version: { mtimeMs: 5, sizeBytes: 100 } }} />);
+  await screen.findByText("No results");
+  expect(search.value).toBe("Appendix");
+  expect(newer.getTextContent).toHaveBeenCalledOnce();
+});
+it("pending password request is cancelled once on switching files", async () => {
+  const pending = Promise.withResolvers<object>();
+  const destroy = vi.fn(async () => {});
+  const unlock = vi.fn();
+  const task = {
+    ...loadingTaskFor({}),
+    promise: pending.promise,
+    destroy,
+    onPassword: null as PDFDocumentLoadingTask["onPassword"] | null,
+  };
+  pdfMocks.getDocument.mockReturnValueOnce(task);
+  const { rerender, unmount } = render(<PDFViewer file={file} />);
+  await waitFor(() => expect(task.onPassword).toBeTypeOf("function"));
+  await act(async () => {
+    task.onPassword!(unlock, 1);
+  });
+  await screen.findByLabelText("PDF password");
+  rerender(<PDFViewer file={{ ...file, path: "/notes/next.pdf", filename: "next.pdf", relativePath: "next.pdf" }} />);
+  await screen.findByText("/ 2");
+  expect(unlock).toHaveBeenCalledExactlyOnceWith(expect.any(Error));
+  expect(destroy).toHaveBeenCalledOnce();
+  await act(async () => {
+    pending.reject(new Error("superseded"));
+  });
+  expect(screen.queryByLabelText("PDF password")).toBeNull();
+  expect(screen.queryByText("superseded")).toBeNull();
+  unmount();
+  expect(destroy).toHaveBeenCalledOnce();
+});
+
+it("changing paths after search does not start another read from the previous PDF", async () => {
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  const first = page(1),
+    second = page(2);
+  pdfMocks.getDocument
+    .mockReturnValueOnce(loadingTaskFor({ numPages: 1, getPage: async () => first }))
+    .mockReturnValueOnce(loadingTaskFor({ numPages: 1, getPage: async () => second }));
+  const { rerender } = render(<PDFViewer file={file} />);
+  const search = await openPdfSearch();
+  fireEvent.change(search, { target: { value: "revenue" } });
+  await screen.findByText("1 / 1");
+  expect(first.getTextContent).toHaveBeenCalledOnce();
+  rerender(<PDFViewer file={{ ...file, path: "/notes/new.pdf", filename: "new.pdf", relativePath: "new.pdf" }} />);
+  await waitFor(() => expect(pdfMocks.getDocument).toHaveBeenCalledTimes(2));
+  expect(first.getTextContent).toHaveBeenCalledOnce();
+  expect(second.getTextContent).not.toHaveBeenCalled();
+});
+
+it("ignores password callbacks after successful adoption", async () => {
+  const reply = Promise.withResolvers<object>();
+  const task = {
+    ...loadingTaskFor({}),
+    promise: reply.promise,
+    onPassword: null as PDFDocumentLoadingTask["onPassword"] | null,
+  };
+  pdfMocks.getDocument.mockReturnValueOnce(task);
+  render(<PDFViewer file={file} />);
+  await waitFor(() => expect(task.onPassword).toBeTypeOf("function"));
+  const latePassword = task.onPassword!;
+  await act(async () => {
+    reply.resolve({ numPages: 1, getPage: async () => page(1) });
+  });
+  await screen.findByText("/ 1");
+  await act(async () => {
+    latePassword(vi.fn(), 1);
+  });
+  expect(screen.queryByLabelText("PDF password")).toBeNull();
+});
+
+const otherFile = {
+  ...file,
+  filename: "other.pdf",
+  relativePath: "other.pdf",
+  path: "/notes/other.pdf",
+  id: "/notes/other.pdf",
+};
+const openMark = async () =>
+  fireEvent.click(await screen.findByRole("button", { name: "Open PDF highlight actions, annotation 1" }));
+const colorButton = (name: string) => screen.findByRole("button", { name });
+const savedMark = (n: number) => ({ success: true, annotationId: "23R", version: { mtimeMs: n, sizeBytes: 299 + n } });
+it.each(["A first", "B first", "A rejects", "return to A"])(
+  "isolates overlapping highlight saves (%s)",
+  async (order) => {
+    const { store, savePdfAnnotation, readPdfAnnotations, version } = embeddedReferenceFixture();
+    const a = Promise.withResolvers(),
+      b = Promise.withResolvers();
+    savePdfAnnotation.mockReturnValueOnce(a.promise).mockReturnValueOnce(b.promise);
+    const viewer = (f: typeof file) => (
+      <Provider store={store}>
+        <PDFViewer file={f} />
+      </Provider>
+    );
+    const { rerender } = render(viewer(file));
+    await openMark();
+    fireEvent.click(await colorButton("green"));
+    await waitFor(() => expect(savePdfAnnotation).toHaveBeenCalledOnce());
+    rerender(viewer(otherFile));
+    await waitFor(() => expect(pdfMocks.getDocument).toHaveBeenCalledTimes(2));
+    if (order === "return to A") {
+      rerender(viewer(file));
+      await waitFor(() => expect(pdfMocks.getDocument).toHaveBeenCalledTimes(3));
+    }
+    await openMark();
+    const purple = await colorButton("purple");
+    expect(purple.hasAttribute("disabled")).toBe(false);
+    fireEvent.click(purple);
+    await waitFor(() => expect(savePdfAnnotation).toHaveBeenCalledTimes(2));
+    expect(savePdfAnnotation.mock.calls[1][0]).toMatchObject({
+      path: order === "return to A" ? file.path : otherFile.path,
+      expectedVersion: version,
+      color: "purple",
+    });
+    if (order === "B first") {
+      await act(async () => b.resolve(savedMark(12)));
+      await act(async () => a.resolve(savedMark(11)));
+    } else {
+      await act(async () => (order === "A rejects" ? a.reject(new Error("A failed")) : a.resolve(savedMark(11))));
+      expect((await colorButton("Copy reference")).hasAttribute("disabled")).toBe(true);
+      await act(async () => b.resolve(savedMark(12)));
+    }
+    expect((await colorButton("purple")).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(await colorButton("red"));
+    await waitFor(() => expect(savePdfAnnotation).toHaveBeenCalledTimes(3));
+    expect(savePdfAnnotation.mock.calls[2][0].expectedVersion).toEqual(savedMark(12).version);
+    expect(readPdfAnnotations).toHaveBeenCalledTimes(order === "return to A" ? 3 : 2);
+  },
+);
+it.each(["success", "failure"])("watcher reports external edit during save - %s", async (outcome) => {
+  const { store, savePdfAnnotation, readPdfAnnotations, version } = embeddedReferenceFixture();
+  const saving = Promise.withResolvers();
+  savePdfAnnotation.mockReturnValueOnce(saving.promise);
+  const viewer = (v: typeof version) => (
+    <Provider store={store}>
+      <PDFViewer file={{ ...file, version: v }} />
+    </Provider>
+  );
+  const { rerender } = render(viewer(version));
+  await openMark();
+  fireEvent.click(await colorButton("green"));
+  await waitFor(() => expect(savePdfAnnotation).toHaveBeenCalledOnce());
+  rerender(viewer(savedMark(99).version));
+  expect(readPdfAnnotations).toHaveBeenCalledOnce();
+  await act(async () => saving.resolve(outcome === "failure" ? { success: false, error: "error" } : savedMark(11)));
+  await waitFor(() => expect(readPdfAnnotations).toHaveBeenCalledTimes(2));
+  expect(screen.queryByLabelText("PDF reference actions")).toBeNull();
+});
+it("delayed save leaves a newer selection alone", async () => {
+  const { store, savePdfAnnotation } = embeddedReferenceFixture();
+  const saving = Promise.withResolvers();
+  savePdfAnnotation.mockReturnValueOnce(saving.promise);
+  render(
+    <Provider store={store}>
+      <PDFViewer file={file} />
+    </Provider>,
+  );
+  await openMark();
+  fireEvent.click(await colorButton("green"));
+  await waitFor(() => expect(savePdfAnnotation).toHaveBeenCalledOnce());
+  await selectPdfPassage(10, 17);
+  await screen.findByLabelText("PDF selection actions");
+  await act(async () => saving.resolve(savedMark(11)));
+  expect(screen.getByLabelText("PDF selection actions").dataset.state).toBe("open");
+  expect(window.getSelection()?.toString()).toEqual("revenue");
+});
+
+it.each(["switch", "round trip", "unmount"])("aborts text preparation after viewer %s", async (mode) => {
+  const { store, savePdfAnnotation } = embeddedReferenceFixture();
+  const first = page(1),
+    content = await first.getTextContent();
+  const reading = Promise.withResolvers<MockTextContent>();
+  pdfMocks.getDocument.mockReturnValueOnce(loadingTaskFor({ numPages: 1, getPage: vi.fn().mockResolvedValue(first) }));
+  const viewer = (f: typeof file) => (
+    <Provider store={store}>
+      <PDFViewer file={f} />
+    </Provider>
+  );
+  const { rerender, unmount } = render(viewer(file));
+  await selectPdfPassage(10, 17);
+  const button = await colorButton("Highlight in green");
+  const spy = vi.fn(() => reading.promise);
+  first.getTextContent.mockImplementationOnce(spy);
+  fireEvent.click(button);
+  await waitFor(() => expect(spy).toHaveBeenCalledOnce());
+  if (mode === "unmount") unmount();
+  else {
+    rerender(viewer(otherFile));
+    await waitFor(() => expect(pdfMocks.getDocument).toHaveBeenCalledTimes(2));
+    if (mode === "round trip") {
+      rerender(viewer(file));
+      await waitFor(() => expect(pdfMocks.getDocument).toHaveBeenCalledTimes(3));
+    }
+  }
+  await act(async () => reading.resolve(content));
+  expect(savePdfAnnotation).not.toHaveBeenCalled();
+});
+
+it.each(["mark", "selection"])(
+  "retires a %s picker from retained pages when a replacement is adopted",
+  async (kind) => {
+    const { store, savePdfAnnotation, readPdfAnnotations, version, annotation } = embeddedReferenceFixture();
+    const read = Promise.withResolvers();
+    const viewer = (v: typeof version) => (
+      <Provider store={store}>
+        <PDFViewer file={{ ...file, version: v }} />
+      </Provider>
+    );
+    const { rerender } = render(viewer(version));
+    await screen.findByRole("button", { name: "Open PDF highlight actions, annotation 1" });
+    readPdfAnnotations.mockReturnValueOnce(read.promise);
+    rerender(viewer(savedMark(99).version));
+    await waitFor(() => expect(readPdfAnnotations).toHaveBeenCalledTimes(2));
+    if (kind === "mark") await openMark();
+    else await selectPdfPassage(10, 17);
+    const color = await colorButton(kind === "mark" ? "green" : "Highlight in green");
+    expect(color.hasAttribute("disabled")).toBe(true);
+    await act(async () =>
+      read.resolve({
+        success: true,
+        content: new Uint8Array([37, 80, 68, 70]),
+        version: savedMark(99).version,
+        annotations: [
+          { ...annotation, color: "red", contents: "Other text", quadPoints: [11, 730, 82, 730, 11, 714, 82, 714] },
+        ],
+      }),
+    );
+    await waitFor(() => expect(pdfMocks.getDocument).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(screen.queryByLabelText(kind === "mark" ? "PDF reference actions" : "PDF selection actions")).toBeNull(),
+    );
+    fireEvent.click(color);
+    expect(savePdfAnnotation).not.toHaveBeenCalled();
+  },
+);
+
+it.each(["page", "text"])("removes stale selection text while replacement %s is delayed", async (mode) => {
+  const { store, savePdfAnnotation, readPdfAnnotations, version } = embeddedReferenceFixture();
+  const viewer = (v: typeof version) => (
+    <Provider store={store}>
+      <PDFViewer file={{ ...file, version: v }} />
+    </Provider>
+  );
+  const { rerender } = render(viewer(version));
+  const old = await screen.findByText("Quarterly revenue report");
+  const newPage = page(1),
+    content = await newPage.getTextContent();
+  content.items[0].str = "Something entirely new here";
+  const deferredPage = Promise.withResolvers<ReturnType<typeof page>>();
+  const deferredText = Promise.withResolvers<MockTextContent>();
+  newPage.getTextContent.mockResolvedValue(content);
+  if (mode === "text") newPage.getTextContent.mockReturnValueOnce(deferredText.promise);
+  const replacement = {
+    numPages: 1,
+    getPage: vi.fn(() => (mode === "page" ? deferredPage.promise : Promise.resolve(newPage))),
+  };
+  pdfMocks.getDocument.mockReturnValueOnce(loadingTaskFor(replacement));
+  readPdfAnnotations.mockResolvedValueOnce({
+    success: true,
+    content: new Uint8Array([37, 80, 68, 70]),
+    version: savedMark(99).version,
+    annotations: [],
+  });
+  rerender(viewer(savedMark(99).version));
+  await waitFor(() => expect(mode === "page" ? replacement.getPage : newPage.getTextContent).toHaveBeenCalled());
+  expect(old.isConnected).toBe(false);
+  expect(screen.queryByLabelText("PDF selection actions")).toBeNull();
+  await act(async () => {
+    deferredPage.resolve(newPage);
+    deferredText.resolve(content);
+  });
+  await screen.findByText("Something entirely new here");
+  expect(savePdfAnnotation).not.toHaveBeenCalled();
+});
+
+it("failed refresh preserves copy-only interactions on the previously committed mark", async () => {
+  const { store, savePdfAnnotation, version } = embeddedReferenceFixture();
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+  const viewer = (v: typeof version) => (
+    <Provider store={store}>
+      <PDFViewer file={{ ...file, version: v }} />
+    </Provider>
+  );
+  const { rerender } = render(viewer(version));
+  await screen.findByRole("button", { name: "Open PDF highlight actions, annotation 1" });
+  pdfMocks.getDocument.mockReturnValueOnce({
+    promise: Promise.reject(new Error("Cannot open replacement")),
+    destroy: pdfMocks.destroy,
+  });
+  rerender(viewer(savedMark(99).version));
+  await screen.findByText("Cannot open replacement");
+  await openMark();
+  expect((await colorButton("green")).hasAttribute("disabled")).toBe(true);
+  fireEvent.click(await colorButton("Copy reference"));
+  await waitFor(() => expect(writeText).toHaveBeenCalledWith(expect.stringContaining("annotation=23R")));
+  expect(savePdfAnnotation).not.toHaveBeenCalled();
+});
+it("dismissed while save resolves must not change a newer selection", async () => {
+  const { store, savePdfAnnotation } = embeddedReferenceFixture();
+  const saving = Promise.withResolvers();
+  savePdfAnnotation.mockReturnValueOnce(saving.promise);
+  render(
+    <Provider store={store}>
+      <PDFViewer file={file} />
+    </Provider>,
+  );
+  await selectPdfPassage(10, 17);
+  fireEvent.click(await colorButton("Highlight in green"));
+  await waitFor(() => expect(savePdfAnnotation).toHaveBeenCalledOnce());
+  await selectPdfPassage(18, 24);
+  await screen.findByLabelText("PDF selection actions");
+  await act(async () => saving.resolve(savedMark(11)));
+  expect(screen.getByLabelText("PDF selection actions").dataset.state).toBe("open");
+  expect(window.getSelection()?.toString()).toEqual("report");
+});
+
+it("document remains editable after a sibling suspends and resumes", async () => {
+  const { store } = embeddedReferenceFixture();
+  const blocked = Promise.withResolvers<void>();
+  let pending = false;
+  function Sibling() {
+    if (pending) throw blocked.promise;
+    return null;
+  }
+  const viewer = () => (
+    <Provider store={store}>
+      <Suspense fallback={<div>Loading sibling</div>}>
+        <PDFViewer file={file} />
+        <Sibling />
+      </Suspense>
+    </Provider>
+  );
+  const { rerender } = render(viewer());
+  await screen.findByText("Quarterly revenue report");
+  pending = true;
+  rerender(viewer());
+  await screen.findByText("Loading sibling");
+  pending = false;
+  await act(async () => blocked.resolve());
+  await openMark();
+  expect((await colorButton("green")).hasAttribute("disabled")).toBe(false);
+});
+
+it.each(["idle", "saving"])(
+  "keeps the committed annotation session after a discarded transition (%s)",
+  async (mode) => {
+    const { store, savePdfAnnotation, version } = embeddedReferenceFixture();
+    const blocked = Promise.withResolvers<void>();
+    const saving = Promise.withResolvers<ReturnType<typeof savedMark>>();
+    const siblingRender = vi.fn();
+    function Sibling({ pending }: { pending: boolean }) {
+      if (pending) {
+        siblingRender();
+        throw blocked.promise;
+      }
+      return null;
+    }
+    const viewer = (target: typeof file) => (
+      <Provider store={store}>
+        <Suspense fallback={<div>Loading sibling</div>}>
+          <PDFViewer file={target} />
+          <Sibling pending={target === otherFile} />
+        </Suspense>
+      </Provider>
+    );
+    const { rerender } = render(viewer(file));
+    await screen.findByText("Quarterly revenue report");
+    await openMark();
+    if (mode === "saving") {
+      savePdfAnnotation.mockReturnValueOnce(saving.promise);
+      fireEvent.click(await colorButton("green"));
+      await waitFor(() => expect(savePdfAnnotation).toHaveBeenCalledOnce());
+    }
+    await act(async () => startTransition(() => rerender(viewer(otherFile))));
+    expect(siblingRender).toHaveBeenCalled();
+    expect(screen.queryByText("Loading sibling")).toBeNull();
+    expect(pdfMocks.getDocument).toHaveBeenCalledOnce();
+    expect(screen.getByLabelText("PDF reference actions").dataset.state).toBe("open");
+    rerender(viewer({ ...file }));
+    await act(async () => blocked.resolve());
+    if (mode === "saving") await act(async () => saving.resolve(savedMark(12)));
+    expect((await colorButton(mode === "saving" ? "green" : "blue")).getAttribute("aria-pressed")).toBe("true");
+    expect((await colorButton("red")).hasAttribute("disabled")).toBe(false);
+    fireEvent.click(await colorButton("red"));
+    await waitFor(() => expect(savePdfAnnotation).toHaveBeenCalledTimes(mode === "saving" ? 2 : 1));
+    expect(savePdfAnnotation.mock.calls.at(-1)![0]).toMatchObject({
+      path: file.path,
+      expectedVersion: mode === "saving" ? savedMark(12).version : version,
+      color: "red",
+    });
+    expect(pdfMocks.getDocument).toHaveBeenCalledOnce();
+  },
+);
+
+describe("committed PDF viewport ownership", () => {
+  const view = { scale: 1, zoomMode: "custom", spreadMode: "none" } as const;
+  const key = createFileWorkspaceItemKey(file.path);
+  const otherKey = createFileWorkspaceItemKey(otherFile.path);
+  const positionStore = () => {
+    const store = createStore();
+    store.set(workspaceTabsByIdAtom, { a: { ...createEditorTab("a", key), backStack: [otherKey] } });
+    return store;
+  };
+  const mount = (store: ReturnType<typeof positionStore>, source = file) => (
+    <Provider store={store}>
+      <PDFViewer file={source} tabId="a" initialViewState={view} />
+    </Provider>
+  );
+  const viewport = () => screen.getByLabelText<HTMLElement>(/PDF pages/);
+  const moveToSecondPage = async () => {
+    await screen.findByText("Quarterly revenue report");
+    fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+    viewport().scrollTop = 992;
+    fireEvent.scroll(viewport());
+  };
+
+  it.each(["pending", "failed"] as const)(
+    "captures the outgoing reader without overwriting an incoming %s reader",
+    async (mode) => {
+      const restore = mockPdfPageLayout();
+      const store = positionStore();
+      const prior = {
+        ...view,
+        kind: "pdf" as const,
+        page: 1,
+        anchor: { pageNumber: 1, pageX: 0.5, pageY: 0.7, localX: 450, localY: 350 },
+      };
+      store.set(workspaceViewPositionsAtom, { a: { [otherKey]: prior } });
+      store.set(workspaceSessionViewPositionsAtom, { a: { [otherKey]: prior } });
+      try {
+        const { rerender } = render(mount(store));
+        await moveToSecondPage();
+        fileCommands.readBinaryFile.mockReturnValueOnce(
+          mode === "pending" ? new Promise(() => {}) : Promise.resolve({ success: false, error: "unavailable pdf" }),
+        );
+        rerender(mount(store, otherFile));
+        if (mode === "failed") await screen.findByText("unavailable pdf");
+        act(() => captureWorkspaceViewPositions());
+        expect(store.get(workspaceViewPositionsAtom).a[key]).toMatchObject({ page: 2, anchor: { pageNumber: 2 } });
+        expect(store.get(workspaceSessionViewPositionsAtom).a[key]).toMatchObject({ page: 2 });
+        expect(store.get(workspaceViewPositionsAtom).a[otherKey]).toEqual(prior);
+        expect(store.get(workspaceSessionViewPositionsAtom).a[otherKey]).toEqual(prior);
+      } finally {
+        cleanup();
+        restore();
+      }
+    },
+  );
+
+  it("captures only the committed reader during an abandoned transition", async () => {
+    const restore = mockPdfPageLayout();
+    const store = positionStore();
+    const blocked = Promise.withResolvers<void>();
+    const pendingRender = vi.fn();
+    const Sibling = ({ pending }: { pending: boolean }) => {
+      if (pending) {
+        pendingRender();
+        throw blocked.promise;
+      }
+      return null;
+    };
+    const reader = (source = file) => (
+      <Suspense fallback={<div>Loading sibling</div>}>
+        {mount(store, source)}
+        <Sibling pending={source === otherFile} />
+      </Suspense>
+    );
+    try {
+      const { rerender } = render(reader());
+      await moveToSecondPage();
+      await act(async () => startTransition(() => rerender(reader(otherFile))));
+      expect(pendingRender).toHaveBeenCalled();
+      act(() => captureWorkspaceViewPositions());
+      expect(store.get(workspaceViewPositionsAtom).a[key]).toMatchObject({ page: 2 });
+      expect(store.get(workspaceViewPositionsAtom).a[otherKey]).toBeUndefined();
+      expect(store.get(workspaceSessionViewPositionsAtom).a[otherKey]).toBeUndefined();
+      rerender(reader());
+      await act(async () => blocked.resolve());
+    } finally {
+      cleanup();
+      restore();
+    }
+  });
+
+  it("restores the incoming reader's zoom and anchor", async () => {
+    const restore = mockPdfPageLayout();
+    const store = positionStore();
+    store.set(workspaceViewPositionsAtom, {
+      a: {
+        [otherKey]: {
+          ...view,
+          kind: "pdf",
+          scale: 2,
+          page: 1,
+          anchor: { pageNumber: 1, pageX: 0.5, pageY: 0.7, localX: 450, localY: 350 },
+        },
+      },
+    });
+    try {
+      const { rerender } = render(mount(store));
+      await moveToSecondPage();
+      rerender(
+        <Provider store={store}>
+          <PDFViewer file={otherFile} tabId="a" />
+        </Provider>,
+      );
+      await waitFor(() => expect(pdfMocks.getDocument).toHaveBeenCalledTimes(2));
+      await screen.findByText("Quarterly revenue report");
+      expect(document.querySelector<HTMLElement>('[data-page-number="1"]')?.style.height).toBe("1600px");
+      expect(viewport().scrollTop).toBeCloseTo(16 + 1600 * 0.7 - 350, 2);
+    } finally {
+      cleanup();
+      restore();
+    }
+  });
+
+  it("selects custom Actual size when fit is already 100 percent", async () => {
+    mockClientWidth = 648;
+    const onViewStateChange = vi.fn();
+    const user = userEvent.setup();
+    render(<PDFViewer file={file} onViewStateChange={onViewStateChange} />);
+    await screen.findByText("Quarterly revenue report");
+    await user.click(screen.getByRole("button", { name: "View settings, zoom 100 percent" }));
+    await user.click(await screen.findByRole("menuitemradio", { name: "Actual size" }));
+    expect(onViewStateChange.mock.calls.at(-1)?.[0].zoomMode).toBe("custom");
+  });
+
+  it.each(["switch", "refresh", "reject"] as const)("ignores a stale internal destination after %s", async (mode) => {
+    const store = positionStore();
+    const pending = Promise.withResolvers<number>();
+    const getPageIndex = vi.fn(() => pending.promise);
+    const first = page(1);
+    first.getAnnotations.mockResolvedValue([
+      { id: "link", subtype: "Link", rect: [10, 650, 150, 680], dest: "appendix", titleObj: { str: "Appendix" } },
+    ]);
+    pdfMocks.getDocument.mockReturnValueOnce(
+      loadingTaskFor({
+        numPages: 2,
+        getPage: async (number: number) => (number === 1 ? first : page(number)),
+        getDestination: async () => [{ num: 4, gen: 0 }],
+        getPageIndex,
+      }),
+    );
+    const { rerender } = render(mount(store));
+    fireEvent.click(await screen.findByRole("link", { name: "Appendix" }));
+    await waitFor(() => expect(getPageIndex).toHaveBeenCalledOnce());
+    rerender(mount(store, mode === "switch" ? otherFile : { ...file, version: { mtimeMs: 19, sizeBytes: 99 } }));
+    await waitFor(() => expect(pdfMocks.getDocument).toHaveBeenCalledTimes(2));
+    await screen.findByText("Quarterly revenue report");
+    await act(async () => (mode === "reject" ? pending.reject(new Error("destroyed source")) : pending.resolve(1)));
+    expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Page number" }).value).toBe("1");
+    expect(store.get(notificationsAtom).some((notice) => notice.message === "destroyed source")).toBe(false);
+  });
+
+  it("uses the final observer entry and ignores deliveries from a retired observer", async () => {
+    const observers: IntersectionObserverCallback[] = [];
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(callback: IntersectionObserverCallback) {
+          observers.push(callback);
+        }
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const deliver = (index: number, target: Element, ...visibility: boolean[]) =>
+      act(() =>
+        observers[index](
+          visibility.map((isIntersecting) => ({ target, isIntersecting }) as IntersectionObserverEntry),
+          {} as IntersectionObserver,
+        ),
+      );
+    pdfMocks.getDocument.mockImplementation(() =>
+      loadingTaskFor({ numPages: 2, getPage: async (number: number) => page(number) }),
+    );
+    const { rerender } = render(<PDFViewer file={file} />);
+    await waitFor(() => expect(observers).toHaveLength(1));
+    const target = document.querySelector<HTMLElement>('[data-page-number="1"]')!;
+    deliver(0, target, true, false);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    });
+    expect(pdfMocks.render).not.toHaveBeenCalled();
+    deliver(0, target, true);
+    await screen.findByText("Quarterly revenue report");
+    rerender(<PDFViewer file={{ ...file, version: { mtimeMs: 5, sizeBytes: 55 } }} />);
+    await waitFor(() => expect(observers).toHaveLength(2));
+    deliver(1, target, true);
+    await screen.findByText("Quarterly revenue report");
+    deliver(0, target, false);
+    expect(screen.queryByText("Quarterly revenue report")).toBeTruthy();
+  });
+});
+
+it("keeps annotation links mounted when the current page changes", async () => {
+  const first = page(1);
+  first.getAnnotations.mockResolvedValue([
+    { id: "link", subtype: "Link", rect: [10, 650, 150, 680], dest: "appendix", titleObj: { str: "Appendix" } },
+  ]);
+  pdfMocks.getDocument.mockReturnValueOnce(
+    loadingTaskFor({
+      numPages: 2,
+      getPage: async (number: number) => (number === 1 ? first : page(number)),
+      getDestination: async () => [1],
+    }),
+  );
+  render(<PDFViewer file={file} initialViewState={{ scale: 1, zoomMode: "custom" }} />);
+  const anchor = await screen.findByRole("link", { name: "Appendix" });
+  const reads = first.getAnnotations.mock.calls.length;
+  fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+  await waitFor(() => expect(screen.getByRole<HTMLInputElement>("textbox", { name: "Page number" }).value).toBe("2"));
+  expect(first.getAnnotations.mock.calls.length).toBe(reads);
+  expect(anchor.isConnected).toBe(true);
+});
+
+it("discards a rejected outline destination after the reader unmounts", async () => {
+  const pending = Promise.withResolvers<null>();
+  const getDestination = vi.fn(() => pending.promise);
+  const store = createStore();
+  pdfMocks.getDocument.mockReturnValueOnce(
+    loadingTaskFor({
+      numPages: 2,
+      getPage: async (number: number) => page(number),
+      getDestination,
+      getOutline: async () => [{ title: "Methods", dest: "methods" }],
+    }),
+  );
+  const { unmount } = render(
+    <Provider store={store}>
+      <PDFViewer file={file} />
+    </Provider>,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Show document outline" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Methods" }));
+  expect(getDestination).toHaveBeenCalledOnce();
+  unmount();
+  await act(async () => pending.reject(new Error("destroyed outline")));
+  expect(store.get(notificationsAtom).some((notice) => notice.message === "destroyed outline")).toBe(false);
+});
+
+const navPage = () => screen.getByRole<HTMLInputElement>("textbox", { name: "Page number" }).value;
+it.each(["outline", "page", "reader"])(
+  "retires a delayed outline destination after newer %s navigation",
+  async (kind) => {
+    const pending = Promise.withResolvers<number[]>();
+    const getDestination = vi.fn(() => pending.promise);
+    pdfMocks.getDocument.mockReturnValueOnce(
+      loadingTaskFor({
+        numPages: 3,
+        getPage: async (n: number) => page(n),
+        getDestination,
+        getOutline: async () => [
+          { title: "Old", dest: "old" },
+          { title: "New", dest: [1] },
+        ],
+      }),
+    );
+    const { rerender } = render(<PDFViewer file={file} readerId="a" />);
+    fireEvent.click(await screen.findByRole("button", { name: "Show document outline" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Old" }));
+    expect(getDestination).toHaveBeenCalledOnce();
+    if (kind === "outline") fireEvent.click(await screen.findByRole("button", { name: "New" }));
+    if (kind === "page") fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+    if (kind === "reader") rerender(<PDFViewer file={file} readerId="b" />);
+    if (kind !== "reader") await waitFor(() => expect(navPage()).toBe("2"));
+    const expected = navPage();
+    await act(async () => pending.resolve([2]));
+    expect(navPage()).toBe(expected);
+  },
+);
+it.each(["deep link", "wheel", "untouched"])(
+  "keeps delayed search indexing subordinate to %s navigation and permits explicit Enter",
+  async (kind) => {
+    const pending = Promise.withResolvers<MockTextContent>();
+    const first = page(1);
+    const content = await first.getTextContent();
+    first.getTextContent.mockImplementation(() => pending.promise);
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    pdfMocks.getDocument.mockReturnValueOnce(
+      loadingTaskFor({
+        numPages: 3,
+        getPage: async (n: number) => (n === 1 ? first : page(n)),
+      }),
+    );
+    render(<PDFViewer file={file} initialPage={3} />);
+    await waitFor(() => expect(navPage()).toBe("3"));
+    fireEvent.change(await openPdfSearch(), { target: { value: "revenue" } });
+    await waitFor(() => expect(first.getTextContent).toHaveBeenCalledTimes(2));
+    if (kind === "wheel") fireEvent.wheel(screen.getByLabelText(/PDF pages/), { deltaY: 5 });
+    if (kind === "deep link")
+      act(() => {
+        dispatchPdfDeepLink({ path: file.path, page: 2 });
+      });
+    const expected = ["wheel", "untouched"].includes(kind) ? "3" : "2";
+    await waitFor(() => expect(navPage()).toBe(expected));
+    await act(async () => pending.resolve(content));
+    await screen.findByText("1 / 1");
+    expect(navPage()).toBe(kind === "untouched" ? "1" : expected);
+    fireEvent.keyDown(screen.getByRole("searchbox", { name: "Search PDF" }), { key: "Enter" });
+    await waitFor(() => expect(navPage()).toBe("1"));
+  },
+);
+
+it.each(["clear", "escape", "wheel", "click close", "click clear"])(
+  "preserves a linked selection waiting for geometry on %s except manual navigation",
+  async (kind) => {
+    const first = page(1),
+      content = await first.getTextContent(),
+      pending = Promise.withResolvers<MockTextContent>();
+    pdfMocks.getDocument.mockReturnValueOnce(loadingTaskFor({ numPages: 1, getPage: async () => first }));
+    const original = HTMLElement.prototype.getBoundingClientRect;
+    const bounds = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this.classList.contains("pdf-viewer-viewport")) return new DOMRect(0, 0, 900, 700);
+      if (this.classList.contains("pdf-reference-highlight")) return new DOMRect(700, 800, 60, 20);
+      return original.call(this);
+    });
+    try {
+      render(<PDFViewer file={file} />);
+      await screen.findByText("Quarterly revenue report");
+      const search = await openPdfSearch();
+      fireEvent.change(search, { target: { value: "nothing-here" } });
+      await screen.findByText("No results");
+      const viewport = screen.getByLabelText(/PDF pages/);
+      first.getTextContent
+        .mockClear()
+        .mockResolvedValueOnce(content)
+        .mockImplementation(() => pending.promise);
+      act(() => {
+        dispatchPdfDeepLink(pdfNavigation("#page=1&selection=0,0,0,4"));
+      });
+      await waitFor(() => expect(first.getTextContent.mock.calls.length).toBeGreaterThanOrEqual(2));
+      expect(viewport.scrollTop).toBe(0);
+      if (kind === "click close") await userEvent.setup().click(screen.getByRole("button", { name: "Close search" }));
+      if (kind === "click clear") {
+        const user = userEvent.setup();
+        await user.click(search);
+        await user.clear(search);
+      }
+      if (kind === "clear") fireEvent.change(search, { target: { value: "" } });
+      if (kind === "escape") fireEvent.keyDown(search, { key: "Escape" });
+      if (kind === "wheel") fireEvent.wheel(viewport, { deltaY: 5 });
+      await act(async () => pending.resolve(content));
+      await waitFor(() => expect(document.querySelector(".pdf-reference-highlight")).toBeTruthy());
+      expect(viewport.scrollTop).toBe(kind === "wheel" ? 0 : 460);
+    } finally {
+      bounds.mockRestore();
+    }
+  },
+);
+
+it.each(["resolved", "rejected"])("discards a superseded internal page reference when it is %s", async (outcome) => {
+  const pending = Promise.withResolvers<number>();
+  const getPageIndex = vi.fn(() => pending.promise);
+  const first = page(1);
+  const store = createStore();
+  first.getAnnotations.mockResolvedValue([
+    { id: "link", subtype: "Link", rect: [10, 650, 150, 680], dest: "later", titleObj: { str: "Later" } },
+  ]);
+  pdfMocks.getDocument.mockReturnValueOnce(
+    loadingTaskFor({
+      numPages: 3,
+      getPage: async (number: number) => (number === 1 ? first : page(number)),
+      getDestination: async () => [{ num: 1, gen: 0 }],
+      getPageIndex,
+      getOutline: async () => [{ title: "New", dest: [1] }],
+    }),
+  );
+  render(
+    <Provider store={store}>
+      <PDFViewer file={file} />
+    </Provider>,
+  );
+  const link = await screen.findByRole("link", { name: "Later" });
+  fireEvent.click(link);
+  await waitFor(() => expect(getPageIndex).toHaveBeenCalledOnce());
+  fireEvent.click(screen.getByRole("button", { name: "Show document outline" }));
+  fireEvent.click(screen.getByRole("button", { name: "New" }));
+  await waitFor(() => expect(navPage()).toBe("2"));
+  await act(async () => {
+    if (outcome === "rejected") pending.reject(new Error("stale page index"));
+    else pending.resolve(2);
+  });
+  expect(navPage()).toBe("2");
+  expect(store.get(notificationsAtom).some((notice) => notice.message === "stale page index")).toBe(false);
+  expect(link.isConnected).toBe(true);
+});
+
+it.each(["ArrowRight", "ArrowLeft"])("retires a delayed destination after %s with outline focus", async (key) => {
+  const pending = Promise.withResolvers<number[]>();
+  const getDestination = vi.fn(() => pending.promise);
+  pdfMocks.getDocument.mockReturnValueOnce(
+    loadingTaskFor({
+      numPages: 4,
+      getPage: async (number: number) => page(number),
+      getDestination,
+      getOutline: async () => [{ title: "Old", dest: "old" }],
+    }),
+  );
+  const user = userEvent.setup();
+  render(<PDFViewer file={file} initialPage={2} />);
+  await user.click(await screen.findByRole("button", { name: "Show document outline" }));
+  const outlineItem = await screen.findByRole("button", { name: "Old" });
+  await user.click(outlineItem);
+  expect(getDestination).toHaveBeenCalledOnce();
+  expect(document.activeElement).toBe(outlineItem);
+  await user.keyboard(`{${key}}`);
+  const expected = key === "ArrowRight" ? "3" : "1";
+  expect(navPage()).toBe(expected);
+  await act(async () => pending.resolve([3]));
+  expect(navPage()).toBe(expected);
+});
+
+it.each([
+  [600, 760, "next"],
+  [760, 460, "link"],
+  [520, 660, "field"],
+] as const)("keeps mixed-size Fit Page destinations at the top in %sx%s via %s", async (width, height, action) => {
+  mockClientWidth = width;
+  Object.defineProperty(HTMLElement.prototype, "clientHeight", { configurable: true, get: () => height });
+  const resetLayout = mockPdfPageLayout();
+  const first = page(1, 600, 800);
+  first.getAnnotations.mockResolvedValue([
+    { id: "landscape", subtype: "Link", rect: [10, 650, 150, 680], dest: "landscape", titleObj: { str: "Landscape" } },
+  ]);
+  const second = page(2, 800, 500);
+  pdfMocks.getDocument.mockReturnValueOnce(
+    loadingTaskFor({
+      numPages: 2,
+      getPage: async (number: number) => (number === 1 ? first : second),
+      getDestination: async () => [1],
+    }),
+  );
+  const bounds = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    if (!this.matches(".pdf-page")) return new DOMRect(0, 0, width, height);
+    const viewport = this.closest<HTMLElement>(".pdf-viewer-viewport")!;
+    const widths = Array.from(this.parentElement!.children).map((child) => (child as HTMLElement).offsetWidth);
+    const contentWidth = Math.max(width, ...widths.map((size) => size + 48));
+    return new DOMRect(
+      (contentWidth - this.offsetWidth) / 2 - viewport.scrollLeft,
+      this.offsetTop - viewport.scrollTop,
+      this.offsetWidth,
+      this.offsetHeight,
+    );
+  });
+  try {
+    const user = userEvent.setup();
+    render(<PDFViewer file={file} />);
+    await screen.findByRole("link", { name: "Landscape" });
+    const viewport = screen.getByLabelText(/PDF pages/);
+    const portrait = document.querySelector<HTMLElement>('[data-page-number="1"]')!;
+    const landscape = document.querySelector<HTMLElement>('[data-page-number="2"]')!;
+    // A wider page elsewhere in the document must not clip the initial Fit Width page.
+    await waitFor(() => {
+      expect(portrait.getBoundingClientRect().left).toBeCloseTo(24);
+      expect(portrait.getBoundingClientRect().right).toBeCloseTo(width - 24);
+    });
+    await user.click(screen.getByRole("button", { name: /^View settings,/ }));
+    await user.click(screen.getByRole("menuitemradio", { name: "Fit page" }));
+    if (action === "next") fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+    else if (action === "link") fireEvent.click(screen.getByRole("link", { name: "Landscape" }));
+    else {
+      const field = screen.getByRole("textbox", { name: "Page number" });
+      fireEvent.change(field, { target: { value: "2" } });
+      fireEvent.keyDown(field, { key: "Enter" });
+    }
+    await waitFor(() => {
+      expect(landscape.style.width).toBe(`${800 * Math.min((width - 48) / 800, (height - 48) / 500)}px`);
+      expect(landscape.getBoundingClientRect().top).toBeCloseTo(16);
+      expect(landscape.getBoundingClientRect().left + landscape.offsetWidth / 2).toBeCloseTo(width / 2);
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Previous page" }));
+    await waitFor(() => expect(portrait.getBoundingClientRect().top).toBeCloseTo(16));
+    // Same-page selection must settle even if neither page nor scale changes.
+    viewport.scrollTop = 100;
+    const field = screen.getByRole("textbox", { name: "Page number" });
+    fireEvent.change(field, { target: { value: "1" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+    await waitFor(() => expect(portrait.getBoundingClientRect().top).toBeCloseTo(16));
+  } finally {
+    bounds.mockRestore();
+    resetLayout();
+  }
+});
+
+it.each(["settle", "wheel", "scroll", "new page", "failure"] as const)(
+  "settles a delayed mixed-size page destination only while it owns navigation: %s",
+  async (action) => {
+    const pending = Promise.withResolvers<ReturnType<typeof page>>();
+    const first = page(1, 600, 800);
+    const getPage = vi.fn(async (number: number) => (number === 1 ? first : pending.promise));
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const resetLayout = mockPdfPageLayout();
+    pdfMocks.getDocument.mockReturnValueOnce(loadingTaskFor({ numPages: 2, getPage }));
+    try {
+      const user = userEvent.setup();
+      render(<PDFViewer file={file} />);
+      await waitFor(() => expect(document.querySelector<HTMLElement>(".pdf-page")?.style.width).toBe("852px"));
+      await user.click(screen.getByRole("button", { name: /^View settings,/ }));
+      await user.click(screen.getByRole("menuitemradio", { name: "Fit page" }));
+      fireEvent.click(screen.getByRole("button", { name: "Next page" }));
+      await waitFor(() => expect(getPage).toHaveBeenCalledWith(2));
+      const viewport = screen.getByLabelText(/PDF pages/);
+      if (action === "wheel") {
+        fireEvent.wheel(viewport, { deltaY: 10 });
+        viewport.scrollTop = 123;
+      } else if (action === "scroll") {
+        viewport.scrollTop = 123;
+        fireEvent.scroll(viewport);
+      } else if (action === "new page") {
+        fireEvent.click(screen.getByRole("button", { name: "Previous page" }));
+      }
+      await act(async () => {
+        if (action === "failure") pending.reject(new Error("unavailable page"));
+        else pending.resolve(page(2, 800, 500));
+      });
+      if (action === "wheel" || action === "scroll") expect(viewport.scrollTop).toBe(123);
+      else {
+        const number = action === "new page" ? 1 : 2;
+        const destination = document.querySelector<HTMLElement>(`[data-page-number="${number}"]`)!;
+        await waitFor(() => expect(destination.getBoundingClientRect().top).toBeCloseTo(16));
+        if (action === "settle") expect(destination.style.width).toBe("852px");
+      }
+      // A settled or rejected request must not suppress a newer custom zoom.
+      const previousZoom = screen.getByRole("button", { name: /^View settings,/ }).getAttribute("aria-label");
+      fireEvent.wheel(viewport, { ctrlKey: true, deltaY: -10, clientX: 300, clientY: 200 });
+      await waitFor(() =>
+        expect(screen.getByRole("button", { name: /^View settings,/ }).getAttribute("aria-label")).not.toBe(
+          previousZoom,
+        ),
+      );
+    } finally {
+      resetLayout();
+    }
+  },
+);
+
+it.each(["settle", "wheel", "scrollbar"] as const)(
+  "keeps an unmeasured middle destination through scroll-range clamping after the last page: %s",
+  async (action) => {
+    const middle = Promise.withResolvers<ReturnType<typeof page>>();
+    const getPage = vi.fn(async (number: number) => {
+      if (number === 30) return middle.promise;
+      return number === 60 ? page(number, 790, 448) : page(number, 600, 760);
+    });
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      },
+    );
+    const resetLayout = mockPdfPageLayout();
+    pdfMocks.getDocument.mockReturnValueOnce(loadingTaskFor({ numPages: 60, getPage }));
+    try {
+      const user = userEvent.setup();
+      render(<PDFViewer file={file} />);
+      await waitFor(() => expect(document.querySelector<HTMLElement>(".pdf-page")?.style.width).toBe("852px"));
+      await user.click(screen.getByRole("button", { name: /^View settings,/ }));
+      await user.click(screen.getByRole("menuitemradio", { name: "Fit page" }));
+      const field = screen.getByRole("textbox", { name: "Page number" });
+      const submit = (pageNumber: number) => {
+        fireEvent.change(field, { target: { value: String(pageNumber) } });
+        fireEvent.keyDown(field, { key: "Enter" });
+      };
+      submit(60);
+      const last = document.querySelector<HTMLElement>('[data-page-number="60"]')!;
+      await waitFor(() => expect(last.style.width).toBe("852px"));
+      const viewport = screen.getByLabelText(/PDF pages/);
+      const previousScale = last.style.width;
+      const previousTop = viewport.scrollTop;
+      submit(30);
+      await waitFor(() => expect(getPage).toHaveBeenCalledWith(30));
+      // Do not shrink the entire stack using page 30's fallback while it loads.
+      expect(last.style.width).toBe(previousScale);
+      expect(viewport.scrollTop).toBe(previousTop);
+      // Native scroll events also arise when another geometry commit reduces
+      // the scroll range. Model the browser clamping to the new maximum.
+      const clampedTop = previousTop - 500;
+      Object.defineProperty(viewport, "scrollHeight", { configurable: true, get: () => clampedTop + 700 });
+      if (action === "wheel") fireEvent.wheel(viewport, { deltaY: 10 });
+      if (action === "scrollbar") fireEvent.pointerDown(viewport);
+      viewport.scrollTop = clampedTop;
+      fireEvent.scroll(viewport);
+      await act(async () => middle.resolve(page(30, 600, 760)));
+      if (action === "settle") {
+        const destination = document.querySelector<HTMLElement>('[data-page-number="30"]')!;
+        await waitFor(() => expect(destination.getBoundingClientRect().top).toBeCloseTo(16));
+        expect((field as HTMLInputElement).value).toBe("30");
+        expect(last.style.width).not.toBe(previousScale);
+      } else expect(viewport.scrollTop).toBe(clampedTop);
+    } finally {
+      resetLayout();
+    }
+  },
+);

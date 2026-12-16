@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test, vi } from "vitest";
-import { createPdfTextItemAdvanceMaps } from "../src/renderer/src/features/files/pdfSearch";
+import { createPdfTextItemAdvanceMaps } from "../src/renderer/src/features/files/pdfGeometry";
 import { createPdfGeometryClient } from "../src/renderer/src/features/files/pdfGeometryClient";
 import {
   createPdfGeometryProcessor,

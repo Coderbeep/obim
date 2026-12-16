@@ -8,7 +8,7 @@ import type { FileItem } from "@shared/file-item";
 import { isValidFilename, stripLastExt } from "@shared/pathUtils";
 
 import { buildTreeLookup, toDirectoryTreePath } from "./explorer/fileExplorerTreeUtils";
-import { useFileRename } from "./fileActions";
+import { useFileRename } from "./fileMoveActions";
 import { useDirectoryMenu } from "./menus/useDirectoryMenu";
 import { shakeElement } from "./shake";
 import { useRevealInFileExplorer } from "./useRevealInFileExplorer";

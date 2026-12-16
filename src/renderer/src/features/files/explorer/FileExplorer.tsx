@@ -11,7 +11,9 @@ import {
   useGroupRef,
 } from "react-resizable-panels";
 
-import { useExternalFileImport, useFileCreate, useFileOpen } from "../fileActions";
+import { useExternalFileImport } from "../fileActions";
+import { useFileCreate } from "../useFileCreate";
+import { useFileOpen } from "../useFileOpen";
 import { useBookmarkMenu } from "../menus/useBookmarkMenu";
 import { useFileMenu } from "../menus/useFileMenu";
 import { loadBookmarks } from "../bookmarkPersistence";

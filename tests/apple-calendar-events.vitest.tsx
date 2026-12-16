@@ -103,6 +103,19 @@ it("uses the selected calendar IDs in every range and refreshes after the select
   );
 });
 
+it.each(["notDetermined", "writeOnly"] as const)("explains a Connect request that leaves access %s", async (status) => {
+  api.appleCalendar.mockResolvedValue({ success: true, status });
+  const { result } = renderHook(() => useAppleCalendarEvents(options));
+  await waitFor(() => expect(result.current.status).toBe(status));
+  expect(result.current.error).toBeNull();
+  await act(() => result.current.connect());
+  expect(result.current.status).toBe(status);
+  expect(result.current.isRefreshing).toBe(false);
+  expect(result.current.error).toContain("Privacy & Security");
+  expect(api.setAppleCalendarWatching).not.toHaveBeenCalled();
+  expect(api.appleCalendar.mock.calls.map(([request]) => request.type)).toEqual(["status", "connect"]);
+});
+
 it("does not request permission until Connect is explicit", async () => {
   let authorized = false;
   api.appleCalendar.mockImplementation(async (request) => {

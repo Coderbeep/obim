@@ -1,7 +1,13 @@
 import { taskBoardPreferencesAtom } from "../src/renderer/src/store/taskBoardPreferencesStore";
 import { fileSaveStatesByPathAtom } from "../src/renderer/src/store/fileSaveStore";
 import { fileLoadStatesByPathAtom } from "../src/renderer/src/store/fileLoadStore";
-import { fileBuffersByPathAtom } from "../src/renderer/src/store/fileBufferStore";
+import {
+  applyBackgroundNoteLinkMoveAtom,
+  fileBuffersByPathAtom,
+  PDF_LINK_CONFLICT_MESSAGE,
+} from "../src/renderer/src/store/fileBufferStore";
+import { saveDirtyFileBuffer } from "../src/renderer/src/features/files/dirtyFileBuffers";
+import { reconcileFileBuffer } from "../src/renderer/src/features/files/fileReconciliation";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { createStore, Provider } from "jotai";
 import type { PropsWithChildren } from "react";
@@ -85,6 +91,82 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("workspace restoration lifetime", () => {
+  it.each(["error", "conflict"] as const)(
+    "keeps ambiguous PDF links blocked after restarting with save state %s and reconciling disk",
+    async (phase) => {
+      const path = note.file.path;
+      const destination = "./Paper.pdf#page=1";
+      const original = `[old](${destination})\n`;
+      const draft = `[edited](${destination})\nmore typing\n`;
+      const disk = { content: "[old](Prior/Paper.pdf#page=1)\n", version: { id: "moved", mtimeMs: 2, sizeBytes: 29 } };
+      const first = setup();
+      await waitFor(() => expect(first.store.get(flushWorkspaceSessionAtom)).toBeTypeOf("function"));
+      act(() => {
+        first.store.set(fileBuffersByPathAtom, {
+          [path]: { savedText: disk.content, editorText: draft, version: disk.version },
+        });
+        first.store.set(applyBackgroundNoteLinkMoveAtom, {
+          updates: [],
+          root: "/notes",
+          move: {
+            beforePaths: ["Prior/note.md", "Prior/Paper.pdf", "Paper.pdf"],
+            afterPaths: ["note.md", "Prior/Paper.pdf", "Paper.pdf"],
+          },
+          beforeSources: new Map([["/notes/Prior/note.md", original]]),
+        });
+        if (phase === "conflict") first.store.set(fileSaveStatesByPathAtom, { [path]: { phase } });
+      });
+      const expected = [{ destination, candidates: ["Paper.pdf", "Prior/Paper.pdf"] }];
+      expect(first.store.get(fileBuffersByPathAtom)[path].pdfLinkConflicts).toEqual(expected);
+      await act(async () => first.store.get(flushWorkspaceSessionAtom)!());
+      const snapshot = vi.mocked(window.config.saveWorkspaceSession).mock.lastCall![0];
+      first.unmount();
+      vi.mocked(window.config.readWorkspaceSession).mockResolvedValue(
+        parseWorkspaceSession(JSON.parse(JSON.stringify(snapshot))),
+      );
+      service.readTextFile.mockResolvedValue({ success: true, ...disk });
+      const { store } = setup();
+      await waitFor(() => expect(store.get(flushWorkspaceSessionAtom)).toBeTypeOf("function"));
+      expect(store.get(fileBuffersByPathAtom)[path].editorText).toBe(draft);
+      expect(store.get(fileSaveStatesByPathAtom)[path]).toMatchObject({
+        phase: "error",
+        message: PDF_LINK_CONFLICT_MESSAGE,
+      });
+      act(() => {
+        reconcileFileBuffer(store, path, disk);
+      });
+      const save = vi.fn().mockResolvedValue({ success: true, version: disk.version });
+      expect(await saveDirtyFileBuffer(store, path, draft, save)).toEqual({
+        success: false,
+        error: PDF_LINK_CONFLICT_MESSAGE,
+      });
+      expect(save).not.toHaveBeenCalled();
+      expect(store.get(fileBuffersByPathAtom)[path].pdfLinkConflicts).toEqual(expected);
+      const fixed = draft.replace(destination, "Prior/Paper.pdf#page=1");
+      store.set(fileBuffersByPathAtom, (buffers) => ({ [path]: { ...buffers[path], editorText: fixed } }));
+      expect(await saveDirtyFileBuffer(store, path, fixed, save)).toEqual({ success: true });
+      expect(save).toHaveBeenCalledExactlyOnceWith(path, fixed, disk.version);
+    },
+  );
+
+  it("keeps disk review and link choices together when the recovered base differs from disk", async () => {
+    const path = note.file.path;
+    const destination = "./Paper.pdf#page=1";
+    const pdfLinkConflicts = [{ destination, candidates: ["Paper.pdf", "Prior/Paper.pdf"] }];
+    const draft = { savedText: "previous", editorText: `[paper](${destination})`, pdfLinkConflicts };
+    vi.mocked(window.config.readWorkspaceSession).mockResolvedValue({
+      ...session,
+      conflictedDrafts: [{ path, ...draft }],
+    });
+    const { store } = setup();
+    await waitFor(() => expect(store.get(flushWorkspaceSessionAtom)).toBeTypeOf("function"));
+    expect(store.get(fileBuffersByPathAtom)[path]).toEqual(draft);
+    expect(store.get(fileSaveStatesByPathAtom)[path]).toMatchObject({
+      phase: "conflict",
+      remote: { content: "loaded note" },
+    });
+  });
+
   it("round-trips conflicted drafts without adopting a newer disk version as their base", async () => {
     const first = setup();
     await waitFor(() => expect(first.store.get(flushWorkspaceSessionAtom)).toBeTypeOf("function"));

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
-import { openLinkedFile } from "@renderer/features/files/fileActions";
+import { openLinkedFile } from "@renderer/features/files/linkedFileNavigation";
 import {
   canonicalWikiNoteTarget,
   resolveWikiImageWorkspaceFile,

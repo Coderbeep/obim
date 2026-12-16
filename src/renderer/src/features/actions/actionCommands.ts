@@ -1,5 +1,4 @@
 import { IconFileText, IconFolder, IconFolders } from "@pierre/icons";
-import { IconGitBranch } from "@renderer/shared/icons/IconGitBranch";
 import { IconTask } from "@renderer/shared/icons/IconTask";
 
 import { MARKDOWN_INSERT_OPTIONS, type MarkdownInsertId } from "@renderer/shared/markdownInsertOptions";
@@ -47,20 +46,10 @@ type ActionCommandContext = {
   showKeyboardShortcuts: () => void;
   findFiles: () => void;
   exportNotePdf: (file: FileItem) => void;
-  openVersionHistory: () => void;
-  openFileHistory: (file: FileItem) => void;
   openMoveToFolder: (file: FileItem) => void;
   renameFile: (file: FileItem) => void;
   revealFile: (file: FileItem) => void | Promise<unknown>;
-  stageCurrentFile: () => void | Promise<unknown>;
-  syncNow: () => void | Promise<unknown>;
-  discardActiveFileChanges: () => void | Promise<unknown>;
-  canStageCurrentFile: boolean;
-  canSyncNow: boolean;
-  canDiscardActiveFileChanges: boolean;
-  stageCurrentFileDescription: string;
-  syncNowDescription: string;
-  discardActiveFileChangesDescription: string;
+  gitCommands: readonly ActionCommand[];
   toggleBookmark: (file: FileItem, bookmarked: boolean) => void | Promise<unknown>;
 };
 
@@ -91,20 +80,10 @@ export const createActionCommands = ({
   showKeyboardShortcuts,
   findFiles,
   exportNotePdf,
-  openVersionHistory,
-  openFileHistory,
   openMoveToFolder,
   renameFile,
   revealFile,
-  stageCurrentFile,
-  syncNow,
-  discardActiveFileChanges,
-  canStageCurrentFile,
-  canSyncNow,
-  canDiscardActiveFileChanges,
-  stageCurrentFileDescription,
-  syncNowDescription,
-  discardActiveFileChangesDescription,
+  gitCommands,
   toggleBookmark,
 }: ActionCommandContext): ActionCommand[] => {
   const activeDescription = activeFile ? activeFile.relativePath : "Open a file to use this action";
@@ -316,57 +295,7 @@ export const createActionCommands = ({
       keywords: ["research", "sources", "paper", "doi", "arxiv", "pdf"],
       perform: importArticle,
     },
-    {
-      id: "open-version-history",
-      label: ACTION_LABELS.openVersionHistory,
-      description: "Show workspace changes, saved versions, and remote status",
-      icon: IconGitBranch,
-      purpose: "Version history",
-      keywords: ["git", "source control", "changes", "sidebar", "sync"],
-      perform: openVersionHistory,
-    },
-    {
-      id: "file-history",
-      label: ACTION_LABELS.fileHistory,
-      description: activeDescription,
-      icon: IconGitBranch,
-      purpose: "Version history",
-      keywords: ["version", "git", "changes", "open file history", "sync"],
-      disabled: !hasActiveFile,
-      perform: () => {
-        if (activeFile && !activeFile.isDirectory) openFileHistory(activeFile);
-      },
-    },
-    {
-      id: "stage-current-file",
-      label: ACTION_LABELS.stageFile,
-      description: stageCurrentFileDescription,
-      icon: IconGitBranch,
-      purpose: "Version history",
-      keywords: ["git", "add", "prepare", "commit", "version control", "current file", "sync"],
-      disabled: !canStageCurrentFile,
-      perform: stageCurrentFile,
-    },
-    {
-      id: "sync-now",
-      label: ACTION_LABELS.syncNow,
-      description: syncNowDescription,
-      icon: IconGitBranch,
-      purpose: "Version history",
-      keywords: ["git", "fetch", "pull", "push", "origin", "remote", "sync now"],
-      disabled: !canSyncNow,
-      perform: syncNow,
-    },
-    {
-      id: "discard-active-file-changes",
-      label: ACTION_LABELS.discardFileChanges,
-      description: discardActiveFileChangesDescription,
-      icon: IconGitBranch,
-      purpose: "Version history",
-      keywords: ["git", "revert", "restore", "undo", "changes", "active file", "sync"],
-      disabled: !canDiscardActiveFileChanges,
-      perform: discardActiveFileChanges,
-    },
+    ...gitCommands,
   ];
 };
 

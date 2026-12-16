@@ -1,6 +1,6 @@
 # Web UI and Electron · `runtime`
 
-[Map](../README.md) · [File index](../inventory.md) · [startup](../flows.md#startup) · [switch](../flows.md#switch) · [Later work](../simplification.md#boundaries)
+[Map](../README.md) · [File index](../inventory.md) · [startup](../flows.md#startup) · [switch](../flows.md#switch) · [Decisions](../simplification.md#boundaries)
 
 Own process startup, window lifecycle, OS access and the transport boundary. Feature handlers still decide which payloads and operations make sense. [workspace](workspace.md) decides whether pending work permits leaving.
 
@@ -19,17 +19,17 @@ Development redirects userData and sessionData to `obim-dev` before paths are ca
 
 `registerTrustedRenderer` binds WebContents to one document. `isTrustedIpcSender` requires its live main frame and matching URL ignoring hash. Sandbox and context isolation are enabled, Node disabled. Preload throws without isolation, exposes `api` and `config`, serializes dropped files via `webUtils`, and returns listener removers. Shared types disappear at runtime. Check actual validation, e.g. `save-file` checks a version and resolves a workspace path, while `open-external-link` uses URL policy. A trusted sender alone does not validate data.
 
-`App` checks `getWorkspaceStatusSync`, gates session, explorer, dialogs and panes on initialization and mounts long-lived hosts outside row lifetimes. `app-close-requested` uses a request ID, response and timeout. `media` queues a workspace read, resolves the decoded path and returns bytes or 404. The ordinary shell requires preload. Browser entries are catalog pages and the editor consumer.
+`App` checks `getWorkspaceStatusSync`, gates session, explorer, dialogs and panes on initialization and mounts long-lived hosts outside row lifetimes. `app-close-requested` uses a request ID, response and timeout. `media` queues a workspace read, resolves the decoded path and returns bytes or 404. The ordinary shell requires preload. The design catalog has separate browser entries.
 
 ## Change guide
 
-For a new read-only file detail, extend the shared result, add a validated trusted handler beside related reads and a narrow preload method plus ambient declaration. Call it from a feature adapter with late-result checks. Reuse [files](files.md) resolution. No window change unless a new document or OS capability is involved. Keep listener cleanup paired on both sides.
+For a new read-only file detail, extend the shared result, add a validated trusted handler beside related reads and a narrow preload method plus ambient declaration. Call it from a feature adapter with late-result checks. Reuse [files](files.md) resolution. No window change unless a new document or OS capability is involved. In preload, expose a fixed channel with `onSignal` for zero arguments or `onPayload<T>` for one data argument. Both dispose the exact registered listener. Keep the native event private. Check [preload tests](../../../tests/file-explorer/preload-import.test.ts) when changing either helper.
 
 ## Verification
 
 Check rejected frames, navigation, matching close replies, removal on destruction and safe startup without a workspace. Mocked Electron cannot establish packaged CSP, permissions or OS behavior.
 
-From the root with installed dependencies and a current editor build ([prerequisites](delivery.md#checks)). Recommended filter
+From the repository root with [dependencies installed](delivery.md#checks), run
 
 ```sh
 pnpm exec vitest run tests/trusted-ipc.test.ts tests/app-window.vitest.ts tests/app-profile.test.ts tests/main-process-logging.vitest.ts tests/workspace-close.vitest.tsx tests/electron-vite-config.vitest.ts

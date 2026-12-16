@@ -7,12 +7,14 @@ import { openContextMenuAtom } from "@renderer/store/contextMenuStore";
 import { ACTION_LABELS } from "@renderer/shared/actionLabels";
 
 import { useFileOpenInNewPane } from "../useFileOpenInNewPane";
-import { useFileOpen, useFileRemove, useFileRename, useManageFileBookmark } from "../fileActions";
+import { useFileOpen } from "../useFileOpen";
+import { useFileRemove, useManageFileBookmark } from "../fileActions";
+import { useFileRename } from "../fileMoveActions";
 import { revealInSystemFileManager } from "../workspaceFileService";
 import { IconBookmarkX } from "../icons/IconBookmarkX";
 import { IconOpenInNewPane } from "../icons/IconOpenInNewPane";
 import { useFileClipboard } from "../useFileClipboard";
-import { createCopyMenuEntry } from "./copyMenuEntry";
+import { createCopyMenuEntry } from "./fileMenuEntries";
 import type { FileMenuTarget } from "./fileMenuTargets";
 import { useActionRunner } from "@renderer/features/actions/useActionRunner";
 

@@ -1,4 +1,7 @@
 import type { WorkspaceFileVersion } from "./file-item";
+import type { AmbiguousMovedPdfLink } from "./note-link-updates";
+import { isAbsoluteFsPath } from "./pathUtils";
+import { isPdfWorkspaceDestination } from "./pdf-workspace-destination";
 
 export const WORKSPACE_SESSION_VERSION = 1 as const;
 export const MAX_WORKSPACE_SESSION_FILE_ACCESSES = 2_000;
@@ -109,6 +112,7 @@ export interface WorkspaceSessionConflictDraft {
   savedText: string;
   editorText: string;
   version?: WorkspaceFileVersion;
+  pdfLinkConflicts?: AmbiguousMovedPdfLink[];
 }
 
 export interface WorkspaceSession {
@@ -131,6 +135,19 @@ const isBoundedString = (value: unknown, max = 8192): value is string =>
   typeof value === "string" && value.length > 0 && value.length <= max;
 const isStringArray = (value: unknown, max: number): value is string[] =>
   Array.isArray(value) && value.length <= max && value.every((item) => isBoundedString(item));
+const isPdfLinkConflict = (value: unknown): value is AmbiguousMovedPdfLink =>
+  isRecord(value) &&
+  isBoundedString(value.destination) &&
+  isPdfWorkspaceDestination(value.destination) &&
+  isStringArray(value.candidates, 100) &&
+  value.candidates.length > 0 &&
+  value.candidates.every(
+    (path) =>
+      !isAbsoluteFsPath(path) &&
+      !path.includes("\0") &&
+      !path.split(/[\\/]/).some((part) => !part || part === "." || part === "..") &&
+      /\.pdf$/i.test(path),
+  );
 export const MAX_TASK_BOARD_EXPANDED_SUBTASK_PATHS = 500;
 const isOneOf = <T extends string>(value: unknown, options: readonly T[]): value is T =>
   typeof value === "string" && options.includes(value as T);
@@ -333,6 +350,10 @@ export const parseWorkspaceSession = (value: unknown): WorkspaceSession | null =
           draft.savedText.length <= 5_000_000 &&
           typeof draft.editorText === "string" &&
           draft.editorText.length <= 5_000_000 &&
+          (draft.pdfLinkConflicts === undefined ||
+            (Array.isArray(draft.pdfLinkConflicts) &&
+              draft.pdfLinkConflicts.length <= 2_000 &&
+              draft.pdfLinkConflicts.every(isPdfLinkConflict))) &&
           (draft.version === undefined ||
             (isRecord(draft.version) &&
               (draft.version.id === undefined || isBoundedString(draft.version.id)) &&
@@ -491,6 +512,16 @@ export const parseWorkspaceSession = (value: unknown): WorkspaceSession | null =
             path: draft.path,
             savedText: draft.savedText,
             editorText: draft.editorText,
+            ...(draft.pdfLinkConflicts?.length
+              ? {
+                  pdfLinkConflicts: draft.pdfLinkConflicts.map(
+                    ({ destination, candidates }: AmbiguousMovedPdfLink) => ({
+                      destination,
+                      candidates: [...candidates],
+                    }),
+                  ),
+                }
+              : {}),
             ...(draft.version ? { version: { ...draft.version } } : {}),
           })),
         }

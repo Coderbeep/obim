@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({ createNewFile: vi.fn(async () => undefined) }));
 
-vi.mock("@renderer/features/files/fileActions", () => ({
+vi.mock("@renderer/features/files/useFileCreate", () => ({
   useFileCreate: () => ({ createNewFile: state.createNewFile }),
 }));
 

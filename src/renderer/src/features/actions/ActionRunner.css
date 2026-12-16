@@ -21,11 +21,6 @@
   white-space: nowrap;
 }
 
-.action-runner-back {
-  margin-left: -0.15rem;
-  color: var(--text-secondary);
-}
-
 .action-runner-results-shell {
   padding-top: 4px;
 }
@@ -61,13 +56,6 @@
   font-family: inherit;
   font-size: var(--text-ui-meta);
   font-weight: 400;
-  white-space: nowrap;
-}
-
-.action-runner-running {
-  flex: none;
-  color: var(--text-tertiary);
-  font-size: var(--text-ui-meta);
   white-space: nowrap;
 }
 

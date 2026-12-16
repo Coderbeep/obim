@@ -30,7 +30,7 @@ vi.mock("../../src/renderer/src/features/files/explorer/tree/useExplorerTreeDnd"
   },
 }));
 
-vi.mock("@renderer/features/files/fileActions", () => ({
+vi.mock("@renderer/features/files/fileMoveActions", () => ({
   useFileMove: () => ({ moveManyToDirectory: state.moveManyToDirectory }),
 }));
 

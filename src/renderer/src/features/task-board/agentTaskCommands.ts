@@ -30,9 +30,12 @@ export interface AgentTaskPorts {
   tasks(): readonly TaskBoardTask[];
   projects(): readonly TaskBoardProject[];
   dirty(path: string): boolean;
-  read(task: TaskBoardTask): Promise<string>;
+  read(task: TaskBoardTask, creationRequestId?: string): Promise<string>;
   create(title: string, source: string): Promise<TaskBoardTask>;
-  creationStorage: Pick<Storage, "getItem" | "setItem">;
+  creationStorage: {
+    getItem(requestId: string): string | null;
+    setItem(requestId: string, value: string, created?: TaskBoardTask): void;
+  };
   mutate: TaskFileMutation;
   removePin(task: TaskBoardTask): Promise<boolean>;
 }
@@ -70,9 +73,9 @@ export const createAgentTaskHandler = (ports: AgentTaskPorts) => {
     if (!ports.current() || generation !== ports.generation())
       throw new Error("The connected workspace is unavailable or changing.");
   };
-  const read = async (task: TaskBoardTask) => {
+  const read = async (task: TaskBoardTask, creationRequestId?: string) => {
     assertCurrent();
-    const source = await ports.read(task);
+    const source = await ports.read(task, creationRequestId);
     assertCurrent();
     return source;
   };
@@ -129,8 +132,10 @@ export const createAgentTaskHandler = (ports: AgentTaskPorts) => {
           throw new Error("The previous creation may have completed. Check list_tasks before creating another task.");
         const task = ports.tasks().find((entry) => entry.relativePath === receipt.path);
         if (!task) throw new Error("The previously created task was moved or removed. Refresh list_tasks.");
-        const source = await read(task);
-        return { task: await detail(parseTaskMarkdown(source, task) ?? task, source), reused: true };
+        const source = await read(task, requestId);
+        const currentTask = parseTaskMarkdown(source, task);
+        if (!currentTask) throw new Error("The previously created file is no longer a task. Refresh list_tasks.");
+        return { task: await detail(currentTask, source), reused: true };
       }
       let source = createTaskMarkdown({
         ...taskInput(fields),
@@ -145,7 +150,7 @@ export const createAgentTaskHandler = (ports: AgentTaskPorts) => {
       const task = await ports.create(fields.title, source);
       let warning: string | undefined;
       try {
-        ports.creationStorage.setItem(requestId, JSON.stringify({ inputHash, path: task.relativePath }));
+        ports.creationStorage.setItem(requestId, JSON.stringify({ inputHash, path: task.relativePath }), task);
       } catch {
         warning = "Task created, but its receipt could not be completed. Check list_tasks before retrying.";
       }

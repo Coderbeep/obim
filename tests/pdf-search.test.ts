@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 
+import { createPdfTextItemAdvanceMaps } from "../src/renderer/src/features/files/pdfGeometry";
 import {
   createPdfPageTextIndex,
-  createPdfTextItemAdvanceMaps,
   findPdfPageTextMatches,
   normalizePdfSearchQuery,
   pdfTextItemMatchGeometry,

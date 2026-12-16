@@ -1,16 +1,31 @@
 import { TZDate } from "react-day-picker";
 import { parseDueDate, toDateInputValue } from "@renderer/shared/date";
 import { isTimeValue } from "@renderer/shared/time";
-import type { AppleCalendarDetail, AppleCalendarEvent, AppleCalendarInterval } from "@shared/apple-calendar";
+import {
+  MAX_CALENDAR_EVENT_MS,
+  type AppleCalendarDetail,
+  type AppleCalendarEvent,
+  type AppleCalendarInterval,
+} from "@shared/apple-calendar";
 
 import type { CalendarEventEditorSession, CalendarEventFields } from "@renderer/store/calendarEventEditorStore";
 import type { TimedCalendarInterval } from "./calendarEventTimedHistory";
 export type { CalendarEventFields } from "@renderer/store/calendarEventEditorStore";
 
+const dayMs = 86_400_000;
+const validDuration = (ms: number) => ms > 0 && ms <= MAX_CALENDAR_EVENT_MS;
+
 export const shiftCalendarDay = (day: string, amount: number) => {
   const date = new Date(`${day}T00:00:00.000Z`);
   date.setUTCDate(date.getUTCDate() + amount);
   return date.toISOString().slice(0, 10);
+};
+
+/** The displayed end is inclusive. A one-day event has an offset of zero. */
+export const draftAllDaySpan = ({ startDay, endDay }: CalendarEventFields) => {
+  if (!parseDueDate(startDay) || !parseDueDate(endDay)) return undefined;
+  const offsetMs = Date.parse(endDay) - Date.parse(startDay);
+  return validDuration(offsetMs + dayMs) ? offsetMs / dayMs : undefined;
 };
 
 export const wallFields = (instant: string, timeZone: string) => {
@@ -123,9 +138,7 @@ export function draftInstants(day: string, time: string, zone: string) {
   const date = parseDueDate(day);
   if (!date || !isTimeValue(time)) return [];
   const wall = Date.parse(`${day}T${time}:00.000Z`);
-  const offsets = new Set(
-    [-86_400_000, 0, 86_400_000].map((shift) => new TZDate(wall + shift, zone).getTimezoneOffset()),
-  );
+  const offsets = new Set([-dayMs, 0, dayMs].map((shift) => new TZDate(wall + shift, zone).getTimezoneOffset()));
   return [...offsets]
     .map((offset) => wall + offset * 60_000)
     .filter((instant) => {
@@ -142,8 +155,12 @@ export const draftInstant = (fields: CalendarEventFields, edge: "start" | "end",
   return times.length === 1 ? times[0] : NaN;
 };
 
-export const draftDuration = (fields: CalendarEventFields, start?: string, end?: string) =>
-  draftInstant(fields, "end", end) - draftInstant(fields, "start", start);
+export const draftDuration = (value: CalendarEventEditorSession, chosen?: { start?: string; end?: string }) => {
+  const start = draftInstant(value.fields, "start", chosen?.start ?? knownCalendarInstant(value, "start"));
+  const end = draftInstant(value.fields, "end", chosen?.end ?? knownCalendarInstant(value, "end"));
+  const duration = end - start;
+  return validDuration(duration) ? duration : undefined;
+};
 
 export function endAfterStart(fields: CalendarEventFields, duration: number, startChoice?: string) {
   const start = startChoice

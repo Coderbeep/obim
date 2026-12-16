@@ -262,3 +262,35 @@ test("preload serializes PDF note imports through the dedicated PDF destination 
   ]);
   assert.equal((file.arrayBuffer as ReturnType<typeof vi.fn>).mock.calls.length, 0);
 });
+
+test("preload keeps native events private and disposes each subscription independently", () => {
+  const api = state.exposed.get("api") as Window["api"];
+  const config = state.exposed.get("config") as Window["config"];
+  const callback = vi.fn();
+  const nativeEvent = { sender: "native" };
+
+  const stopClose = api.onCloseCurrentTabShortcut(callback);
+  const close = state.on.mock.lastCall?.[1];
+  assert.equal(state.on.mock.lastCall?.[0], "close-current-tab-shortcut");
+  close(nativeEvent, "unexpected");
+  assert.deepEqual(callback.mock.lastCall, []);
+
+  const stopRequest = api.onAppCloseRequested(callback);
+  const request = state.on.mock.lastCall?.[1];
+  assert.equal(state.on.mock.lastCall?.[0], "app-close-requested");
+  request(nativeEvent, 17, "unexpected");
+  assert.deepEqual(callback.mock.lastCall, [17]);
+
+  const stopKeys = config.onKeyboardShortcutsChange(callback);
+  const keys = state.on.mock.lastCall?.[1];
+  const shortcuts = { bold: [] };
+  keys(nativeEvent, shortcuts, "unexpected");
+  assert.deepEqual(callback.mock.lastCall, [shortcuts]);
+
+  stopRequest();
+  assert.deepEqual(state.removeListener.mock.lastCall, ["app-close-requested", request]);
+  stopClose();
+  assert.deepEqual(state.removeListener.mock.lastCall, ["close-current-tab-shortcut", close]);
+  stopKeys();
+  assert.deepEqual(state.removeListener.mock.lastCall, ["keyboard-shortcuts-changed", keys]);
+});

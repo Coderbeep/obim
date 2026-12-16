@@ -6,8 +6,7 @@ import { fileDropExtension } from "./editorInput";
 import { imageSourceUrl } from "../files/imageSource";
 import { buttonVariants } from "@renderer/shared/ui/button";
 
-export { composeEditorExtensions, resetEditorHistory } from "@obim/editor/setup";
-export type { EditorExtensionParts } from "@obim/editor/setup";
+export { resetEditorHistory } from "@obim/editor/setup";
 
 export function createEditorExtensions({
   notify,

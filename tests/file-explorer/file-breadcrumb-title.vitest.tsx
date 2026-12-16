@@ -20,7 +20,7 @@ vi.mock("@obim/editor/codemirror-view", () => ({
   EditorView: { findFromDOM: state.findEditor },
 }));
 
-vi.mock("@renderer/features/files/fileActions", () => ({
+vi.mock("@renderer/features/files/fileMoveActions", () => ({
   useFileRename: () => ({ saveRename: state.saveRename, stopRenaming: state.stopRenaming }),
 }));
 

@@ -48,9 +48,14 @@ export const AppleCalendarSettings = () => {
   const [error, setError] = useState("");
   const [checking, setChecking] = useState(false);
   const sequence = useRef(0);
+  const connecting = useRef(false);
   const check = useCallback(async (type: "status" | "connect" | "open-settings") => {
+    // Focus can arrive on the initiating click or while macOS dismisses its prompt.
+    // A passive refresh must neither disable Connect nor supersede its result.
+    if (connecting.current) return;
     const id = ++sequence.current;
-    setChecking(true);
+    connecting.current = type === "connect";
+    setChecking(type !== "status");
     setError("");
     let status: AppleCalendarPermission | undefined;
     try {
@@ -73,12 +78,16 @@ export const AppleCalendarSettings = () => {
       }
     } catch (cause) {
       if (id === sequence.current) {
-        setPermission(status);
+        // Keep Connect available when the request failed before a new status arrived.
+        if (type !== "connect" || status) setPermission(status);
         setCatalog(undefined);
         setError(cause instanceof Error ? cause.message : "Could not check Apple Calendar access.");
       }
     } finally {
-      if (id === sequence.current) setChecking(false);
+      if (id === sequence.current) {
+        connecting.current = false;
+        setChecking(false);
+      }
     }
   }, []);
   useEffect(() => {
@@ -94,6 +103,7 @@ export const AppleCalendarSettings = () => {
     window.addEventListener("focus", refresh);
     return () => {
       sequence.current++;
+      connecting.current = false;
       window.removeEventListener("focus", refresh);
     };
   }, [enabled, check]);

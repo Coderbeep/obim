@@ -1,6 +1,6 @@
 # Apple Reminders · `reminders`
 
-[Map](../README.md) · [File index](../inventory.md) · [native sync](../flows.md#native-sync) · [switch](../flows.md#switch) · [Later work](../simplification.md#checkpoint)
+[Map](../README.md) · [File index](../inventory.md) · [native sync](../flows.md#native-sync) · [switch](../flows.md#switch) · [Decisions](../simplification.md#checkpoint)
 
 Own two-way synchronization between saved Markdown tasks and Apple Reminders, ownership, recovery and delivery of native changes. [tasks](tasks.md) owns edits, [workspace](workspace.md) gates writes. Apple Calendar has an independent watcher and no task pairing.
 
@@ -11,7 +11,7 @@ Own two-way synchronization between saved Markdown tasks and Apple Reminders, ow
 3. [`src/renderer/src/features/reminders/remindersSync.ts`](../../../src/renderer/src/features/reminders/remindersSync.ts) `syncReminders` accepts ports. Read `mergeReminderFields`, `checkpoint`, `pendingCreate` and deletion branches.
 4. [`src/main/reminders-request-scope.ts`](../../../src/main/reminders-request-scope.ts) `assertRemindersRequestScope` and `assertRemindersWatchScope` enforce current connection. Check both state files and `native/apple-reminders.swift` for actual effects.
 
-`WorkspaceContainer` mounts sync. `appleRemindersStore.ts`, `AppleRemindersSettings`, `RemindersSyncStatus` display actions, recovery and errors. `remindersProjects`, `remindersSections`, `remindersDeletion` adapt projects, sections and confirmed deletion. `remindersNotes` aliases task body functions. `src/shared/{apple-reminders,reminders-*}.ts` define wire data and validation. Main `reminders-ownership`, `reminders-checkpoint`, `reminders-sync-state`, `reminders-section-state` own admission and durable state. See `integrations/apple-reminders/README.md` for user setup.
+`WorkspaceContainer` mounts sync. `appleRemindersStore.ts`, `AppleRemindersSettings`, `RemindersSyncStatus` display actions, recovery and errors. `remindersProjects`, `remindersSections`, `remindersDeletion` adapt projects, sections and confirmed deletion. [Task files](../../../src/renderer/src/features/task-board/taskBoardFiles.ts) own `readTaskBody` and `replaceTaskBody`. Reminders decides when the body can sync. `src/shared/{apple-reminders,reminders-*}.ts` define wire data and validation. Main [`reminders-state-files`](../../../src/main/reminders-state-files.ts) reads both raw checkpoint formats. `reminders-ownership`, `reminders-checkpoint`, `reminders-sync-state`, `reminders-section-state` own admission and durable state. See `integrations/apple-reminders/README.md` for user setup.
 
 ## State and contracts
 
@@ -19,7 +19,7 @@ New connections select one list, map sections to projects and sync tags. Inbox r
 
 Swift `authorize`, `execute` and `executeSections` use EventKit. Explicit snapshot setup can prompt. `watchChanges` is passive. Section/tag metadata depends on the RemCTL-derived Objective-C adapter. Main frames watch output, rechecks scope, drops destroyed senders, clears on root change and stops at last subscriber or quit. Renderer unsubscribes store, workspace, focus and IPC and clears debounce. Focus/resume allow retry. Failures stay visible.
 
-Saved changes and signals coalesce after one second. A busy run remembers another pass. Dirty tasks wait. Run identity includes renderer generation and project revision. Main guards queued mutations separately. Notes preference changes share the native queue. No cancellation can undo an already committed native write.
+Saved changes and signals coalesce after one second. A busy run remembers another pass. Paired task updates wait for unsaved drafts. Incoming project renames take the earlier `reconcileRemindersProjects` path through [project assignments](tasks.md). A known draft blocks the batch before writes. The per-task transform rechecks for later edits. Save or revert affected notes, then retry pending work from project recovery. Run identity includes renderer generation and project revision. Main guards queued mutations separately. Notes preference changes share the native queue. No cancellation can undo an already committed native write.
 
 ## Change guide
 
@@ -29,8 +29,8 @@ For a late update after switch, distinguish a stale child event (`send` and watc
 
 Check A→B→A, a stale unsubscribe, one follow-up, no write after a late snapshot, draining an already started write, ownership, pending recovery and explicit permission only. Mocks cannot validate OS metadata compatibility, permission UI or iCloud delivery.
 
-From the root with installed dependencies and a current editor build ([prerequisites](delivery.md#checks)). Recommended filter
+From the repository root with [dependencies installed](delivery.md#checks), run
 
 ```sh
-pnpm exec vitest run tests/apple-reminders-watch.test.ts tests/reminders-sync-runtime.vitest.tsx tests/reminders-native-queue.test.ts tests/reminders-workspace-scope.test.ts tests/reminders-section-main.test.ts tests/reminders-sync.test.ts tests/reminders-trash.test.ts tests/workspace-transition.vitest.ts
+pnpm exec vitest run tests/apple-reminders-watch.test.ts tests/reminders-sync-runtime.vitest.tsx tests/reminders-native-queue.test.ts tests/reminders-workspace-scope.test.ts tests/reminders-section-main.test.ts tests/reminders-sync.test.ts tests/reminders-deletion.test.ts tests/reminders-trash.test.ts tests/workspace-transition.vitest.ts
 ```

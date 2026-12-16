@@ -1,19 +1,62 @@
 import {
   note,
   taskSource,
+  openedVersion,
+  boundaryMocks,
   renderBoard,
   fixtures,
   resetTaskBoardFixtures,
   cleanupTaskBoardFixtures,
 } from "./task-board/fixtures";
-import { act, waitFor } from "@testing-library/react";
-import { createStore } from "jotai";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { createStore, Provider } from "jotai";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { appleRemindersActionsAtom, appleRemindersSyncAtom } from "../src/renderer/src/store/appleRemindersStore";
 import { taskBoardProjectMutationCountAtom } from "../src/renderer/src/store/taskBoardProjectMutationStore";
+import { fileBuffersByPathAtom } from "../src/renderer/src/store/fileBufferStore";
+import { useTaskBoardWorkspace } from "../src/renderer/src/features/task-board/taskBoardWorkspace";
+import { useTaskFileMutation } from "../src/renderer/src/features/task-board/useTaskActions";
+import { useTaskBoardProjects } from "../src/renderer/src/features/task-board/useTaskBoardProjects";
 
 beforeEach(resetTaskBoardFixtures);
 afterEach(cleanupTaskBoardFixtures);
+
+it.each(["before", "during"] as const)("protects typing %s an incoming project rename", async (timing) => {
+  const file = note("/notes/Research.md");
+  const clean = note("/notes/Other.md");
+  if (timing === "before") fixtures.sources[clean.path] = taskSource("Other");
+  const savedText = taskSource("Paper");
+  fixtures.sources[file.path] = savedText;
+  const store = createStore();
+  const draft = { savedText, editorText: savedText + "Still writing", version: openedVersion };
+  if (timing === "before") store.set(fileBuffersByPathAtom, { [file.path]: draft });
+  const { result } = renderHook(
+    () => {
+      const workspace = useTaskBoardWorkspace();
+      const { mutateTaskFile } = useTaskFileMutation(workspace);
+      const actions = useTaskBoardProjects({ workspace, mutateTaskFile, origin: "reminders", notifyError: vi.fn() });
+      return { workspace, actions };
+    },
+    { wrapper: ({ children }) => <Provider store={store}>{children}</Provider> },
+  );
+  await waitFor(() => expect(result.current.workspace.hasLoaded).toBe(true));
+  await act(async () => {
+    const rename = result.current.actions.updateProject("Research", { name: "Writing" });
+    if (timing === "during") store.set(fileBuffersByPathAtom, { [file.path]: draft });
+    expect(await rename).toBe(false);
+  });
+  expect(boundaryMocks.saveFile).not.toHaveBeenCalled();
+  expect(fixtures.sources[file.path]).toBe(savedText);
+  expect(store.get(fileBuffersByPathAtom)[file.path]).toEqual(draft);
+  expect(result.current.workspace.projectRecovery?.files.map(({ path }) => path)).toEqual([file.path]);
+  expect(fixtures.configExists).toBe(false);
+
+  act(() => store.set(fileBuffersByPathAtom, { [file.path]: { ...draft, editorText: savedText } }));
+  await act(async () => expect(await result.current.workspace.projectRecovery!.retry()).toBe(true));
+  expect(fixtures.sources[file.path]).toBe(savedText.replace("Research", "Writing"));
+  if (timing === "before") expect(fixtures.sources[clean.path]).toBe(taskSource("Other", "Writing"));
+  expect(result.current.workspace.projectRecovery).toBeNull();
+});
 
 const setup = () => {
   const file = note("/notes/Research.md");

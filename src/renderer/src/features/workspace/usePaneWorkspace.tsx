@@ -1,20 +1,14 @@
-import { waitForWorkspaceActivity } from "@renderer/store/workspaceTransitionStore";
 import { getWorkspaceTabBufferPaths } from "@renderer/store/workspaceBufferOwnership";
 import { useAtomValue, useSetAtom, useStore } from "jotai";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { DragEvent } from "react";
 
-import {
-  hasPendingFileSaves,
-  saveDirtyFileBuffers,
-  waitForPendingFileSaves,
-} from "@renderer/features/files/dirtyFileBuffers";
+import { saveDirtyFileBuffers } from "@renderer/features/files/dirtyFileBuffers";
+import { prepareWorkspaceClose } from "@renderer/features/files/workspaceTransition";
 import { parseJsonData } from "@renderer/shared/parseJsonData";
 import { useAppDndActions } from "@renderer/shared/dnd/AppDndProvider";
 import { activePaneIdAtom, workspacePanesAtom } from "@renderer/store/editorPaneStore";
 import { workspaceTabsByIdAtom } from "@renderer/store/editorTabStore";
-import { flushWorkspaceSessionAtom } from "@renderer/store/workspaceViewStateStore";
-import { fileBuffersByPathAtom } from "@renderer/store/fileBufferStore";
 import {
   activateWorkspaceResourceAtom,
   activateWorkspaceTabAtom,
@@ -36,7 +30,6 @@ import { fileTreeAtom } from "@renderer/store/fileExplorerStore";
 import { findItemNode } from "@renderer/features/files/fileTreeUtils";
 
 import type { WorkspaceItemResolver } from "./workspaceItemOperations";
-import type { WorkspaceItemViewMap } from "./workspaceItemView";
 
 export const createNewPaneId = () => `pane-${crypto.randomUUID()}`;
 
@@ -55,7 +48,6 @@ export const useCloseTabAction = ({
 }: {
   onClosed?: (closed: { item: WorkspaceItem; paneId: string; tabId: string }) => void;
   resolveWorkspaceItem: WorkspaceItemResolver;
-  views: WorkspaceItemViewMap;
 }) => {
   const store = useStore();
   const closeWorkspaceTab = useSetAtom(closeWorkspaceTabAtom);
@@ -95,18 +87,7 @@ export const useAppCloseGuard = () => {
     const removeRequestListener = window.api.onAppCloseRequested?.(async (requestId) => {
       let allow = false;
       try {
-        await window.api.cancelGitSync?.();
-        await waitForWorkspaceActivity();
-        await waitForPendingFileSaves();
-        const saved = await saveDirtyFileBuffers(store);
-        await waitForPendingFileSaves();
-        await store
-          .get(flushWorkspaceSessionAtom)?.()
-          .catch((error) => console.error("Could not save reading positions before close:", error));
-        allow =
-          saved.success &&
-          !hasPendingFileSaves() &&
-          Object.values(store.get(fileBuffersByPathAtom)).every((buffer) => buffer.savedText === buffer.editorText);
+        allow = await prepareWorkspaceClose(store);
       } catch (error) {
         console.error("Could not prepare the workspace for app close:", error);
       }
@@ -141,11 +122,9 @@ export const useAppCloseGuard = () => {
 export const usePaneWorkspace = ({
   openDroppedFile,
   resolveWorkspaceItem,
-  views,
 }: {
   openDroppedFile: (file: FileItem, options: { openInNewTab: true; paneId: string }) => Promise<boolean>;
   resolveWorkspaceItem: WorkspaceItemResolver;
-  views: WorkspaceItemViewMap;
 }) => {
   const appDnd = useAppDndActions();
   const onPaneDragOver = (event: DragEvent<HTMLElement>) => {
@@ -175,7 +154,7 @@ export const usePaneWorkspace = ({
   const rememberClosedTab = useCallback(({ item, paneId }: { item: WorkspaceItem; paneId: string }) => {
     setClosedTabs((current) => [{ item, paneId }, ...current].slice(0, 20));
   }, []);
-  const { closeTab, closeActiveTab } = useCloseTabAction({ onClosed: rememberClosedTab, resolveWorkspaceItem, views });
+  const { closeTab, closeActiveTab } = useCloseTabAction({ onClosed: rememberClosedTab, resolveWorkspaceItem });
 
   const activateTab = (paneId: string, tabId: string) => activateTabAction({ paneId, tabId });
 

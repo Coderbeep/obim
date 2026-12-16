@@ -6,14 +6,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   useExternalFileImport,
-  useFileCreate,
   useFileCopy,
-  useFileMove,
-  useFileOpen,
   useFileRemove,
-  useFileRename,
   useManageFileBookmark,
 } from "../src/renderer/src/features/files/fileActions";
+import { useFileCreate } from "../src/renderer/src/features/files/useFileCreate";
+import { useFileMove, useFileRename } from "../src/renderer/src/features/files/fileMoveActions";
+import { useFileOpen } from "../src/renderer/src/features/files/useFileOpen";
 import { bookmarksAtom } from "../src/renderer/src/store/bookmarkStore";
 import { contextMenuRequestAtom } from "../src/renderer/src/store/contextMenuStore";
 import {
@@ -221,6 +220,75 @@ describe("bookmark batch actions", () => {
       ".obim/bookmarks.json",
       expect.stringContaining('"path": "added.md"'),
     );
+  });
+
+  it("keeps existing objects and appends the last candidate at its first position", async () => {
+    const existing = note("/notes/existing.md");
+    const first = note("/notes/first.md");
+    const second = note("/notes/second.md");
+    const replacement = { ...first, filename: "latest" };
+    const { result, store } = renderBookmarkActions([existing]);
+
+    await act(() => result.current.addBookmarks([first, second, replacement, { ...existing, filename: "ignored" }]));
+
+    const bookmarks = store.get(bookmarksAtom);
+    expect(bookmarks).toEqual([existing, replacement, second]);
+    expect(bookmarks[0]).toBe(existing);
+    expect(bookmarks[1]).toBe(replacement);
+    expect(window.api.upsertFile).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(["addBookmarks", "removeBookmarks"] as const)(
+    "skips empty, directory and no-op %s writes",
+    async (operation) => {
+      const existing = note("/notes/existing.md");
+      const { result, store } = renderBookmarkActions([existing]);
+      const initial = store.get(bookmarksAtom);
+
+      await act(() => result.current[operation]([]));
+      await act(() => result.current[operation]([directory("/notes/folder")]));
+      await act(() => result.current[operation]([operation === "addBookmarks" ? existing : note("/notes/unknown.md")]));
+
+      expect(window.api.upsertFile).not.toHaveBeenCalled();
+      expect(store.get(bookmarksAtom)).toBe(initial);
+    },
+  );
+
+  it("publishes removal only after persistence and preserves survivor order", async () => {
+    const first = note("/notes/first.md");
+    const removed = note("/notes/removed.md");
+    const last = note("/notes/last.md");
+    const { result, store } = renderBookmarkActions([first, removed, last]);
+    const initial = store.get(bookmarksAtom);
+    let complete!: (value: boolean) => void;
+    vi.mocked(window.api.upsertFile).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          complete = resolve;
+        }),
+    );
+
+    const pending = result.current.removeBookmarks([removed, removed]);
+    expect(store.get(bookmarksAtom)).toBe(initial);
+    await act(async () => {
+      complete(true);
+      await pending;
+    });
+
+    expect(store.get(bookmarksAtom)).toEqual([first, last]);
+    expect(store.get(bookmarksAtom)[0]).toBe(first);
+    expect(store.get(bookmarksAtom)[1]).toBe(last);
+  });
+
+  it("propagates a failed removal without publishing", async () => {
+    const existing = note("/notes/existing.md");
+    const { result, store } = renderBookmarkActions([existing]);
+    const initial = store.get(bookmarksAtom);
+    const failure = new Error("storage unavailable");
+    vi.mocked(window.api.upsertFile).mockRejectedValueOnce(failure);
+
+    await expect(result.current.removeBookmark(existing)).rejects.toBe(failure);
+    expect(store.get(bookmarksAtom)).toBe(initial);
   });
 
   it("removes a deduplicated bookmark batch", async () => {

@@ -20,7 +20,6 @@ import {
   activatePaneTab,
   activateWorkspaceResource,
   closeWorkspaceTab,
-  commitWorkspaceHistoryNavigation,
   insertWorkspacePane,
   moveWorkspacePane,
   moveWorkspaceTab,
@@ -87,14 +86,6 @@ export const activateWorkspaceTabAtom = atom(null, (get, set, { paneId, tabId }:
   set(workspacePanesAtom, activatePaneTab(get(workspacePanesAtom), paneId, tabId));
   set(activePaneIdAtom, paneId);
 });
-
-/** Activates a tab in its pane while preserving keyboard focus in the current pane. */
-export const activateWorkspaceTabInBackgroundAtom = atom(
-  null,
-  (get, set, { paneId, tabId }: { paneId: string; tabId: string }) => {
-    set(workspacePanesAtom, activatePaneTab(get(workspacePanesAtom), paneId, tabId));
-  },
-);
 
 export const activateWorkspacePaneAtom = atom(null, (get, set, paneId: string) => {
   if (get(workspacePanesAtom).some((pane) => pane.id === paneId)) set(activePaneIdAtom, paneId);
@@ -213,17 +204,6 @@ export const resizeWorkspacePanePairAtom = atom(
         payload.rightSize,
       ),
     );
-  },
-);
-
-export const commitWorkspaceHistoryNavigationAtom = atom(
-  null,
-  (get, set, payload: { direction: "back" | "forward"; tabId: string; targetResourceKey: string }) => {
-    const tab = get(workspaceTabsByIdAtom)[payload.tabId];
-    if (!tab) return;
-    const next = commitWorkspaceHistoryNavigation(tab, payload.direction, payload.targetResourceKey);
-    if (next === tab) return;
-    set(workspaceTabsByIdAtom, (tabs) => ({ ...tabs, [payload.tabId]: next }));
   },
 );
 

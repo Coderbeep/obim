@@ -4,7 +4,10 @@ import type {
   GitConflictResolutionRequest,
   GitFileRestoreRequest,
   GitFileRevisionRequest,
+  GitFileStatusChangeEvent,
+  GitSyncOutcome,
 } from "@shared/git";
+import type { ShortcutOverrides } from "@shared/keyboard-shortcuts";
 import type { WorkspaceSession } from "@shared/workspace-session";
 import type { WorkspaceFileChange } from "@shared/workspace-change";
 import type { ZoomShortcut } from "@shared/zoom-shortcuts";
@@ -15,6 +18,24 @@ import type { AgentTaskEnvelope, AgentTaskResult } from "@shared/agent-tasks";
 if (!process.contextIsolated) {
   throw new Error("contextIsolation must be enabled in the BrowserWindow");
 }
+
+// Only fixed channels are exposed. A renderer callback receives at most the declared payload.
+const subscribe = (channel: string, listener: Parameters<typeof ipcRenderer.on>[1]) => {
+  ipcRenderer.on(channel, listener);
+  return () => {
+    ipcRenderer.removeListener(channel, listener);
+  };
+};
+const onPayload =
+  <T>(channel: string) =>
+  (callback: (payload: T) => void) =>
+    subscribe(channel, (_event, payload: T) => {
+      callback(payload);
+    });
+const onSignal = (channel: string) => (callback: () => void) =>
+  subscribe(channel, () => {
+    callback();
+  });
 
 const serializeExternalFiles = (files: readonly File[]) =>
   Promise.all(
@@ -30,30 +51,18 @@ contextBridge.exposeInMainWorld("api", {
   appleCalendar: (request: AppleCalendarRequest, workspacePath?: string) =>
     ipcRenderer.invoke("apple-calendar", request, workspacePath),
   setAppleCalendarWatching: (watching: boolean) => ipcRenderer.invoke("set-apple-calendar-watching", watching),
-  onAppleCalendarChanged: (callback: (event: AppleCalendarChangeEvent) => void) => {
-    const listener = (_event: Electron.IpcRendererEvent, event: AppleCalendarChangeEvent) => callback(event);
-    ipcRenderer.on("apple-calendar-changed", listener);
-    return () => ipcRenderer.removeListener("apple-calendar-changed", listener);
-  },
+  onAppleCalendarChanged: onPayload<AppleCalendarChangeEvent>("apple-calendar-changed"),
   getAgentTaskAccess: () => ipcRenderer.invoke("get-agent-task-access"),
   setAgentTaskAccess: (workspace: string, enabled: boolean) =>
     ipcRenderer.invoke("set-agent-task-access", workspace, enabled),
   setAgentTaskHandler: (workspace: string, ready: boolean) =>
     ipcRenderer.invoke("set-agent-task-handler", workspace, ready),
-  onAgentTaskCommand: (callback: (request: AgentTaskEnvelope) => void | Promise<void>) => {
-    const listener = (_event: Electron.IpcRendererEvent, request: AgentTaskEnvelope) => void callback(request);
-    ipcRenderer.on("agent-task-command", listener);
-    return () => ipcRenderer.removeListener("agent-task-command", listener);
-  },
+  onAgentTaskCommand: onPayload<AgentTaskEnvelope>("agent-task-command"),
   respondToAgentTaskCommand: (id: string, result: AgentTaskResult) => ipcRenderer.send("agent-task-result", id, result),
   appleReminders: (request, workspacePath: string) => ipcRenderer.invoke("apple-reminders", request, workspacePath),
   setAppleRemindersWatching: (workspacePath: string, watching: boolean) =>
     ipcRenderer.invoke("set-apple-reminders-watching", workspacePath, watching),
-  onAppleRemindersChanged: (callback: (event: AppleRemindersChangeEvent) => void) => {
-    const listener = (_event: Electron.IpcRendererEvent, event: AppleRemindersChangeEvent) => callback(event);
-    ipcRenderer.on("apple-reminders-changed", listener);
-    return () => ipcRenderer.removeListener("apple-reminders-changed", listener);
-  },
+  onAppleRemindersChanged: onPayload<AppleRemindersChangeEvent>("apple-reminders-changed"),
   getRemindersAccountOwnership: (workspacePath: string, sourceId: string) =>
     ipcRenderer.invoke("get-reminders-account-ownership", workspacePath, sourceId),
   releaseRemindersAccount: (workspacePath: string, sourceId: string) =>
@@ -109,11 +118,7 @@ contextBridge.exposeInMainWorld("api", {
   getGitRemoteConfiguration: () => ipcRenderer.invoke("get-git-remote-configuration"),
   getGitRemoteSyncStatus: () => ipcRenderer.invoke("get-git-remote-sync-status"),
   getGitSyncOutcome: () => ipcRenderer.invoke("get-git-sync-outcome"),
-  onGitSyncOutcomeChanged: (callback) => {
-    const listener = (_event, outcome) => callback(outcome);
-    ipcRenderer.on("git-sync-outcome-changed", listener);
-    return () => ipcRenderer.removeListener("git-sync-outcome-changed", listener);
-  },
+  onGitSyncOutcomeChanged: onPayload<GitSyncOutcome>("git-sync-outcome-changed"),
   getGitAutoSyncSettings: () => ipcRenderer.invoke("get-git-auto-sync-settings"),
   setGitAutoSyncSettings: (settings) => ipcRenderer.invoke("set-git-auto-sync-settings", settings),
   cancelGitSync: () => ipcRenderer.invoke("cancel-git-sync"),
@@ -135,11 +140,7 @@ contextBridge.exposeInMainWorld("api", {
     ipcRenderer.invoke("get-git-conflict-preview", request),
   resolveGitConflict: (request: GitConflictResolutionRequest) => ipcRenderer.invoke("resolve-git-conflict", request),
   abortGitRemoteReconciliation: () => ipcRenderer.invoke("abort-git-remote-reconciliation"),
-  onGitFileStatusChanged: (callback) => {
-    const listener = (_event: Electron.IpcRendererEvent, change) => callback(change);
-    ipcRenderer.on("git-file-status-changed", listener);
-    return () => ipcRenderer.removeListener("git-file-status-changed", listener);
-  },
+  onGitFileStatusChanged: onPayload<GitFileStatusChangeEvent>("git-file-status-changed"),
   importExternalFiles: async (files: readonly File[], destinationDirectoryPath) => {
     const sources = await serializeExternalFiles(files);
     return ipcRenderer.invoke("import-external-files", sources, destinationDirectoryPath);
@@ -166,38 +167,14 @@ contextBridge.exposeInMainWorld("api", {
   openExternalLink: (url: string) => ipcRenderer.invoke("open-external-link", url),
   focusAppWindow: () => ipcRenderer.send("focus-app-window"),
   setPdfViewerShortcutFocus: (focused: boolean) => ipcRenderer.send("pdf-viewer-shortcut-focus", focused),
-  onPdfZoomShortcut: (callback: (shortcut: ZoomShortcut) => void) => {
-    const listener = (_event: Electron.IpcRendererEvent, shortcut: ZoomShortcut) => callback(shortcut);
-    ipcRenderer.on("pdf-zoom-shortcut", listener);
-    return () => ipcRenderer.removeListener("pdf-zoom-shortcut", listener);
-  },
-  onCloseCurrentTabShortcut: (callback: () => void) => {
-    const listener = () => callback();
-    ipcRenderer.on("close-current-tab-shortcut", listener);
-    return () => ipcRenderer.removeListener("close-current-tab-shortcut", listener);
-  },
-  onReopenLastClosedTabShortcut: (callback: () => void) => {
-    const listener = () => callback();
-    ipcRenderer.on("reopen-last-closed-tab-shortcut", listener);
-    return () => ipcRenderer.removeListener("reopen-last-closed-tab-shortcut", listener);
-  },
-  onAppCloseRequested: (callback: (requestId: number) => void | Promise<void>) => {
-    const listener = (_event: Electron.IpcRendererEvent, requestId: number) => void callback(requestId);
-    ipcRenderer.on("app-close-requested", listener);
-    return () => ipcRenderer.removeListener("app-close-requested", listener);
-  },
+  onPdfZoomShortcut: onPayload<ZoomShortcut>("pdf-zoom-shortcut"),
+  onCloseCurrentTabShortcut: onSignal("close-current-tab-shortcut"),
+  onReopenLastClosedTabShortcut: onSignal("reopen-last-closed-tab-shortcut"),
+  onAppCloseRequested: onPayload<number>("app-close-requested"),
   respondToAppClose: (requestId: number, allow: boolean) =>
     ipcRenderer.send("app-close-response", { requestId, allow }),
-  onAppCloseTimeout: (callback: () => void) => {
-    const listener = () => callback();
-    ipcRenderer.on("app-close-timeout", listener);
-    return () => ipcRenderer.removeListener("app-close-timeout", listener);
-  },
-  onWorkspaceFilesChanged: (callback: (changes: WorkspaceFileChange[]) => void) => {
-    const listener = (_event: Electron.IpcRendererEvent, changes: WorkspaceFileChange[]) => callback(changes);
-    ipcRenderer.on("workspace-files-changed", listener);
-    return () => ipcRenderer.removeListener("workspace-files-changed", listener);
-  },
+  onAppCloseTimeout: onSignal("app-close-timeout"),
+  onWorkspaceFilesChanged: onPayload<WorkspaceFileChange[]>("workspace-files-changed"),
 });
 
 contextBridge.exposeInMainWorld("config", {
@@ -229,11 +206,7 @@ contextBridge.exposeInMainWorld("config", {
   setZoomFactor: (zoomFactor: number) => ipcRenderer.invoke("set-zoom-factor", zoomFactor),
   getAppVersionSync: () => ipcRenderer.sendSync("get-app-version-sync"),
   getKeyboardShortcutsSync: () => ipcRenderer.sendSync("get-keyboard-shortcuts-sync"),
-  onKeyboardShortcutsChange: (callback) => {
-    const listener = (_event, shortcuts) => callback(shortcuts);
-    ipcRenderer.on("keyboard-shortcuts-changed", listener);
-    return () => ipcRenderer.removeListener("keyboard-shortcuts-changed", listener);
-  },
+  onKeyboardShortcutsChange: onPayload<ShortcutOverrides>("keyboard-shortcuts-changed"),
   setShortcutRecording: (recording) => ipcRenderer.send("shortcut-recording", recording),
   getConfigValue: (key) => ipcRenderer.invoke("get-config-value", key),
   updateConfig: (key, value) => ipcRenderer.invoke("update-config", key, value),

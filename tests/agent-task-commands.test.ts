@@ -144,6 +144,16 @@ test("retains authored changes on retry and does not recreate moved or removed t
   expect(h.ports.create).toHaveBeenCalledTimes(1);
 });
 
+test("rejects a stale task index entry when the receipt now points at plain text", async () => {
+  const h = setup();
+  const task = savedTask(await h.call(create));
+  const stale = h.ports.tasks();
+  h.ports.tasks = () => stale;
+  h.files.set(task.path, "A different note");
+  expect(await h.call(create)).toMatchObject({ success: false });
+  expect(h.ports.create).toHaveBeenCalledTimes(1);
+});
+
 test("rejects corrupt receipts and stops before creation when storage fails", async () => {
   const h = setup();
   h.receipts.set(create.arguments.requestId, "broken JSON");

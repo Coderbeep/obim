@@ -31,16 +31,19 @@ const apiMocks = vi.hoisted(() => ({
   upsertFile: vi.fn(),
 }));
 
-vi.mock("@renderer/features/files/workspaceFileService", () => ({
+vi.mock("@renderer/features/files/workspaceFileService", async (original) => ({
+  ...(await original<typeof import("@renderer/features/files/workspaceFileService")>()),
   createFile: boundaryMocks.createFile,
   readTextFile: boundaryMocks.readTextFile,
   saveFile: boundaryMocks.saveFile,
 }));
 
-vi.mock("@renderer/features/files/fileActions", () => ({
+vi.mock("@renderer/features/files/useFileCreate", () => ({
   useFileCreate: () => ({ createMarkdownFile: boundaryMocks.createMarkdownFile }),
-  useFileOpen: () => ({ open: boundaryMocks.open }),
-  useFileRemove: () => ({ remove: boundaryMocks.remove }),
+}));
+vi.mock("@renderer/features/files/useFileOpen", () => ({ useFileOpen: () => ({ open: boundaryMocks.open }) }));
+vi.mock("@renderer/features/files/fileActions", () => ({ useFileRemove: () => ({ remove: boundaryMocks.remove }) }));
+vi.mock("@renderer/features/files/fileMoveActions", () => ({
   useFileRename: () => ({ saveRename: boundaryMocks.saveRename, startRenaming: boundaryMocks.startRenaming }),
 }));
 
@@ -165,7 +168,7 @@ export const resetTaskBoardFixtures = () => {
       const path = `${directory}/${filename}`;
       if (path in fixtures.sources) return { success: false, error: "Destination file already exists" };
       fixtures.sources[path] = content;
-      return { success: true, file: note(path) };
+      return { success: true, file: { ...note(path), version: openedVersion } };
     });
   boundaryMocks.open.mockResolvedValue(undefined);
   boundaryMocks.remove.mockReset().mockResolvedValue(true);

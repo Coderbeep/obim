@@ -18,8 +18,10 @@ const workspaceContainerState = vi.hoisted(() => ({
   renders: [] as Array<{ resolveWorkspaceItem: WorkspaceItemResolver; views: WorkspaceItemViewMap }>,
 }));
 
-vi.mock("@renderer/features/files/fileActions", () => ({
+vi.mock("@renderer/features/files/useFileCreate", () => ({
   useFileCreate: () => ({ createNewFile: workspaceContainerState.createNewFile }),
+}));
+vi.mock("@renderer/features/files/useFileOpen", () => ({
   useFileOpen: () => ({
     open: workspaceContainerState.open,
     openLinkedFile: workspaceContainerState.openLinkedFile,

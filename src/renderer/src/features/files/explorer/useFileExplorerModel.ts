@@ -11,7 +11,7 @@ import { useFileTree } from "@pierre/trees/react";
 import { useAtomValue, useSetAtom, useStore } from "jotai";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 
-import { useFileRename } from "../fileActions";
+import { useFileRename } from "../fileMoveActions";
 import { explorerSortAtom } from "@renderer/store/explorerSortStore";
 import { compareExplorerEntries } from "./fileExplorerSorting";
 import { FILE_GLYPH_ICONS } from "@renderer/shared/icons/FileGlyphs";

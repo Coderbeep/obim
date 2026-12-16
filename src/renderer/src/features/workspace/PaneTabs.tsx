@@ -6,7 +6,7 @@ import type { CSSProperties, DragEvent, ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { Button } from "@renderer/shared/ui/button";
-import { useFileOpen } from "@renderer/features/files/fileActions";
+import { useFileOpen } from "@renderer/features/files/useFileOpen";
 import { fileTreeAtom, workspaceFilesAtom } from "@renderer/store/fileExplorerStore";
 import { getPdfNotesGroups } from "@shared/explorer-pdf-notes";
 import { isMarkdownFile } from "@shared/mime-types";
@@ -32,11 +32,7 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from "@renderer/shared/ui/dropdown-menu";
-import {
-  getWorkspaceFilePath,
-  isFileWorkspaceItem,
-  type WorkspaceItem,
-} from "@shared/workspace";
+import { getWorkspaceFilePath, isFileWorkspaceItem, type WorkspaceItem } from "@shared/workspace";
 
 import type { WorkspaceItemResolver } from "./workspaceItemOperations";
 import {

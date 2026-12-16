@@ -10,11 +10,8 @@ import { searchPanelOpen, getSearchQuery } from "@codemirror/search";
 import { installCodeMirrorDomPolyfills } from "./cm-extension-test-utils";
 import { test, vi } from "vitest";
 
-import {
-  composeEditorExtensions,
-  createEditorExtensions,
-  type EditorExtensionParts,
-} from "../src/renderer/src/features/editor/setup";
+import { composeEditorExtensions, type EditorExtensionParts } from "@obim/editor/setup";
+import { createEditorExtensions } from "../src/renderer/src/features/editor/setup";
 
 const marker = (name: string) => name as unknown as Extension;
 

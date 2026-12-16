@@ -15,7 +15,7 @@ import {
   taskBoardRevealRequestAtom,
 } from "../src/renderer/src/store/taskBoardInspectorStore";
 
-vi.mock("@renderer/features/files/fileActions", () => ({ useFileOpen: () => ({ open: vi.fn() }) }));
+vi.mock("@renderer/features/files/useFileOpen", () => ({ useFileOpen: () => ({ open: vi.fn() }) }));
 vi.mock("@renderer/features/editor/inspector/WidgetStack", () => ({
   RightSidebarWidgetStack: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
   RightSidebarWidget: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,

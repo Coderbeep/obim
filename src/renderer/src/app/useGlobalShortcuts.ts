@@ -2,7 +2,7 @@ import { isShortcut } from "@renderer/shared/keyboardShortcuts";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { useSetAtom, useStore } from "jotai";
 import { isVisibleAtom } from "@renderer/store/SearchWindowStore";
-import { useFileCreate } from "@renderer/features/files/fileActions";
+import { useFileCreate } from "@renderer/features/files/useFileCreate";
 import { shortcutHelpOpenAtom } from "@renderer/store/appSessionStore";
 import { actionRunnerRequestAtom } from "@renderer/store/actionRunnerStore";
 import { contextMenuRequestAtom } from "@renderer/store/contextMenuStore";

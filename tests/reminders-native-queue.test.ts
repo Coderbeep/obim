@@ -28,11 +28,12 @@ vi.mock("../src/main/app-config", () => ({
 vi.mock("../src/main/trusted-ipc", () => ({ trustedIpcMain: { handle: context.handle } }));
 import * as nativeBridge from "../src/main/apple-reminders";
 import { invokeAppleReminders } from "../src/main/apple-reminders";
+import { readRawRemindersSectionSyncState, readRawRemindersSyncState } from "../src/main/reminders-state-files";
 import { assertRemindersRequestScope, assertRemindersWatchScope } from "../src/main/reminders-request-scope";
-import { readRawRemindersSyncState, writeRemindersSyncState } from "../src/main/reminders-sync-state";
+import { writeRemindersSyncState } from "../src/main/reminders-sync-state";
 import { emptyRemindersSyncState } from "../src/shared/reminders-sync";
 import { emptyRemindersSectionSyncState } from "../src/shared/reminders-section-sync";
-import { readRawRemindersSectionSyncState, writeRemindersSectionSyncState } from "../src/main/reminders-section-state";
+import { writeRemindersSectionSyncState } from "../src/main/reminders-section-state";
 import { sectionCalendarId } from "../src/shared/reminders-sections";
 import type { AppleRemindersRequest } from "../src/shared/apple-reminders";
 

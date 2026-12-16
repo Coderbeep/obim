@@ -159,6 +159,46 @@ it("persists calendar choices, display and editing independently through disconn
   expect(calendar.mock.calls.some(([r]) => r.type === "connect")).toBe(false);
 });
 
+it.each(["notDetermined", "writeOnly"])(
+  "shows recovery steps if Connect leaves access %s and allows another attempt",
+  async (status) => {
+    calendar.mockImplementation(async ({ type }) => ({
+      success: true,
+      status,
+      ...(type === "calendars" ? { calendars } : {}),
+    }));
+    await openIntegration();
+    const connect = await screen.findByRole("button", { name: "Connect Apple Calendar" });
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(connect);
+    expect((await screen.findByRole("alert")).textContent).toContain("Privacy & Security");
+    expect(calendar.mock.calls.filter(([r]) => r.type === "connect")).toHaveLength(1);
+    status = "authorized";
+    fireEvent.click(screen.getByRole("button", { name: "Connect Apple Calendar" }));
+    expect(await screen.findByText("Connected")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Visible calendars" })).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  },
+);
+
+it("keeps Connect available when gaining focus and preserves the user's pending request", async () => {
+  calendar.mockResolvedValue({ success: true, status: "notDetermined" });
+  await openIntegration();
+  const connect = await screen.findByRole<HTMLButtonElement>("button", { name: "Connect Apple Calendar" });
+  const passive = Promise.withResolvers<unknown>();
+  const action = Promise.withResolvers<unknown>();
+  calendar.mockReturnValueOnce(passive.promise).mockReturnValueOnce(action.promise);
+  fireEvent.focus(window);
+  expect(connect.disabled).toBe(false);
+  fireEvent.click(connect);
+  expect(connect.disabled).toBe(true);
+  fireEvent.focus(window);
+  passive.resolve({ success: true, status: "notDetermined" });
+  action.resolve({ success: true, status: "denied" });
+  expect(await screen.findByRole("button", { name: "Open privacy settings" })).toBeTruthy();
+  expect(calendar.mock.calls.map(([r]) => r.type)).toEqual(["status", "status", "connect"]);
+});
+
 it("connects explicitly and rechecks denied access after returning from privacy settings", async () => {
   let status = "notDetermined";
   calendar.mockImplementation(async ({ type }) => {

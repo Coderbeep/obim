@@ -52,7 +52,6 @@ describe("workspace tab shortcut", () => {
         usePaneWorkspace({
           openDroppedFile: vi.fn(async () => true),
           resolveWorkspaceItem: (key, openItems) => openItems[key] ?? null,
-          views: { file: { getTitle: () => "Note", render: () => null } },
         }),
       { wrapper },
     );
@@ -107,7 +106,6 @@ describe("workspace tab shortcut", () => {
         usePaneWorkspace({
           openDroppedFile,
           resolveWorkspaceItem: (key, openItems) => openItems[key] ?? null,
-          views: { file: { getTitle: () => "Note", render: () => null } },
         }),
       { wrapper },
     );

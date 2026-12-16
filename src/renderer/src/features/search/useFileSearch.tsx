@@ -3,18 +3,17 @@ import { searchResultsAtom, type SearchScope } from "@renderer/store/SearchWindo
 import { useAtomValue, useSetAtom } from "jotai";
 import { getFileHandlingMode } from "@shared/mime-types";
 import { workspaceFilesAtom } from "@renderer/store/fileExplorerStore";
-import type { WorkspaceTextSearchResult } from "@shared/workspace-index";
+import type { WorkspaceTextSearchRequest, WorkspaceTextSearchResult } from "@shared/workspace-index";
 import { rankFiles } from "./fileRanking";
 
 const FILE_SEARCH_RESULTS_LIMIT = 30;
 
 export type FileSearchFilter = "all" | "images" | "notes";
 
-interface QueryDBOptions {
+interface QueryDBOptions extends Pick<WorkspaceTextSearchRequest, "hideCompletedTasks" | "bufferedTaskCompletion"> {
   filter?: FileSearchFilter;
   debounceMs?: number;
   includeContent?: boolean;
-  hideCompletedTasks?: boolean;
   completedPaths?: ReadonlySet<string>;
 }
 
@@ -60,7 +59,9 @@ export const useFileSearch = (scope: SearchScope) => {
         const indexed = await window.api.searchWorkspaceText({
           query,
           limit: FILE_SEARCH_RESULTS_LIMIT,
-          ...(options?.hideCompletedTasks ? { hideCompletedTasks: true } : {}),
+          ...(options?.hideCompletedTasks
+            ? { hideCompletedTasks: true, bufferedTaskCompletion: options.bufferedTaskCompletion }
+            : {}),
         });
         if (requestId !== latestRequestRef.current) return;
 

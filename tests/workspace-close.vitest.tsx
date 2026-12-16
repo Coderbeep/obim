@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { saveFileTracked } from "../src/renderer/src/features/files/dirtyFileBuffers";
 import { useAppCloseGuard, useCloseTabAction } from "../src/renderer/src/features/workspace/usePaneWorkspace";
-import type { WorkspaceItemViewMap } from "../src/renderer/src/features/workspace/workspaceItemView";
 import { workspacePanesAtom } from "../src/renderer/src/store/editorPaneStore";
 import { createEditorTab, workspaceTabsByIdAtom } from "../src/renderer/src/store/editorTabStore";
 import { fileBuffersByPathAtom } from "../src/renderer/src/store/fileBufferStore";
@@ -60,13 +59,6 @@ const note = (path: string): FileItem => ({
 const resolveWorkspaceItem = (workspaceItemKey: string, openItems: Readonly<Record<string, WorkspaceItem>>) =>
   openItems[workspaceItemKey] ?? null;
 
-const createViews = (): WorkspaceItemViewMap => ({
-  file: {
-    getTitle: () => "Note",
-    render: () => null,
-  },
-});
-
 const createWorkspace = (tabIds = ["tab-current"]) => {
   const store = createStore();
   const file = note("/notes/current.md");
@@ -83,7 +75,7 @@ const createWorkspace = (tabIds = ["tab-current"]) => {
 
 const renderCloseAction = (store: Store) => {
   const wrapper = ({ children }: PropsWithChildren) => <Provider store={store}>{children}</Provider>;
-  return renderHook(() => useCloseTabAction({ resolveWorkspaceItem, views: createViews() }), {
+  return renderHook(() => useCloseTabAction({ resolveWorkspaceItem }), {
     wrapper,
   });
 };
@@ -224,6 +216,23 @@ describe("save queue versions", () => {
 });
 
 describe("app close guard", () => {
+  it("vetoes closing when typing arrives during the final session flush", async () => {
+    const { file, store } = createWorkspace();
+    store.set(flushWorkspaceSessionAtom, () => async () => {
+      store.set(fileBuffersByPathAtom, (buffers) => ({
+        ...buffers,
+        [file.path]: { ...buffers[file.path], editorText: "late typing" },
+      }));
+    });
+    renderAppCloseGuard(store);
+    await act(() => requestAppClose(17));
+    expect(respondToAppClose).toHaveBeenCalledWith(17, false);
+    expect(store.get(fileBuffersByPathAtom)[file.path]).toMatchObject({
+      savedText: "draft",
+      editorText: "late typing",
+    });
+  });
+
   it("flushes reading locations before approval and treats anchor-write failure as nonfatal", async () => {
     const { store } = createWorkspace();
     const flush = vi.fn().mockRejectedValue(new Error("session disk unavailable"));
@@ -301,7 +310,7 @@ describe("app close guard", () => {
     saveFileMock
       .mockReturnValueOnce(new Promise((resolve) => (finishAutosave = resolve)))
       .mockResolvedValueOnce({ success: true, version: savedVersion });
-    const autosave = saveFileTracked(file.path, "draft", saveFileMock);
+    const autosave = saveFileTracked(file.path, "draft", openedVersion, saveFileMock);
     renderAppCloseGuard(store);
     let closeRequest!: Promise<void>;
 

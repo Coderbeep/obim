@@ -1,10 +1,9 @@
 import { canLinkToSections, SECTION_LINK_FILENAME_MESSAGE } from "@shared/section-links";
 import { IconArrowUpRight, IconChevron, IconFileText, IconImage, IconLink } from "@pierre/icons";
 import { useEffect, useRef, useState } from "react";
-import { useFileOpen } from "@renderer/features/files/fileActions";
+import { useFileOpen } from "@renderer/features/files/useFileOpen";
 import { Button } from "@renderer/shared/ui/button";
-import { focusActiveEditorLine } from "./DocumentOutline";
-import { EditorView } from "@obim/editor/codemirror-view";
+import { focusActiveEditorLine, getActiveEditorView } from "./activeEditor";
 import { navigateToHeading } from "../headingNavigation";
 import { isExternalLink } from "@obim/editor/extensions/shared/linkActions";
 import type { MarkdownLink } from "./documentInfo";
@@ -87,8 +86,7 @@ export function NoteLinks({ links, sourcePath }: { links: readonly MarkdownLink[
           setError(SECTION_LINK_FILENAME_MESSAGE);
           return;
         }
-        const element = document.querySelector<HTMLElement>(".pane-card-active .cm-editor");
-        const view = element ? EditorView.findFromDOM(element) : null;
+        const view = getActiveEditorView();
         if (!view || !navigateToHeading(view, destination)) setError("Section not found in this note.");
       } else {
         await openLinkedFile(destination, sourcePath);

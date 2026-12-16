@@ -1,15 +1,13 @@
 import { Button } from "@renderer/shared/ui/button";
 import { useEffect, useState } from "react";
 import { syntaxTree } from "@codemirror/language";
-import { EditorView } from "@obim/editor/codemirror-view";
 import { Badge } from "@renderer/shared/ui/badge";
 import { cn } from "@renderer/shared/classNames";
 import type { MarkdownTask } from "./documentInfo";
-import { focusActiveEditorLine } from "./DocumentOutline";
+import { focusActiveEditorLine, getActiveEditorView } from "./activeEditor";
 
 export function toggleInspectorTask(task: MarkdownTask): boolean {
-  const element = document.querySelector<HTMLElement>(".pane-card-active .cm-editor");
-  const view = element ? EditorView.findFromDOM(element) : null;
+  const view = getActiveEditorView();
   if (!view || view.state.readOnly || task.line > view.state.doc.lines) return false;
   const line = view.state.doc.line(task.line);
   let marker: { from: number; to: number } | null = null;

@@ -17,6 +17,8 @@ import { editFrontmatterSource, getFrontmatterProperty, parseFrontmatter } from 
 import { getTaskProject, taskBoardProjectNameKey, type TaskBoardStage } from "@renderer/shared/taskBoard";
 import {
   parseTaskMarkdown,
+  readTaskBody,
+  replaceTaskBody,
   setTaskBoardProject,
   setTaskBoardStage,
   setTaskDueDate,
@@ -26,7 +28,6 @@ import {
   setTaskTags,
 } from "@renderer/features/task-board/taskBoardFiles";
 import type { TaskBoardTask } from "@renderer/features/task-board/taskBoardModel";
-import { readReminderNotes, setReminderNotes } from "./remindersNotes";
 
 export const REMINDERS_ID_FIELD = "reminders-id";
 const fields = ["calendarId", "title", "dueDate", "priority", "completed"] as const;
@@ -217,7 +218,7 @@ export const applyReminderFields = (
         current,
         expected.calendarId,
         expected.tags !== undefined,
-        expected.notes !== undefined ? readReminderNotes(source) : undefined,
+        expected.notes !== undefined ? readTaskBody(source) : undefined,
       ),
       expected,
     ) ||
@@ -234,7 +235,7 @@ export const applyReminderFields = (
   if (desired.tags !== undefined) next = setTaskTags(next, desired.tags);
   if ((current.status !== "open") !== desired.completed)
     next = setTaskLifecycle(next, desired.completed ? "done" : "open");
-  if (desired.notes !== undefined) next = setReminderNotes(next, desired.notes);
+  if (desired.notes !== undefined) next = replaceTaskBody(next, desired.notes);
   return next;
 };
 
@@ -391,7 +392,7 @@ export const syncReminders = async (
         throw new Error("Two reminders share a legacy Obim marker. Resolve the duplicate before migration.");
       seen.add(taskId);
       const task = localById.get(taskId);
-      if (task && readReminderNotes(sources.get(task.path)!).toLowerCase().includes(`[obim-task:${taskId}]`)) continue;
+      if (task && readTaskBody(sources.get(task.path)!).toLowerCase().includes(`[obim-task:${taskId}]`)) continue;
       const previousLink = state.links[taskId];
       if (!state.links[taskId] && task)
         state.links[taskId] = {
@@ -447,7 +448,7 @@ export const syncReminders = async (
     if (fields.notes !== undefined) {
       const source = await ports.read(task);
       assertCurrent();
-      if (ports.dirty(task.path) || readReminderNotes(source) !== fields.notes)
+      if (ports.dirty(task.path) || readTaskBody(source) !== fields.notes)
         throw new Error("The imported notes could not be verified. Both copies were preserved for review.");
     }
     return task;
@@ -503,7 +504,7 @@ export const syncReminders = async (
       if (ports.syncNotes && pending.fields.notes !== undefined) {
         const source = await ports.read(task);
         assertCurrent();
-        const notes = readReminderNotes(source);
+        const notes = readTaskBody(source);
         if (ports.dirty(task.path) || (notes !== pending.fields.notes && notes !== remote?.notes))
           throw new Error(
             "The interrupted import has different notes. Make both copies match before resuming; their content was preserved.",
@@ -547,7 +548,7 @@ export const syncReminders = async (
         currentTask,
         calendarId,
         ports.syncTags === true,
-        ports.syncNotes ? readReminderNotes(source) : undefined,
+        ports.syncNotes ? readTaskBody(source) : undefined,
       );
       if (ports.syncNotes && !isAppleRemindersNotes(local.notes))
         throw new Error("The task’s notes contain unsupported text. Both copies were preserved.");

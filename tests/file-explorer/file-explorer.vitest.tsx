@@ -86,8 +86,8 @@ vi.mock("../../src/renderer/src/features/files/explorer/FileExplorerTree", () =>
   }),
 }));
 
-vi.mock("@renderer/features/files/fileActions", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../src/renderer/src/features/files/fileActions")>()),
+vi.mock("@renderer/features/files/useFileOpen", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../src/renderer/src/features/files/useFileOpen")>()),
   useFileOpen: () => ({ open: state.open }),
 }));
 

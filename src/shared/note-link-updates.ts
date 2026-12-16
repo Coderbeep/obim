@@ -3,7 +3,7 @@ import {
   isPdfWorkspaceDestination,
   resolvePdfWorkspaceDestination,
 } from "./pdf-workspace-destination";
-import { decodePdfWorkspaceUriPath, pdfWikiDestination, pdfWorkspaceDestination } from "./pdf-reference";
+import { pdfWorkspaceDestination, planPdfWikiLinkEdit } from "./pdf-reference";
 import { markdownSourceLinks, type MarkdownSourceLink } from "./markdown-link-source";
 import MarkdownIt from "markdown-it";
 const markdown = new MarkdownIt();
@@ -219,15 +219,10 @@ export const rewriteNoteLinksWithCount = (content: string, move: NoteLinkMove) =
         fragment = hash < 0 ? "" : canonical.slice(hash).replaceAll("&", separator);
       }
     }
-    if (url.wiki) {
-      const literalPath = decodePdfWorkspaceUriPath(destination);
-      const wikiTarget = literalPath === null ? null : `${literalPath}${fragment}`;
-      if (wikiTarget && pdfWikiDestination(wikiTarget)) edits.push({ ...url, text: wikiTarget });
-      else {
-        const label = url.wiki.label.replace(/[\\`*_{}[\]()#+\-.!<>|&$~]/g, "\\$&");
-        edits.push({ from: url.wiki.from, to: url.wiki.to, text: `[${label}](${destination}${fragment})` });
-      }
-    } else edits.push({ ...url, text: angled ? `<${destination}${fragment}>` : `${destination}${fragment}` });
+    const rewritten = destination + fragment;
+    edits.push(
+      url.wiki ? planPdfWikiLinkEdit(url.wiki, rewritten) : { ...url, text: angled ? `<${rewritten}>` : rewritten },
+    );
   }
   const changes = edits.filter((edit) => content.slice(edit.from, edit.to) !== edit.text);
   return {

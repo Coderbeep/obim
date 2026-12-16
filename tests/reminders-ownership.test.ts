@@ -14,10 +14,10 @@ vi.mock("electron", () => ({
 vi.mock("../src/main/app-config", () => ({
   default: { getWorkspaceStatusSync: () => ({ status: "ready", path: context.workspace }) },
 }));
+import { readRawRemindersSyncState } from "../src/main/reminders-state-files";
 import { getRemindersAccountOwnership, assertRemindersAccountOwner } from "../src/main/reminders-ownership";
 import {
   disconnectRemindersAccount,
-  readRawRemindersSyncState,
   recordRemindersTrashIntent,
   readRemindersSyncState,
   writeRemindersSyncState,

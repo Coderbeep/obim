@@ -42,8 +42,10 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+          package-manager-cache: false
+      - uses: ./.github/actions/install-dependencies
+        with:
+          editor-key: ${{ secrets.OBIM_EDITOR_DEPLOY_KEY }}
       - run: pnpm run verify
 
   installers:
@@ -81,12 +83,17 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+          package-manager-cache: false
+      - uses: ./.github/actions/install-dependencies
+        with:
+          editor-key: ${{ secrets.OBIM_EDITOR_DEPLOY_KEY }}
       - run: pnpm run build
       - name: Build Reminders support for Apple Silicon and Intel
         if: matrix.platform == 'macos'
         run: pnpm run build:reminders --universal --test
+      - name: Build Calendar support for Apple Silicon and Intel
+        if: matrix.platform == 'macos'
+        run: pnpm run build:calendar --universal --test
       - name: Build installers
         run: ${{ matrix.command }}
       - name: Verify macOS app signatures
@@ -94,6 +101,11 @@ jobs:
         run: |
           codesign --verify --deep --strict --verbose=2 dist/mac-arm64/obim.app
           codesign --verify --deep --strict --verbose=2 dist/mac/obim.app
+          for app in dist/mac-arm64/obim.app dist/mac/obim.app; do
+            for helper in apple-reminders apple-calendar; do
+              lipo "$app/Contents/Resources/$helper" -verify_arch arm64 x86_64
+            done
+          done
       - uses: actions/upload-artifact@v7
         with:
           name: installers-${{ matrix.platform }}

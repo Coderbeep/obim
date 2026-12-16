@@ -1,7 +1,8 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from "react";
 import type { GitStatusEntry } from "@pierre/trees";
 
-import { useFileOpen, useFileRemove } from "../fileActions";
+import { useFileOpen } from "../useFileOpen";
+import { useFileRemove } from "../fileActions";
 import { useDirectoryMenu } from "../menus/useDirectoryMenu";
 import { useFileMenu } from "../menus/useFileMenu";
 import { useFileClipboard } from "../useFileClipboard";

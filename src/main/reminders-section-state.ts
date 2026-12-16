@@ -1,5 +1,3 @@
-import { createHash } from "node:crypto";
-import { existsSync, readFileSync } from "node:fs";
 import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { app } from "electron";
@@ -23,26 +21,11 @@ import {
 import { trustedIpcMain as ipcMain } from "./trusted-ipc";
 import { resolveWorkspacePath } from "./workspace-paths";
 import { queueWorkspaceRead } from "./workspace-mutations";
-import { readRawRemindersSyncState } from "./reminders-sync-state";
-
-const statePath = (workspacePath: unknown) => {
-  const root = requireRemindersWorkspace(workspacePath);
-  const key = createHash("sha256").update(root).digest("hex");
-  return path.join(app.getPath("userData"), "apple-reminders", `${key}.sections.json`);
-};
-
-export const readRawRemindersSectionSyncState = (workspacePath: unknown): RemindersSectionSyncState => {
-  const filePath = statePath(workspacePath);
-  try {
-    const value: unknown = JSON.parse(readFileSync(filePath, "utf8"));
-    if (!validateRemindersSectionSyncState(value)) throw new Error("Invalid sections checkpoint");
-    return value;
-  } catch (cause) {
-    if ((cause as NodeJS.ErrnoException).code === "ENOENT" && !existsSync(`${filePath}.bak`))
-      return emptyRemindersSectionSyncState();
-    throw new Error("Saved Reminders section settings are invalid. They have been preserved for recovery.", { cause });
-  }
-};
+import {
+  readRawRemindersSectionSyncState,
+  readRawRemindersSyncState,
+  remindersCheckpointPath,
+} from "./reminders-state-files";
 
 export const readRemindersSectionSyncState = (workspacePath: unknown): RemindersSectionSyncState => {
   const state = readRawRemindersSectionSyncState(workspacePath);
@@ -88,7 +71,7 @@ const commitSectionState = async (
   expectedIntents: readonly string[] | undefined,
 ): Promise<void> => {
   const root = requireRemindersWorkspace(workspacePath);
-  const filePath = statePath(root);
+  const filePath = remindersCheckpointPath(root, "section");
   if (!validateRemindersSectionSyncState(value)) throw new Error("Invalid Reminders section settings.");
   const state = structuredClone(value);
   const before = readRawRemindersSectionSyncState(root);
@@ -191,7 +174,7 @@ export const disconnectRemindersList = async (workspacePath: unknown, sourceId: 
   const owner = getRemindersListOwnership(workspacePath, sourceId, calendarId).ownerWorkspacePath;
   if (owner) await releaseRemindersList(workspacePath, sourceId, calendarId);
   if (remindersSectionEngineIsEmpty(state.engine)) {
-    const filePath = statePath(workspacePath);
+    const filePath = remindersCheckpointPath(workspacePath, "section");
     await mkdir(path.dirname(filePath), { recursive: true });
     await mutateConfiguration<Record<string, unknown>, void>(filePath, (value) => {
       const current = readRawRemindersSectionSyncState(workspacePath);

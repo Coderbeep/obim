@@ -1949,6 +1949,44 @@ describe("application sidebars", () => {
     expect(saveFile.mock.invocationCallOrder[0]).toBeLessThan(stageGitPaths.mock.invocationCallOrder[0]);
   });
 
+  it.each(["edited", "closed", "unchanged"])("handles a late Git revert when the buffer is %s", async (state) => {
+    const path = "/notes/note.md";
+    const initial = { editorText: "before", savedText: "before" };
+    const store = createStore();
+    store.set(fileBuffersByPathAtom, { [path]: initial });
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    getGitFileStatus.mockResolvedValue({
+      status: "ready",
+      repositoryScope: "workspace",
+      changes: [{ path: "note.md", kind: "deleted", staged: false, workingTreeChanged: true, conflicted: false }],
+    });
+    const read = Promise.withResolvers<Awaited<ReturnType<Window["api"]["openTextFile"]>>>();
+    openTextFile.mockReturnValueOnce(read.promise);
+    render(
+      <Provider store={store}>
+        <LeftSidebar>Explorer content</LeftSidebar>
+      </Provider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Version History" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Revert changes to note.md" }));
+    confirm.mockRestore();
+    await waitFor(() => expect(openTextFile).toHaveBeenCalledWith(path));
+    await act(async () => {
+      if (state === "edited") {
+        store.set(fileBuffersByPathAtom, { [path]: { ...initial, editorText: "later" } });
+        store.set(fileSaveStatesByPathAtom, { [path]: { phase: "dirty" } });
+      } else if (state === "closed") store.set(fileBuffersByPathAtom, {});
+      read.resolve({ content: "restored", version: { id: "restored", mtimeMs: 1, sizeBytes: 8 } });
+    });
+    if (state === "closed") {
+      expect(store.get(fileBuffersByPathAtom)[path]).toBeUndefined();
+      expect(store.get(fileSaveStatesByPathAtom)[path]).toBeUndefined();
+    } else {
+      expect(store.get(fileBuffersByPathAtom)[path].editorText).toBe(state === "edited" ? "later" : "restored");
+      expect(store.get(fileSaveStatesByPathAtom)[path].phase).toBe(state === "edited" ? "dirty" : "saved");
+    }
+  });
+
   it("groups application-owned metadata and reverts it as one configuration item", async () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     const changes = [

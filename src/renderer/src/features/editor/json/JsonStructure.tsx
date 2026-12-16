@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 
 import { Button } from "@renderer/shared/ui/button";
 
-import { focusActiveEditorLine } from "../inspector/DocumentOutline";
+import { focusActiveEditorLine } from "../inspector/activeEditor";
 import {
   collectJsonBranchKeys,
   defaultJsonExpandedKeys,

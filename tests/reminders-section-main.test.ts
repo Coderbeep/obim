@@ -26,16 +26,15 @@ import {
 } from "../src/shared/reminders-section-sync";
 import { emptyRemindersSyncState } from "../src/shared/reminders-sync";
 import { sectionCalendarId } from "../src/shared/reminders-sections";
+import { readRawRemindersSectionSyncState, readRawRemindersSyncState } from "../src/main/reminders-state-files";
 import { assertRemindersRequestScope } from "../src/main/reminders-request-scope";
 import {
   disconnectRemindersList,
-  readRawRemindersSectionSyncState,
   readRemindersSectionSyncState,
   trashRemindersSectionTaskFile,
   writeRemindersSectionSyncState,
 } from "../src/main/reminders-section-state";
 import {
-  readRawRemindersSyncState,
   readRemindersSyncState,
   recordRemindersTrashIntent,
   trashRemindersTaskFile,

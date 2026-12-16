@@ -32,7 +32,8 @@ import { createLinkExtension } from "@obim/editor/extensions/LinkExtension";
 import { createListsExtension } from "@obim/editor/extensions/ListsExtension";
 import { buildMathDecorations, MathBlockExtension } from "@obim/editor/extensions/MathExpression";
 import { createBufferedViewport } from "@obim/editor/extensions/shared/bufferedViewport";
-import { createPasteExtension } from "../src/renderer/src/features/editor/extensions/PasteExtension";
+import { createPasteExtension } from "@obim/editor/extensions/PasteExtension";
+import { createEditorPasteHost } from "../src/renderer/src/features/editor/editorAssetHost";
 import { queryMatchesTable, tableExtensions } from "@obim/editor/extensions/TableExtension";
 import { fileDropExtension } from "../src/renderer/src/features/editor/editorInput";
 import { registerAppDndBridge } from "../src/renderer/src/shared/dnd/bridge";
@@ -86,7 +87,7 @@ const LinkExtension = linkSetup.extension;
 const ListsExtension = createListsExtension(() => imageSetup.controller.isOpen() || linkSetup.controller.isOpen());
 const notify = vi.fn();
 const onFilesCreated = vi.fn();
-const PasteExtension = createPasteExtension(notify, onFilesCreated);
+const PasteExtension = createPasteExtension(createEditorPasteHost(notify, onFilesCreated));
 
 Object.defineProperty(window, "matchMedia", {
   configurable: true,
@@ -1079,8 +1080,10 @@ test("mapped math widgets select their shifted source after ordinary edits", () 
   quotedWidget.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
   assert.equal(
     quoted.state.sliceDoc(quoted.state.selection.main.from, quoted.state.selection.main.to),
-    "> quoted_source\n> ",
+    "quoted_source",
   );
+  quoted.dispatch({ ...quoted.state.replaceSelection("updated"), userEvent: "input.type" });
+  assert.equal(quoted.state.doc.toString(), "> $$\n> updated\n> $$");
 });
 
 test("programmatic math replacements refresh inactive inline, block, and quoted widgets", async () => {

@@ -1,5 +1,4 @@
 import {
-  IconBookmark,
   IconClockArrow,
   IconCopy,
   IconFileExport,
@@ -19,29 +18,18 @@ import { fileTreeAtom } from "@renderer/store/fileExplorerStore";
 import { findDirectoryNode } from "../fileTreeUtils";
 import { PDF_NOTES_SUFFIX } from "@shared/explorer-pdf-notes";
 import { bookmarksAtom } from "@renderer/store/bookmarkStore";
-import {
-  ACTION_LABELS,
-  addBookmarksLabel,
-  moveItemsToFolderLabel,
-  moveItemsToTrashLabel,
-  removeBookmarksLabel,
-} from "@renderer/shared/actionLabels";
+import { ACTION_LABELS, moveItemsToFolderLabel, moveItemsToTrashLabel } from "@renderer/shared/actionLabels";
 
 import { useFileOpenInNewPane } from "../useFileOpenInNewPane";
-import {
-  useFileCopy,
-  useFileCreate,
-  useFileOpen,
-  useFileRemove,
-  useFileRename,
-  useManageFileBookmark,
-} from "../fileActions";
+import { useFileCopy, useFileRemove, useManageFileBookmark } from "../fileActions";
+import { useFileCreate } from "../useFileCreate";
+import { useFileOpen } from "../useFileOpen";
+import { useFileRename } from "../fileMoveActions";
 import { getPathWithoutFilename } from "@shared/pathUtils";
 import { revealInSystemFileManager } from "../workspaceFileService";
-import { IconBookmarkX } from "../icons/IconBookmarkX";
 import { IconOpenInNewPane } from "../icons/IconOpenInNewPane";
 import { useFileClipboard } from "../useFileClipboard";
-import { createCopyMenuEntry } from "./copyMenuEntry";
+import { createBatchBookmarkMenuEntries, createCopyMenuEntry, createBookmarkMenuEntry } from "./fileMenuEntries";
 import { type FileMenuPlacement, type FileMenuTarget, useFileMenuTargets } from "./fileMenuTargets";
 import { useFileHistoryOpen } from "@renderer/features/git/useFileHistoryOpen";
 import { useActionRunner } from "@renderer/features/actions/useActionRunner";
@@ -73,7 +61,6 @@ export const useFileMenu = (options: { explorer?: boolean } = {}) => {
       options.explorer &&
       isPdfFile(target.mimeType, target.path) &&
       findDirectoryNode(files, `${target.path}${PDF_NOTES_SUFFIX}`);
-    const bookmarkable = targets.filter((item) => !item.isDirectory);
     const bookmarked = bookmarks.some((bookmark) => bookmark.path === target.path);
     const entries: ContextMenuEntry[] = [];
 
@@ -141,43 +128,10 @@ export const useFileMenu = (options: { explorer?: boolean } = {}) => {
     });
     entries.push({ kind: "separator" });
 
-    if (multi && bookmarkable.length > 0) {
-      entries.push(
-        {
-          kind: "action",
-          id: "add-bookmarks",
-          label: addBookmarksLabel(bookmarkable.length),
-          icon: IconBookmark,
-          onSelect: () => addBookmarks(bookmarkable),
-        },
-        {
-          kind: "action",
-          id: "remove-bookmarks",
-          label: removeBookmarksLabel(bookmarkable.length),
-          icon: IconBookmarkX,
-          onSelect: () => removeBookmarks(bookmarkable),
-        },
-        { kind: "separator" },
-      );
-    } else if (!multi) {
-      entries.push(
-        bookmarked
-          ? {
-              kind: "action",
-              id: "remove-bookmark",
-              label: ACTION_LABELS.removeBookmark,
-              icon: IconBookmarkX,
-              onSelect: () => removeBookmark(target),
-            }
-          : {
-              kind: "action",
-              id: "add-bookmark",
-              label: ACTION_LABELS.addBookmark,
-              icon: IconBookmark,
-              onSelect: () => addBookmark(target),
-            },
-      );
-      entries.push({ kind: "separator" });
+    if (multi) {
+      entries.push(...createBatchBookmarkMenuEntries(targets, addBookmarks, removeBookmarks));
+    } else {
+      entries.push(createBookmarkMenuEntry(target, bookmarked, addBookmark, removeBookmark), { kind: "separator" });
     }
 
     if (!multi) {

@@ -47,3 +47,20 @@ export const revealPdfFragment = (viewport: HTMLElement, fragment: FragmentRect,
   if (left !== viewport.scrollLeft) viewport.scrollLeft = left;
   if (top !== viewport.scrollTop) viewport.scrollTop = top;
 };
+
+export const pdfPageCandidates = (pages: HTMLCollection, contentY: number) => {
+  let low = 0;
+  let high = pages.length - 1;
+  while (low <= high) {
+    const middle = Math.floor((low + high) / 2);
+    const page = pages.item(middle) as HTMLElement | null;
+    if (page && page.offsetTop <= contentY) low = middle + 1;
+    else high = middle - 1;
+  }
+  const candidates: HTMLElement[] = [];
+  for (let index = Math.max(0, high - 3); index <= Math.min(pages.length - 1, low + 3); index += 1) {
+    const page = pages.item(index) as HTMLElement | null;
+    if (page) candidates.push(page);
+  }
+  return candidates;
+};

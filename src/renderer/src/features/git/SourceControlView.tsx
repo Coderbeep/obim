@@ -269,8 +269,6 @@ export const SourceControlView = () => {
   const fileTree = useAtomValue(fileTreeAtom);
   const fileBuffers = useAtomValue(fileBuffersByPathAtom);
   const fileSaveStates = useAtomValue(fileSaveStatesByPathAtom);
-  const setFileBuffers = useSetAtom(fileBuffersByPathAtom);
-  const setFileSaveStates = useSetAtom(fileSaveStatesByPathAtom);
   const activateResource = useSetAtom(activateWorkspaceResourceAtom);
   const { openFileHistory } = useFileHistoryOpen();
   const [snapshot, setSnapshot] = useState<GitFileStatusSnapshot | null>(null);
@@ -561,35 +559,6 @@ export const SourceControlView = () => {
     });
   const unstage = (paths: string[]) =>
     void applyOperation("unstage", () => workspaceMutationApi.unstageGitPaths(paths));
-  const reloadRevertedBuffers = async (changes: GitFileChange[]) => {
-    const bufferedChanges = changes.filter(
-      (change) => !change.originalPath && Boolean(fileBuffers[joinFsPath(workspacePath, change.path)]),
-    );
-    const refreshedBuffers = await Promise.all(
-      bufferedChanges.map(async (change) => {
-        const filePath = joinFsPath(workspacePath, change.path);
-        try {
-          return { filePath, file: await window.api.openTextFile(filePath) };
-        } catch {
-          return null;
-        }
-      }),
-    );
-    const availableBuffers = refreshedBuffers.filter((result): result is NonNullable<typeof result> => Boolean(result));
-    if (availableBuffers.length === 0) return;
-    setFileBuffers((current) => {
-      const next = { ...current };
-      for (const { filePath, file } of availableBuffers) {
-        next[filePath] = { editorText: file.content, savedText: file.content, version: file.version };
-      }
-      return next;
-    });
-    setFileSaveStates((current) => {
-      const next = { ...current };
-      for (const { filePath } of availableBuffers) next[filePath] = { phase: "saved", savedAt: Date.now() };
-      return next;
-    });
-  };
   const revert = async (changes: GitFileChange[], label: string) => {
     if (busy || readOnly || revertBlockReason(changes)) return;
     if (
@@ -599,12 +568,24 @@ export const SourceControlView = () => {
     ) {
       return;
     }
+    const buffersBeforeRevert = store.get(fileBuffersByPathAtom);
     const reverted = await applyOperation("revert", () =>
       workspaceMutationApi.revertGitPaths(changes.map((change) => change.path)),
     );
     if (!reverted) return;
-    await reloadRevertedBuffers(changes);
-    setFeedback({ kind: "success", text: "Changes reverted to the last commit." });
+    // Reverting a deletion restores content. Renamed files must be closed before reverting.
+    const skipped = await reloadChangedBuffers(
+      changes.filter((change) => !change.originalPath).map(({ path }) => ({ path, kind: "modified" })),
+      buffersBeforeRevert,
+    );
+    setFeedback(
+      skipped
+        ? {
+            kind: "error",
+            text: "Changes reverted on disk. Review open files that could not be refreshed before saving.",
+          }
+        : { kind: "success", text: "Changes reverted to the last commit." },
+    );
   };
   const commit = async () => {
     const mergeInProgress = Boolean(readySnapshot?.mergeInProgress);
@@ -634,7 +615,7 @@ export const SourceControlView = () => {
     }
   };
 
-  const reloadRemoteChangedBuffers = (
+  const reloadChangedBuffers = (
     changes: Parameters<typeof reloadGitChangedFiles>[0]["changes"],
     buffersBeforeOperation: typeof fileBuffers,
   ) => reloadGitChangedFiles({ buffersBeforeOperation, changes, fileTree, store, workspacePath });
@@ -658,7 +639,7 @@ export const SourceControlView = () => {
       setFeedback({ kind: "success", text: "No remote commits need to be pulled." });
       return;
     }
-    const skipped = await reloadRemoteChangedBuffers(result.changedPaths ?? [], buffersBeforePull);
+    const skipped = await reloadChangedBuffers(result.changedPaths ?? [], buffersBeforePull);
     setFeedback({
       kind: skipped > 0 ? "error" : "success",
       text:
@@ -691,7 +672,7 @@ export const SourceControlView = () => {
       result.snapshot.changes.filter((change) => change.conflicted).map((change) => change.path),
     );
     const automaticallyCombinedPaths = (result.changedPaths ?? []).filter((change) => !conflictPaths.has(change.path));
-    const skipped = await reloadRemoteChangedBuffers(automaticallyCombinedPaths, buffersBeforeReconciliation);
+    const skipped = await reloadChangedBuffers(automaticallyCombinedPaths, buffersBeforeReconciliation);
     const conflictCount = conflictPaths.size;
     if (!commitMessage.trim()) setCommitMessage("Combine local and remote note versions");
     setFeedback({
@@ -723,7 +704,7 @@ export const SourceControlView = () => {
         return;
       }
       applyAuthoritativeState(result.snapshot);
-      const skipped = await reloadRemoteChangedBuffers(result.changedPaths, buffersBeforeAbort);
+      const skipped = await reloadChangedBuffers(result.changedPaths, buffersBeforeAbort);
       const recoveryText = result.recoveryPaths?.length
         ? ` Edited files were preserved as ${result.recoveryPaths.join(", ")}.`
         : "";

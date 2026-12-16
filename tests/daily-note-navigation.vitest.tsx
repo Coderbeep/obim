@@ -24,9 +24,13 @@ const actions = vi.hoisted(() => ({
   remove: vi.fn(),
   saveDirtyFileBuffers: vi.fn(),
 }));
-vi.mock("../src/renderer/src/features/files/fileActions", () => ({
+vi.mock("../src/renderer/src/features/files/useFileCreate", () => ({
   useFileCreate: () => ({ createMarkdownFile: actions.createMarkdownFile }),
+}));
+vi.mock("../src/renderer/src/features/files/useFileOpen", () => ({
   useFileOpen: () => ({ open: actions.open, openWorkspaceItem: actions.openWorkspaceItem }),
+}));
+vi.mock("../src/renderer/src/features/files/fileActions", () => ({
   useFileRemove: () => ({ remove: actions.remove }),
 }));
 vi.mock("../src/renderer/src/features/files/dirtyFileBuffers", () => ({

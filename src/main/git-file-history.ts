@@ -14,6 +14,7 @@ import type {
 } from "@shared/git";
 import { GIT_FILE_HISTORY_PAGE_SIZE } from "@shared/git";
 import { MAX_FULL_TEXT_EDITOR_BYTES } from "@shared/large-files";
+import { gitScopePrefix, relativeToScope, toGitPath } from "./git-paths";
 import { restoreWorkspaceFileWithRecovery } from "./workspace-mutations";
 import { resolveWorkspacePath } from "./workspace-paths";
 
@@ -47,8 +48,6 @@ type GitRepositoryContext = {
   workspacePath: string;
 };
 
-const toGitPath = (value: string) => value.split(path.sep).join("/");
-
 const resolveRepositoryContext = async (workspacePath: string): Promise<GitRepositoryContext> => {
   const [repositoryRootValue, insideWorkTree] = await Promise.all([
     runGit(workspacePath, ["rev-parse", "--show-toplevel"]),
@@ -62,12 +61,9 @@ const resolveRepositoryContext = async (workspacePath: string): Promise<GitRepos
     realpath(repositoryRootValue.toString("utf8").trim()),
     realpath(workspacePath),
   ]);
-  const relativeWorkspace = path.relative(repositoryRoot, canonicalWorkspacePath);
-  const outside =
-    relativeWorkspace === ".." || relativeWorkspace.startsWith(`..${path.sep}`) || path.isAbsolute(relativeWorkspace);
-  if (outside) throw new Error("The workspace is outside the detected repository.");
+  const scopePrefix = gitScopePrefix(repositoryRoot, canonicalWorkspacePath);
+  if (scopePrefix === null) throw new Error("The workspace is outside the detected repository.");
 
-  const scopePrefix = toGitPath(relativeWorkspace);
   return {
     canonicalWorkspacePath,
     repositoryRoot,
@@ -90,12 +86,6 @@ const isUnbornRepositoryError = (error: unknown) => {
     message.includes("unknown revision") ||
     message.includes("ambiguous argument 'head'")
   );
-};
-
-const workspaceRelativePath = (gitPath: string, scopePrefix: string) => {
-  if (!scopePrefix) return gitPath;
-  if (gitPath === scopePrefix) return "";
-  return gitPath.startsWith(`${scopePrefix}/`) ? gitPath.slice(scopePrefix.length + 1) : null;
 };
 
 const repositoryPathForWorkspacePath = (
@@ -163,9 +153,9 @@ const parseHistoryLog = (output: Buffer, scopePrefix: string, targetWorkspacePat
     const change = nameStatuses[0];
     if (!change || !Number.isFinite(committedAtSeconds)) continue;
     const pathAtRevisionValue = change.paths.at(-1) ?? "";
-    const scopedPath = workspaceRelativePath(pathAtRevisionValue, scopePrefix);
+    const scopedPath = relativeToScope(pathAtRevisionValue, scopePrefix);
     if (scopedPath === null || !scopedPath) continue;
-    const previousPathValue = change.paths.length > 1 ? workspaceRelativePath(change.paths[0], scopePrefix) : null;
+    const previousPathValue = change.paths.length > 1 ? relativeToScope(change.paths[0], scopePrefix) : null;
 
     entries.push({
       ...(author ? { author } : {}),
@@ -257,7 +247,7 @@ const readHistoricalBlob = async (
   const revisionId = validateRevision(request.revisionId);
   const currentPath = repositoryPathForWorkspacePath(context, request.filePath);
   const historicalPath = repositoryPathForWorkspacePath(context, request.pathAtRevision);
-  if (!workspaceRelativePath(currentPath.repositoryPath, context.scopePrefix)) {
+  if (!relativeToScope(currentPath.repositoryPath, context.scopePrefix)) {
     throw new Error("The selected file is outside the workspace scope.");
   }
   const expectedToken = createRestoreToken(

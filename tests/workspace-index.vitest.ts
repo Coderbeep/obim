@@ -365,6 +365,9 @@ test("indexes valid and malformed task candidates without including ordinary not
       "broken.md": "---\ntype: task\nbroken: [\n---\n",
       "quoted-broken.md": '---\ntype: "task" # keep\nbroken: [\n---\n',
       "ordinary.md": "---\ntype: note\n---\ntype: task\n",
+      "broken-body-marker.md": "---\nbroken: [\n---\ntype: task\n",
+      "unclosed.md": "---\ntype: task\nbroken: [\n",
+      "nested-marker.md": "---\nnested:\n  type: task\nbroken: [\n---\n",
     },
     (index) => {
       assert.deepEqual(
@@ -578,6 +581,9 @@ test("completed task filtering happens before the text search limit without unin
       assert.equal(filtered.length, 4);
       assert(!filtered.some((result) => result.file.filename === "done"));
       assert(index.searchText("needle", 1, true).length === 1);
+      const draftDone = { [filtered[0].file.path]: true };
+      assert.deepEqual(index.searchText("needle", 1, true, draftDone), [filtered[1]]);
+      assert.deepEqual(index.searchText("needle", 30, false, draftDone), all);
       assert(index.searchText("needle").some((result) => result.file.filename === "done"));
     },
   );

@@ -21,7 +21,12 @@ import { workspaceTabsByIdAtom, type WorkspaceTabState } from "@renderer/store/e
 import { parseWorkspaceSessionViewPositions } from "@shared/workspace-session";
 import { workspaceSessionViewPositionsAtom, flushWorkspaceSessionAtom } from "@renderer/store/workspaceViewStateStore";
 import { captureWorkspaceViewPositions } from "@renderer/features/workspace/useWorkspaceViewPosition";
-import { fileBufferIdentitiesAtom, fileBuffersByPathAtom } from "@renderer/store/fileBufferStore";
+import {
+  fileBufferIdentitiesAtom,
+  fileBuffersByPathAtom,
+  hasPdfLinkConflicts,
+  PDF_LINK_CONFLICT_MESSAGE,
+} from "@renderer/store/fileBufferStore";
 import { fileSaveStatesByPathAtom } from "@renderer/store/fileSaveStore";
 import { recordFileConflict } from "@renderer/features/files/fileReconciliation";
 import { hydrateFileBufferAtom } from "@renderer/store/fileLifecycleStore";
@@ -61,11 +66,12 @@ export const createWorkspaceSessionSnapshot = (get: Getter): WorkspaceSession =>
   const positions = get(workspaceSessionViewPositionsAtom);
   const states = get(fileSaveStatesByPathAtom);
   const conflictedDrafts = Object.entries(get(fileBuffersByPathAtom))
-    .filter(([path]) => states[path]?.phase === "conflict")
-    .map(([path, { savedText, editorText, version }]) => ({
+    .filter(([path, buffer]) => states[path]?.phase === "conflict" || hasPdfLinkConflicts(buffer))
+    .map(([path, { savedText, editorText, version, pdfLinkConflicts }]) => ({
       path,
       savedText,
       editorText,
+      ...(pdfLinkConflicts?.length ? { pdfLinkConflicts } : {}),
       ...(version ? { version } : {}),
     }));
   return {
@@ -318,25 +324,26 @@ export const useWorkspaceSession = () => {
               restoredBuffers.forEach((buffer) =>
                 store.set(hydrateFileBufferAtom, buffer.path, buffer.content, buffer.version),
               );
-              for (const draft of restoredState.conflictedDrafts) {
-                const remote = restoredBuffers.find((buffer) => buffer.path === draft.path);
-                store.set(fileBufferIdentitiesAtom, (identities) => ({ ...identities, [draft.path]: {} }));
-                store.set(fileBuffersByPathAtom, (buffers) => ({
-                  ...buffers,
-                  [draft.path]: {
-                    savedText: draft.savedText,
-                    editorText: draft.editorText,
-                    ...(draft.version ? { version: draft.version } : {}),
-                  },
-                }));
-                recordFileConflict(
-                  store,
-                  draft.path,
-                  "Recovered an unresolved draft. Review it before saving.",
-                  remote?.version ? { content: remote.content, version: remote.version } : undefined,
-                );
+              for (const { path, ...draft } of restoredState.conflictedDrafts) {
+                const remote = restoredBuffers.find((buffer) => buffer.path === path);
+                store.set(fileBufferIdentitiesAtom, (identities) => ({ ...identities, [path]: {} }));
+                store.set(fileBuffersByPathAtom, (buffers) => ({ ...buffers, [path]: draft }));
+                // With an unchanged base only link repair is needed. A disk conflict would block that repair.
+                if (hasPdfLinkConflicts(draft) && remote?.content === draft.savedText) {
+                  store.set(fileSaveStatesByPathAtom, (states) => ({
+                    ...states,
+                    [path]: { phase: "error", message: PDF_LINK_CONFLICT_MESSAGE },
+                  }));
+                } else {
+                  recordFileConflict(
+                    store,
+                    path,
+                    "Recovered an unresolved draft. Review it before saving.",
+                    remote?.version ? { content: remote.content, version: remote.version } : undefined,
+                  );
+                }
                 store.set(fileLoadStatesByPathAtom, (states) =>
-                  Object.fromEntries(Object.entries(states).filter(([path]) => path !== draft.path)),
+                  Object.fromEntries(Object.entries(states).filter(([key]) => key !== path)),
                 );
               }
               store.set(openWorkspaceItemsByKeyAtom, restoredState.itemsByKey);

@@ -34,7 +34,7 @@ vi.mock("@pierre/trees/react", () => ({
   },
 }));
 
-vi.mock("@renderer/features/files/fileActions", () => ({
+vi.mock("@renderer/features/files/fileMoveActions", () => ({
   useFileRename: () => ({ saveRename: state.saveRename, stopRenaming: state.stopRenaming }),
 }));
 

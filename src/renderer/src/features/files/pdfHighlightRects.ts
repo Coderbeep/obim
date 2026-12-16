@@ -1,3 +1,4 @@
+import { pdfTextBoundary } from "./pdfTextLayer";
 import type { PdfAnnotationRect } from "./pdfAnnotationGeometry";
 import { checkPdfGeometrySignal, runPdfGeometrySteps, type PdfGeometryTaskOptions } from "./pdfGeometry";
 import {
@@ -15,16 +16,6 @@ export interface PdfPageHighlight extends PdfItemMatchRange {
 interface HighlightRect extends PdfAnnotationRect {
   highlight: PdfPageHighlight;
 }
-
-const boundary = (nodes: readonly Text[], requested: number) => {
-  let offset = Math.max(0, requested);
-  for (const node of nodes) {
-    if (offset <= node.data.length) return { node, offset };
-    offset -= node.data.length;
-  }
-  const node = nodes.at(-1);
-  return node ? { node, offset: node.data.length } : null;
-};
 
 /** Measure first, then insert a hidden staging layer in bounded task slices. */
 export const renderPdfHighlightRects = async (
@@ -94,8 +85,8 @@ export const renderPdfHighlightRects = async (
         }
         nodesByItem.set(highlight.itemIndex, nodes);
       }
-      const start = boundary(nodes, highlight.start);
-      const end = boundary(nodes, highlight.end);
+      const start = pdfTextBoundary(nodes, highlight.start);
+      const end = pdfTextBoundary(nodes, highlight.end);
       if (!start || !end) continue;
       const range = document.createRange();
       try {

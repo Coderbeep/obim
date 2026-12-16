@@ -14,11 +14,10 @@ import {
   type FrontmatterInput,
 } from "@shared/frontmatter";
 import { TAGS_FIELD_KEY } from "@shared/note-type-templates";
-import { EditorView } from "@obim/editor/codemirror-view";
+import { getActiveEditorView } from "./activeEditor";
 
 export function updateNoteProperty(source: string, key: string, value: FrontmatterInput): string | null {
-  const element = document.querySelector<HTMLElement>(".pane-card-active .cm-editor");
-  const view = element ? EditorView.findFromDOM(element) : null;
+  const view = getActiveEditorView();
   if (!view || view.state.readOnly) return "Open the note in an editable pane to change its properties.";
   if (view.state.doc.toString() !== source) return "The note has changed. Please try again.";
   const edit = planFrontmatterEdit(source, { type: "upsert", key, value });

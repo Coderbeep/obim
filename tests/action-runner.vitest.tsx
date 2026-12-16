@@ -11,6 +11,7 @@ import { createStore, Provider } from "jotai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type Store = ReturnType<typeof createStore>;
+type GitStatusListener = Parameters<Window["api"]["onGitFileStatusChanged"]>[0];
 
 const actions = vi.hoisted(() => ({
   addBookmark: vi.fn(),
@@ -46,12 +47,16 @@ vi.mock("@renderer/features/task-board/useTaskBoard", () => ({
 vi.mock("@renderer/features/files/fileActions", () => ({
   useDirectoryCreate: () => ({ createDirectory: actions.createDirectory }),
   useFileCopy: () => ({ copyManyToDirectory: actions.copyManyToDirectory }),
-  useFileCreate: () => ({ createNewFile: actions.createNewFile }),
-  useFileOpen: () => ({ open: actions.openFile }),
-  useFileMove: () => ({ moveManyToDirectory: actions.moveManyToDirectory }),
   useFileRemove: () => ({ remove: actions.removeFile }),
-  useFileRename: () => ({ startRenaming: actions.startRenaming }),
   useManageFileBookmark: () => ({ addBookmark: actions.addBookmark, removeBookmark: actions.removeBookmark }),
+}));
+vi.mock("@renderer/features/files/useFileCreate", () => ({
+  useFileCreate: () => ({ createNewFile: actions.createNewFile }),
+}));
+vi.mock("@renderer/features/files/useFileOpen", () => ({ useFileOpen: () => ({ open: actions.openFile }) }));
+vi.mock("@renderer/features/files/fileMoveActions", () => ({
+  useFileMove: () => ({ moveManyToDirectory: actions.moveManyToDirectory }),
+  useFileRename: () => ({ startRenaming: actions.startRenaming }),
 }));
 
 vi.mock("@renderer/features/files/workspaceFileService", () => ({
@@ -83,6 +88,7 @@ import {
 import { workspacePanesAtom } from "../src/renderer/src/store/editorPaneStore";
 import { createEditorTab, workspaceTabsByIdAtom } from "../src/renderer/src/store/editorTabStore";
 import { fileBuffersByPathAtom } from "../src/renderer/src/store/fileBufferStore";
+import { fileSaveStatesByPathAtom } from "../src/renderer/src/store/fileSaveStore";
 import { notificationsAtom } from "../src/renderer/src/store/NotificationsStore";
 import { fileTreeAtom } from "../src/renderer/src/store/fileExplorerStore";
 import { notePdfExportRequestAtom } from "../src/renderer/src/store/notePdfExportStore";
@@ -220,6 +226,7 @@ describe("action runner", () => {
     fireEvent.keyDown(search, { key: "Enter" });
     expect(await screen.findByRole("dialog", { name: "Import article" })).toBeTruthy();
     expect(store.get(actionRunnerRequestAtom)).toEqual({ view: "import-article", returnToCommands: true });
+    expect(window.api.getGitFileStatus).toHaveBeenCalledTimes(1);
   });
 
   it("downloads an article PDF from the import dialog into the workspace", async () => {
@@ -246,6 +253,7 @@ describe("action runner", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Search actions" }), { target: { value: "create task" } });
     fireEvent.keyDown(screen.getByRole("combobox", { name: "Search actions" }), { key: "Enter" });
     const name = await screen.findByPlaceholderText("Task name");
+    expect(window.api.getGitFileStatus).toHaveBeenCalledTimes(1);
     fireEvent.change(name, { target: { value: "Review forecast" } });
     await userEvent.setup().click(screen.getByRole("button", { name: "Choose project" }));
     fireEvent.click(await screen.findByRole("menuitemradio", { name: "Research" }));
@@ -498,7 +506,7 @@ describe("action runner", () => {
     expect(store.get(actionRunnerRequestAtom)).toBeNull();
   });
 
-  it("confirms and discards disk and editor changes for the active file", async () => {
+  it.each(["unchanged", "edited", "conflict", "closed"])("discards only the confirmed snapshot (%s)", async (state) => {
     const active = note("/notes/Inbox/Plan.md", "Inbox/Plan.md");
     const readySnapshot = {
       status: "ready" as const,
@@ -515,14 +523,13 @@ describe("action runner", () => {
       ],
     };
     const getGitFileStatus = vi.fn(async () => readySnapshot);
-    const revertGitPaths = vi.fn(async () => ({
-      status: "succeeded" as const,
-      snapshot: { ...readySnapshot, changes: [] },
-    }));
-    const openTextFile = vi.fn(async () => ({
-      content: "# Committed plan\n",
-      version: { id: "restored", mtimeMs: 3, sizeBytes: 17 },
-    }));
+    const revert = Promise.withResolvers<void>();
+    const revertGitPaths = vi.fn(async () => {
+      await revert.promise;
+      return { status: "succeeded" as const, snapshot: { ...readySnapshot, changes: [] } };
+    });
+    const read = Promise.withResolvers<Awaited<ReturnType<Window["api"]["openTextFile"]>>>();
+    const openTextFile = vi.fn(() => read.promise);
     window.api = { ...window.api, getGitFileStatus, openTextFile, revertGitPaths } as Window["api"];
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     const store = createStore();
@@ -534,6 +541,7 @@ describe("action runner", () => {
         version: { id: "saved", mtimeMs: 2, sizeBytes: 13 },
       },
     });
+    store.set(fileSaveStatesByPathAtom, { [active.path]: { phase: "conflict", message: "Original conflict" } });
     store.set(actionRunnerRequestAtom, { view: "commands" });
     renderRunner(store);
 
@@ -542,15 +550,43 @@ describe("action runner", () => {
     fireEvent.click(discard);
 
     await waitFor(() => expect(revertGitPaths).toHaveBeenCalledWith([active.relativePath]));
-    await waitFor(() =>
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("cannot be undone"));
+    confirm.mockRestore();
+    await act(async () => {
+      if (state === "closed") store.set(fileBuffersByPathAtom, {});
+      revert.resolve();
+    });
+    if (state === "closed") {
+      expect(openTextFile).not.toHaveBeenCalled();
+      return;
+    }
+    await waitFor(() => expect(openTextFile).toHaveBeenCalledWith(active.path));
+    await act(async () => {
+      if (state === "edited") {
+        store.set(fileBuffersByPathAtom, (buffers) => ({
+          [active.path]: { ...buffers[active.path], editorText: "later" },
+        }));
+        store.set(fileSaveStatesByPathAtom, { [active.path]: { phase: "dirty" } });
+      } else if (state === "conflict")
+        store.set(fileSaveStatesByPathAtom, { [active.path]: { phase: "conflict", message: "New conflict" } });
+      read.resolve({ content: "# Committed plan\n", version: { id: "restored", mtimeMs: 3, sizeBytes: 17 } });
+    });
+    if (state === "edited") {
+      expect(store.get(fileBuffersByPathAtom)[active.path].editorText).toBe("later");
+      expect(store.get(fileSaveStatesByPathAtom)[active.path].phase).toBe("dirty");
+    } else if (state === "conflict") {
+      expect(store.get(fileBuffersByPathAtom)[active.path].editorText).toBe("# Unsaved plan\n");
+      expect(store.get(fileSaveStatesByPathAtom)[active.path]).toMatchObject({
+        phase: "conflict",
+        message: "New conflict",
+      });
+    } else {
       expect(store.get(fileBuffersByPathAtom)[active.path]).toMatchObject({
         editorText: "# Committed plan\n",
         savedText: "# Committed plan\n",
         version: expect.objectContaining({ id: "restored" }),
-      }),
-    );
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining("cannot be undone"));
-    confirm.mockRestore();
+      });
+    }
   });
 
   it("fetches and pushes ahead commits with Sync now", async () => {
@@ -772,4 +808,156 @@ describe("Markdown insert actions", () => {
       }
     },
   );
+});
+
+it("ignores earlier status when a later refresh blocks writes", async () => {
+  const ready = { status: "ready" as const, repositoryScope: "workspace" as const, changes: [] };
+  const get = Promise.withResolvers<typeof ready>();
+  let refresh!: GitStatusListener;
+  window.api = {
+    ...window.api,
+    getGitFileStatus: vi
+      .fn()
+      .mockReturnValueOnce(get.promise)
+      .mockResolvedValue({ ...ready, mergeInProgress: true }),
+    onGitFileStatusChanged: (fn: GitStatusListener) => {
+      refresh = fn;
+      return () => {};
+    },
+  } as Window["api"];
+  const store = createStore();
+  store.set(actionRunnerRequestAtom, { view: "commands" });
+  renderRunner(store);
+  await act(async () => {
+    refresh({ treeMayHaveChanged: false });
+  });
+  const sync = screen.getByRole("option", { name: /Sync now/ });
+  expect(sync.textContent).toContain("Finish or cancel");
+  await act(async () => {
+    get.resolve(ready);
+  });
+  expect(sync.getAttribute("aria-disabled")).toBe("true");
+  expect(sync.textContent).toContain("Finish or cancel");
+});
+it("ignores old stage result after reopening", async () => {
+  const ready = { status: "ready" as const, repositoryScope: "workspace" as const, changes: [] };
+  const active = note("/notes/Inbox/Plan.md", "Inbox/Plan.md");
+  const stage = Promise.withResolvers<Awaited<ReturnType<Window["api"]["stageGitPaths"]>>>();
+  const stageGitPaths = vi.fn(() => stage.promise);
+  window.api = {
+    ...window.api,
+    getGitFileStatus: vi
+      .fn()
+      .mockResolvedValueOnce({
+        ...ready,
+        changes: [
+          { path: active.relativePath, workingTreeChanged: true, kind: "modified", staged: false, conflicted: false },
+        ],
+      })
+      .mockResolvedValue({ ...ready, mergeInProgress: true }),
+    stageGitPaths,
+  } as Window["api"];
+  const store = createStore();
+  selectCurrentFile(store, active);
+  store.set(actionRunnerRequestAtom, { view: "commands" });
+  renderRunner(store);
+  const choice = screen.getByRole("option", { name: /Stage file/ });
+  await waitFor(() => expect(choice.getAttribute("aria-disabled")).toBeNull());
+  fireEvent.click(choice);
+  await waitFor(() => expect(stageGitPaths).toHaveBeenCalledOnce());
+  await act(async () => {
+    store.set(actionRunnerRequestAtom, { view: "commands" });
+  });
+  const sync = screen.getByRole("option", { name: /Sync now/ });
+  expect(sync.textContent).toContain("Finish or cancel");
+  await act(async () => {
+    stage.resolve({ status: "succeeded", snapshot: ready });
+  });
+  expect(sync.getAttribute("aria-disabled")).toBe("true");
+  expect(sync.textContent).toContain("Finish or cancel");
+});
+
+it("ignores an earlier status error after a newer successful refresh", async () => {
+  const ready = { status: "ready" as const, repositoryScope: "workspace" as const, changes: [] };
+  const first = Promise.withResolvers<typeof ready>();
+  let refresh!: GitStatusListener;
+  window.api = {
+    ...window.api,
+    getGitFileStatus: vi.fn().mockReturnValueOnce(first.promise).mockResolvedValue(ready),
+    onGitFileStatusChanged: (listener: GitStatusListener) => {
+      refresh = listener;
+      return () => {};
+    },
+  } as Window["api"];
+  const store = createStore();
+  store.set(actionRunnerRequestAtom, { view: "commands" });
+  renderRunner(store);
+  await act(async () => {
+    refresh({ treeMayHaveChanged: false });
+  });
+  const sync = screen.getByRole("option", { name: /Sync now/ });
+  expect(sync.getAttribute("aria-disabled")).toBeNull();
+  await act(async () => {
+    first.reject(new Error("Old failure"));
+  });
+  expect(sync.getAttribute("aria-disabled")).toBeNull();
+  expect(sync.textContent).toContain("Fetch, then safely pull or push committed versions");
+});
+
+it("watches Git only in commands and invalidates reads on subviews, closing and unmount", async () => {
+  const ready = { status: "ready" as const, repositoryScope: "workspace" as const, changes: [] };
+  const stale = Promise.withResolvers<typeof ready>();
+  const listeners: GitStatusListener[] = [];
+  const unsubscribe = vi.fn();
+  const getGitFileStatus = vi
+    .fn()
+    .mockReturnValueOnce(stale.promise)
+    .mockResolvedValue({ ...ready, mergeInProgress: true });
+  window.api = {
+    ...window.api,
+    getGitFileStatus,
+    onGitFileStatusChanged: vi.fn((listener: GitStatusListener) => {
+      listeners.push(listener);
+      return unsubscribe;
+    }),
+  } as Window["api"];
+  const store = createStore();
+  store.set(actionRunnerRequestAtom, { view: "move-to-folder", targets: [], returnToCommands: false });
+  const mounted = renderRunner(store);
+  expect(getGitFileStatus).not.toHaveBeenCalled();
+  await act(async () => {
+    store.set(actionRunnerRequestAtom, { view: "commands" });
+  });
+  expect(getGitFileStatus).toHaveBeenCalledTimes(1);
+  await act(async () => {
+    store.set(actionRunnerRequestAtom, { view: "move-to-folder", targets: [], returnToCommands: true });
+  });
+  expect(unsubscribe).toHaveBeenCalledTimes(1);
+  await act(async () => {
+    listeners[0]({ treeMayHaveChanged: false });
+  });
+  expect(getGitFileStatus).toHaveBeenCalledTimes(1);
+  await act(async () => {
+    store.set(actionRunnerRequestAtom, { view: "commands" });
+  });
+  const sync = screen.getByRole("option", { name: /Sync now/ });
+  await act(async () => {
+    stale.resolve(ready);
+  });
+  expect(sync.textContent).toContain("Finish or cancel");
+  await act(async () => {
+    store.set(actionRunnerRequestAtom, null);
+  });
+  expect(unsubscribe).toHaveBeenCalledTimes(2);
+  await act(async () => {
+    listeners[1]({ treeMayHaveChanged: false });
+    store.set(actionRunnerRequestAtom, { view: "commands" });
+  });
+  expect(getGitFileStatus).toHaveBeenCalledTimes(3);
+  mounted.unmount();
+  expect(unsubscribe).toHaveBeenCalledTimes(3);
+  await act(async () => {
+    listeners[2]({ treeMayHaveChanged: false });
+  });
+  expect(getGitFileStatus).toHaveBeenCalledTimes(3);
 });

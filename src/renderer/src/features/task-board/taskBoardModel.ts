@@ -416,7 +416,7 @@ const taskBelongsToColumn = (task: TaskBoardTask, project?: string, stage?: Task
     (stage === "done" ? task.status === "done" : task.status === "open" && (task.stage ?? "backlog") === stage));
 
 /** Converts a final position within a board column to an index in the canonical sequence. */
-export const boardColumnIndexToGlobalIndex = (
+const boardColumnIndexToGlobalIndex = (
   tasksWithoutMovedTask: readonly TaskBoardTask[],
   project: string | undefined,
   columnIndex: number,
@@ -432,7 +432,7 @@ export const boardColumnIndexToGlobalIndex = (
 };
 
 /** Resolve the visible anchor against canonical order, including concurrent membership changes. */
-export const taskMoveColumnIndex = (tasks: readonly TaskBoardTask[], task: TaskBoardTask, intent: TaskMoveIntent) => {
+const taskMoveColumnIndex = (tasks: readonly TaskBoardTask[], task: TaskBoardTask, intent: TaskMoveIntent) => {
   if (intent.beforePath === undefined) return intent.index;
   const remaining = tasks.filter(
     (entry) => entry.path !== task.path && taskBelongsToColumn(entry, intent.project, intent.stage),

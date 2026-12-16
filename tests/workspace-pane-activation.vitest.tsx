@@ -56,7 +56,7 @@ const setup = () => {
     },
   };
   const Grid = () => {
-    const workspace = usePaneWorkspace({ openDroppedFile: vi.fn(), resolveWorkspaceItem: resolve, views });
+    const workspace = usePaneWorkspace({ openDroppedFile: vi.fn(), resolveWorkspaceItem: resolve });
     return (
       <>
         <WorkspacePaneGrid

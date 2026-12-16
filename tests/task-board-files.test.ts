@@ -52,6 +52,13 @@ describe("task identity", () => {
     assert.deepEqual(task.frontmatterKeys, []);
 
     assert.ok(parseTaskMarkdown('---\ntype: "task"\nbroken: [\n---\n# Hidden', file));
+    assert.ok(parseTaskMarkdown(sourceWith("type: 'task' # keep\nbroken: ["), file));
+  });
+
+  test("does not recover task markers from body text, nested keys or unclosed frontmatter", () => {
+    assert.equal(parseTaskMarkdown(sourceWith("broken: [", "type: task"), file), null);
+    assert.equal(parseTaskMarkdown(sourceWith("nested:\n  type: task\nbroken: ["), file), null);
+    assert.equal(parseTaskMarkdown("---\ntype: task\nbroken: [", file), null);
   });
 });
 

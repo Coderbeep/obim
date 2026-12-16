@@ -4,7 +4,11 @@ import { autoHideScrollbar } from "@renderer/shared/ui/autoHideScrollbar";
 import { dailyNoteDateFromPath } from "@renderer/features/daily-notes/dailyNotes";
 import { dailyNoteDirectoryAtom } from "@renderer/store/dailyNoteDirectoryStore";
 import { DailyNoteFileNavigation } from "@renderer/features/daily-notes/DailyNoteFileNavigation";
-import { pdfLinkEditGateAtom } from "@renderer/store/workspaceTransitionStore";
+import {
+  isWorkspaceTransitionActive,
+  pdfLinkEditGateAtom,
+  workspaceTransitionAtom,
+} from "@renderer/store/workspaceTransitionStore";
 import { history } from "@codemirror/commands";
 import { toggleEditorFindPanel } from "./editorFindPanel";
 import { isShortcut } from "@renderer/shared/keyboardShortcuts";
@@ -13,7 +17,7 @@ import { resolveTaskNoteSubtask } from "@renderer/shared/taskNoteSubtasks";
 import { editorSubtaskRequestAtom } from "@renderer/store/editorPaneStore";
 import { canLinkToSections, SECTION_LINK_FILENAME_MESSAGE } from "@shared/section-links";
 import { forEachDiagnostic, forceLinting, setDiagnosticsEffect } from "@codemirror/lint";
-import CodeMirror from "@uiw/react-codemirror";
+import CodeMirror, { ExternalChange } from "@uiw/react-codemirror";
 import { useAtomValue, useSetAtom, useStore } from "jotai";
 import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -51,7 +55,7 @@ import { fileSaveStatesByPathAtom } from "@renderer/store/fileSaveStore";
 import { activateWorkspacePaneAtom } from "@renderer/store/workspaceActionStore";
 import { getFilenameNoExtFromPath, getRelativePathFromPath } from "@shared/pathUtils";
 import { isPdfReferenceDestination } from "@shared/pdf-workspace-destination";
-import { useFileRename } from "../files/fileActions";
+import { useFileRename } from "../files/fileMoveActions";
 import {
   canonicalWikiNoteTarget,
   resolveWikiNoteWorkspacePath,
@@ -111,7 +115,7 @@ const ObimEditor = memo((props: ObimEditorProps) => {
     if (position) saveSessionPosition(position);
   }, [saveSessionPosition]);
   const schedulePositionCapture = useWorkspaceViewPositionCapture(rememberSessionPosition);
-  const handleViewUpdate = useCallback(
+  const refreshViewState = useCallback(
     (update: ViewUpdate) => {
       if (update.docChanged || update.selectionSet || update.viewportChanged) schedulePositionCapture();
       if (!isJson) return;
@@ -204,6 +208,25 @@ const ObimEditor = memo((props: ObimEditorProps) => {
   const editorTextAtom = useMemo(() => createEditorTextAtom(filePath), [filePath]);
   const text = useAtomValue(editorTextAtom);
   const pdfLinkEditGate = useAtomValue(pdfLinkEditGateAtom);
+
+  // The edit gate also rejects controlled replacements. If the buffer changed
+  // while locked, reconcile the current value once the workspace is ready.
+  useLayoutEffect(() => {
+    if (!isWorkspaceTransitionActive() || editorViewRef.current?.state.doc.toString() === text) return;
+    const unsubscribe = store.sub(workspaceTransitionAtom, () => {
+      if (store.get(workspaceTransitionAtom)) return;
+      unsubscribe();
+      const view = editorViewRef.current;
+      const latest = store.get(fileBuffersByPathAtom)[filePath]?.editorText;
+      if (!view || latest === undefined || view.state.doc.toString() === latest) return;
+      view.dispatch({
+        changes: { from: 0, to: view.state.doc.length, insert: latest },
+        annotations: ExternalChange.of(true),
+      });
+    });
+    return unsubscribe;
+  }, [store, filePath, text]);
+
   const focusRequest = useAtomValue(editorFocusRequestAtom);
   const setFocusRequest = useSetAtom(editorFocusRequestAtom);
   const subtaskRequest = useAtomValue(editorSubtaskRequestAtom);
@@ -511,7 +534,7 @@ const ObimEditor = memo((props: ObimEditorProps) => {
     if (view) dispatchPendingTitleEditRequest(view);
   }, [dispatchPendingTitleEditRequest]);
 
-  const handleChange = useCallback(
+  const publishLocalText = useCallback(
     (value: string) => {
       setFileBuffers((current) => {
         const previous = current[filePath] ?? { savedText: value, editorText: value };
@@ -527,6 +550,18 @@ const ObimEditor = memo((props: ObimEditorProps) => {
       queueAutoSave(filePath, value);
     },
     [filePath, queueAutoSave, setFileBuffers, setFileSaveStates],
+  );
+
+  // @uiw delays incoming values while its onChange callback is active.
+  // Publish through onUpdate so a queued value cannot overwrite later typing.
+  const handleUpdate = useCallback(
+    (update: ViewUpdate) => {
+      if (update.docChanged && update.transactions.some((tr) => tr.docChanged && !tr.annotation(ExternalChange))) {
+        publishLocalText(update.state.doc.toString());
+      }
+      refreshViewState(update);
+    },
+    [publishLocalText, refreshViewState],
   );
 
   useEffect(() => {
@@ -601,9 +636,8 @@ const ObimEditor = memo((props: ObimEditorProps) => {
             value={text}
             editable={!pdfLinkEditGate}
             readOnly={pdfLinkEditGate}
-            onChange={handleChange}
             onCreateEditor={handleCreateEditor}
-            onUpdate={handleViewUpdate}
+            onUpdate={handleUpdate}
             basicSetup={isJson ? jsonEditorBasicSetup : editorBasicSetup}
             extensions={configuredExtensions}
             theme="none"

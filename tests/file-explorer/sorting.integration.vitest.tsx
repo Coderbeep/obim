@@ -12,7 +12,7 @@ import { EXPLORER_SORT_STORAGE_KEY, explorerSortAtom } from "../../src/renderer/
 import { explorerSelectionPathsAtom } from "../../src/renderer/src/store/fileExplorerStore";
 import type { FileItem } from "../../src/shared/file-item";
 
-vi.mock("@renderer/features/files/fileActions", () => ({
+vi.mock("@renderer/features/files/fileMoveActions", () => ({
   useFileRename: () => ({ saveRename: vi.fn(), stopRenaming: vi.fn() }),
 }));
 

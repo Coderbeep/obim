@@ -64,7 +64,6 @@ const setup = (openSucceeds: boolean) => {
       return usePaneWorkspace({
         openDroppedFile,
         resolveWorkspaceItem: () => null,
-        views: {},
       });
     },
     { wrapper },

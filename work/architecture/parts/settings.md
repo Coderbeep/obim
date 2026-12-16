@@ -1,6 +1,6 @@
 # Settings and persistence · `settings`
 
-[Map](../README.md) · [File index](../inventory.md) · [switch](../flows.md#switch) · [daily note](../flows.md#daily-note) · [Later work](../simplification.md#directory)
+[Map](../README.md) · [File index](../inventory.md) · [switch](../flows.md#switch) · [daily note](../flows.md#daily-note) · [Decisions](../simplification.md#directory)
 
 Own preference scope, defaults, validation, migration and propagation. [workspace](workspace.md) owns session snapshots. Task, Git and provider code own the semantics of their settings.
 
@@ -20,13 +20,13 @@ Follow `config-persistence.ts`, `workspace-migrations.ts`, `src/preload/index.ts
 
 ## Change guide
 
-To change a default daily folder, start with the shared constant and normalization tests. Check `ConfigManager.getDefaultConfigValue`, `readCreationDirectory`, settings and the mounted directory subscriber. Preserve explicit root values. A new writable key also needs allowlist/validation and consumer refresh. Never route a root change through generic update.
+To change a default daily folder, start with the shared constant and normalization tests. Check `ConfigManager.getDefaultConfigValue`, `readCreationDirectory`, settings and the mounted directory subscriber. Preserve explicit root values. For a new writable key, add its validator to the `validators` object in `renderer-config.ts` and check consumer refresh. Only own keys with validators permit generic writes. Root and recent-workspace reads stay explicit. Never route a root change through generic update.
 
 ## Verification
 
 Exercise absent, invalid and backed-up values, failure propagation, updates while mounted and switching roots. Mocked config tests do not establish OS crash durability.
 
-From the root with installed dependencies and a current editor build ([prerequisites](delivery.md#checks)). Recommended filter
+From the repository root with [dependencies installed](delivery.md#checks), run
 
 ```sh
 pnpm exec vitest run tests/app-config.test.ts tests/app-config-persistence.test.ts tests/renderer-config.test.ts tests/workspace-migrations.test.ts tests/focus-mode-settings.vitest.tsx tests/theme.test.ts

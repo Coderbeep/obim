@@ -1,3 +1,6 @@
+import type { PDFDocumentProxy, PDFPageProxy } from "pdfjs-dist";
+import { act, renderHook } from "@testing-library/react";
+import { usePdfViewport } from "../src/renderer/src/features/files/usePdfViewport";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { pdfFitScale, revealPdfFragment } from "../src/renderer/src/features/files/pdfViewport";
 import { renderPdfHighlightRects } from "../src/renderer/src/features/files/pdfHighlightRects";
@@ -107,6 +110,29 @@ describe("bounded PDF highlight publication", () => {
     expect(host.firstChild).toBe(previous);
   });
 
+  it.each([
+    [-9, 99, "abXYfg"],
+    [2, 4, "XY"],
+    [1, 5, "bXYf"],
+  ])("measures split text nodes with clamped offsets %s to %s", async (start, end, expected) => {
+    const { host, span } = fixture();
+    span.innerHTML = "ab<b>XY</b>fg";
+    const measured: string[] = [];
+    vi.spyOn(Range.prototype, "getClientRects").mockImplementation(function (this: Range) {
+      measured.push(this.toString());
+      return [new DOMRect(10, 20, 20, 10)] as unknown as DOMRectList;
+    });
+    await renderPdfHighlightRects(
+      [span],
+      [{ str: "abXYfg" }],
+      [null],
+      [{ itemIndex: 0, start, end, active: true, resultKey: "split" }],
+      host,
+    );
+    expect(measured).toEqual([expected]);
+    expect(host.querySelectorAll(".pdf-search-highlight-active")).toHaveLength(1);
+  });
+
   it("keeps local rectangle coordinates stable when scrolling occurs between measurement slices", async () => {
     const { host, span } = fixture();
     let scroll = 0;
@@ -213,5 +239,35 @@ describe("bounded PDF highlight publication", () => {
     );
     expect(rectangles).toHaveBeenCalled();
     expect(host.querySelector<HTMLElement>(".pdf-search-highlight")!.style.left).toBe("50px");
+  });
+});
+
+describe("PDF bootstrap dimensions", () => {
+  it.each([1, 2, 9])("measures each required page once for restored page %s", async (restoredPage) => {
+    const getViewport = vi.fn(() => ({ width: 421, height: 600 }));
+    const getPage = vi.fn<(number: number) => Promise<PDFPageProxy>>(
+      async () => ({ getViewport }) as unknown as PDFPageProxy,
+    );
+    const pdfDocument = { numPages: 3 } as PDFDocumentProxy;
+    const { result, unmount } = renderHook(() =>
+      usePdfViewport({
+        path: "/bootstrap.pdf",
+        document: pdfDocument,
+        getPage,
+        restoration: { restoredPage, restoredView: undefined, savedPosition: undefined, initialPage: undefined },
+        scheduleCapture: () => {},
+        invalidatePicker: () => {},
+        hasExplicitNavigation: () => false,
+      }),
+    );
+    try {
+      await act(async () => {});
+      const expected = restoredPage === 1 ? [1] : [1, Math.min(restoredPage, 3)];
+      expect(getPage.mock.calls.map(([number]) => number)).toEqual(expected);
+      expect(getViewport).toHaveBeenCalledTimes(expected.length);
+      expect(result.current.getPageSize(3)).toEqual({ width: 421, height: 600 });
+    } finally {
+      unmount();
+    }
   });
 });

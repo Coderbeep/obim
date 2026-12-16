@@ -106,13 +106,15 @@ access. Disabling access revokes the token; enabling it again generates a new
 one. Keep the copied token private.
 
 Tasks stay Markdown files. Updates preserve unrelated metadata and reject stale
-versions or unsaved edits. Creation retries must reuse the same `requestId` and
+versions. If the agent read an unsaved draft and its version still matches,
+updating the task can save that draft too. Creation retries must reuse the same `requestId` and
 arguments to avoid duplicates. Put context and source links in the task body.
 
 Creation receipts stay in Obim's local app storage, outside note frontmatter.
-They survive restarts on the same device. If a task was moved or removed, retries
-report that change without creating another task. Clearing app storage removes
-these receipts.
+They survive restarts on the same device. If Obim cannot verify the original file
+after a move, deletion or replacement, the retry stops without creating a duplicate.
+Older receipts that only recorded a path also require a check with `list_tasks`.
+Clearing app storage removes these receipts.
 
 ## Download
 
@@ -145,6 +147,10 @@ for more detail.
 ## Build from source
 
 You need Node `26.7.0` (see [`.nvmrc`](.nvmrc)) and pnpm `11.19.0`.
+Source builds also require GitHub SSH access to the private
+[obim-editor repository](https://github.com/Coderbeep/obim-editor).
+You can check access with `git ls-remote git@github.com:Coderbeep/obim-editor.git HEAD`.
+Installed releases need no GitHub credentials.
 
 ```bash
 git clone https://github.com/Coderbeep/obim.git
@@ -155,9 +161,22 @@ pnpm install --frozen-lockfile
 pnpm run dev
 ```
 
-The editor is a workspace dependency in [`packages/editor`](packages/editor/README.md).
-Root development, build, and verification commands build it first; the package
-README describes its host interfaces and independent consumer checks.
+On macOS, `pnpm dev` launches **Obim Dev** through Launch Services so Calendar
+permission belongs to the development app even from an editor's terminal.
+The first launch prepares a locally signed Electron copy under
+`node_modules/.cache/obim-dev`. Your installed Obim app has separate permissions.
+Restart `pnpm dev` after updating the launcher. To check access, open
+**System Settings → Privacy & Security → Calendars**.
+
+Obim installs `@obim/editor` from a pinned, prebuilt Git commit. Edit the
+CodeMirror extensions in obim-editor. To upgrade, use the commit behind a
+`package-v*` tag in that repository, update the SHA in `package.json`, then run
+`pnpm install` and `pnpm run verify`. Commit both the manifest and lockfile.
+The editor's `main` branch contains development sources and requires a separate build.
+
+CI and release jobs use `OBIM_EDITOR_DEPLOY_KEY`, an Actions secret containing
+the private half of a dedicated read-only deploy key for obim-editor.
+Fork builds cannot access this dependency.
 
 Package an installer for your platform:
 
@@ -166,6 +185,9 @@ pnpm run build:mac    # macOS
 pnpm run build:win    # Windows
 pnpm run build:linux  # Linux
 ```
+
+Use the [architecture map](work/architecture/README.md) to find the owner of a change,
+its dependencies and focused tests.
 
 Before contributing changes, run the full correctness gate — type checks, ESLint,
 and the Vitest suite:

@@ -1,7 +1,8 @@
 import { IconFilePlus, IconFolderPlus, IconPlus, IconSearch } from "@pierre/icons";
 import { memo, useId, useLayoutEffect, useRef, useState, type JSX } from "react";
 
-import { useDirectoryCreate, useFileCreate } from "../fileActions";
+import { useDirectoryCreate } from "../fileActions";
+import { useFileCreate } from "../useFileCreate";
 import { ACTION_LABELS } from "@renderer/shared/actionLabels";
 import { IconButton } from "@renderer/shared/ui/IconButton";
 

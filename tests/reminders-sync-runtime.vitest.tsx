@@ -16,6 +16,8 @@ import type { TaskBoardConfig } from "../src/renderer/src/shared/taskBoard";
 import {
   createTaskMarkdown,
   parseTaskMarkdown,
+  readTaskBody,
+  replaceTaskBody,
   setTaskTitle,
 } from "../src/renderer/src/features/task-board/taskBoardFiles";
 import {
@@ -24,7 +26,6 @@ import {
   taskReminderFields,
 } from "../src/renderer/src/features/reminders/remindersSync";
 import { remindersContentHash } from "../src/shared/reminders-sync";
-import { readReminderNotes, setReminderNotes } from "../src/renderer/src/features/reminders/remindersNotes";
 import { RemindersSyncStatus } from "../src/renderer/src/app/RemindersSyncStatus";
 import { fileBuffersByPathAtom } from "../src/renderer/src/store/fileBufferStore";
 import { taskBoardProjectMutationCountAtom } from "../src/renderer/src/store/taskBoardProjectMutationStore";
@@ -379,7 +380,7 @@ test("notifications caused by Obim's own write settle after one follow-up", asyn
 });
 
 test("workspace signals ignore drafts, loading, layout and private notes but sync saved task changes", async () => {
-  const original = setReminderNotes(mocks.source, "Obim private notes\n");
+  const original = replaceTaskBody(mocks.source, "Obim private notes\n");
   mocks.source = original;
   mocks.tasks = [parseTaskMarkdown(original, file)!];
   const saved = { ...state(), syncNotes: false };
@@ -434,7 +435,7 @@ test("workspace signals ignore drafts, loading, layout and private notes but syn
   expect(native.notes).toBe("Apple private notes\n");
   expect(h.store.get(appleRemindersSyncAtom).error).toBeNull();
   const count = apple.mock.calls.length;
-  const bodyEdit = setReminderNotes(draft, "More private Obim notes\n");
+  const bodyEdit = replaceTaskBody(draft, "More private Obim notes\n");
   await act(async () => {
     h.store.set(fileBuffersByPathAtom, { [file.path]: { savedText: draft, editorText: bodyEdit } });
     h.store.set(fileBuffersByPathAtom, { [file.path]: { savedText: bodyEdit, editorText: bodyEdit } });
@@ -569,7 +570,7 @@ test("a sync blocked by a dirty task resumes when its draft is reverted without 
   });
   await act(async () => {
     h.store.set(fileBuffersByPathAtom, {
-      [file.path]: { savedText: original, editorText: setReminderNotes(original, "Unsaved draft") },
+      [file.path]: { savedText: original, editorText: replaceTaskBody(original, "Unsaved draft") },
     });
     await vi.advanceTimersByTimeAsync(1000);
   });
@@ -1005,7 +1006,7 @@ const mountMissingList = async (mode: "normal" | "dirty" | "conflict" | "source-
                 calendarId: "new-list",
                 revision: "11",
                 title: mode === "conflict" ? "Phone title" : "Moved",
-                notes: readReminderNotes(files.get("moved.md")!),
+                notes: readTaskBody(files.get("moved.md")!),
                 completed: false,
               },
             ]
@@ -1303,7 +1304,7 @@ test.each([true, false])(
     });
     expect(h.store.get(appleRemindersSyncAtom).error).toBeNull();
     expect(mocks.create).toHaveBeenCalledOnce();
-    expect(readReminderNotes(mocks.source)).toBe(syncNotes ? notes : "");
+    expect(readTaskBody(mocks.source)).toBe(syncNotes ? notes : "");
     expect(parseTaskMarkdown(mocks.source, mocks.tasks[0])).toMatchObject({
       title: "Read paper",
       stage: "doing",
@@ -1319,7 +1320,7 @@ test.each(["legacy", "sections"] as const)(
     const sectionId = "section-research";
     const calendarId = mode === "sections" ? sectionCalendarId(sectionRoot.id, sectionId) : "a";
     if (mode === "sections") mocks.projects.push({ name: "Inbox", colorId: "teal" });
-    mocks.source = setReminderNotes(mocks.source, "Originally shared\n");
+    mocks.source = replaceTaskBody(mocks.source, "Originally shared\n");
     mocks.tasks = [parseTaskMarkdown(mocks.source, file)!];
     const saved = state();
     saved.mappings = [{ project: "Research", calendarId, baseProject: "Research", baseTitle: "Research" }];
@@ -1367,8 +1368,8 @@ test.each(["legacy", "sections"] as const)(
     });
     expect(h.store.get(appleRemindersSyncAtom).syncNotes).toBe(false);
     expect(apple).not.toHaveBeenCalled();
-    expect(readReminderNotes(mocks.source)).toBe("Originally shared\n");
-    mocks.source = setTaskTitle(setReminderNotes(mocks.source, "Obim private\r\n"), "Local title");
+    expect(readTaskBody(mocks.source)).toBe("Originally shared\n");
+    mocks.source = setTaskTitle(replaceTaskBody(mocks.source, "Obim private\r\n"), "Local title");
     native = { ...native, notes: "Apple private\n", revision: "2" };
     await act(async () => {
       await h.actions().syncNow();
@@ -1376,7 +1377,7 @@ test.each(["legacy", "sections"] as const)(
     expect(h.store.get(appleRemindersSyncAtom).error).toBeNull();
     expect(native.title).toBe("Local title");
     expect(native.notes).toBe("Apple private\n");
-    expect(readReminderNotes(mocks.source)).toBe("Obim private\r\n");
+    expect(readTaskBody(mocks.source)).toBe("Obim private\r\n");
     const readState = async () =>
       mode === "sections" ? h.sectionState()!.engine : await window.api.readRemindersSyncState("/notes");
     expect((await readState()).notesSyncRevision).toBe(1);
@@ -1390,14 +1391,14 @@ test.each(["legacy", "sections"] as const)(
       await h.actions().syncNow();
     });
     expect(h.store.get(appleRemindersSyncAtom).error).toMatch(/conflicting notes/u);
-    expect(readReminderNotes(mocks.source)).toBe("Obim private\r\n");
+    expect(readTaskBody(mocks.source)).toBe("Obim private\r\n");
     expect(native.notes).toBe("Apple private\n");
-    mocks.source = setReminderNotes(mocks.source, native.notes);
+    mocks.source = replaceTaskBody(mocks.source, native.notes);
     await act(async () => {
       await h.actions().syncNow();
     });
     expect(h.store.get(appleRemindersSyncAtom).error).toBeNull();
-    mocks.source = setReminderNotes(mocks.source, "Shared again\n");
+    mocks.source = replaceTaskBody(mocks.source, "Shared again\n");
     await act(async () => {
       await h.actions().syncNow();
     });
@@ -1415,7 +1416,7 @@ test.each(["legacy", "sections"] as const)(
 );
 
 test("saved task bodies sync both ways through the runtime and Apple clearing preserves frontmatter", async () => {
-  mocks.source = setReminderNotes(mocks.source, "Starting notes\r\n");
+  mocks.source = replaceTaskBody(mocks.source, "Starting notes\r\n");
   mocks.tasks = [parseTaskMarkdown(mocks.source, file)!];
   const saved = state();
   saved.links[ID] = {
@@ -1446,8 +1447,8 @@ test("saved task bodies sync both ways through the runtime and Apple clearing pr
   await act(async () => {
     await h.actions().syncNow();
   });
-  expect(readReminderNotes(mocks.source)).toBe("Phone edit\n");
-  mocks.source = setReminderNotes(mocks.source, "Obim edit\n- [ ] Detail\n");
+  expect(readTaskBody(mocks.source)).toBe("Phone edit\n");
+  mocks.source = replaceTaskBody(mocks.source, "Obim edit\n- [ ] Detail\n");
   await act(async () => {
     await h.actions().syncNow();
   });
@@ -1456,14 +1457,14 @@ test("saved task bodies sync both ways through the runtime and Apple clearing pr
   await act(async () => {
     await h.actions().syncNow();
   });
-  expect(readReminderNotes(mocks.source)).toBe("");
+  expect(readTaskBody(mocks.source)).toBe("");
   expect(readRemindersSyncId(mocks.source)).toBe(ID);
   expect(parseTaskMarkdown(mocks.source, file)?.title).toBe("Read paper");
   expect(h.store.get(appleRemindersSyncAtom).error).toBeNull();
 });
 
 test("missing native notes stop runtime task mutations instead of clearing a saved body", async () => {
-  mocks.source = setReminderNotes(mocks.source, "Keep the full body.\n");
+  mocks.source = replaceTaskBody(mocks.source, "Keep the full body.\n");
   mocks.tasks = [parseTaskMarkdown(mocks.source, file)!];
   const original = mocks.source;
   const apple = vi.fn<(request: AppleRemindersRequest) => Promise<AppleRemindersResponse>>(async (request) => ({

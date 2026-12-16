@@ -49,6 +49,13 @@ export const calendarAccess = async (type: "status" | "connect" | "open-settings
   if (!window.api?.appleCalendar) return "unsupported";
   const result = await request({ type });
   if (!result.success) throw new Error(result.error);
+  // EventKit can decline to show a prompt and leave the permission unchanged.
+  // Report that before a refresh replaces the action with another passive status check.
+  if (type === "connect" && (result.status === "notDetermined" || result.status === "writeOnly")) {
+    throw new Error(
+      "macOS didn't grant full access. Check System Settings → Privacy & Security → Calendars. If Obim isn't listed, quit and reopen it, then try connecting again.",
+    );
+  }
   if (type !== "status") await refreshAll();
   return result.status;
 };

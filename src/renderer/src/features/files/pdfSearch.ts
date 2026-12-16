@@ -1,5 +1,3 @@
-export { createPdfTextItemAdvanceMaps } from "./pdfGeometry";
-
 export interface PdfTextItem {
   str: string;
   dir?: string;

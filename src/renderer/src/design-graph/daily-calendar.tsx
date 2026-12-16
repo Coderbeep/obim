@@ -10,7 +10,7 @@ import "@renderer/app/SettingsDialog.css";
 import { Dialog, DialogContent, DialogTitle } from "@renderer/shared/ui/dialog";
 import { integrationsSettingsOpenRequestAtom } from "@renderer/store/appSessionStore";
 import { DailyNotesCalendar } from "@renderer/features/daily-notes/DailyNotesCalendar";
-import { useFileOpen } from "@renderer/features/files/fileActions";
+import { useFileOpen } from "@renderer/features/files/useFileOpen";
 import { activateWorkspaceTabAtom } from "@renderer/store/workspaceActionStore";
 import { activePaneIdAtom, workspacePanesAtom } from "@renderer/store/editorPaneStore";
 import { createEditorTab, workspaceTabsByIdAtom } from "@renderer/store/editorTabStore";
@@ -22,10 +22,7 @@ import { IconTaskBoard } from "@renderer/shared/icons/IconTaskBoard";
 import { Button } from "@renderer/shared/ui/button";
 import type { FileItem, WorkspaceFileVersion } from "@shared/file-item";
 import type { IndexedDocument } from "@shared/workspace-index";
-import {
-  createFileWorkspaceItem,
-  resolveStoredWorkspaceItem,
-} from "@shared/workspace";
+import { createFileWorkspaceItem, resolveStoredWorkspaceItem } from "@shared/workspace";
 import { ContextMenuHost } from "@renderer/features/context-menu/ContextMenuHost";
 import { CalendarEventEditorHost } from "@renderer/features/daily-notes/CalendarEventEditor";
 import { readPreviewCalendar } from "./calendarPreviewEvents";

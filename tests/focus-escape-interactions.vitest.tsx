@@ -20,7 +20,7 @@ import {
 
 const callbacks = vi.hoisted(() => ({ createNewFile: vi.fn() }));
 // The production hook returns a new callback each render.
-vi.mock("@renderer/features/files/fileActions", () => ({
+vi.mock("@renderer/features/files/useFileCreate", () => ({
   useFileCreate: () => {
     const callback = callbacks.createNewFile;
     return { createNewFile: () => callback() };

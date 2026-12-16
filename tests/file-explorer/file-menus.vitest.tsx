@@ -6,6 +6,7 @@ import { useBookmarkMenu } from "../../src/renderer/src/features/files/menus/use
 import { useDirectoryMenu } from "../../src/renderer/src/features/files/menus/useDirectoryMenu";
 import { useFileHeaderMenu } from "../../src/renderer/src/features/files/menus/useFileHeaderMenu";
 import { useFileMenu } from "../../src/renderer/src/features/files/menus/useFileMenu";
+import { useNoteTabMenu } from "../../src/renderer/src/features/files/menus/useNoteTabMenu";
 import { workspacePanesAtom } from "../../src/renderer/src/store/editorPaneStore";
 import { bookmarksAtom } from "../../src/renderer/src/store/bookmarkStore";
 import { explorerSelectionPathsAtom, fileTreeAtom } from "../../src/renderer/src/store/fileExplorerStore";
@@ -15,6 +16,7 @@ import { openWorkspaceItemsByKeyAtom } from "../../src/renderer/src/store/worksp
 import type { FileItem } from "../../src/shared/file-item";
 import { actionRunnerRequestAtom } from "../../src/renderer/src/store/actionRunnerStore";
 import { notificationsAtom } from "../../src/renderer/src/store/NotificationsStore";
+import { notePdfExportRequestAtom } from "../../src/renderer/src/store/notePdfExportStore";
 
 const state = vi.hoisted(() => ({
   addBookmark: vi.fn(),
@@ -41,12 +43,8 @@ const state = vi.hoisted(() => ({
 
 vi.mock("@renderer/features/files/fileActions", () => ({
   useDirectoryCreate: () => ({ createDirectory: state.createDirectory }),
-  useFileCreate: () => ({ createNewFile: state.createNewFile, createPdfNote: state.createPdfNote }),
   useFileCopy: () => ({ copyManyToDirectory: state.copyManyToDirectory }),
-  useFileMove: () => ({ moveManyToDirectory: state.moveManyToDirectory }),
-  useFileOpen: () => ({ open: state.open }),
   useFileRemove: () => ({ remove: state.remove, removeMany: state.removeMany }),
-  useFileRename: () => ({ startRenaming: state.startRenaming }),
   useManageFileBookmark: () => ({
     addBookmark: state.addBookmark,
     addBookmarks: state.addBookmarks,
@@ -54,6 +52,14 @@ vi.mock("@renderer/features/files/fileActions", () => ({
     removeBookmarks: state.removeBookmarks,
   }),
 }));
+vi.mock("@renderer/features/files/useFileCreate", () => ({
+  useFileCreate: () => ({ createNewFile: state.createNewFile, createPdfNote: state.createPdfNote }),
+}));
+vi.mock("@renderer/features/files/fileMoveActions", () => ({
+  useFileMove: () => ({ moveManyToDirectory: state.moveManyToDirectory }),
+  useFileRename: () => ({ startRenaming: state.startRenaming }),
+}));
+vi.mock("@renderer/features/files/useFileOpen", () => ({ useFileOpen: () => ({ open: state.open }) }));
 
 vi.mock("@renderer/features/files/workspaceFileService", () => ({
   openInDefaultApp: state.openInDefaultApp,
@@ -284,6 +290,78 @@ describe("file explorer menus", () => {
     expect(state.copyItems).toHaveBeenCalledWith([folder, note]);
   });
 
+  it.each(["file", "directory"] as const)(
+    "preserves mixed selection order and duplicates through the %s menu",
+    (entrypoint) => {
+      store.set(explorerSelectionPathsAtom, [second.path, folder.path, note.path, second.path]);
+      const { result } = renderMenu(store, () => ({ file: useFileMenu(), directory: useDirectoryMenu() }));
+      act(() => {
+        if (entrypoint === "file") result.current.file.openFileMenuAt(note, { anchor: null, x: 1, y: 2 });
+        else result.current.directory.openDirectoryMenuAt(folder, { anchor: null, x: 1, y: 2 });
+      });
+      const entries = store.get(contextMenuRequestAtom)!.entries;
+      for (const [id, label, callback] of [
+        ["add-bookmarks", "Add bookmarks (3)", state.addBookmarks],
+        ["remove-bookmarks", "Remove bookmarks (3)", state.removeBookmarks],
+      ] as const) {
+        const entry = entries.find((entry) => entry.kind === "action" && entry.id === id);
+        if (entry?.kind !== "action") throw new Error(`Expected ${id}`);
+        expect(entry.label).toBe(label);
+        act(() => entry.onSelect());
+        expect(callback).toHaveBeenCalledWith([second, note, second]);
+      }
+      expect(entryOrder(entries)).toEqual([
+        "copy-menu",
+        "move-to-folder",
+        "|",
+        "add-bookmarks",
+        "remove-bookmarks",
+        "|",
+        "trash",
+      ]);
+    },
+  );
+
+  it("omits bookmark entries and their separator for all-directory selections", () => {
+    const other = directory("/notes-root/Other", "Other");
+    store.set(fileTreeAtom, [folder, other]);
+    store.set(explorerSelectionPathsAtom, [folder.path, other.path]);
+    const { result } = renderMenu(store, () => ({ file: useFileMenu(), directory: useDirectoryMenu() }));
+    act(() => result.current.directory.openDirectoryMenuAt(folder, { anchor: null, x: 1, y: 2 }));
+    expect(entryOrder(store.get(contextMenuRequestAtom)?.entries)).toEqual([
+      "copy-menu",
+      "move-to-folder",
+      "|",
+      "trash",
+    ]);
+    act(() => result.current.file.openFileMenuAt(note, { anchor: null, x: 1, y: 2 }, [folder, other]));
+    expect(entryOrder(store.get(contextMenuRequestAtom)?.entries)).toEqual([
+      "copy-menu",
+      "move-to-folder",
+      "|",
+      "trash",
+    ]);
+  });
+
+  it.each([false, true])(
+    "keeps the original single bookmark target and pane metadata (bookmarked %s)",
+    (bookmarked) => {
+      if (bookmarked) store.set(bookmarksAtom, [note]);
+      const target = { ...note, paneId: "pane-context", tabId: "tab-context" };
+      const { result } = renderMenu(store, useFileMenu);
+      act(() => result.current.openFileMenuAt(target, { anchor: null, x: 1, y: 2 }, [second]));
+      const entry = store
+        .get(contextMenuRequestAtom)!
+        .entries.find(
+          (entry) => entry.kind === "action" && entry.id === (bookmarked ? "remove-bookmark" : "add-bookmark"),
+        );
+      if (entry?.kind !== "action") throw new Error("Expected bookmark toggle");
+      act(() => entry.onSelect());
+      expect(bookmarked ? state.removeBookmark : state.addBookmark).toHaveBeenCalledWith(target);
+      expect((bookmarked ? state.removeBookmark : state.addBookmark).mock.calls[0][0]).toBe(target);
+    },
+  );
+
   it("orders directory and root menus and refreshes Paste availability from the current clipboard", async () => {
     const { result } = renderMenu(store, useDirectoryMenu);
     act(() => result.current.openDirectoryMenuAt(folder, { anchor: null, x: 1, y: 2 }));
@@ -395,6 +473,51 @@ describe("file explorer menus", () => {
     expect(order?.join(",")).not.toContain("|,|");
   });
 
+  it.each([false, true])("shares Markdown actions across tabs and headers (bookmarked: %s)", (bookmarked) => {
+    if (bookmarked) store.set(bookmarksAtom, [note]);
+    const header = renderMenu(store, useFileHeaderMenu);
+    const tab = renderMenu(store, useNoteTabMenu);
+    const anchor = document.createElement("button");
+    act(() =>
+      header.result.current.openFileHeaderMenu({ preventDefault: vi.fn(), currentTarget: anchor } as never, note, {
+        paneId: "pane-1",
+        tabId: "tab-1",
+      }),
+    );
+    const headerEntries = store.get(contextMenuRequestAtom)!.entries;
+    const tabEntries = tab.result.current.getNoteTabMenuEntries(note);
+    const bookmark = bookmarked ? "remove-bookmark" : "add-bookmark";
+    expect(entryOrder(tabEntries)).toEqual([
+      "version-history",
+      "move-to-folder",
+      "export-note-pdf",
+      "|",
+      bookmark,
+      "|",
+      "reveal",
+      "|",
+      "trash",
+    ]);
+    expect(entryOrder(headerEntries)).toEqual(["rename", ...entryOrder(tabEntries)!]);
+    const select = (entries: ContextMenuEntry[], id: string) => {
+      const entry = entries.find((entry) => entry.kind === "action" && entry.id === id);
+      if (entry?.kind !== "action") throw new Error(`Missing ${id}`);
+      act(() => entry.onSelect());
+    };
+    select(headerEntries, "rename");
+    expect(state.startRenaming).toHaveBeenCalledWith(note.path, "file-header");
+    select(headerEntries, bookmark);
+    expect(bookmarked ? state.removeBookmark : state.addBookmark).toHaveBeenCalledWith(note);
+    select(tabEntries, "export-note-pdf");
+    expect(store.get(notePdfExportRequestAtom)).toEqual(note);
+    select(tabEntries, "move-to-folder");
+    expect(store.get(actionRunnerRequestAtom)).toEqual({
+      view: "move-to-folder",
+      targets: [note],
+      returnToCommands: false,
+    });
+  });
+
   it("right-aligns and toggles the editor header menu from its ellipsis button", () => {
     const { result } = renderMenu(store, useFileHeaderMenu);
     const anchor = document.createElement("button");
@@ -467,6 +590,12 @@ describe("file explorer menus", () => {
 
     const entries = store.get(contextMenuRequestAtom)?.entries;
     expect(entryOrder(entries)).toContain("open-default-app");
+    expect(entryOrder(entries)).not.toContain("export-note-pdf");
+    const tab = renderMenu(store, useNoteTabMenu);
+    const tabEntries = tab.result.current.getNoteTabMenuEntries(pdf);
+    expect(entryOrder(tabEntries)).toEqual(
+      entryOrder(entries)?.filter((id) => id !== "rename" && id !== "open-default-app"),
+    );
     expect(entryOrder(entries)?.filter((id) => id === "reveal")).toHaveLength(1);
     const openExternal = entries?.find((entry) => entry.kind === "action" && entry.id === "open-default-app");
     if (openExternal?.kind !== "action") throw new Error("Open in default app action missing");

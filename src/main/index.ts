@@ -194,18 +194,33 @@ const validLimit = (value: unknown, fallback: number) =>
     : typeof value === "number" && Number.isInteger(value)
       ? Math.max(1, Math.min(100, value))
       : null;
+const isBufferedTaskCompletion = (value: unknown): value is Record<string, boolean> => {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const entries = Object.entries(value);
+  return (
+    entries.length <= 10_000 &&
+    entries.every(([path, done]) => path.length > 0 && path.length <= 32_768 && typeof done === "boolean")
+  );
+};
 ipcMain.handle("search-workspace-text", (_, request: unknown) =>
   queueWorkspaceRead(async () => {
     if (!request || typeof request !== "object") return [];
-    const { query, limit, hideCompletedTasks } = request as {
+    const { query, limit, hideCompletedTasks, bufferedTaskCompletion } = request as {
       query?: unknown;
       limit?: unknown;
       hideCompletedTasks?: unknown;
+      bufferedTaskCompletion?: unknown;
     };
     const boundedLimit = validLimit(limit, 30);
     if (typeof query !== "string" || query.length > 1000 || boundedLimit === null) return [];
     if (hideCompletedTasks !== undefined && typeof hideCompletedTasks !== "boolean") return [];
-    return (await getWorkspaceIndex()).searchText(query, boundedLimit, hideCompletedTasks === true);
+    if (bufferedTaskCompletion !== undefined && !isBufferedTaskCompletion(bufferedTaskCompletion)) return [];
+    return (await getWorkspaceIndex()).searchText(
+      query,
+      boundedLimit,
+      hideCompletedTasks === true,
+      bufferedTaskCompletion,
+    );
   }),
 );
 

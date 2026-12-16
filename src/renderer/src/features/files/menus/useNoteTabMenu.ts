@@ -1,4 +1,4 @@
-import { IconBookmark, IconClockArrow, IconFileExport, IconFolder, IconFolderOpen, IconTrash } from "@pierre/icons";
+import { IconArrowUpRight, IconClockArrow, IconFileExport, IconFolder, IconFolderOpen, IconTrash } from "@pierre/icons";
 import { useAtomValue } from "jotai";
 import type { ContextMenuEntry } from "@renderer/shared/contextMenu";
 import { bookmarksAtom } from "@renderer/store/bookmarkStore";
@@ -7,11 +7,12 @@ import type { FileItem } from "@shared/file-item";
 
 import { useFileRemove, useManageFileBookmark } from "../fileActions";
 import { revealInSystemFileManager } from "../workspaceFileService";
-import { IconBookmarkX } from "../icons/IconBookmarkX";
 import { useFileHistoryOpen } from "@renderer/features/git/useFileHistoryOpen";
 import { useActionRunner } from "@renderer/features/actions/useActionRunner";
 import { isMarkdownFile } from "@shared/mime-types";
 import { useNotePdfExport } from "../useNotePdfExport";
+
+import { createBookmarkMenuEntry } from "./fileMenuEntries";
 
 export const useNoteTabMenu = () => {
   const bookmarks = useAtomValue(bookmarksAtom);
@@ -21,9 +22,12 @@ export const useNoteTabMenu = () => {
   const { openMoveToFolder } = useActionRunner();
   const { openNotePdfExport } = useNotePdfExport();
 
-  const getNoteTabMenuEntries = (file: FileItem): ContextMenuEntry[] => {
+  const getNoteTabMenuEntries = (
+    file: FileItem,
+    panePdfActions?: { open: () => void; reveal: () => void },
+  ): ContextMenuEntry[] => {
     const bookmarked = bookmarks.some((bookmark) => bookmark.path === file.path);
-    const entries: ContextMenuEntry[] = [
+    return [
       {
         kind: "action",
         id: "version-history",
@@ -50,28 +54,25 @@ export const useNoteTabMenu = () => {
           ] satisfies ContextMenuEntry[])
         : []),
       { kind: "separator" },
-      bookmarked
-        ? {
-            kind: "action",
-            id: "remove-bookmark",
-            label: ACTION_LABELS.removeBookmark,
-            icon: IconBookmarkX,
-            onSelect: () => removeBookmark(file),
-          }
-        : {
-            kind: "action",
-            id: "add-bookmark",
-            label: ACTION_LABELS.addBookmark,
-            icon: IconBookmark,
-            onSelect: () => addBookmark(file),
-          },
+      createBookmarkMenuEntry(file, bookmarked, addBookmark, removeBookmark),
       { kind: "separator" },
+      ...(panePdfActions
+        ? ([
+            {
+              kind: "action",
+              id: "open-default-app",
+              label: "Open in default app",
+              icon: IconArrowUpRight,
+              onSelect: panePdfActions.open,
+            },
+          ] satisfies ContextMenuEntry[])
+        : []),
       {
         kind: "action",
         id: "reveal",
         label: ACTION_LABELS.showInFileManager,
         icon: IconFolderOpen,
-        onSelect: () => revealInSystemFileManager(file.path),
+        onSelect: panePdfActions?.reveal ?? (() => revealInSystemFileManager(file.path)),
       },
       { kind: "separator" },
       {
@@ -83,8 +84,6 @@ export const useNoteTabMenu = () => {
         onSelect: () => remove(file),
       },
     ];
-
-    return entries;
   };
 
   return { getNoteTabMenuEntries };

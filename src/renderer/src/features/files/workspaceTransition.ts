@@ -5,12 +5,43 @@ import { flushWorkspaceSessionAtom } from "@renderer/store/workspaceViewStateSto
 import {
   beginWorkspaceTransition,
   waitForWorkspaceActivity,
+  type WorkspaceTransitionLease,
   WORKSPACE_TRANSITION_MESSAGE,
 } from "@renderer/store/workspaceTransitionStore";
-import { saveDirtyFileBuffers, waitForPendingFileSaves } from "./dirtyFileBuffers";
+import { hasPendingFileSaves, saveDirtyFileBuffers, waitForPendingFileSaves } from "./dirtyFileBuffers";
 import { saveFile } from "./workspaceFileService";
 
 type Store = ReturnType<typeof useStore>;
+
+// Switching freezes edits under a lease. Closing stays editable until the last check.
+const drainWorkspaceWrites = async (store: Store, lease?: WorkspaceTransitionLease) => {
+  await window.api.cancelGitSync?.();
+  for (const wait of [waitForWorkspaceActivity, waitForPendingFileSaves]) {
+    if (lease) {
+      await Promise.race([wait(), lease.cancellation]);
+      if (lease.cancelled) return;
+    } else await wait();
+  }
+  const saved = await saveDirtyFileBuffers(
+    store,
+    undefined,
+    lease ? (path, content, version) => saveFile(path, content, version, lease) : undefined,
+  );
+  if (!lease || saved.success) await waitForPendingFileSaves();
+  return saved;
+};
+
+const workspaceIsSaved = (store: Store) =>
+  !hasPendingFileSaves() &&
+  Object.values(store.get(fileBuffersByPathAtom)).every((buffer) => buffer.savedText === buffer.editorText);
+
+export const prepareWorkspaceClose = async (store: Store) => {
+  const saved = await drainWorkspaceWrites(store);
+  await store
+    .get(flushWorkspaceSessionAtom)?.()
+    .catch((error) => console.error("Could not save reading positions before close:", error));
+  return Boolean(saved?.success && workspaceIsSaved(store));
+};
 
 export const switchWorkspaceSafely = async (
   store: Store,
@@ -28,19 +59,10 @@ export const switchWorkspaceSafely = async (
   if (!lease) return { status: "error", error: WORKSPACE_TRANSITION_MESSAGE };
   let selected = false;
   try {
-    await window.api.cancelGitSync?.();
-    await Promise.race([waitForWorkspaceActivity(), lease.cancellation]);
-    if (lease.cancelled) return { status: "cancelled" };
-    await Promise.race([waitForPendingFileSaves(), lease.cancellation]);
-    if (lease.cancelled) return { status: "cancelled" };
-    const saved = await saveDirtyFileBuffers(
-      store,
-      () => true,
-      (path, content, version) => saveFile(path, content, version, lease),
-    );
+    const saved = await drainWorkspaceWrites(store, lease);
+    if (!saved) return { status: "cancelled" };
     if (!saved.success) return { status: "error", error: saved.error };
-    await waitForPendingFileSaves();
-    if (Object.values(store.get(fileBuffersByPathAtom)).some((buffer) => buffer.editorText !== buffer.savedText)) {
+    if (!workspaceIsSaved(store)) {
       return { status: "error", error: "There are unsaved changes. Save them before switching workspaces." };
     }
     if (!lease.commit()) return { status: "cancelled" };

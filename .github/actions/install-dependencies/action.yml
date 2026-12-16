@@ -1,0 +1,28 @@
+name: Install Obim dependencies
+description: Fetch the private editor before running install scripts
+inputs:
+  editor-key:
+    description: Read-only SSH deploy key for Coderbeep/obim-editor
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Fetch locked dependencies
+      shell: bash
+      env:
+        EDITOR_KEY: ${{ inputs.editor-key }}
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        set -euo pipefail
+        : "${EDITOR_KEY:?Set the OBIM_EDITOR_DEPLOY_KEY repository secret}"
+        hosts=$(mktemp)
+        eval "$(ssh-agent -s)"
+        trap 'ssh-agent -k >/dev/null; rm -f "$hosts"' EXIT
+        gh api meta --jq '.ssh_keys[] | "github.com " + .' > "$hosts"
+        ssh-add - <<< "$EDITOR_KEY"
+        unset EDITOR_KEY GH_TOKEN
+        export GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=yes -o UserKnownHostsFile='$hosts'"
+        pnpm fetch --ignore-scripts
+    - name: Install dependencies
+      shell: bash
+      run: pnpm install --frozen-lockfile

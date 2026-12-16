@@ -32,7 +32,6 @@ import {
   isAppleCalendarResponse,
   isAppleCalendarRequest,
   isAppleCalendarInterval,
-  MAX_CALENDAR_EVENT_MS,
   type AppleCalendarEvent,
   type AppleCalendarInterval,
   type AppleCalendarRequest,
@@ -46,6 +45,7 @@ import {
   knownCalendarInstant,
   wallFields,
   defaultEventDuration,
+  draftAllDaySpan,
   draftDuration,
   endAfterStart,
   fieldsForCalendarDetail,
@@ -674,26 +674,12 @@ export const CalendarEventEditorHost = () => {
       patch(session.id, { fields });
       return;
     }
-    let durationMs = session.durationMs;
+    let durationMs = session.durationMs ?? draftDuration(session);
     let allDaySpan = session.allDaySpan;
     let endFollowsStart = session.endFollowsStart;
     let startChoice = chosen?.start ?? (startEdited ? undefined : session.startChoice);
     let endChoice = chosen?.end ?? (endEdited ? undefined : session.endChoice);
-    const previousDuration = draftDuration(
-      session.fields,
-      knownCalendarInstant(session, "start"),
-      knownCalendarInstant(session, "end"),
-    );
-    if (durationMs === undefined && previousDuration > 0 && previousDuration <= MAX_CALENDAR_EVENT_MS)
-      durationMs = previousDuration;
-    if (
-      (allDaySpan === undefined || edits.allDay === true) &&
-      parseDueDate(session.fields.startDay) &&
-      parseDueDate(session.fields.endDay)
-    ) {
-      const span = (Date.parse(session.fields.endDay) - Date.parse(session.fields.startDay)) / 86_400_000;
-      if (span >= 0 && (span + 1) * 86_400_000 <= MAX_CALENDAR_EVENT_MS) allDaySpan = span;
-    }
+    if (allDaySpan === undefined || edits.allDay === true) allDaySpan = draftAllDaySpan(session.fields) ?? allDaySpan;
     if (edits.allDay === false) {
       if (
         parseDueDate(fields.startDay) &&
@@ -703,21 +689,13 @@ export const CalendarEventEditorHost = () => {
         fields.endTime <= fields.startTime
       )
         fields.endDay = shiftCalendarDay(fields.startDay, 1);
-      const duration = draftDuration(
-        fields,
-        knownCalendarInstant({ ...session, fields }, "start"),
-        knownCalendarInstant({ ...session, fields }, "end"),
-      );
-      if (duration > 0 && duration <= MAX_CALENDAR_EVENT_MS) durationMs = duration;
+      durationMs = draftDuration({ ...session, fields }) ?? durationMs;
       endFollowsStart = false;
     }
     if (fields.allDay) {
       if (startEdited && allDaySpan !== undefined && parseDueDate(fields.startDay))
         fields.endDay = shiftCalendarDay(fields.startDay, allDaySpan);
-      if (endEdited && parseDueDate(fields.startDay) && parseDueDate(fields.endDay)) {
-        const span = (Date.parse(fields.endDay) - Date.parse(fields.startDay)) / 86_400_000;
-        if (span >= 0 && (span + 1) * 86_400_000 <= MAX_CALENDAR_EVENT_MS) allDaySpan = span;
-      }
+      if (endEdited) allDaySpan = draftAllDaySpan(fields) ?? allDaySpan;
     } else if (startEdited || (chosen?.start && endFollowsStart)) {
       durationMs ??= defaultEventDuration;
       endFollowsStart = true;
@@ -728,12 +706,7 @@ export const CalendarEventEditorHost = () => {
       endChoice = Number.isFinite(start) ? new Date(start + durationMs).toISOString() : undefined;
     } else if (endEdited || chosen) {
       endFollowsStart = false;
-      const duration = draftDuration(
-        fields,
-        chosen?.start ?? knownCalendarInstant({ ...session, fields, startChoice }, "start"),
-        chosen?.end ?? knownCalendarInstant({ ...session, fields, endChoice }, "end"),
-      );
-      if (duration > 0 && duration <= MAX_CALENDAR_EVENT_MS) durationMs = duration;
+      durationMs = draftDuration({ ...session, fields, startChoice, endChoice }, chosen) ?? durationMs;
     }
     patch(session.id, {
       fields,

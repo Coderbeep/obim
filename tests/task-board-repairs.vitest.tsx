@@ -38,10 +38,12 @@ vi.mock("@renderer/features/files/workspaceFileService", () => ({
   saveFile: boundaryMocks.saveFile,
 }));
 
-vi.mock("@renderer/features/files/fileActions", () => ({
+vi.mock("@renderer/features/files/useFileCreate", () => ({
   useFileCreate: () => ({ createMarkdownFile: boundaryMocks.createMarkdownFile }),
-  useFileOpen: () => ({ open: boundaryMocks.open }),
-  useFileRemove: () => ({ remove: boundaryMocks.remove }),
+}));
+vi.mock("@renderer/features/files/useFileOpen", () => ({ useFileOpen: () => ({ open: boundaryMocks.open }) }));
+vi.mock("@renderer/features/files/fileActions", () => ({ useFileRemove: () => ({ remove: boundaryMocks.remove }) }));
+vi.mock("@renderer/features/files/fileMoveActions", () => ({
   useFileRename: () => ({ saveRename: boundaryMocks.saveRename, startRenaming: boundaryMocks.startRenaming }),
 }));
 

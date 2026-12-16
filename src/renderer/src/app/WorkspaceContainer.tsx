@@ -6,7 +6,8 @@ import { useInspectorSidebarControls } from "@renderer/app/AppSidebars";
 import { getWorkspacePath } from "@renderer/config";
 import { dailyNoteDirectoryAtom } from "@renderer/store/dailyNoteDirectoryStore";
 import { WorkspacePaneHeader } from "@renderer/features/workspace/WorkspacePaneHeader";
-import { useFileCreate, useFileOpen } from "@renderer/features/files/fileActions";
+import { useFileCreate } from "@renderer/features/files/useFileCreate";
+import { useFileOpen } from "@renderer/features/files/useFileOpen";
 import { useNoteTabMenu } from "@renderer/features/files/menus/useNoteTabMenu";
 import { resolveWorkspaceItemFromState } from "@renderer/features/files/workspaceFileResolver";
 import { WorkspacePaneGrid } from "@renderer/features/workspace/WorkspacePaneGrid";
@@ -82,7 +83,7 @@ export const WorkspaceContainer = () => {
       }),
     [openLinkedFile, openWorkspaceItem, resolveWorkspaceItem],
   );
-  const workspace = usePaneWorkspace({ openDroppedFile: open, resolveWorkspaceItem, views: baseViews });
+  const workspace = usePaneWorkspace({ openDroppedFile: open, resolveWorkspaceItem });
   const { getNoteTabMenuEntries } = useNoteTabMenu();
   const views = useMemo<WorkspaceItemViewMap>(
     () => ({

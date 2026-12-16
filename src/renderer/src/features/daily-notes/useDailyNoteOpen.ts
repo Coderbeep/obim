@@ -3,7 +3,9 @@ import { useCallback } from "react";
 
 import { getDailyNoteCreationDirectory, getWorkspacePath } from "@renderer/config";
 import { saveDirtyFileBuffers } from "@renderer/features/files/dirtyFileBuffers";
-import { useFileCreate, useFileOpen, useFileRemove } from "@renderer/features/files/fileActions";
+import { useFileCreate } from "@renderer/features/files/useFileCreate";
+import { useFileOpen } from "@renderer/features/files/useFileOpen";
+import { useFileRemove } from "@renderer/features/files/fileActions";
 import { addNotificationAtom, NotificationLevel } from "@renderer/store/NotificationsStore";
 import { activePaneIdAtom, workspacePanesAtom } from "@renderer/store/editorPaneStore";
 import { workspaceTabsByIdAtom } from "@renderer/store/editorTabStore";
@@ -18,7 +20,7 @@ import {
 import { joinFsPath } from "@shared/pathUtils";
 import { createDailyNoteDayWorkspaceItem, createFileWorkspaceItemKey, isFileWorkspaceItem } from "@shared/workspace";
 
-import { dailyNoteFilename, dailyNoteInitialContent, dailyNoteRelativePath } from "./dailyNotes";
+import { dailyNoteFilename, dailyNoteRelativePath } from "./dailyNotes";
 
 export interface DailyNoteOpenOptions {
   paneId?: string;
@@ -122,13 +124,10 @@ export const useDailyNoteOpen = () => {
           }
           return await openWorkspaceItem(day, openOptions);
         }
-        const created = await createMarkdownFile(
-          joinFsPath(workspacePath, directory),
-          dateKey,
-          dailyNoteInitialContent(date),
-          !navigateInTab,
-          { openInNewTab: !navigateInTab },
-        );
+        // The date appears in the app header, so the authored body starts empty.
+        const created = await createMarkdownFile(joinFsPath(workspacePath, directory), dateKey, "", !navigateInTab, {
+          openInNewTab: !navigateInTab,
+        });
         if (created && workspacePath === getWorkspacePath() && generation === getWorkspaceTransitionGeneration()) {
           store.set(addNotificationAtom, {
             id: crypto.randomUUID(),

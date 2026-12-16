@@ -1,13 +1,10 @@
-import { createHash } from "node:crypto";
 import { lstat, mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import { existsSync, readFileSync } from "node:fs";
 import { app } from "electron";
 import type { FileOperationResult } from "@shared/file-operations";
 import { getFrontmatterProperty, parseFrontmatter } from "@shared/frontmatter";
 
 import {
-  emptyRemindersSyncState,
   isRemindersSyncId,
   migrateRemindersSyncState,
   prepareRemindersNotesSyncState,
@@ -26,18 +23,14 @@ import {
 } from "./reminders-ownership";
 import { queueWorkspaceRead } from "./workspace-mutations";
 import { assertRemindersDeletionReceipts, trashRemindersFileWithIntent } from "./reminders-checkpoint";
+import { recordRemindersSectionTrashIntent, registerRemindersSectionSyncStateIpc } from "./reminders-section-state";
 import {
   readRawRemindersSectionSyncState,
-  recordRemindersSectionTrashIntent,
-  registerRemindersSectionSyncStateIpc,
-} from "./reminders-section-state";
+  readRawRemindersSyncState,
+  remindersCheckpointPath,
+} from "./reminders-state-files";
 
 const requireCurrentWorkspace = requireRemindersWorkspace;
-
-const statePath = (workspacePath: unknown) => {
-  const key = createHash("sha256").update(requireCurrentWorkspace(workspacePath)).digest("hex");
-  return path.join(app.getPath("userData"), "apple-reminders", `${key}.json`);
-};
 
 /** Inaccessible files must never be mistaken for a deletion in the other app. */
 export const remindersTaskFileExists = async (workspacePath: unknown, relativePath: unknown): Promise<boolean> => {
@@ -64,18 +57,6 @@ export const remindersTaskFileExists = async (workspacePath: unknown, relativePa
   }
 };
 
-export const readRawRemindersSyncState = (workspacePath: unknown): RemindersSyncState => {
-  const filePath = statePath(workspacePath);
-  try {
-    return migrateRemindersSyncState(JSON.parse(readFileSync(filePath, "utf8")));
-  } catch (cause) {
-    if ((cause as NodeJS.ErrnoException).code === "ENOENT" && !existsSync(`${filePath}.bak`))
-      return emptyRemindersSyncState();
-    // A recovery copy may contain a deletion which the current snapshot canceled.
-    throw new Error("Saved Reminders sync settings are invalid. They have been preserved for recovery.", { cause });
-  }
-};
-
 export const readRemindersSyncState = (workspacePath: unknown): RemindersSyncState => {
   const state = readRawRemindersSyncState(workspacePath);
   if (
@@ -95,7 +76,7 @@ const commitRemindersSyncState = async (
   value: unknown,
   expectedIntents: readonly string[] | undefined,
 ): Promise<void> => {
-  const filePath = statePath(workspacePath);
+  const filePath = remindersCheckpointPath(workspacePath, "sync");
   if (!validateRemindersSyncState(value)) throw new Error("Invalid Reminders sync settings.");
   // Clone before awaiting so a caller cannot change the validated checkpoint.
   const state: RemindersSyncState = structuredClone(value);
@@ -114,7 +95,6 @@ const commitRemindersSyncState = async (
   }
   await mkdir(path.dirname(filePath), { recursive: true });
   await mutateConfiguration<Record<string, unknown>, void>(filePath, (previous) => {
-    statePath(workspacePath);
     const current = readRawRemindersSyncState(workspacePath);
     const next = prepareRemindersNotesSyncState(current, state);
     if (state.enabled) {

@@ -3,17 +3,15 @@ import { describe, expect, it } from "vitest";
 import {
   dailyNoteDateFromPath,
   dailyNoteFilename,
-  dailyNoteInitialContent,
   dailyNoteRelativePath,
 } from "../src/renderer/src/features/daily-notes/dailyNotes";
 
 describe("daily notes", () => {
-  it("uses stable local calendar dates for filenames and starts a clean body", () => {
+  it("uses stable local calendar dates for filenames", () => {
     const date = new Date(2026, 8, 16);
 
     expect(dailyNoteFilename(date)).toBe("2026-09-16.md");
     expect(dailyNoteRelativePath(date, "Journal/Daily")).toBe("Journal/Daily/2026-09-16.md");
-    expect(dailyNoteInitialContent(date)).toBe("");
   });
 
   it("recognizes only direct, valid date notes in the configured directory", () => {

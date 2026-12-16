@@ -1,6 +1,4 @@
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@renderer/shared/ui/empty";
-import { focusEditorLine } from "@obim/editor/editorNavigation";
-import { EditorView } from "@obim/editor/codemirror-view";
 import { IconChevron, IconChevronsClose, IconExpandAll } from "@pierre/icons";
 import { memo, useEffect, useMemo, useState } from "react";
 
@@ -10,6 +8,7 @@ import {
   OUTLINE_ACTIVE_LINE_EVENT,
   type OutlineActiveLineDetail,
 } from "@obim/editor/extensions/OutlineNavigationExtension";
+import { focusActiveEditorLine, getActiveEditorView } from "./activeEditor";
 import type { MarkdownHeading } from "./documentInfo";
 
 interface OutlineNode {
@@ -39,17 +38,10 @@ export function buildDocumentOutline(headings: readonly MarkdownHeading[]) {
 const branchKeys = (nodes: readonly OutlineNode[]): string[] =>
   nodes.flatMap((node) => (node.children.length ? [node.key, ...branchKeys(node.children)] : []));
 
-export function focusActiveEditorLine(lineNumber: number) {
-  const editorElement = document.querySelector<HTMLElement>(".pane-card-active .cm-editor");
-  const view = editorElement ? EditorView.findFromDOM(editorElement) : null;
-  if (view) focusEditorLine(view, lineNumber);
-}
-
 const activateOutlineHeading = (heading: MarkdownHeading) => focusActiveEditorLine(heading.line);
 
 const readActiveEditorLine = () => {
-  const editorElement = document.querySelector<HTMLElement>(".pane-card-active .cm-editor");
-  const view = editorElement ? EditorView.findFromDOM(editorElement) : null;
+  const view = getActiveEditorView();
   return view ? view.state.doc.lineAt(view.state.selection.main.head).number : null;
 };
 

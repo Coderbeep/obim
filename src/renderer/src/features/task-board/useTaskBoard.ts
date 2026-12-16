@@ -42,7 +42,7 @@ import { useTaskBoardWorkspace } from "./taskBoardWorkspace";
 import { useTaskBoardProjects } from "./useTaskBoardProjects";
 import { useTaskBoardHideCompletedAfterDays } from "./useTaskBoardHideCompletedAfterDays";
 import { useTaskFileMutation, useTaskActions } from "./useTaskActions";
-import { useFileOpen } from "@renderer/features/files/fileActions";
+import { useFileOpen } from "@renderer/features/files/useFileOpen";
 import { activePaneIdAtom, workspacePanesAtom, editorSubtaskRequestAtom } from "@renderer/store/editorPaneStore";
 import type { TaskNoteSubtaskTarget } from "@renderer/shared/taskNoteSubtasks";
 import type { WorkspaceSessionTaskSavedFilter, WorkspaceSessionTaskSortRule } from "@shared/workspace-session";

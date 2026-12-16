@@ -1,6 +1,6 @@
 import type { FileOperationResult } from "@shared/file-operations";
 import { markdownSourceLinks, rewriteMarkdownSourceLinkDestinations } from "@shared/markdown-link-source";
-import { decodePdfWorkspaceUriPath, pdfWikiDestination, pdfWorkspaceDestination } from "@shared/pdf-reference";
+import { pdfWorkspaceDestination, planPdfWikiLinkEdit } from "@shared/pdf-reference";
 import { fileTreeAtom } from "@renderer/store/fileExplorerStore";
 import { resolvePdfWorkspaceLink } from "./workspaceFileResolver";
 import { stageExternalFileEditAtom, settleExternalFileEditAtom } from "@renderer/store/fileLifecycleStore";
@@ -28,7 +28,8 @@ export const repairPdfReferenceTarget = async (
     const tree = store.get(fileTreeAtom);
     const captured = pdfLinkConflict(existing, destination);
     const resolved = resolvePdfWorkspaceLink(destination, tree, notePath);
-    const chosen = resolvePdfWorkspaceLink(pdfWorkspaceDestination(targetPath, destination), tree, notePath);
+    const canonical = pdfWorkspaceDestination(targetPath, destination);
+    const chosen = resolvePdfWorkspaceLink(canonical, tree, notePath);
     if (
       (captured
         ? !captured.candidates.includes(targetPath)
@@ -43,24 +44,15 @@ export const repairPdfReferenceTarget = async (
         success: false,
         error: "This destination occurs more than once or changed. Edit the intended link in the note.",
       };
-    const canonical = pdfWorkspaceDestination(targetPath, destination);
-    const selectedLink = selected[0];
-    const hash = canonical.lastIndexOf("#");
-    const literalPath = decodePdfWorkspaceUriPath(hash < 0 ? canonical : canonical.slice(0, hash));
-    const wikiTarget = literalPath === null ? null : `${literalPath}${hash < 0 ? "" : canonical.slice(hash)}`;
-    const wikiFallback = selectedLink.syntax === "wiki" && (!wikiTarget || !pdfWikiDestination(wikiTarget));
-    const next = wikiFallback
-      ? source.slice(0, selectedLink.from) +
-        `[${selectedLink.label.replace(/[\\`*_{}[\]()#+\-.!<>|&$~]/g, "\\$&")}](${canonical})` +
-        source.slice(selectedLink.to)
+    const wikiEdit = selected[0].syntax === "wiki" ? planPdfWikiLinkEdit(selected[0], canonical) : null;
+    const next = wikiEdit
+      ? source.slice(0, wikiEdit.from) + wikiEdit.text + source.slice(wikiEdit.to)
       : rewriteMarkdownSourceLinkDestinations(source, projection, selected, (raw) =>
-          selectedLink.syntax === "wiki"
-            ? wikiTarget!
-            : raw.includes("\\&")
-              ? canonical.replaceAll("&", "\\&")
-              : raw.includes("&amp;")
-                ? canonical.replaceAll("&", "&amp;")
-                : canonical,
+          raw.includes("\\&")
+            ? canonical.replaceAll("&", "\\&")
+            : raw.includes("&amp;")
+              ? canonical.replaceAll("&", "&amp;")
+              : canonical,
         );
     const staged = existing
       ? store.set(stageExternalFileEditAtom, {

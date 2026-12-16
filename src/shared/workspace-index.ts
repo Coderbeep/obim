@@ -27,6 +27,8 @@ export const createBufferedWorkspaceIndexFile = (path: string, workspacePath: st
 export type WorkspaceTextSearchRequest = {
   query: string;
   hideCompletedTasks?: boolean;
+  /** Per-path visibility overrides for open buffers. Text matches still use the saved index. */
+  bufferedTaskCompletion?: Record<string, boolean>;
   limit?: number;
 };
 

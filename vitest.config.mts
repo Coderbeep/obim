@@ -22,7 +22,7 @@ export default defineConfig({
         test: {
           name: "node",
           environment: "node",
-          include: ["tests/**/*.test.{ts,tsx}", "packages/editor/tests/**/*.test.ts"],
+          include: ["tests/**/*.test.{ts,tsx}"],
         },
       },
       {
@@ -30,13 +30,13 @@ export default defineConfig({
         test: {
           name: "renderer",
           environment: "jsdom",
-          include: ["tests/**/*.vitest.{ts,tsx}", "packages/editor/tests/**/*.vitest.ts"],
+          include: ["tests/**/*.vitest.{ts,tsx}"],
         },
       },
     ],
     server: {
       deps: {
-        inline: ["@pierre/icons", "codemirror-markdown-tables", "@mobily/ts-belt"],
+        inline: ["@obim/editor", "@pierre/icons", "codemirror-markdown-tables", "@mobily/ts-belt"],
       },
     },
     clearMocks: true,
@@ -44,8 +44,6 @@ export default defineConfig({
       provider: "v8",
       include: [
         "src/renderer/src/features/editor/extensions/**/*.{ts,tsx}",
-        "packages/editor/src/extensions/**/*.{ts,tsx}",
-        "packages/editor/dist/extensions/**/*.js",
         "src/renderer/src/features/files/explorer/**/*.{ts,tsx}",
       ],
       reporter: ["text", "json-summary", "html"],

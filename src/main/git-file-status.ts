@@ -26,6 +26,7 @@ import {
   type GitRepositoryInitializationResult,
 } from "@shared/git";
 import { MAX_FULL_TEXT_EDITOR_BYTES } from "@shared/large-files";
+import { gitScopePrefix, relativeToScope } from "./git-paths";
 import { resolveWorkspacePath } from "./workspace-paths";
 import { toWorkspaceFileVersion } from "./workspace-files";
 
@@ -323,14 +324,6 @@ const executableReconciliationConfigError = async (workspacePath: string) => {
   return undefined;
 };
 
-const toGitPath = (value: string) => value.split(path.sep).join("/");
-
-const relativeToScope = (gitPath: string, scopePrefix: string) => {
-  if (!scopePrefix) return gitPath;
-  if (gitPath === scopePrefix) return "";
-  return gitPath.startsWith(`${scopePrefix}/`) ? gitPath.slice(scopePrefix.length + 1) : null;
-};
-
 const scopeChanges = (changes: GitFileChange[], scopePrefix: string): GitFileChange[] =>
   changes.flatMap((change) => {
     const scopedPath = relativeToScope(change.path, scopePrefix);
@@ -413,16 +406,13 @@ export const readGitFileStatus = async (workspacePath: string): Promise<GitFileS
       realpath(repositoryRoot),
       realpath(workspacePath),
     ]);
-    const relativeWorkspace = path.relative(canonicalRepositoryRoot, canonicalWorkspacePath);
-    const workspaceIsOutsideRepository =
-      relativeWorkspace === ".." || relativeWorkspace.startsWith(`..${path.sep}`) || path.isAbsolute(relativeWorkspace);
-    if (workspaceIsOutsideRepository) {
+    const scopePrefix = gitScopePrefix(canonicalRepositoryRoot, canonicalWorkspacePath);
+    if (scopePrefix === null) {
       return {
         snapshot: { status: "unavailable", changes: [], error: "The workspace is outside the detected repository." },
       };
     }
 
-    const scopePrefix = toGitPath(relativeWorkspace);
     let branch: string | undefined;
     let symbolicBranch: string | undefined;
     try {

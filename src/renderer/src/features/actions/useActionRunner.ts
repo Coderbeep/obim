@@ -9,27 +9,20 @@ import type { FileItem } from "@shared/file-item";
 export const useActionRunner = () => {
   const store = useStore();
 
-  const openActionRunner = useCallback(() => {
-    store.set(isVisibleAtom, false);
-    store.set(actionRunnerRequestAtom, { view: "commands" });
-  }, [store]);
-
   const openMoveToFolder = useCallback(
-    (targets: FileItem[], options?: { returnToCommands?: boolean; withPdfNotes?: boolean }) => {
+    (targets: FileItem[], options?: { withPdfNotes?: boolean }) => {
       const topLevelTargets = filterTopLevelItems(targets);
       if (!topLevelTargets.length) return;
       store.set(isVisibleAtom, false);
       store.set(actionRunnerRequestAtom, {
         view: "move-to-folder",
         targets: topLevelTargets,
-        returnToCommands: options?.returnToCommands ?? false,
+        returnToCommands: false,
         ...(options?.withPdfNotes ? { withPdfNotes: true } : {}),
       });
     },
     [store],
   );
 
-  const closeActionRunner = useCallback(() => store.set(actionRunnerRequestAtom, null), [store]);
-
-  return { closeActionRunner, openActionRunner, openMoveToFolder };
+  return { openMoveToFolder };
 };

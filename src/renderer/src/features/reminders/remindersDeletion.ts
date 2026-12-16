@@ -2,6 +2,7 @@ import type { AppleRemindersRequest, AppleRemindersResponse, AppleRemindersSnaps
 import { remindersContentHash, type RemindersSyncState } from "@shared/reminders-sync";
 import { parseSectionCalendarId } from "@shared/reminders-sections";
 import { getTaskProject, taskBoardProjectNameKey } from "@renderer/shared/taskBoard";
+import { readTaskBody } from "@renderer/features/task-board/taskBoardFiles";
 import type { TaskBoardTask } from "@renderer/features/task-board/taskBoardModel";
 import {
   assertTaskReminderTags,
@@ -10,7 +11,6 @@ import {
   taskReminderFields,
   reminderFields,
 } from "./remindersSync";
-import { readReminderNotes } from "./remindersNotes";
 
 export interface RemindersDeletionPorts {
   current(): boolean;
@@ -116,7 +116,7 @@ export const prepareRemindersContainerDeletion = async (
           task,
           mapping.calendarId,
           link.base.tags !== undefined,
-          link.base.notes !== undefined ? readReminderNotes(source) : undefined,
+          link.base.notes !== undefined ? readTaskBody(source) : undefined,
         ),
         link.base,
       )

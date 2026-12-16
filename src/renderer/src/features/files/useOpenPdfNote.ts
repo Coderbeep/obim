@@ -5,7 +5,7 @@ import type { FileItem } from "@shared/file-item";
 import { activePaneIdAtom, workspacePanesAtom } from "@renderer/store/editorPaneStore";
 import { workspaceTabsByIdAtom } from "@renderer/store/editorTabStore";
 import { markdownInsertRequestAtom } from "@renderer/store/markdownInsertStore";
-import { useFileOpen } from "./fileActions";
+import { useFileOpen } from "./useFileOpen";
 import { useFileOpenInNewPane } from "./useFileOpenInNewPane";
 import type { IndexedPdfReference } from "@shared/workspace-index";
 

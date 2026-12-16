@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useStore } from "jotai";
 import { taskBoardProjectMutationCountAtom } from "@renderer/store/taskBoardProjectMutationStore";
+import { fileBuffersByPathAtom } from "@renderer/store/fileBufferStore";
 import { appleRemindersActionsAtom, appleRemindersSyncAtom } from "@renderer/store/appleRemindersStore";
 import {
   DEFAULT_TASK_BOARD_PROJECT_COLOR,
@@ -23,12 +24,12 @@ export const useTaskBoardProjects = ({
   workspace,
   mutateTaskFile,
   notifyError,
-  syncReminders = true,
+  origin = "board",
 }: {
   workspace: ReturnType<typeof useTaskBoardWorkspace>;
   mutateTaskFile: TaskFileMutation;
   notifyError: (title: string, message: string) => void;
-  syncReminders?: boolean;
+  origin?: "board" | "reminders";
 }) => {
   const store = useStore();
   const { configuredProjects, discoveredTasks, persistConfig, refresh } = workspace;
@@ -83,40 +84,46 @@ export const useTaskBoardProjects = ({
     }
     const kind = to === undefined ? "deletion" : "rename";
     const title = `Project ${kind} incomplete`;
-    const initial = workspace
-      .discoverTaskFiles()
-      .filter((task) => taskBoardProjectNameKey(getTaskProject(task.project)) === taskBoardProjectNameKey(from));
+    const fromKey = taskBoardProjectNameKey(from);
+    const belongsToProject = (task: TaskBoardTask) => taskBoardProjectNameKey(getTaskProject(task.project)) === fromKey;
+    const initial = workspace.discoverTaskFiles().filter(belongsToProject);
+    const hasUnsavedDraft = (task: TaskBoardTask) => {
+      const buffer = store.get(fileBuffersByPathAtom)[task.path];
+      return origin === "reminders" && buffer && buffer.savedText !== buffer.editorText;
+    };
+    const draftWarning = "Save or revert unsaved notes before retrying the project rename";
+    const assign = async (task: TaskBoardTask) => {
+      try {
+        const result = await mutateTaskFile(
+          task,
+          (source) => {
+            const current = parseTaskMarkdown(source, task);
+            if (!current || !belongsToProject(current)) return source;
+            // A draft can change while waiting for a queued file operation or IME composition.
+            if (hasUnsavedDraft(task)) throw new Error(draftWarning);
+            return setTaskBoardProject(source, to);
+          },
+          { refreshAfter: false },
+        );
+        return result.success ? null : task;
+      } catch {
+        return task;
+      }
+    };
     const perform = async (pending: TaskBoardTask[]): Promise<boolean> => {
       const recovery = workspace.getSnapshot().projectRecovery;
       if (recovery?.busy) return false;
       if (recovery) workspace.setProjectRecovery({ ...recovery, busy: true });
       store.set(taskBoardProjectMutationCountAtom, (count) => count + 1);
       try {
-        const failures = (
-          await Promise.all(
-            pending.map(async (task) => {
-              try {
-                const result = await mutateTaskFile(
-                  task,
-                  (source) => {
-                    const current = parseTaskMarkdown(source, task);
-                    return current &&
-                      taskBoardProjectNameKey(getTaskProject(current.project)) === taskBoardProjectNameKey(from)
-                      ? setTaskBoardProject(source, to)
-                      : source;
-                  },
-                  { refreshAfter: false },
-                );
-                return result.success ? null : task;
-              } catch {
-                return task;
-              }
-            }),
-          )
-        ).filter((task): task is TaskBoardTask => task !== null);
+        // A known dirty note should block the entire inbound rename before any assignments change.
+        const blocked = pending.filter(hasUnsavedDraft);
+        const failures = blocked.length
+          ? blocked
+          : (await Promise.all(pending.map(assign))).filter((task): task is TaskBoardTask => task !== null);
         const layoutPending = failures.length === 0 && !(await persistConfig(finalize));
         let remindersError: string | undefined;
-        if (syncReminders && !failures.length && !layoutPending) {
+        if (origin === "board" && !failures.length && !layoutPending) {
           try {
             await store.get(appleRemindersActionsAtom)?.renameProject?.(from, to ?? null);
           } catch (cause) {
@@ -125,11 +132,11 @@ export const useTaskBoardProjects = ({
         }
         if (failures.length || layoutPending || remindersError) {
           workspace.setProjectRecovery({
-            title,
+            title: failures.some(hasUnsavedDraft) ? draftWarning : title,
             files: failures,
             layoutPending: layoutPending || Boolean(remindersError),
             busy: false,
-            retry: () => perform(failures),
+            retry: () => perform(blocked.length ? pending : failures),
           });
           await refresh();
           notifyError(
@@ -193,7 +200,7 @@ export const useTaskBoardProjects = ({
   const deleteProject = async (name: string) => {
     if (!editable()) return false;
     if (
-      syncReminders &&
+      origin === "board" &&
       window.config?.isMacOS &&
       typeof window.api?.appleReminders === "function" &&
       !store.get(appleRemindersSyncAtom).loaded
@@ -221,7 +228,7 @@ export const useTaskBoardProjects = ({
       if (!success) notifyError("Inbox reset failed", "The board settings could not be reset.");
       return success;
     }
-    if (syncReminders) {
+    if (origin === "board") {
       const sync = store.get(appleRemindersSyncAtom);
       const linked = sync.mappings.some(
         (mapping) =>

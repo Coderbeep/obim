@@ -1,7 +1,6 @@
 import { isWorkspaceTransitionActive } from "./workspaceTransitionStore";
 import { atom } from "jotai";
 import { selectAtom } from "jotai/utils";
-import { currentFilePathAtom } from "./workspaceResourceStore";
 import type { WorkspaceFileVersion } from "@shared/file-item";
 import { resolvePdfWorkspaceDestination, isPdfWorkspaceDestination } from "@shared/pdf-workspace-destination";
 import { joinFsPath } from "@shared/pathUtils";
@@ -15,7 +14,7 @@ export interface FileBufferState {
   savedText: string;
   editorText: string;
   version?: WorkspaceFileVersion;
-  /** Transient identities captured for ambiguous links typed after move preflight. */
+  /** Unresolved identities captured during moves and retained across draft recovery. */
   pdfLinkConflicts?: AmbiguousMovedPdfLink[];
 }
 
@@ -24,8 +23,6 @@ export const PDF_LINK_CONFLICT_MESSAGE =
 export const pdfLinkConflict = (buffer: FileBufferState | undefined, destination: string) =>
   buffer?.pdfLinkConflicts?.find((conflict) => conflict.destination === destination);
 export const hasPdfLinkConflicts = (buffer: FileBufferState | undefined) => Boolean(buffer?.pdfLinkConflicts?.length);
-
-export const EMPTY_BUFFER: FileBufferState = { savedText: "", editorText: "" };
 
 const buffersAtom = atom<Record<string, FileBufferState>>({});
 /** A committed link transaction owns the frozen, saved snapshots of all open notes. */
@@ -219,47 +216,3 @@ export const fileBufferIdentitiesAtom = atom<Record<string, object>>({});
 
 export const createEditorTextAtom = (filePath: string) =>
   selectAtom(fileBuffersByPathAtom, (buffers) => buffers[filePath]?.editorText ?? "");
-
-const currentBufferAtom = atom((get) => {
-  const currentFilePath = get(currentFilePathAtom);
-  if (!currentFilePath) return EMPTY_BUFFER;
-  return get(fileBuffersByPathAtom)[currentFilePath] ?? EMPTY_BUFFER;
-});
-
-export const noteTextAtom = atom(
-  (get) => get(currentBufferAtom).savedText,
-  (get, set, value: string) => {
-    const currentFilePath = get(currentFilePathAtom);
-    if (!currentFilePath) return;
-
-    set(fileBuffersByPathAtom, (prev) => {
-      const previousBuffer = prev[currentFilePath] ?? EMPTY_BUFFER;
-      return {
-        ...prev,
-        [currentFilePath]: {
-          ...previousBuffer,
-          savedText: value,
-        },
-      };
-    });
-  },
-);
-
-export const editorNoteTextAtom = atom(
-  (get) => get(currentBufferAtom).editorText,
-  (get, set, value: string) => {
-    const currentFilePath = get(currentFilePathAtom);
-    if (!currentFilePath) return;
-
-    set(fileBuffersByPathAtom, (prev) => {
-      const previousBuffer = prev[currentFilePath] ?? EMPTY_BUFFER;
-      return {
-        ...prev,
-        [currentFilePath]: {
-          ...previousBuffer,
-          editorText: value,
-        },
-      };
-    });
-  },
-);

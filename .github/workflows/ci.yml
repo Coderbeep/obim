@@ -9,6 +9,7 @@ permissions:
 
 jobs:
   verify:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -18,8 +19,10 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+          package-manager-cache: false
+      - uses: ./.github/actions/install-dependencies
+        with:
+          editor-key: ${{ secrets.OBIM_EDITOR_DEPLOY_KEY }}
       - run: pnpm run verify
       - run: pnpm run build
       - name: Package application (unsigned build check)

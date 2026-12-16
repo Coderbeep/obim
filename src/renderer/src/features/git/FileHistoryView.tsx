@@ -19,7 +19,7 @@ import {
 import { activateWorkspaceResourceAtom } from "@renderer/store/workspaceActionStore";
 import { fileBuffersByPathAtom } from "@renderer/store/fileBufferStore";
 import { reloadRevisionAtom } from "@renderer/store/fileExplorerStore";
-import { fileSaveStatesByPathAtom } from "@renderer/store/fileSaveStore";
+import { captureGitBuffer } from "./reloadGitChangedFiles";
 import type { GitFileHistoryEntry, GitFileHistoryPage, GitFileRevisionResult } from "@shared/git";
 import { GIT_FILE_HISTORY_PAGE_SIZE } from "@shared/git";
 import { basename } from "@shared/pathUtils";
@@ -156,8 +156,6 @@ const RevisionDocument = ({
 export const FileHistoryView = ({ item }: { item: FileHistoryWorkspaceItem }) => {
   const store = useStore();
   const activateResource = useSetAtom(activateWorkspaceResourceAtom);
-  const setBuffers = useSetAtom(fileBuffersByPathAtom);
-  const setFileSaveStates = useSetAtom(fileSaveStatesByPathAtom);
   const requestTreeReload = useSetAtom(reloadRevisionAtom);
   const currentBuffer = useAtomValue(fileBuffersByPathAtom)[item.file.path];
   const [history, setHistory] = useState<GitFileHistoryPage | null>(null);
@@ -172,6 +170,14 @@ export const FileHistoryView = ({ item }: { item: FileHistoryWorkspaceItem }) =>
   const [feedback, setFeedback] = useState<{ kind: "error" | "success"; text: string } | null>(null);
   const refreshPromiseRef = useRef<Promise<void> | null>(null);
   const refreshPendingRef = useRef(false);
+  const viewedPath = useRef<string | null>(null);
+
+  useEffect(() => {
+    viewedPath.current = item.file.path;
+    return () => {
+      viewedPath.current = null;
+    };
+  }, [item.file.path]);
 
   const loadHistory = useCallback(() => {
     if (refreshPromiseRef.current) {
@@ -323,7 +329,13 @@ export const FileHistoryView = ({ item }: { item: FileHistoryWorkspaceItem }) =>
         }
       }
 
-      const expectedVersion = store.get(fileBuffersByPathAtom)[item.file.path]?.version ?? item.file.version;
+      const target = captureGitBuffer(store, item.file.path);
+      const before = target.buffer;
+      if ((buffer && !before) || (before && before.savedText !== before.editorText)) {
+        setFeedback({ kind: "error", text: "The note changed while saving. Review it before restoring." });
+        return;
+      }
+      const expectedVersion = before?.version ?? item.file.version;
       if (!expectedVersion) {
         setFeedback({ kind: "error", text: "The current file version is unavailable. Reopen the note and try again." });
         return;
@@ -341,28 +353,22 @@ export const FileHistoryView = ({ item }: { item: FileHistoryWorkspaceItem }) =>
         return;
       }
 
-      const restoredContent = result.content;
-      if (restoredContent !== undefined) {
-        setBuffers((buffers) => ({
-          ...buffers,
-          [item.file.path]: {
-            editorText: restoredContent,
-            savedText: restoredContent,
-            version: result.version,
-          },
-        }));
-        setFileSaveStates((states) => ({
-          ...states,
-          [item.file.path]: { phase: "saved", savedAt: Date.now() },
-        }));
+      let refreshed = true;
+      if (result.content !== undefined && (before || viewedPath.current === item.file.path)) {
+        refreshed = target.replace({
+          editorText: result.content,
+          savedText: result.content,
+          version: result.version,
+        });
       }
       requestTreeReload((value) => value + 1);
       setRestoreOpen(false);
+      const message = result.recoveryPath
+        ? `Version restored. Your previous contents are in ${basename(result.recoveryPath)}.`
+        : "Version restored as a new local change. Later versions remain in history.";
       setFeedback({
-        kind: "success",
-        text: result.recoveryPath
-          ? `Version restored. Your previous contents are in ${basename(result.recoveryPath)}.`
-          : "Version restored as a new local change. Later versions remain in history.",
+        kind: refreshed ? "success" : "error",
+        text: refreshed ? message : `${message} The editor changed during restore. Review it before saving.`,
       });
     } catch (error) {
       setFeedback({
