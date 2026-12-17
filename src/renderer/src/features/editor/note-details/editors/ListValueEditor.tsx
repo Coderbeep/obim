@@ -1,7 +1,7 @@
 import { Button } from "@renderer/shared/ui/button";
 import { Input } from "@renderer/shared/ui/input";
 import { IconX } from "@pierre/icons";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 
 import { cn } from "@renderer/shared/classNames";
 import { Badge, badgeVariants } from "@renderer/shared/ui/badge";
@@ -9,11 +9,29 @@ import { Popover, PopoverAnchor } from "@renderer/shared/ui/popover";
 import type { FrontmatterProperty } from "@shared/frontmatter";
 import { TAGS_FIELD_KEY } from "@shared/note-type-templates";
 
+import { hasModifier } from "../keyboardNavigation";
 import { SuggestionList, useSuggestions } from "../Suggestions";
 import type { ApplyEdit } from "../types";
 import { filterValueSuggestions } from "../valueSuggestions";
 
-const TokenBadge = ({ item, onEdit, onRemove }: { item: string; onEdit: () => void; onRemove: () => void }) => (
+const tokenSelection = ({ currentTarget, clientX, clientY, detail }: MouseEvent<HTMLButtonElement>) => {
+  if (detail === 0) return "select";
+  const doc = currentTarget.ownerDocument;
+  const caret = doc.caretPositionFromPoint?.(clientX, clientY);
+  if (caret?.offsetNode === currentTarget.firstChild) return caret.offset;
+  const range = doc.caretRangeFromPoint?.(clientX, clientY);
+  return range?.startContainer === currentTarget.firstChild ? range.startOffset : currentTarget.textContent.length;
+};
+
+const TokenBadge = ({
+  item,
+  onEdit,
+  onRemove,
+}: {
+  item: string;
+  onEdit: (selection: number | "select") => void;
+  onRemove: () => void;
+}) => (
   <Badge variant="secondary" className="note-details-token" title={item}>
     <Button
       variant="ghost"
@@ -21,7 +39,7 @@ const TokenBadge = ({ item, onEdit, onRemove }: { item: string; onEdit: () => vo
       type="button"
       className="note-details-token-label note-details-token-edit"
       aria-label={`Edit ${item}`}
-      onClick={onEdit}
+      onClick={(event) => onEdit(tokenSelection(event))}
     >
       {item}
     </Button>
@@ -74,40 +92,51 @@ export const ListValueEditor = ({
   onEdit: ApplyEdit;
   property: FrontmatterProperty;
 }) => {
-  const [draft, setDraft] = useState("");
-  const [editingIndex, setEditingIndex] = useState<number | null>(null);
+  const [addDraft, setAddDraft] = useState("");
+  const [edit, setEdit] = useState<{ index: number; draft: string } | null>(null);
+  const editingIndex = edit?.index ?? null;
+  const draft = edit?.draft ?? addDraft;
   const inputRef = useRef<HTMLInputElement>(null);
+  const pendingFocus = useRef<number | "select" | "add" | null>(null);
   const cancelling = useRef(false);
   const excluded = editingIndex === null ? items : items.filter((_, index) => index !== editingIndex);
   const changeItems = (nextItems: readonly string[]) => onEdit({ type: "upsert", key: property.key, value: nextItems });
 
+  useLayoutEffect(() => {
+    const input = inputRef.current;
+    const focus = pendingFocus.current;
+    pendingFocus.current = null;
+    if (!input || (editingIndex === null && focus === null)) return;
+    input.focus();
+    if (focus === "select") input.select();
+    else if (typeof focus === "number") input.setSelectionRange(focus, focus);
+  }, [editingIndex]);
+
   const resetDraft = () => {
-    setDraft("");
-    setEditingIndex(null);
+    if (edit) setEdit(null);
+    else setAddDraft("");
   };
 
   const commit = (text: string) => {
     const item = text.trim();
     const duplicate = filterValueSuggestions({ suggestions: excluded, query: item }).exactMatch;
-    if (!item || duplicate || (editingIndex !== null && item === items[editingIndex])) {
-      resetDraft();
-      return true;
+    if (item && !duplicate && (!edit || item !== items[edit.index])) {
+      const next = edit ? items.map((value, index) => (index === edit.index ? item : value)) : [...items, item];
+      if (!changeItems(next)) return false;
     }
-    const success = changeItems(
-      editingIndex === null ? [...items, item] : items.map((value, index) => (index === editingIndex ? item : value)),
-    );
-    if (success) {
-      resetDraft();
-      window.requestAnimationFrame(() => {
-        inputRef.current?.focus();
-        suggestions.openSuggestions();
-      });
-    }
-    return success;
+    resetDraft();
+    return true;
+  };
+
+  const accept = (text: string) => {
+    if (!commit(text)) return;
+    if (edit) pendingFocus.current = "add";
+    else if (text.trim()) suggestions.openSuggestions();
   };
 
   const suggestions = useSuggestions<string>({
     query: draft,
+    autoHighlight: false,
     loadOptions: async () => (await loadSuggestions(property.key)).map((value) => ({ id: value, label: value, value })),
     filterOptions: (options, query) => {
       const visible = new Set(
@@ -115,15 +144,9 @@ export const ListValueEditor = ({
       );
       return options.filter(({ value }) => visible.has(value));
     },
-    onSelect: ({ value }) => commit(value),
-    onCommitQuery: commit,
+    onSelect: ({ value }) => accept(value),
+    onCommitQuery: accept,
   });
-
-  const edit = (index: number) => {
-    setEditingIndex(index);
-    setDraft(items[index] ?? "");
-    window.requestAnimationFrame(() => inputRef.current?.focus());
-  };
 
   const renderInput = (key: string) => {
     const input = (
@@ -141,9 +164,7 @@ export const ListValueEditor = ({
         autoCapitalize="none"
         autoCorrect="off"
         spellCheck={false}
-        placeholder={
-          editingIndex === null && items.length === 0 ? (property.key === TAGS_FIELD_KEY ? "Add tags" : "Add item") : ""
-        }
+        placeholder={editingIndex === null ? (property.key === TAGS_FIELD_KEY ? "Add tag" : "Add item") : ""}
         value={draft}
         onFocus={suggestions.openSuggestions}
         onClick={suggestions.openSuggestions}
@@ -157,10 +178,12 @@ export const ListValueEditor = ({
         }}
         onChange={(event) => {
           const value = event.currentTarget.value;
-          setDraft(value);
+          if (edit) setEdit({ ...edit, draft: value });
+          else setAddDraft(value);
           suggestions.refreshSuggestions(value);
         }}
         onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return;
           if (event.key === "Escape" && !suggestions.expanded) {
             event.preventDefault();
             event.stopPropagation();
@@ -171,14 +194,15 @@ export const ListValueEditor = ({
             return;
           }
           if (suggestions.onInputKeyDown(event)) return;
+          if (hasModifier(event)) return;
           if (editingIndex === null && event.key === "Backspace" && draft === "" && items.length > 0) {
             event.preventDefault();
             changeItems(items.slice(0, -1));
           } else if (
             editingIndex === null &&
             event.key === "ArrowLeft" &&
-            draft === "" &&
             event.currentTarget.selectionStart === 0 &&
+            event.currentTarget.selectionEnd === 0 &&
             items.length > 0
           ) {
             event.preventDefault();
@@ -232,10 +256,13 @@ export const ListValueEditor = ({
           <TokenBadge
             key={`${item}-${index}`}
             item={item}
-            onEdit={() => edit(index)}
+            onEdit={(selection) => {
+              pendingFocus.current = selection;
+              setEdit({ index, draft: item });
+            }}
             onRemove={() => {
               if (!changeItems(items.filter((_, at) => at !== index))) return;
-              if (editingIndex !== null && index < editingIndex) setEditingIndex(editingIndex - 1);
+              if (edit && index < edit.index) setEdit({ ...edit, index: edit.index - 1 });
               inputRef.current?.focus();
             }}
           />

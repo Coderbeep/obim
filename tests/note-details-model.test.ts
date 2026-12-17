@@ -14,7 +14,6 @@ import {
   predefinedFields,
 } from "../src/renderer/src/features/editor/note-details/fields/predefinedFields";
 import { filterValueSuggestions } from "../src/renderer/src/features/editor/note-details/valueSuggestions";
-import { deriveExactNoteType } from "../src/renderer/src/features/editor/extensions/noteType";
 import { parseFrontmatter } from "../src/shared/frontmatter";
 import type { SupportedFrontmatterFieldType } from "../src/shared/frontmatter-fields";
 
@@ -25,28 +24,6 @@ const properties = (body: string) => {
 };
 
 const workspaceField = (key: string, type: SupportedFrontmatterFieldType) => ({ key, type });
-
-describe("exact note type", () => {
-  test("recognizes only the exact Task value and falls back to Note for every other value", () => {
-    assert.deepEqual(deriveExactNoteType([]), { kind: "note" });
-    for (const body of ["type: task", "type: task # keep", "type: |-\n  task"]) {
-      assert.equal(deriveExactNoteType(properties(body)).kind, "task", body);
-    }
-
-    for (const body of [
-      "Type: task",
-      "type: note",
-      "type: journal",
-      "type: Task",
-      "type: journal # keep",
-      "type: [journal]",
-      "type: 1",
-    ]) {
-      assert.equal(deriveExactNoteType(properties(body)).kind, "note", body);
-    }
-    assert.equal(deriveExactNoteType(properties("type: clipped-note")).kind, "note");
-  });
-});
 
 describe("field creation policy", () => {
   test("uses a closed definition record for supported semantic types", () => {
@@ -78,10 +55,8 @@ describe("field creation policy", () => {
       (initialFieldValue("date", new Date("2026-08-03T15:00:00.000Z")) as Date).toISOString(),
       "2026-08-03T00:00:00.000Z",
     );
-    assert.equal(
-      (initialFieldValue("datetime", new Date("2026-08-03T15:00:00.000Z")) as Date).toISOString(),
-      "2026-08-03T15:00:00.000Z",
-    );
+    const midnight = new Date("2026-08-03T00:00:00.000Z");
+    assert.deepEqual(initialFieldValue("datetime", midnight), { kind: "datetime-input", value: midnight });
   });
 
   test("keeps predefined field behavior exact", () => {

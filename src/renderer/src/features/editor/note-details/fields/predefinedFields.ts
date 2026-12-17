@@ -3,20 +3,10 @@ import { IconCalendar, IconFlag, IconTag } from "@pierre/icons";
 import type { IconComponent } from "@renderer/shared/icons/types";
 import { normalizeTaskBoardProjectName } from "@renderer/shared/taskBoard";
 import type { SupportedFrontmatterFieldType } from "@shared/frontmatter-fields";
-import {
-  TASK_NOTE_FIELD_KEYS,
-  TASK_NOTE_PRIORITIES,
-  taskNoteFieldTemplate,
-} from "@shared/note-type-templates";
+import { TASK_NOTE_FIELD_KEYS, TASK_NOTE_PRIORITIES, taskNoteFieldTemplate } from "@shared/note-type-templates";
 
-/**
- * Static Note Details behavior for an application-defined frontmatter field.
- *
- * A `null` required type means that another control owns the field. For
- * example, `type` is managed by the note-type selector.
- */
 type PredefinedFieldDefinition = {
-  /** Required value type. Also used when the field is created. */
+  // A null type reserves the field for direct YAML edits.
   requiredType: SupportedFrontmatterFieldType | null;
   /** Whether the field is omitted from ordinary Note Details rows. */
   hiddenFromDetails: boolean;

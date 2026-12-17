@@ -1,0 +1,8 @@
+/* Align the note with its title. Nested editors and indented Markdown blocks own their spacing. */
+.markdown-editor-comp
+  > .cm-editor
+  > .cm-scroller
+  > .cm-content
+  > .cm-line:not(.cm-list-line, .cm-blockquote-line, [class*="cm-formatting-codeblock-line"]) {
+  padding-inline: 0;
+}

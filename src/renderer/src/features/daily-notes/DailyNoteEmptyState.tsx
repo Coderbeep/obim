@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 import { Button } from "@renderer/shared/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@renderer/shared/ui/empty";
-import { DailyNoteHeading, DailyNoteLabel } from "./DailyNoteHeading";
+import { DailyNoteHeading } from "./DailyNoteHeading";
 
 function DailyNotePage({ date, children }: { date: Date; children: ReactNode }) {
   return (
@@ -11,10 +11,7 @@ function DailyNotePage({ date, children }: { date: Date; children: ReactNode }) 
       <div className="daily-note-empty-scroll">
         <div className="daily-note-empty-column">
           <section className="cm-note-header-daily" aria-label="Note header">
-            <DailyNoteHeading date={date} showLabel={false} />
-            <div className="cm-note-header-bar">
-              <DailyNoteLabel />
-            </div>
+            <DailyNoteHeading date={date} />
           </section>
           {children}
         </div>

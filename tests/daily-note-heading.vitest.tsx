@@ -36,7 +36,7 @@ test("uses a local calendar title with the weekday, Today badge, and ISO week me
   expect(container.querySelector("time")?.getAttribute("datetime")).toBe("2026-10-22");
   expect(screen.getByText("Today")).toBeTruthy();
   expect(screen.getByText("Week 43")).toBeTruthy();
-  expect(screen.getByText("Daily note")).toBeTruthy();
+  expect(screen.queryByText("Daily note")).toBeNull();
 });
 
 test("shows the ISO week year at a calendar-year boundary", () => {
@@ -65,7 +65,7 @@ test("daily editor header preserves authored source and properties without a fil
   expect(within(view.dom).queryByRole("button", { name: /Rename/ })).toBeNull();
   expect(within(view.dom).queryByRole("button", { name: /Note type:/ })).toBeNull();
   expect(within(view.dom).getByRole("group", { name: "Note details" })).toBeTruthy();
-  expect(within(view.dom).getByText("Daily note")).toBeTruthy();
+  expect(within(view.dom).queryByText("Daily note")).toBeNull();
   expect(view.state.doc.toString()).toBe(source);
 });
 

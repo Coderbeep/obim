@@ -41,6 +41,16 @@ Linked requests pass through [`linkedFileNavigation.ts`](../../src/renderer/src/
 
 ## Editor input
 
+[`NoteHeaderExtension`](../../src/renderer/src/features/editor/extensions/NoteHeaderExtension.tsx) passes parsed properties to Note Details. The header offers no type switcher. Editing another field preserves the authored `type` key, which remains accessible through Edit YAML. The header plans the change against the owning view and reports an error for read-only notes or changes blocked by CodeMirror. Accepted edits go through the editor’s normal history and save path. [`cm-extension-plugin.vitest.ts`](../../tests/cm-extension-plugin.vitest.ts) covers block and flow mappings and rejected edits.
+
+When the note body has focus, clicking Details prevents the button from taking focus. The header refreshes its block decoration so CodeMirror recalculates caret and mouse positions even when a short note still fits the viewport.
+
+Edit YAML changes source visibility and selection in one CodeMirror transaction. The header saves the body selection per editor and maps it through changes until Done. When the YAML fences are adjacent, the first input supplies the missing line break so opening the source alone leaves the note unchanged.
+
+The header uses the parsed frontmatter ranges to decorate visible source through the closing fence. A closed block keeps its background while YAML is invalid. Field highlighting returns when parsing succeeds.
+
+When Details hides the YAML, the replacement includes the newline following the closing fence if present. Its end stays editable, so the first character appears on the same line as the empty caret. Additional blank lines belong to the body.
+
 1. [editor-host](parts/editor-host.md) `editorLoader.preloadEditor` loads [`ObimEditor.tsx`](../../src/renderer/src/features/editor/ObimEditor.tsx). Host setup injects history, header, shortcuts, composition, links, paste and overlay ports. [`setup.ts`](../../src/renderer/src/features/editor/setup.ts) delegates extension ordering to [editor](parts/editor.md) through `@obim/editor/setup`. Composition start/end and destroy update `setEditorComposing` via the owner, so watcher and task work can wait. Inspector actions use [activeEditor.ts](../../src/renderer/src/features/editor/inspector/activeEditor.ts) at the moment of navigation or edit. A pane switch can change the target after render.
 2. On pasted images [editor](parts/editor.md) owns the pending insertion target via `@obim/editor/extensions/PasteExtension`. [editor-host](parts/editor-host.md) [`editorAssetHost.ts`](../../src/renderer/src/features/editor/editorAssetHost.ts) supplies generation and `trackWorkspaceActivity`, calls `saveBinaryFile` or imports clipboard images via [files](parts/files.md) preload/main. Successful paths return to the editor. A cell insertion tracks its root even if the cell blurs.
 3. [editor](parts/editor.md) checks generation, blocking and mapped targets as results drain in order. Stale or destroyed views cannot receive the link. Ordinary insertion reaches `handleUpdate` and the [text save path](#external-edit). Asset publication and text insertion are separate. Cancellation is not proof of asset rollback.

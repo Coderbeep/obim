@@ -1,6 +1,9 @@
 allowBuilds:
   electron-winstaller: true
   esbuild: true
+# Remove when the editor pin includes the stable empty-body frontmatter boundary.
+patchedDependencies:
+  '@obim/editor@0.1.1': patches/obim-editor-0.1.1.patch
 # Packaging tools pin these vulnerable versions; keep replacements within the same major.
 overrides:
   fast-uri@3.1.6: ^3.1.8

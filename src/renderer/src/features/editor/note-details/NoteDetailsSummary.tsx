@@ -18,7 +18,6 @@ export const NoteDetailsSummary = ({
 }) => {
   const tagsProperty = properties.find((property) => property.key === TAGS_FIELD_KEY);
   const tags = tagsProperty?.value.kind === "list" ? tagsProperty.value.value.map(frontmatterValueToText) : null;
-  const tagsInvalid = Boolean(tagsProperty && tags === null);
   const visibleTags = tags?.slice(0, 2) ?? [];
   const hiddenTagCount = Math.max(0, (tags?.length ?? 0) - visibleTags.length);
   const fieldCount = properties.length;
@@ -36,16 +35,6 @@ export const NoteDetailsSummary = ({
     </span>
   ) : null;
 
-  if (expanded && !empty) {
-    return (
-      <span id={id} className="note-details-summary note-details-summary-expanded">
-        <span>Details</span>
-        <span className="note-details-summary-count">{properties.length}</span>
-        {warning}
-      </span>
-    );
-  }
-
   if (empty) {
     return (
       <span id={id} className="note-details-summary">
@@ -59,19 +48,25 @@ export const NoteDetailsSummary = ({
 
   return (
     <span id={id} className="note-details-summary">
+      <span>Details</span>
+      <span className="note-details-summary-count" title={fieldNames.join(", ")}>
+        {fieldCount}
+        <span className="sr-only">{fieldCount === 1 ? " field" : " fields"}</span>
+      </span>
       {warning}
-      {visibleTags.length > 0 || (tagsInvalid && !warnings.length) ? (
-        <span className="note-details-summary-segment note-details-summary-tags">
+      {!expanded && status ? (
+        <Badge variant="outline" className="note-details-summary-status" title={status}>
+          <span className="truncate">{status}</span>
+        </Badge>
+      ) : null}
+      {!expanded && visibleTags.length > 0 ? (
+        <span className="note-details-summary-tags">
           <IconTag aria-hidden="true" className="note-details-summary-icon" />
-          {visibleTags.length > 0 ? (
-            visibleTags.map((tag, index) => (
-              <Badge key={`${tag}-${index}`} variant="secondary" title={tag}>
-                <span className="max-w-40 truncate">{tag}</span>
-              </Badge>
-            ))
-          ) : (
-            <span className="note-details-summary-invalid">Invalid tags</span>
-          )}
+          {visibleTags.map((tag, index) => (
+            <Badge key={`${tag}-${index}`} variant="secondary" title={tag}>
+              <span className="max-w-40 truncate">{tag}</span>
+            </Badge>
+          ))}
           {hiddenTagCount > 0 ? (
             <span
               className="note-details-summary-tag-overflow"
@@ -82,14 +77,6 @@ export const NoteDetailsSummary = ({
           ) : null}
         </span>
       ) : null}
-      {status ? (
-        <Badge variant="outline" className="max-w-36 truncate" title={status}>
-          {status}
-        </Badge>
-      ) : null}
-      <span className="note-details-summary-fields" title={fieldNames.join(", ")}>
-        {fieldCount} {fieldCount === 1 ? "field" : "fields"}
-      </span>
     </span>
   );
 };

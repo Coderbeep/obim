@@ -18,7 +18,11 @@ export const fieldTypes: Record<SupportedFrontmatterFieldType, FieldTypeDefiniti
     icon: IconCalendar,
     createInitialValue: (today) => new Date(`${toDateInputValue(today)}T00:00:00.000Z`),
   },
-  datetime: { label: "Date & time", icon: IconCalendar, createInitialValue: (today) => today },
+  datetime: {
+    label: "Date & time",
+    icon: IconCalendar,
+    createInitialValue: (today) => ({ kind: "datetime-input", value: today }),
+  },
   number: { label: "Number", icon: IconHash, createInitialValue: () => 0 },
   boolean: { label: "Checkbox", icon: IconCheckbox, createInitialValue: () => false },
   text: { label: "Text", icon: IconParagraph, createInitialValue: () => "" },

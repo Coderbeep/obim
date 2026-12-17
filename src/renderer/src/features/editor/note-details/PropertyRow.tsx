@@ -73,7 +73,7 @@ const PropertyKey = ({
     }
     if (!newKey || newKey === NOTE_TYPE_FIELD_KEY) {
       setInvalid(true);
-      onValidationError(newKey ? "Use the note type selector to change the type field." : "Enter a field name.");
+      onValidationError(newKey ? "Set “type” directly in the file’s YAML." : "Enter a field name.");
       return false;
     }
     const requiredType = predefinedField(newKey)?.requiredType;
@@ -147,6 +147,7 @@ const PropertyKey = ({
             suggestions.refreshSuggestions(value);
           }}
           onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing) return;
             if (event.key === "Escape" && !suggestions.expanded) {
               event.preventDefault();
               event.stopPropagation();
@@ -173,6 +174,7 @@ const PropertyKey = ({
 };
 
 export const PropertyRow = ({
+  onDelete,
   onEdit,
   onRename,
   onTypeChange,
@@ -180,6 +182,7 @@ export const PropertyRow = ({
   properties,
   property,
 }: {
+  onDelete: (property: FrontmatterProperty) => boolean;
   onEdit: ApplyEdit;
   onRename: (property: FrontmatterProperty, newKey: string, focus: PropertyFocusTarget | null) => boolean;
   onTypeChange: (property: FrontmatterProperty, type: SupportedFrontmatterFieldType) => boolean;
@@ -252,7 +255,9 @@ export const PropertyRow = ({
             <DropdownMenuSeparator />
             <DropdownMenuItem
               className="text-destructive focus:bg-destructive/10 focus:text-destructive"
-              onSelect={() => onEdit({ type: "remove", key: property.key })}
+              onSelect={() => {
+                onDelete(property);
+              }}
             >
               <IconTrash />
               Delete field
@@ -273,7 +278,11 @@ export const PropertyRow = ({
           <ValueEditor
             property={property}
             loadSuggestions={loadWorkspaceValues}
-            onEdit={onEdit}
+            onEdit={(edit) =>
+              edit.type === "remove" && rowRef.current?.contains(document.activeElement)
+                ? onDelete(property)
+                : onEdit(edit)
+            }
             onAccepted={() => rowRef.current?.focus()}
           />
         </div>

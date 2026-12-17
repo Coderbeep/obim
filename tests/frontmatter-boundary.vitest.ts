@@ -13,10 +13,7 @@ import { EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import {
-  editableBodyStart,
-  setFrontmatterSourceEditingEffect,
-} from "@obim/editor/extensions/FrontmatterExtension";
+import { editableBodyStart, setFrontmatterSourceEditingEffect } from "@obim/editor/extensions/FrontmatterExtension";
 import { createNoteHeaderExtension } from "../src/renderer/src/features/editor/extensions/NoteHeaderExtension";
 import { createEditorExtensions } from "../src/renderer/src/features/editor/setup";
 import { installCodeMirrorDomPolyfills } from "./cm-extension-test-utils";
@@ -102,6 +99,23 @@ const blockCases = [
 ];
 
 for (const prefix of prefixes) {
+  test(`the first keystroke after hidden YAML stays on the same visible line ${JSON.stringify(prefix)}`, () => {
+    const view = createView(prefix);
+    const original = view.state.doc.toString();
+    const lines = () => Array.from(view.contentDOM.querySelectorAll(":scope > .cm-line"), (line) => line.textContent);
+    view.focus();
+    expect(lines()).toEqual([""]);
+    insert(view, "H");
+    expect(lines()).toEqual(["H"]);
+    expect(view.state.doc.toString()).toBe(original + "H");
+    expect(view.state.selection.main.head).toBe(original.length + 1);
+    expect(undo(view)).toBe(true);
+    expect(lines()).toEqual([""]);
+    expect(view.state.selection.main.head).toBe(original.length);
+    insert(view, "\n");
+    expect(lines()).toEqual(["", ""]);
+  });
+
   test.each(blockCases)(
     `first-line %s decorations survive hidden YAML ${JSON.stringify(prefix)}`,
     (_name, body, className) => {

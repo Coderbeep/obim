@@ -1,0 +1,61 @@
+.editor-comp .cm-line.cm-frontmatter-line {
+  position: relative;
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  line-height: 1.5rem;
+  color: color-mix(in oklch, var(--syntax-comment) 85%, var(--foreground));
+
+  /* Paint behind CodeMirror's selection layer, as in fenced code blocks. */
+  &::before {
+    content: "";
+    position: absolute;
+    /* Overlap adjacent lines to avoid hairline gaps at fractional zoom. */
+    inset: -1px calc(-1 * var(--space-3)) 0;
+    z-index: -3;
+    pointer-events: none;
+    background: color-mix(in oklch, var(--editor-widget-background) 70%, var(--surface-1));
+  }
+
+  &.cm-frontmatter-opening {
+    padding-top: var(--space-1);
+
+    &::before {
+      top: 0;
+      border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    }
+  }
+
+  &.cm-frontmatter-closing {
+    padding-bottom: var(--space-4);
+
+    &::before {
+      bottom: var(--space-3);
+      border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+    }
+  }
+}
+
+.editor-comp :is(.cm-frontmatter-error, .cm-frontmatter-source-only) + .cm-line.cm-frontmatter-opening {
+  padding-top: var(--space-3);
+
+  &::before {
+    top: var(--space-2);
+  }
+}
+
+.editor-comp .cm-frontmatter-key {
+  color: var(--editor-accent);
+  font-weight: 600;
+}
+
+.editor-comp .cm-frontmatter-value {
+  color: var(--foreground);
+
+  &:is(.cm-frontmatter-string, .cm-frontmatter-list) {
+    color: var(--syntax-string);
+  }
+
+  &:is(.cm-frontmatter-number, .cm-frontmatter-boolean, .cm-frontmatter-date) {
+    color: var(--syntax-number);
+  }
+}

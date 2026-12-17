@@ -33,7 +33,7 @@ describe("Note Details", () => {
   beforeEach(setupNoteDetailsTestHarness);
   afterEach(cleanupNoteDetailsTestHarness);
 
-  it("shows managed properties in source order and keeps type in its dedicated control", async () => {
+  it("shows managed properties in source order and leaves type in YAML", async () => {
     const user = userEvent.setup();
     const { container } = render(
       <NoteDetailsHarness initialSource={"---\ntype: task\nstatus: draft\ntags: [one, two]\n---\nBody"} />,
@@ -186,7 +186,7 @@ describe("Note Details", () => {
     expect(document.activeElement).toBe(name);
     expect(screen.getByRole("alert").textContent).toBe("Enter a field name.");
     await user.type(name, "type{Enter}");
-    expect(screen.getByRole("alert").textContent).toBe("Use the note type selector to change the type field.");
+    expect(screen.getByRole("alert").textContent).toBe("Set “type” directly in the file’s YAML.");
     await user.click(screen.getByRole("button", { name: "Cancel adding field" }));
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Show note details" }));
     expect(onSourceChange).not.toHaveBeenCalled();
@@ -277,7 +277,7 @@ describe("Note Details", () => {
     });
   });
 
-  it("rejects case-insensitive UI collisions and the selector-owned type field", async () => {
+  it("rejects case-insensitive UI collisions and the reserved type field", async () => {
     const user = userEvent.setup();
     const onSourceChange = vi.fn();
     render(
@@ -295,7 +295,7 @@ describe("Note Details", () => {
 
     await user.clear(projectKey);
     await user.type(projectKey, "type{Enter}");
-    expect(screen.getByText("Use the note type selector to change the type field.")).toBeTruthy();
+    expect(screen.getByText("Set “type” directly in the file’s YAML.")).toBeTruthy();
     expect(onSourceChange).not.toHaveBeenCalled();
   });
 
@@ -343,6 +343,23 @@ describe("Note Details", () => {
       kind: "date",
       source: "2026-02-28",
     });
+  });
+
+  it("keeps an empty number available for correction and restores the saved value on Escape", async () => {
+    const user = userEvent.setup();
+    const onSourceChange = vi.fn();
+    render(<NoteDetailsHarness initialSource={"---\ncount: 12\n---\nBody"} onSourceChange={onSourceChange} />);
+    await openDetails(user);
+    const count = screen.getByRole<HTMLInputElement>("spinbutton", { name: "Edit count value" });
+    await user.clear(count);
+    await user.keyboard("{Enter}");
+    expect(count.value).toBe("");
+    expect(count.getAttribute("aria-describedby")).toBe(screen.getByRole("alert").id);
+    expect(document.activeElement).toBe(count);
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(count.value).toBe("12");
+    expect(onSourceChange).not.toHaveBeenCalled();
   });
 
   it("edits each managed scalar through its value-native control", async () => {
@@ -468,6 +485,80 @@ describe("Note Details", () => {
     });
   });
 
+  it("opens priority from the keyboard, starts on the saved choice and reopens after Escape", async () => {
+    const user = userEvent.setup();
+    const onSourceChange = vi.fn();
+    const { container } = render(
+      <NoteDetailsHarness initialSource={"---\ntask-priority: medium\n---\nBody"} onSourceChange={onSourceChange} />,
+    );
+    await openDetails(user);
+    const priority = screen.getByRole("combobox", { name: "Edit task-priority value" });
+    priority.focus();
+    for (const key of ["{Enter}", " ", "{ArrowDown}"]) {
+      await user.keyboard(key);
+      const current = await screen.findByRole("option", { name: "medium" });
+      expect(priority.getAttribute("aria-activedescendant")).toBe(current.id);
+      await user.keyboard("{Escape}");
+      expect(priority.getAttribute("aria-expanded")).toBe("false");
+      expect(document.activeElement).toBe(priority);
+    }
+    expect(onSourceChange).not.toHaveBeenCalled();
+    await user.click(priority);
+    await screen.findByRole("option", { name: "low" });
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(latestSource(onSourceChange)).toContain("task-priority: low");
+    expect(document.activeElement).toBe(container.querySelector("[data-property-key='task-priority']"));
+  });
+
+  it("saves literal text unless a suggestion is selected", async () => {
+    overrideNoteDetailsApi({
+      queryWorkspaceProperty: async () => [
+        {
+          file: {
+            id: "/workspace/other.md",
+            path: "/workspace/other.md",
+            relativePath: "other.md",
+            filename: "other",
+            isDirectory: false,
+            mimeType: "text/markdown",
+          },
+          values: [{ type: "string", value: "article" }],
+        },
+      ],
+    });
+    const user = userEvent.setup();
+    const onSourceChange = vi.fn();
+    render(<NoteDetailsHarness initialSource={'---\ncategory: ""\n---\nBody'} onSourceChange={onSourceChange} />);
+    await openDetails(user);
+    const category = screen.getByLabelText("Edit category value");
+    await user.type(category, "art");
+    await screen.findByRole("option", { name: "article" });
+    await user.keyboard("{Enter}");
+    expect(latestSource(onSourceChange)).toContain("category: art\n");
+    await user.click(category);
+    await screen.findByRole("option", { name: "article" });
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(latestSource(onSourceChange)).toContain("category: article\n");
+  });
+
+  it("retains date and time when a timestamp is edited to midnight", async () => {
+    const user = userEvent.setup();
+    const onSourceChange = vi.fn();
+    render(
+      <NoteDetailsHarness
+        initialSource={"---\ncreated: 2026-07-14T10:30:45Z\n---\nBody"}
+        onSourceChange={onSourceChange}
+      />,
+    );
+    await openDetails(user);
+    const created = screen.getByLabelText("Edit created value");
+    await user.clear(created);
+    await user.type(created, "2026-07-15T00:00:00{Enter}");
+    expect(latestSource(onSourceChange)).toContain("2026-07-15T00:00:00");
+    await user.click(screen.getByRole("button", { name: "Open created calendar" }));
+    expect(screen.getByLabelText<HTMLInputElement>("Edit created time").value).toBe("00:00:00");
+  });
+
   it("keeps list drafts local until accepted and supports item editing", async () => {
     overrideNoteDetailsApi({
       queryWorkspaceProperty: vi.fn<Window["api"]["queryWorkspaceProperty"]>(async ({ key }) =>
@@ -579,6 +670,139 @@ describe("Note Details", () => {
 
     await waitFor(() => expect(screen.getByRole("button", { name: "Show note details" })).toBeTruthy());
     expect(screen.getByRole("button", { name: "Show note details" }).getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Show note details" }));
+  });
+
+  it.each(["Enter", "blur"])("clearing a task project with %s respects the next focus target", async (action) => {
+    const user = userEvent.setup();
+    const onSourceChange = vi.fn();
+    const { container } = render(
+      <NoteDetailsHarness
+        initialSource={"---\ntask-project: Research\nstatus: draft\n---\nBody"}
+        onSourceChange={onSourceChange}
+      />,
+    );
+    await openDetails(user);
+    await user.clear(screen.getByLabelText("Edit task-project value"));
+    const status = screen.getByLabelText("Edit status value");
+    if (action === "Enter") await user.keyboard("{Enter}");
+    else await user.click(status);
+    expect(latestSource(onSourceChange)).not.toContain("task-project");
+    expect(document.activeElement).toBe(
+      action === "Enter" ? container.querySelector("[data-property-key='status']") : status,
+    );
+  });
+
+  it("keeps keyboard navigation on the next surviving field when a row is deleted", async () => {
+    const user = userEvent.setup();
+    const { container } = render(
+      <NoteDetailsHarness initialSource={"---\nfirst: a\nsecond: b\nthird: c\n---\nBody"} />,
+    );
+    await openDetails(user);
+    for (const [remove, focus] of [
+      ["second", "third"],
+      ["third", "first"],
+    ]) {
+      await user.click(screen.getByRole("button", { name: `Open ${remove} field menu` }));
+      await user.click(screen.getByRole("menuitem", { name: "Delete field" }));
+      expect(document.activeElement).toBe(container.querySelector(`[data-property-key='${focus}']`));
+    }
+  });
+
+  it("dismisses suggestions before cancelling a named field and returning to Add field", async () => {
+    const user = userEvent.setup();
+    const onSourceChange = vi.fn();
+    const onReturnToEditor = vi.fn();
+    render(
+      <NoteDetailsHarness
+        initialSource={"---\nstatus: draft\n---\nBody"}
+        onSourceChange={onSourceChange}
+        onReturnToEditor={onReturnToEditor}
+      />,
+    );
+    await openDetails(user);
+    await user.keyboard("{Control>}{Enter}{/Control}ta");
+    await screen.findByRole("option", { name: "tags" });
+    await user.keyboard("{Escape}");
+    expect(document.activeElement).toBe(screen.getByDisplayValue("ta"));
+    await user.keyboard("{Escape}");
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Add field" }));
+    expect(onSourceChange).not.toHaveBeenCalled();
+    expect(onReturnToEditor).not.toHaveBeenCalled();
+    await user.keyboard("{Escape}");
+    expect(onReturnToEditor).toHaveBeenCalledOnce();
+  });
+
+  it("crosses between field name and value only at the caret boundary", async () => {
+    const user = userEvent.setup();
+    render(<NoteDetailsHarness initialSource={"---\nstatus: draft\n---\nBody"} />);
+    await openDetails(user);
+    const name = screen.getByLabelText<HTMLInputElement>("Edit status field name");
+    const value = screen.getByLabelText<HTMLInputElement>("Edit status value");
+    await user.click(value);
+    value.setSelectionRange(3, 3);
+    await user.click(name);
+    name.setSelectionRange(1, name.value.length);
+    expect(fireEvent.keyDown(name, { key: "ArrowRight" })).toBe(true);
+    name.setSelectionRange(name.value.length, name.value.length);
+    expect(fireEvent.keyDown(name, { key: "ArrowRight", altKey: true })).toBe(true);
+    await user.keyboard("{ArrowRight}");
+    expect(document.activeElement).toBe(value);
+    expect([value.selectionStart, value.selectionEnd]).toEqual([0, 0]);
+    expect(fireEvent.keyDown(value, { key: "ArrowLeft", altKey: true })).toBe(true);
+    await user.keyboard("{ArrowLeft}");
+    expect(document.activeElement).toBe(name);
+    expect(name.selectionStart).toBe(name.value.length);
+  });
+
+  it("leaves native text navigation available until a suggestion is highlighted", async () => {
+    const user = userEvent.setup();
+    render(<NoteDetailsHarness initialSource="Body" />);
+    await openDetails(user);
+    const input = screen.getByLabelText<HTMLInputElement>("New field name");
+    await user.keyboard("ta");
+    await screen.findByRole("option", { name: "tags" });
+    await user.keyboard("{Home}");
+    expect(input.selectionStart).toBe(0);
+    expect(input.getAttribute("aria-activedescendant")).toBeNull();
+    expect(fireEvent.keyDown(input, { key: "ArrowDown", shiftKey: true })).toBe(true);
+    await user.keyboard("{End}");
+    expect(input.selectionStart).toBe(2);
+  });
+
+  it("selects a newly created date for replacement and keeps modified arrows in the input", async () => {
+    const user = userEvent.setup();
+    render(<NoteDetailsHarness initialSource="Body" />);
+    await openDetails(user);
+    await addNamedField(user, "task-due");
+    const date = screen.getByLabelText<HTMLInputElement>("Edit task-due value");
+    expect(document.activeElement).toBe(date);
+    expect([date.selectionStart, date.selectionEnd]).toEqual([0, date.value.length]);
+    await user.keyboard("2027-01-02");
+    expect(date.value).toBe("2027-01-02");
+    expect(fireEvent.keyDown(date, { key: "ArrowRight", shiftKey: true })).toBe(true);
+    await user.keyboard("{ArrowRight}");
+    expect(document.activeElement).toBe(screen.getByLabelText("Open task-due calendar"));
+    await user.keyboard("{ArrowLeft}");
+    expect([date.selectionStart, date.selectionEnd]).toEqual([date.value.length, date.value.length]);
+  });
+
+  it("leaves native number keys and composition with the focused input", async () => {
+    const user = userEvent.setup();
+    render(<NoteDetailsHarness initialSource={"---\ncount: 12\nname: original\n---\nBody"} />);
+    await openDetails(user);
+    const count = screen.getByLabelText("Edit count value");
+    await user.click(count);
+    for (const key of ["ArrowLeft", "ArrowUp", "ArrowDown"]) {
+      expect(fireEvent.keyDown(count, { key })).toBe(true);
+      expect(document.activeElement).toBe(count);
+    }
+    const name = screen.getByLabelText("Edit name value");
+    await user.click(name);
+    fireEvent.keyDown(name, { key: "ArrowUp", isComposing: true });
+    fireEvent.keyDown(name, { key: "Enter", ctrlKey: true, isComposing: true });
+    expect(document.activeElement).toBe(name);
+    expect(screen.queryByRole("form")).toBeNull();
   });
 
   it("keeps an empty add row ephemeral when focus leaves the workflow", async () => {

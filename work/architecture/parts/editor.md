@@ -15,6 +15,8 @@ Own reusable CodeMirror behavior, syntax, commands, preview and CSS in `@obim/ed
 
 The host, React wrapper, completion extension and nested editors must share one CodeMirror state and view runtime. View 6.43.15 fixes caret rollback when a scroll arrives during native text input. Keep the KaTeX version used by [PDF export](../../../src/renderer/src/features/files/notePdfMarkdown.ts) aligned with the editor's bundled stylesheet and fonts.
 
+Hidden frontmatter ends at the first editable body position, even in an empty note. The [pnpm patch for 0.1.1](../../../patches/obim-editor-0.1.1.patch) carries this fix in both module formats. Remove the patch and its [workspace entry](../../../pnpm-workspace.yaml) when the editor pin includes the fix. [Frontmatter boundary tests](../../../tests/frontmatter-boundary.vitest.ts) cover typing, undo and intentional blank lines.
+
 Obim passes per-view services and an optional note header into the editor. Composition tracking must clear on destroy. External replacements must preserve selection and undo semantics. Table edits must map back to the root document. Pending image insertions must respect the workspace generation, target lifetime and insertion order even if a cell loses focus. The host owns the actual file writes.
 
 ## Change guide

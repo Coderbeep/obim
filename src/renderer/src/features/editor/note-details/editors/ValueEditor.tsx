@@ -1,13 +1,11 @@
-import { Checkbox } from "@renderer/shared/ui/checkbox";
-/**
- * Value editing controls for Note Details.
- */
+import { IconChevron } from "@pierre/icons";
 import { useEffect, useId, useRef, useState } from "react";
 
 import { parseDueDate, toDateInputValue } from "@renderer/shared/date";
 import { IconCalendar } from "@renderer/shared/icons/IconCalendar";
 import { Button } from "@renderer/shared/ui/button";
 import { Calendar } from "@renderer/shared/ui/calendar";
+import { Checkbox } from "@renderer/shared/ui/checkbox";
 import { Input } from "@renderer/shared/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@renderer/shared/ui/input-group";
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@renderer/shared/ui/popover";
@@ -15,6 +13,7 @@ import { frontmatterValueToText, type FrontmatterProperty } from "@shared/frontm
 
 import { initialFieldValue } from "../fields/fieldTypes";
 import { predefinedField } from "../fields/predefinedFields";
+import { hasModifier } from "../keyboardNavigation";
 import { SuggestionList, useSuggestions, type SuggestionOption } from "../Suggestions";
 import { filterValueSuggestions } from "../valueSuggestions";
 import { ListValueEditor } from "./ListValueEditor";
@@ -43,40 +42,23 @@ const parseDatetimeInput = (text: string) => {
   return !Number.isNaN(value.getTime()) && value.toISOString().slice(0, 19) === text ? value : null;
 };
 
-// Value editors ---------------------------------------------------------------
-
 const useValueAcceptance = (commit: (value: string) => boolean, onAccepted: () => void) => {
-  const accepting = useRef(false);
-  const cancelling = useRef(false);
-  const acceptedInput = useRef<HTMLInputElement | null>(null);
+  const skipBlur = useRef(false);
   return {
     cancel(input: HTMLInputElement, value: string, restoreDraft: (value: string) => void) {
-      cancelling.current = true;
-      accepting.current = false;
+      skipBlur.current = true;
       input.value = value;
       restoreDraft(value);
       input.closest<HTMLElement>("[data-property-key]")?.focus();
     },
     accept(input: HTMLInputElement, value = input.value) {
-      accepting.current = true;
-      acceptedInput.current = input;
-      input.value = value;
-      input.blur();
+      if (!commit(value)) return;
+      skipBlur.current = true;
+      onAccepted();
     },
     commit(value: string) {
-      if (cancelling.current) {
-        cancelling.current = false;
-        return;
-      }
-      const accepted = accepting.current;
-      accepting.current = false;
-      const success = commit(value);
-      if (accepted && success) onAccepted();
-      else if (accepted) {
-        const input = acceptedInput.current;
-        window.requestAnimationFrame(() => input?.focus());
-      }
-      acceptedInput.current = null;
+      if (!skipBlur.current) commit(value);
+      skipBlur.current = false;
     },
   };
 };
@@ -121,7 +103,7 @@ const DateValueEditor = ({
   const acceptance = useValueAcceptance(commit, onAccepted);
 
   const control = (
-    <InputGroup className="ui-field date-time-field my-0.5 max-w-32">
+    <InputGroup className="ui-field date-time-field max-w-32">
       <InputGroupInput
         ref={inputRef}
         data-note-details-primary
@@ -140,6 +122,7 @@ const DateValueEditor = ({
           setInvalid(false);
         }}
         onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return;
           if (event.key === "Enter") {
             event.preventDefault();
             acceptance.accept(event.currentTarget);
@@ -150,6 +133,7 @@ const DateValueEditor = ({
             acceptance.cancel(event.currentTarget, initialValue, setDraft);
           } else if (
             event.key === "ArrowRight" &&
+            !hasModifier(event) &&
             event.currentTarget.selectionStart === event.currentTarget.value.length &&
             event.currentTarget.selectionEnd === event.currentTarget.value.length
           ) {
@@ -166,7 +150,7 @@ const DateValueEditor = ({
               size="icon-xs"
               aria-label={`Open ${property.key} calendar`}
               onKeyDown={(event) => {
-                if (event.key !== "ArrowLeft") return;
+                if (event.key !== "ArrowLeft" || hasModifier(event)) return;
                 event.preventDefault();
                 const input = inputRef.current;
                 input?.focus();
@@ -227,14 +211,19 @@ const NumberValueEditor = ({
 }) => {
   const initialValue = property.value.kind === "number" ? property.value.source : "";
   const [draft, setDraft] = useState(initialValue);
+  const [invalid, setInvalid] = useState(false);
+  const errorId = useId();
 
-  useEffect(() => setDraft(initialValue), [initialValue]);
+  useEffect(() => {
+    setDraft(initialValue);
+    setInvalid(false);
+  }, [initialValue]);
 
   const commit = (text = draft) => {
     if (text === initialValue) return true;
     const value = Number(text);
     if (!text.trim() || !Number.isFinite(value)) {
-      setDraft(initialValue);
+      setInvalid(true);
       return false;
     }
     return onEdit({ type: "upsert", key: property.key, value });
@@ -242,28 +231,42 @@ const NumberValueEditor = ({
   const acceptance = useValueAcceptance(commit, onAccepted);
 
   return (
-    <Input
-      density="compact"
-      appearance="embedded"
-      data-note-details-primary
-      type="number"
-      step="any"
-      className="note-details-input"
-      aria-label={`Edit ${property.key} value`}
-      value={draft}
-      onBlur={(event) => acceptance.commit(event.currentTarget.value)}
-      onChange={(event) => setDraft(event.currentTarget.value)}
-      onKeyDown={(event) => {
-        if (event.key === "Enter") {
-          event.preventDefault();
-          acceptance.accept(event.currentTarget);
-        } else if (event.key === "Escape") {
-          event.preventDefault();
-          event.stopPropagation();
-          acceptance.cancel(event.currentTarget, initialValue, setDraft);
-        }
-      }}
-    />
+    <>
+      <Input
+        density="compact"
+        appearance="embedded"
+        data-note-details-primary
+        type="number"
+        step="any"
+        className="note-details-input"
+        aria-label={`Edit ${property.key} value`}
+        aria-invalid={invalid || undefined}
+        aria-describedby={invalid ? errorId : undefined}
+        value={draft}
+        onBlur={(event) => acceptance.commit(event.currentTarget.value)}
+        onChange={(event) => {
+          setDraft(event.currentTarget.value);
+          setInvalid(false);
+        }}
+        onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return;
+          if (event.key === "Enter") {
+            event.preventDefault();
+            acceptance.accept(event.currentTarget);
+          } else if (event.key === "Escape") {
+            event.preventDefault();
+            event.stopPropagation();
+            setInvalid(false);
+            acceptance.cancel(event.currentTarget, initialValue, setDraft);
+          }
+        }}
+      />
+      {invalid ? (
+        <p className="note-details-error" id={errorId} role="alert">
+          Enter a number or press Escape to restore the previous value.
+        </p>
+      ) : null}
+    </>
   );
 };
 
@@ -326,7 +329,7 @@ const DatetimeValueEditor = ({
       return false;
     }
     setInvalid(false);
-    return onEdit({ type: "upsert", key: property.key, value });
+    return onEdit({ type: "upsert", key: property.key, value: initialFieldValue("datetime", value) });
   };
   const acceptance = useValueAcceptance(commit, onAccepted);
   const pickerValue = pickerDate ? `${toDateInputValue(pickerDate)}T${pickerTime}` : "";
@@ -342,7 +345,7 @@ const DatetimeValueEditor = ({
   };
 
   const control = (
-    <InputGroup className="ui-field date-time-field my-0.5 max-w-56">
+    <InputGroup className="ui-field date-time-field max-w-52">
       <InputGroupInput
         ref={inputRef}
         data-note-details-primary
@@ -361,6 +364,7 @@ const DatetimeValueEditor = ({
           setInvalid(false);
         }}
         onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return;
           if (event.key === "Enter") {
             event.preventDefault();
             acceptance.accept(event.currentTarget);
@@ -371,6 +375,7 @@ const DatetimeValueEditor = ({
             acceptance.cancel(event.currentTarget, initialValue, setDraft);
           } else if (
             event.key === "ArrowRight" &&
+            !hasModifier(event) &&
             event.currentTarget.selectionStart === event.currentTarget.value.length &&
             event.currentTarget.selectionEnd === event.currentTarget.value.length
           ) {
@@ -387,7 +392,7 @@ const DatetimeValueEditor = ({
               size="icon-xs"
               aria-label={`Open ${property.key} calendar`}
               onKeyDown={(event) => {
-                if (event.key !== "ArrowLeft") return;
+                if (event.key !== "ArrowLeft" || hasModifier(event)) return;
                 event.preventDefault();
                 const input = inputRef.current;
                 input?.focus();
@@ -422,7 +427,7 @@ const DatetimeValueEditor = ({
                   value={pickerTime}
                   onChange={(event) => setPickerTime(event.currentTarget.value)}
                   onKeyDown={(event) => {
-                    if (event.key !== "Enter" || !pickerValueIsValid) return;
+                    if (event.nativeEvent.isComposing || event.key !== "Enter" || !pickerValueIsValid) return;
                     event.preventDefault();
                     setDraft(pickerValue);
                     if (commit(pickerValue)) setOpen(false);
@@ -503,6 +508,7 @@ const TextValueEditor = ({
 
   const suggestions = useSuggestions<string>({
     query: draft,
+    autoHighlight: Boolean(allowedValues),
     loadOptions: async () =>
       (allowedValues ?? (await loadSuggestions(property.key))).map((value) => ({ id: value, label: value, value })),
     filterOptions: allowedValues
@@ -525,6 +531,7 @@ const TextValueEditor = ({
       className="note-details-input"
       aria-label={`Edit ${property.key} value`}
       readOnly={Boolean(allowedValues)}
+      placeholder={allowedValues ? "Choose…" : "Empty"}
       value={draft}
       onBlur={(event) => {
         suggestions.closeSuggestions();
@@ -537,14 +544,22 @@ const TextValueEditor = ({
         else suggestions.closeSuggestions();
       }}
       onFocus={!allowedValues ? suggestions.openSuggestions : undefined}
+      onClick={
+        allowedValues ? (suggestions.expanded ? suggestions.closeSuggestions : suggestions.openSuggestions) : undefined
+      }
       onKeyDown={(event) => {
+        if (event.nativeEvent.isComposing) return;
         if (event.key === "Escape" && !suggestions.expanded) {
           event.preventDefault();
           event.stopPropagation();
           acceptance.cancel(event.currentTarget, initialValue, setDraft);
           return;
         }
-        if (allowedValues && !suggestions.expanded && (event.key === "Enter" || event.key === " ")) return;
+        if (allowedValues && (event.key === " " || (event.key === "Enter" && !suggestions.expanded))) {
+          event.preventDefault();
+          suggestions.openSuggestions();
+          return;
+        }
         suggestions.onInputKeyDown(event);
       }}
     />
@@ -552,13 +567,12 @@ const TextValueEditor = ({
 
   return (
     <Popover open={suggestions.expanded} onOpenChange={suggestions.onOpenChange}>
-      {allowedValues ? (
-        <PopoverTrigger asChild>{input}</PopoverTrigger>
-      ) : (
-        <PopoverAnchor asChild>
-          <span className="relative flex min-w-0 items-center">{input}</span>
-        </PopoverAnchor>
-      )}
+      <PopoverAnchor asChild>
+        <span className={allowedValues ? "note-details-choice" : "note-details-text"}>
+          {input}
+          {allowedValues ? <IconChevron aria-hidden="true" /> : null}
+        </span>
+      </PopoverAnchor>
       <SuggestionList {...suggestions.listProps} />
     </Popover>
   );

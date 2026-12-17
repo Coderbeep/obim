@@ -1,5 +1,7 @@
 import type { KeyboardEvent } from "react";
 
+export const hasModifier = (event: KeyboardEvent) => event.shiftKey || event.metaKey || event.ctrlKey || event.altKey;
+
 const propertyRows = (root: HTMLElement) => Array.from(root.querySelectorAll<HTMLElement>("[data-property-key]"));
 
 const caretAt = (element: HTMLElement, edge: "start" | "end") => {
@@ -38,6 +40,13 @@ export const handlePropertyRowKeyDown = ({
   const target = event.target as HTMLElement;
   const row = target.closest<HTMLElement>("[data-property-key]");
   if (!row) return false;
+  if (event.shiftKey || event.metaKey || event.ctrlKey) return false;
+  if (
+    !event.altKey &&
+    target.matches("input[type='number'], input[readonly][role='combobox']") &&
+    event.key.startsWith("Arrow")
+  )
+    return false;
 
   if (event.key === "Escape") {
     // Text editors must restore/cancel their draft before moving focus (and firing blur).
@@ -52,11 +61,12 @@ export const handlePropertyRowKeyDown = ({
   }
 
   if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    if (event.altKey) return false;
     const key = row.querySelector<HTMLElement>("[data-note-details-key]");
     const value = row.querySelector<HTMLElement>("[data-note-details-primary]");
     const firstValue = row.querySelector<HTMLElement>(".note-details-token-remove, [data-note-details-primary]");
-    const fromKey = target === key && event.key === "ArrowRight" && (event.altKey || caretAt(target, "end"));
-    const fromValue = target === value && event.key === "ArrowLeft" && (event.altKey || caretAt(target, "start"));
+    const fromKey = target === key && event.key === "ArrowRight" && caretAt(target, "end");
+    const fromValue = target === value && event.key === "ArrowLeft" && caretAt(target, "start");
     const listHasTokens =
       target.matches(".note-details-token-input:not(.note-details-token-input-editing)") &&
       row.querySelector(".note-details-token-remove");
@@ -64,7 +74,12 @@ export const handlePropertyRowKeyDown = ({
       event.preventDefault();
       event.stopPropagation();
       if (event.key === "ArrowLeft") focusKey(row);
-      else firstValue?.focus();
+      else {
+        firstValue?.focus();
+        if (firstValue instanceof HTMLInputElement && firstValue.selectionStart !== null) {
+          firstValue.setSelectionRange(0, 0);
+        }
+      }
       return true;
     }
   }

@@ -9,6 +9,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import type { IconComponent } from "@renderer/shared/icons/types";
 import { PopoverContent } from "@renderer/shared/ui/popover";
 import { MenuOption } from "@renderer/shared/ui/MenuOption";
+import { hasModifier } from "./keyboardNavigation";
 
 export type SuggestionOption<Value = string> = {
   id: string;
@@ -110,7 +111,9 @@ export const useSuggestions = <Value,>({
     domId: `${listboxId}-option-${encodeURIComponent(option.id)}`,
     option,
   }));
-  const activeRow = rows.find((row) => row.domId === activeId) ?? (autoHighlight ? rows[0] : undefined);
+  const activeRow =
+    rows.find((row) => row.domId === activeId) ??
+    (autoHighlight ? (rows.find(({ option }) => option.label === query) ?? rows[0]) : undefined);
   const loading = open && request.status !== "loaded";
   const expanded = open && (loading || rows.length > 0);
 
@@ -152,11 +155,13 @@ export const useSuggestions = <Value,>({
   };
 
   const onInputKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing) return false;
     if (
       event.key === "ArrowDown" ||
       event.key === "ArrowUp" ||
-      ((event.key === "Home" || event.key === "End") && expanded)
+      ((event.key === "Home" || event.key === "End") && expanded && activeRow)
     ) {
+      if (hasModifier(event)) return false;
       event.preventDefault();
       if (expanded) moveActive(event.key);
       else openSuggestions();
@@ -164,7 +169,6 @@ export const useSuggestions = <Value,>({
     }
 
     if (event.key === "Enter") {
-      if (event.nativeEvent.isComposing) return false;
       if (loading && autoHighlight) {
         event.preventDefault();
         return true;
@@ -208,7 +212,7 @@ export const useSuggestions = <Value,>({
       rows,
     },
     onInputKeyDown,
-    onOpenChange: (nextOpen: boolean) => (nextOpen ? refreshSuggestions(query) : closeSuggestions()),
+    onOpenChange: (nextOpen: boolean) => (nextOpen ? openSuggestions() : closeSuggestions()),
     openSuggestions,
     refreshSuggestions,
   };
@@ -251,7 +255,10 @@ export const SuggestionList = <Value,>({
       size="auto"
       padding="none"
       className="note-details-suggestions"
+      // Radix listens on document capture. Let the input consume the first Escape.
+      onEscapeKeyDown={(event) => event.preventDefault()}
       onOpenAutoFocus={(event) => event.preventDefault()}
+      onCloseAutoFocus={(event) => event.preventDefault()}
     >
       {loading ? (
         <div role="option" aria-disabled="true" className="note-details-suggestions-loading">

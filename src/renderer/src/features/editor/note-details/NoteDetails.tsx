@@ -5,7 +5,7 @@
  * Parsing and source mutation stay at the NoteHeaderExtension boundary.
  */
 import { IconChevron, IconCode, IconPlus } from "@pierre/icons";
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 
 import { Button } from "@renderer/shared/ui/button";
 import {
@@ -34,15 +34,14 @@ import { normalizeFieldName } from "./fields/fieldOptions";
 type NoteDetailsEditorProps = {
   editingYaml?: boolean;
   hasFrontmatter?: boolean;
+  isEditorFocused?: () => boolean;
   onEdit: (edit: FrontmatterEdit) => string | null;
   onEditYaml?: () => void;
   onReturnToEditor?: () => void;
+  onToggleWithEditorFocus?: () => void;
   onUndo?: () => void;
   properties: readonly FrontmatterProperty[];
 };
-
-const primaryControl = (row: Element | null | undefined) =>
-  row?.querySelector<HTMLElement>("[data-note-details-primary]") ?? null;
 
 type PendingTypeChange = {
   from: SupportedFrontmatterFieldType;
@@ -52,16 +51,18 @@ type PendingTypeChange = {
 
 const ConfirmTypeChangeDialog = ({
   applyEdit,
+  error,
   onClose,
   pendingTypeChange,
 }: {
   applyEdit: ApplyEdit;
+  error: string | null;
   onClose: () => void;
   pendingTypeChange: PendingTypeChange | null;
 }) =>
   pendingTypeChange ? (
     <AlertDialog open onOpenChange={(open) => !open && onClose()}>
-      <AlertDialogContent>
+      <AlertDialogContent className="wrap-anywhere">
         <AlertDialogHeader>
           <AlertDialogTitle>
             Change {pendingTypeChange.key} to {fieldTypeLabel(pendingTypeChange.to)}?
@@ -72,6 +73,11 @@ const ConfirmTypeChangeDialog = ({
             to the default {fieldTypeLabel(pendingTypeChange.to)} value.
           </AlertDialogDescription>
         </AlertDialogHeader>
+        {error ? (
+          <p role="alert" className="text-sm text-destructive">
+            {error}
+          </p>
+        ) : null}
         <AlertDialogFooter>
           <AlertDialogCancel type="button">Cancel</AlertDialogCancel>
           <Button
@@ -105,10 +111,12 @@ const ConfirmTypeChangeDialog = ({
 export const NoteDetailsEditor = ({
   editingYaml = false,
   hasFrontmatter = false,
+  isEditorFocused,
   properties,
   onEdit,
   onEditYaml,
   onReturnToEditor,
+  onToggleWithEditorFocus,
   onUndo,
 }: NoteDetailsEditorProps) => {
   const [expanded, setExpanded] = useState(false);
@@ -125,9 +133,12 @@ export const NoteDetailsEditor = ({
   const renameSequence = useRef(0);
   const visibleProperties = properties.filter((property) => !predefinedField(property.key)?.hiddenFromDetails);
   const pendingFocus = useRef<
-    { focus?: PropertyFocusTarget; key: string; type: "property" } | { type: "add" | "disclosure" } | null
+    | { focus: PropertyFocusTarget | "row" | "newValue"; key: string; type: "property" }
+    | { type: "add" | "disclosure" }
+    | null
   >(null);
   const empty = visibleProperties.length === 0;
+  const shouldKeepEditorFocus = () => !empty && isEditorFocused?.();
   const detailsExpanded = expanded && !editingYaml;
   const wasEmpty = useRef(empty);
 
@@ -147,44 +158,61 @@ export const NoteDetailsEditor = ({
     return [];
   });
 
-  useEffect(() => {
-    if (detailsRef.current) detailsRef.current.inert = !detailsExpanded;
-  }, [detailsExpanded]);
-
   useLayoutEffect(() => {
     if (!editingYaml) return;
+    pendingFocus.current = null;
+    setError(null);
     setAdding(false);
   }, [editingYaml]);
 
   useLayoutEffect(() => {
+    if (editingYaml) return;
     const becameEmpty = !wasEmpty.current && empty;
     wasEmpty.current = empty;
     if (!becameEmpty) return;
-    pendingFocus.current = null;
+    if (pendingFocus.current?.type !== "disclosure") pendingFocus.current = null;
     setAdding(false);
     setError(null);
     setExpanded(false);
-  }, [empty]);
+  }, [editingYaml, empty]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const destination = pendingFocus.current;
-    if (!destination || adding) return;
-    let focusTarget: HTMLElement | null = null;
+    if (!destination) return;
+    let focusTarget: HTMLElement | null;
     if (destination.type === "property") {
       const row = Array.from(detailsRef.current?.querySelectorAll<HTMLElement>("[data-property-key]") ?? []).find(
         (candidate) => candidate.dataset.propertyKey === destination.key,
       );
       if (!row) return;
       focusTarget =
-        destination.focus === "type" ? row.querySelector<HTMLElement>("[data-note-details-type]") : primaryControl(row);
+        destination.focus === "row"
+          ? row
+          : row.querySelector<HTMLElement>(
+              destination.focus === "type" ? "[data-note-details-type]" : "[data-note-details-primary]",
+            );
     } else {
       focusTarget = destination.type === "add" ? addButtonRef.current : disclosureRef.current;
     }
-    focusTarget?.focus();
-    const frame = window.requestAnimationFrame(() => focusTarget?.focus());
     pendingFocus.current = null;
-    return () => window.cancelAnimationFrame(frame);
-  }, [adding, properties]);
+    focusTarget?.focus();
+    if (
+      destination.type === "property" &&
+      destination.focus === "newValue" &&
+      focusTarget instanceof HTMLInputElement &&
+      !focusTarget.readOnly
+    ) {
+      focusTarget.select();
+    }
+  }, [adding, properties, pendingTypeChange]);
+
+  const deleteProperty = (property: FrontmatterProperty) => {
+    if (!applyEdit({ type: "remove", key: property.key })) return false;
+    const index = visibleProperties.indexOf(property);
+    const neighbor = visibleProperties[index + 1] ?? visibleProperties[index - 1];
+    pendingFocus.current = neighbor ? { type: "property", key: neighbor.key, focus: "row" } : { type: "disclosure" };
+    return true;
+  };
 
   const cancelAdding = () => {
     pendingFocus.current = { type: empty ? "disclosure" : "add" };
@@ -194,16 +222,15 @@ export const NoteDetailsEditor = ({
   };
 
   const abandonEmptyField = (nextTarget: EventTarget | null) => {
+    if (empty && nextTarget instanceof HTMLElement && nextTarget.closest(".note-details-toolbar")) return;
     pendingFocus.current = null;
     setError(null);
     setAdding(false);
-    const movingToDisclosure =
-      nextTarget instanceof HTMLElement && nextTarget.classList.contains("note-details-disclosure");
-    if (empty && !movingToDisclosure) setExpanded(false);
+    if (empty) setExpanded(false);
   };
 
   const finishAdding = (key: string) => {
-    pendingFocus.current = { type: "property", key };
+    pendingFocus.current = { type: "property", key, focus: "newValue" };
     setAdding(false);
   };
 
@@ -213,9 +240,12 @@ export const NoteDetailsEditor = ({
   };
 
   const returnToEditor = () => {
+    pendingFocus.current = null;
+    setError(null);
     setAdding(false);
     setExpanded(false);
-    onReturnToEditor?.();
+    if (onReturnToEditor) onReturnToEditor();
+    else disclosureRef.current?.focus();
   };
 
   const changePropertyType = (property: FrontmatterProperty, type: SupportedFrontmatterFieldType) => {
@@ -261,16 +291,16 @@ export const NoteDetailsEditor = ({
     <div
       role="group"
       aria-label="Note details"
-      aria-describedby={error ? errorId : undefined}
+      aria-describedby={error && !pendingTypeChange ? errorId : undefined}
       className={`note-details${detailsExpanded ? " note-details-expanded" : ""}${empty ? " note-details-empty" : ""}`}
       onKeyDownCapture={(event) => {
         const target = event.target;
-        const editableTarget = target instanceof HTMLElement ? target.closest("[contenteditable]") : null;
+        if (event.nativeEvent.isComposing || !(target instanceof HTMLElement) || !event.currentTarget.contains(target))
+          return;
+        const editableTarget = target.closest("[contenteditable]");
         const textInputOwnsHistory =
-          target instanceof HTMLElement &&
-          (target.matches("input:not([type='checkbox']):not([type='radio']):not([type='button']), textarea") ||
-            (editableTarget?.getAttribute("contenteditable") === "true" &&
-              event.currentTarget.contains(editableTarget)));
+          target.matches("input:not([type='checkbox']):not([type='radio']):not([type='button']), textarea") ||
+          (editableTarget?.getAttribute("contenteditable") === "true" && event.currentTarget.contains(editableTarget));
         if (textInputOwnsHistory && (event.metaKey || event.ctrlKey) && ["z", "y"].includes(event.key.toLowerCase())) {
           // Keep native field history even when there is no field-local undo entry.
           // Stop ancestor editor shortcuts without preventing the input's default action.
@@ -278,12 +308,20 @@ export const NoteDetailsEditor = ({
           return;
         }
         if (
-          adding &&
           event.key === "Escape" &&
-          target instanceof HTMLInputElement &&
-          target.closest(".note-details-add-row") &&
-          !target.value &&
-          target.getAttribute("aria-expanded") !== "true"
+          target.getAttribute("aria-expanded") !== "true" &&
+          target.closest(".note-details-add-row")
+        ) {
+          event.preventDefault();
+          event.stopPropagation();
+          if (target instanceof HTMLInputElement && !target.value) returnToEditor();
+          else cancelAdding();
+          return;
+        }
+        if (
+          event.key === "Escape" &&
+          !editingYaml &&
+          (target === addButtonRef.current || target.closest(".note-details-toolbar"))
         ) {
           event.preventDefault();
           event.stopPropagation();
@@ -292,11 +330,13 @@ export const NoteDetailsEditor = ({
         }
         if (event.key.toLowerCase() === "z" && !event.shiftKey && (event.ctrlKey || event.metaKey) && onUndo) {
           event.preventDefault();
+          event.stopPropagation();
           onUndo();
           return;
         }
-        if (expanded && !adding && event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+        if (detailsExpanded && !adding && event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
           event.preventDefault();
+          event.stopPropagation();
           startAdding();
           return;
         }
@@ -322,7 +362,11 @@ export const NoteDetailsEditor = ({
             aria-describedby={expanded ? undefined : summaryId}
             aria-expanded={expanded}
             aria-label={expanded ? "Hide note details" : "Show note details"}
-            onClick={() => {
+            onMouseDown={(event) => {
+              if (event.button === 0 && shouldKeepEditorFocus()) event.preventDefault();
+            }}
+            onClick={(event) => {
+              if (event.detail > 0 && shouldKeepEditorFocus()) onToggleWithEditorFocus?.();
               if (expanded) {
                 pendingFocus.current = null;
                 setAdding(false);
@@ -336,14 +380,13 @@ export const NoteDetailsEditor = ({
               }
             }}
             onKeyDown={(event) => {
-              if (event.key === "Escape") {
-                event.preventDefault();
-                returnToEditor();
-              } else if (event.key === "ArrowDown") {
+              if (event.key === "ArrowDown") {
                 event.preventDefault();
                 if (expanded) {
                   if (detailsRef.current?.querySelector("[data-property-key]"))
                     focusPropertyRow(detailsRef.current, "first");
+                  else if (adding)
+                    detailsRef.current?.querySelector<HTMLInputElement>(".note-details-add-row input")?.focus();
                   else addButtonRef.current?.focus();
                 } else {
                   returnToEditor();
@@ -360,7 +403,7 @@ export const NoteDetailsEditor = ({
             />
           </Button>
         ) : null}
-        {(expanded || editingYaml) && hasFrontmatter && onEditYaml ? (
+        {(editingYaml || (expanded && hasFrontmatter)) && onEditYaml ? (
           <Button
             type="button"
             variant="ghost"
@@ -374,13 +417,26 @@ export const NoteDetailsEditor = ({
         ) : null}
       </div>
 
-      <div ref={detailsRef} id={detailsId} className="note-details-table-shell" aria-hidden={!detailsExpanded}>
+      <div
+        ref={detailsRef}
+        id={detailsId}
+        className="note-details-table-shell"
+        hidden={editingYaml}
+        inert={!detailsExpanded}
+        aria-hidden={!detailsExpanded}
+        onTransitionEnd={(event) => {
+          if (event.propertyName !== "grid-template-rows" || !detailsExpanded) return;
+          const focused = document.activeElement;
+          if (focused && event.currentTarget.contains(focused)) focused.scrollIntoView?.({ block: "nearest" });
+        }}
+      >
         <div className="note-details-table-clip">
           <dl className="note-details-table">
             {visibleProperties.map((property) => (
               <PropertyRow
                 key={rowKeys.current.get(property.key) ?? `field:${property.key}`}
                 property={property}
+                onDelete={deleteProperty}
                 onEdit={applyEdit}
                 onRename={renameProperty}
                 onTypeChange={changePropertyType}
@@ -424,14 +480,13 @@ export const NoteDetailsEditor = ({
                   if (detailsRef.current) focusPropertyRow(detailsRef.current, "last");
                 }}
               >
-                <span className="note-details-add-cell" aria-hidden="true">
-                  <IconPlus />
-                </span>
+                <IconPlus aria-hidden="true" />
+                Add field
               </Button>
             </div>
           ) : null}
 
-          {error ? (
+          {error && !pendingTypeChange ? (
             <p id={errorId} role="alert" className="note-details-error">
               {error}
             </p>
@@ -441,7 +496,12 @@ export const NoteDetailsEditor = ({
 
       <ConfirmTypeChangeDialog
         applyEdit={applyEdit}
-        onClose={() => setPendingTypeChange(null)}
+        error={error}
+        onClose={() => {
+          if (pendingTypeChange) pendingFocus.current = { type: "property", key: pendingTypeChange.key, focus: "type" };
+          setError(null);
+          setPendingTypeChange(null);
+        }}
         pendingTypeChange={pendingTypeChange}
       />
     </div>

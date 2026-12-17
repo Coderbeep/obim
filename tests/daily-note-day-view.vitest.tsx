@@ -58,6 +58,7 @@ describe("empty daily-note day view", () => {
   it("shows the selected date and Create action without opening a file or allocating an editable buffer", () => {
     const { store } = setup();
     expect(screen.getByRole("heading", { name: "Friday, October 23, 2026" })).toBeTruthy();
+    expect(screen.queryByText("Daily note")).toBeNull();
     expect(screen.getByRole("button", { name: "Create daily note" })).toBeTruthy();
     expect(screen.getByRole("navigation", { name: "Day navigation" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Today" })).toBeNull();

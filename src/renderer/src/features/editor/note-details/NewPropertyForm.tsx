@@ -1,6 +1,6 @@
 import { Input } from "@renderer/shared/ui/input";
 import { IconChevron, IconX } from "@pierre/icons";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import { Button } from "@renderer/shared/ui/button";
 import {
@@ -59,16 +59,6 @@ export const NewPropertyForm = ({
   const type = requiredType ?? selectedType ?? suggestedType ?? "text";
   const { icon: TypeIcon, label: typeLabel } = fieldTypes[type];
 
-  useEffect(() => {
-    const previousFocus = document.activeElement;
-    keyRef.current?.focus();
-    if (document.activeElement === keyRef.current) return undefined;
-    const frame = window.requestAnimationFrame(() => {
-      if (document.activeElement === previousFocus) keyRef.current?.focus();
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, []);
-
   const rejectName = (message: string) => {
     onValidationError(message);
     setInvalid(true);
@@ -83,7 +73,7 @@ export const NewPropertyForm = ({
       return;
     }
     if (normalizedKey === NOTE_TYPE_FIELD_KEY) {
-      rejectName("Use the note type selector to change the type field.");
+      rejectName("Set “type” directly in the file’s YAML.");
       return;
     }
     if (
@@ -178,6 +168,7 @@ export const NewPropertyForm = ({
             appearance="embedded"
             {...suggestions.inputProps}
             ref={keyRef}
+            autoFocus
             type="text"
             className="note-details-key-input note-details-property-key-input"
             aria-label="New field name"

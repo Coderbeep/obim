@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 
-import { cursorCharLeft, cursorCharRight, history, historyKeymap, selectAll } from "@codemirror/commands";
+import { cursorCharLeft, cursorCharRight, history, historyKeymap, redo, selectAll, undo } from "@codemirror/commands";
 import { syntaxTree } from "@codemirror/language";
-import { EditorSelection, EditorState, type Extension } from "@codemirror/state";
+import { EditorSelection, EditorState, RangeSet, type Extension } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, test, vi } from "vitest";
 
@@ -263,6 +263,66 @@ test("the note header keeps supported frontmatter behind note details", async ()
   assert.ok(view.dom.querySelector("[aria-label='Note details']"));
 });
 
+test("clicking Details keeps the body caret and selection when opening and closing", async () => {
+  const user = userEvent.setup();
+  const doc = "---\nstatus: draft\n---\nSend notes";
+  const view = createView(doc, [history(), FrontmatterExtension, createNoteHeaderExtension()], doc.indexOf("notes"));
+  const disclosure = await within(view.dom).findByRole("button", { name: "Show note details" });
+  const blur = vi.fn();
+  view.contentDOM.addEventListener("blur", blur);
+  view.focus();
+
+  const caret = view.state.selection;
+  const collapsed = decorationSourceForWidget(view, "NoteHeaderWidget");
+  await user.click(disclosure);
+  assert.equal(disclosure.getAttribute("aria-expanded"), "true");
+  assert.ok(view.hasFocus);
+  assert.ok(view.state.selection.eq(caret));
+  const expanded = decorationSourceForWidget(view, "NoteHeaderWidget");
+  assert.ok(!RangeSet.eq([collapsed], [expanded]), "CodeMirror should remeasure the expanded header");
+
+  const selection = EditorSelection.single(doc.length, caret.main.head);
+  view.dispatch({ selection });
+  await user.click(disclosure);
+  assert.equal(disclosure.getAttribute("aria-expanded"), "false");
+  assert.ok(view.hasFocus);
+  assert.ok(view.state.selection.eq(selection));
+  assert.ok(!RangeSet.eq([expanded], [decorationSourceForWidget(view, "NoteHeaderWidget")]));
+  assert.equal(blur.mock.calls.length, 0);
+  assert.equal(view.state.doc.toString(), doc);
+  assert.equal(undo(view), false);
+});
+
+test("Details leaves keyboard navigation and property focus with the header", async () => {
+  const user = userEvent.setup();
+  const doc = "---\nstatus: draft\n---\nBody";
+  const view = createView(doc, [FrontmatterExtension, createNoteHeaderExtension()], doc.length);
+  const disclosure = await within(view.dom).findByRole("button", { name: "Show note details" });
+  disclosure.focus();
+  await user.keyboard("{Enter}");
+  assert.equal(disclosure.getAttribute("aria-expanded"), "true");
+  assert.ok(document.activeElement === disclosure);
+  await user.keyboard("{ArrowDown}");
+  assert.ok(document.activeElement === view.dom.querySelector("[data-property-key]"));
+  await user.click(disclosure);
+  assert.equal(disclosure.getAttribute("aria-expanded"), "false");
+  assert.ok(document.activeElement === disclosure);
+});
+
+test("a quick move in the body cancels pending focus into Details", async () => {
+  const doc = "---\nstatus: draft\n---\nBody text";
+  const view = createView(doc, [FrontmatterExtension, createNoteHeaderExtension()], doc.indexOf("Body"));
+  const note = within(view.dom);
+  await note.findByRole("button", { name: "Show note details" });
+  view.focus();
+  fireEvent.keyDown(view.contentDOM, { key: "ArrowUp" });
+  view.dispatch({ selection: { anchor: doc.length } });
+  await note.findByRole("button", { name: "Hide note details" });
+  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  assert.ok(view.hasFocus);
+  assert.equal(view.state.selection.main.head, doc.length);
+});
+
 test("Edit YAML is available only from expanded note details", async () => {
   const user = userEvent.setup();
   const doc = "---\nstatus: draft\n---\nbody";
@@ -286,7 +346,115 @@ test("Edit YAML is available only from expanded note details", async () => {
 
   await user.click(screen.getByRole("button", { name: "Done" }));
   assert.doesNotMatch(view.contentDOM.textContent ?? "", /status: published/);
+  assert.equal(view.state.selection.main.head, view.state.doc.length);
+  assert.ok(view.hasFocus);
   assert.ok(screen.getByRole("button", { name: "Edit YAML" }));
+});
+
+test("Edit YAML places the caret immediately and never overrides the next move", async () => {
+  const doc = "---\n# origin\nstatus: draft\n---\nBody text";
+  const view = createView(doc, [FrontmatterExtension, createNoteHeaderExtension()], doc.length);
+  const note = within(view.dom);
+  fireEvent.click(await note.findByRole("button", { name: "Show note details" }));
+  const edit = note.getByRole("button", { name: "Edit YAML" });
+  edit.focus();
+  fireEvent.click(edit);
+  assert.ok(view.hasFocus);
+  assert.equal(view.state.selection.main.head, doc.indexOf("# origin"));
+  assert.ok(view.dom.querySelector<HTMLElement>(".note-details-table-shell")?.hidden);
+
+  const draft = doc.indexOf("draft");
+  view.dispatch({ selection: { anchor: draft } });
+  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  assert.equal(view.state.selection.main.head, draft);
+
+  const body = doc.indexOf("text");
+  view.dispatch({ selection: { anchor: body } });
+  fireEvent.click(note.getByRole("button", { name: "Done" }));
+  assert.equal(view.state.selection.main.head, body);
+  assert.ok(view.hasFocus);
+});
+
+test("Done restores a backwards body selection across edits to YAML", async () => {
+  const user = userEvent.setup();
+  const doc = "---\nstatus: draft\n---\n\nBody text";
+  const view = createView(doc, [FrontmatterExtension, createNoteHeaderExtension()]);
+  const note = within(view.dom);
+  view.dispatch({ selection: { anchor: doc.length, head: doc.indexOf("text") } });
+  await user.click(await note.findByRole("button", { name: "Show note details" }));
+  await user.click(note.getByRole("button", { name: "Edit YAML" }));
+  view.dispatch({ changes: { from: doc.indexOf("status"), insert: "tags: [design]\n" }, userEvent: "input.type" });
+  await user.click(note.getByRole("button", { name: "Done" }));
+  const { anchor, head } = view.state.selection.main;
+  assert.equal(anchor, view.state.doc.length);
+  assert.equal(view.state.sliceDoc(head, anchor), "text");
+});
+
+test("temporarily incomplete YAML keeps Done available and preserves the expanded panel", async () => {
+  const doc = "---\nstatus: draft\n---\nBody";
+  const view = createView(doc, [FrontmatterExtension, createNoteHeaderExtension()], doc.length);
+  const note = within(view.dom);
+  fireEvent.click(await note.findByRole("button", { name: "Show note details" }));
+  fireEvent.click(note.getByRole("button", { name: "Edit YAML" }));
+  const fence = doc.lastIndexOf("---");
+  view.dispatch({ changes: { from: fence, to: fence + 1 }, userEvent: "delete.backward" });
+  await note.findByRole("alert");
+  assert.ok(note.getByRole("button", { name: "Done" }));
+  view.dispatch({ changes: { from: fence, insert: "-" }, userEvent: "input.type" });
+  fireEvent.click(note.getByRole("button", { name: "Done" }));
+  await note.findByRole("button", { name: "Hide note details" });
+  assert.equal(view.state.selection.main.head, doc.length);
+});
+
+test("Edit YAML stays reachable when type is the only field", async () => {
+  const user = userEvent.setup();
+  const doc = "---\ntype: journal\n---\nBody";
+  const view = createView(doc, [FrontmatterExtension, createNoteHeaderExtension()], doc.length);
+  const note = within(view.dom);
+  await user.click(await note.findByRole("button", { name: "Show note details" }));
+  assert.equal(document.activeElement, note.getByLabelText("New field name"));
+  await user.click(note.getByRole("button", { name: "Edit YAML" }));
+  await note.findByRole("button", { name: "Done" });
+  await vi.waitFor(() => assert.ok(view.hasFocus));
+  assert.equal(view.state.doc.toString(), doc);
+  assert.equal(view.state.selection.main.head, doc.indexOf("type:"));
+});
+
+test.each(["status: draft", "status: draft\n", "\n"])(
+  "first input %j in empty YAML leaves the caret inside the fences",
+  async (text) => {
+    const doc = "---\n---\nBody";
+    const view = createView(doc, [history(), FrontmatterExtension, createNoteHeaderExtension()], doc.length);
+    const note = within(view.dom);
+    fireEvent.click(await note.findByRole("button", { name: "Show note details" }));
+    fireEvent.click(note.getByRole("button", { name: "Edit YAML" }));
+    assert.equal(view.state.doc.toString(), doc);
+    view.dispatch(view.state.replaceSelection(text), { userEvent: "input.type" });
+    const expected = text.trimEnd();
+    assert.equal(view.state.doc.toString(), `---\n${expected}\n---\nBody`);
+    assert.equal(view.state.selection.main.head, 4 + expected.length);
+    assert.ok(undo(view));
+    assert.equal(view.state.doc.toString(), doc);
+  },
+);
+
+test("undo and redo after Done reveal the restored YAML caret", async () => {
+  const doc = "---\nstatus: draft\n---\nBody";
+  const view = createView(doc, [history(), FrontmatterExtension, createNoteHeaderExtension()], doc.length);
+  const note = within(view.dom);
+  fireEvent.click(await note.findByRole("button", { name: "Show note details" }));
+  fireEvent.click(note.getByRole("button", { name: "Edit YAML" }));
+  view.dispatch(view.state.replaceSelection("x"), { userEvent: "input.type" });
+  for (const [command, pos] of [
+    [undo, 4],
+    [redo, 5],
+  ] as const) {
+    fireEvent.click(await note.findByRole("button", { name: "Done" }));
+    assert.ok(command(view));
+    await note.findByRole("button", { name: "Done" });
+    assert.equal(view.state.selection.main.head, pos);
+    assert.match(view.contentDOM.textContent ?? "", /status: draft/);
+  }
 });
 
 test("select all selects the visible body while preserving hidden frontmatter", () => {
@@ -327,13 +495,13 @@ test("pasted complete frontmatter is adopted without rewriting it", async () => 
   assert.ok(view.dom.querySelector("button[aria-label='Show note details']"));
 });
 
-test("renames the note title and changes the task type", async () => {
+test("renames the note title without changing the note contents", async () => {
   const user = userEvent.setup();
   const renameTitle = vi.fn(async () => true);
   const view = createView("", createNoteHeaderExtension("Agency meeting", renameTitle));
 
   await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-  const selector = screen.getByRole("button", { name: "Note type: Note" });
+  assert.equal(screen.queryByRole("button", { name: /Note type:/ }), null);
   const title = view.dom.querySelector(".cm-note-header-title");
   assert.equal(title?.textContent, "Agency meeting");
   const renameButton = screen.getByRole("button", { name: "Rename Agency meeting" });
@@ -356,18 +524,28 @@ test("renames the note title and changes the task type", async () => {
   await user.type(titleInput, "Renamed meeting{Enter}");
   await vi.waitFor(() => assert.deepEqual(renameTitle.mock.calls, [["Renamed meeting"]]));
   assert.equal(screen.queryByRole("textbox", { name: "Rename Agency meeting" }), null);
+  assert.equal(view.state.doc.toString(), "");
+});
 
-  await user.click(selector);
-  const taskItem = screen.getByRole("menuitemradio", { name: "Task" });
-  assert.equal(taskItem.getAttribute("aria-checked"), "false");
-  await user.click(taskItem);
-  assert.match(view.state.doc.toString(), /type: task/);
-  assert.ok(screen.getByRole("button", { name: "Note type: Task" }));
-
-  await user.click(screen.getByRole("button", { name: "Note type: Task" }));
-  await user.click(screen.getByRole("menuitemradio", { name: "Note" }));
-  assert.doesNotMatch(view.state.doc.toString(), /type:/);
-  assert.ok(screen.getByRole("button", { name: "Note type: Note" }));
+test.each([
+  ["task", "type: task # keep\ntask-project: Research\ntask-status: open\nauthor: Ada"],
+  ["flow-style task", "{ type: task, author: Ada }"],
+  ["legacy note", "type: clipped-note\npdf: Papers/report.pdf\nauthor: Ada"],
+  ["custom note", "type: journal\nauthor: Ada"],
+])("the %s header edits properties without exposing or rewriting the type", async (_, yaml) => {
+  const user = userEvent.setup();
+  const doc = `---\n${yaml}\n---\nBody with [[links]].`;
+  const view = createView(doc, [FrontmatterExtension, createNoteHeaderExtension("Project")], doc.length);
+  const header = within(await within(view.dom).findByRole("region", { name: "Note header" }));
+  assert.equal(header.queryByRole("button", { name: /Note type:/ }), null);
+  await user.click(header.getByRole("button", { name: "Show note details" }));
+  assert.equal(header.queryByRole("combobox", { name: "Edit type field name" }), null);
+  assert.ok(header.getByRole("button", { name: "Edit YAML" }));
+  assert.equal(view.state.doc.toString(), doc);
+  const author = header.getByRole("combobox", { name: "Edit author value" });
+  await user.clear(author);
+  await user.type(author, "Grace{Enter}");
+  assert.equal(view.state.doc.toString(), doc.replace("Ada", "Grace"));
 });
 
 test("the note title accepts a filename change when focus leaves the input", async () => {
@@ -550,6 +728,40 @@ test("typed note-detail edits update the owning editor", async () => {
 
   assert.match(view.state.doc.toString(), /status: published/);
   assert.doesNotMatch(view.contentDOM.textContent ?? "", /status: published/);
+});
+
+test.each([
+  { reason: "the note is read-only", guard: EditorState.readOnly.of(true) },
+  { reason: "the editor filters out the change", guard: EditorState.changeFilter.of(() => false) },
+])("keeps the new field draft and reports an error when $reason", async ({ guard }) => {
+  const user = userEvent.setup();
+  const view = createView("Body", [FrontmatterExtension, createNoteHeaderExtension(), guard]);
+  const note = within(view.dom);
+  await user.click(await note.findByRole("button", { name: "Show note details" }));
+  await user.type(note.getByRole("combobox", { name: "New field name" }), "author{Enter}");
+
+  assert.equal(view.state.doc.toString(), "Body");
+  assert.ok(note.getByRole("alert").textContent);
+  assert.equal(note.getByDisplayValue("author"), document.activeElement);
+});
+
+test("a rejected type change explains the failure inside the dialog and restores focus on cancel", async () => {
+  const user = userEvent.setup();
+  const doc = "---\nstatus: draft\n---\nBody";
+  const view = createView(doc, [FrontmatterExtension, createNoteHeaderExtension(), EditorState.readOnly.of(true)]);
+  const note = within(view.dom);
+  await user.click(await note.findByRole("button", { name: "Show note details" }));
+  const trigger = note.getByRole("button", { name: "Open status field menu" });
+  await user.click(trigger);
+  await user.hover(screen.getByRole("menuitem", { name: "Field type" }));
+  fireEvent.click(await screen.findByRole("menuitemradio", { name: "Number" }));
+  const dialog = within(await screen.findByRole("alertdialog"));
+  await user.click(dialog.getByRole("button", { name: "Change type" }));
+  assert.match(dialog.getByRole("alert").textContent ?? "", /read-only/);
+  assert.equal(view.state.doc.toString(), doc);
+  await user.click(dialog.getByRole("button", { name: "Cancel" }));
+  assert.ok(document.activeElement === trigger);
+  assert.equal(screen.queryByRole("alert"), null);
 });
 
 test("removed list tokens participate in editor undo history", async () => {

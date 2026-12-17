@@ -1,6 +1,6 @@
 import { undo } from "@codemirror/commands";
-import { IconChevron } from "@pierre/icons";
 import {
+  EditorSelection,
   EditorState,
   Prec,
   StateEffect,
@@ -9,39 +9,25 @@ import {
   type Transaction,
 } from "@obim/editor/codemirror-state";
 import { Decoration, EditorView, keymap, WidgetType, type DecorationSet } from "@obim/editor/codemirror-view";
-import { DailyNoteHeading, DailyNoteLabel } from "@renderer/features/daily-notes/DailyNoteHeading";
-import { IconTask } from "@renderer/shared/icons/IconTask";
+import { DailyNoteHeading } from "@renderer/features/daily-notes/DailyNoteHeading";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 
 import { shakeElement } from "@renderer/features/files/shake";
 import { isValidFilename } from "@shared/pathUtils";
-import { toDateInputValue } from "@renderer/shared/date";
-import { getFileGlyph } from "@renderer/shared/icons/FileGlyphs";
-import { Button } from "@renderer/shared/ui/button";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from "@renderer/shared/ui/dropdown-menu";
-import {
-  editFrontmatterSource,
-  getFrontmatterProperty,
   parseFrontmatter,
   planFrontmatterEdit,
   type FrontmatterEdit,
   type FrontmatterProperty,
 } from "@shared/frontmatter";
-import { instantiateTaskNoteFrontmatter, NOTE_TYPE_FIELD_KEY, TASK_NOTE_FIELD_KEYS } from "@shared/note-type-templates";
 import { NoteDetailsEditor } from "../note-details";
+import { frontmatterSource } from "./FrontmatterSource";
 import {
   frontmatterSourceEditingState,
   frontmatterState,
   setFrontmatterSourceEditingEffect,
 } from "@obim/editor/extensions/FrontmatterExtension";
-import { deriveExactNoteType } from "./noteType";
 
 interface NoteHeaderState {
   editingYaml: boolean;
@@ -60,6 +46,7 @@ const resizeObservers = new WeakMap<HTMLElement, ResizeObserver>();
 
 export const requestNoteTitleEditEffect = StateEffect.define<number>();
 const consumeNoteTitleEditEffect = StateEffect.define<number>();
+const noteHeaderLayoutChanged = StateEffect.define<void>();
 
 const noteTitleEditRequestState = StateField.define<{ consumed: number; requested: number }>({
   create: () => ({ consumed: 0, requested: 0 }),
@@ -93,6 +80,9 @@ const getNoteHeaderState = (state: EditorState, title: string): NoteHeaderState 
 const noteHeaderRenderKey = (state: NoteHeaderState) => JSON.stringify(state);
 
 const noteHeaderStateChanged = (transaction: Transaction, title: string) => {
+  // A short note may keep the same overall height when Details moves the body.
+  // Invalidate the header block so CodeMirror remeasures the caret and click positions.
+  if (transaction.effects.some((effect) => effect.is(noteHeaderLayoutChanged))) return true;
   const previousFrontmatter = transaction.startState.field(frontmatterState, false);
   const nextFrontmatter = transaction.state.field(frontmatterState, false);
   const previousEditing = transaction.startState.field(frontmatterSourceEditingState, false);
@@ -125,13 +115,23 @@ const noteHeaderStateChanged = (transaction: Transaction, title: string) => {
   );
 };
 
-const createFrontmatterFromOpeningFence = EditorState.transactionFilter.of((transaction) => {
-  if (
-    !transaction.docChanged ||
-    !transaction.isUserEvent("input") ||
-    transaction.startState.field(frontmatterState).kind !== "none"
-  ) {
-    return transaction;
+const handleFrontmatterInput = EditorState.transactionFilter.of((transaction) => {
+  if (!transaction.docChanged || !transaction.isUserEvent("input")) return transaction;
+  const { startState } = transaction;
+  const frontmatter = startState.field(frontmatterState);
+  if (frontmatter.kind !== "none") {
+    // Adjacent fences share the only insertion point. Make room on the first input, never on open.
+    const body = frontmatter.envelope?.bodyRange;
+    if (!body || body.from !== body.to || !startState.field(frontmatterSourceEditingState)) return transaction;
+    let end: number | undefined;
+    transaction.changes.iterChanges((from, to, _newFrom, newTo) => {
+      if (from === body.from && to === from) end = newTo;
+    });
+    if (end === undefined) return transaction;
+    if (transaction.newDoc.lineAt(end).from === end) {
+      return [transaction, { selection: { anchor: end - 1 }, sequential: true }];
+    }
+    return [transaction, { changes: { from: end, insert: startState.lineBreak }, sequential: true }];
   }
 
   const firstLine = transaction.newDoc.line(1);
@@ -166,29 +166,19 @@ const openCreatedFrontmatterEditor = EditorView.updateListener.of((update) => {
     return;
   }
   window.requestAnimationFrame(() => {
-    update.view.dom.querySelector<HTMLButtonElement>(".note-details-disclosure[aria-expanded='false']")?.click();
+    const { state, view } = update;
+    if (!view.hasFocus || view.state.doc !== state.doc || !view.state.selection.eq(state.selection)) return;
+    view.dom.querySelector<HTMLButtonElement>(".note-details-disclosure[aria-expanded='false']")?.click();
   });
 });
 
 const editFrontmatter = (view: EditorView, edit: FrontmatterEdit) => {
+  if (view.state.readOnly) return "This note is read-only.";
   const result = planFrontmatterEdit(view.state.doc.toString(), edit);
   if (!result.success) return result.error;
-  view.dispatch({ changes: result.change });
-  return null;
-};
-
-const convertNoteToTask = (view: EditorView) => {
-  let source = view.state.doc.toString();
-  const today = toDateInputValue(new Date());
-  for (const { key, value } of instantiateTaskNoteFrontmatter({ today })) {
-    // Converting back to Task retains an authored/dormant project assignment.
-    if (key === TASK_NOTE_FIELD_KEYS.project && getFrontmatterProperty(parseFrontmatter(source), key)) continue;
-    const edit = { type: "upsert", key, value } satisfies FrontmatterEdit;
-    const result = editFrontmatterSource(source, edit);
-    if (!result.success) return result.error;
-    source = result.source;
-  }
-  view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: source } });
+  const transaction = view.state.update({ changes: result.change });
+  if (!transaction.docChanged) return "Editing is temporarily unavailable. Try again.";
+  view.dispatch(transaction);
   return null;
 };
 
@@ -201,7 +191,10 @@ const noteBodyStart = (view: EditorView) => {
     : line.from;
 };
 
-const focusEditorBody = (view: EditorView) => view.focus();
+const focusEditorBody = (view: EditorView) => {
+  view.dispatch({ scrollIntoView: true });
+  view.focus();
+};
 
 const focusEditorBodyStart = (view: EditorView) => {
   if (!view.dom.isConnected) return;
@@ -209,27 +202,44 @@ const focusEditorBodyStart = (view: EditorView) => {
   view.focus();
 };
 
+// Keep the original body selection attached to its text as the YAML grows or shrinks.
+const selectionBeforeYaml = StateField.define<EditorSelection | null>({
+  create: () => null,
+  update(saved, transaction) {
+    if (!transaction.state.field(frontmatterSourceEditingState)) return null;
+    return (saved ?? transaction.startState.selection).map(transaction.changes);
+  },
+});
+
+// History restores selections without running CodeMirror's usual frontmatter selection filter.
+const revealYamlOnHistory = EditorState.transactionExtender.of((transaction) => {
+  if (!transaction.isUserEvent("undo") && !transaction.isUserEvent("redo")) return null;
+  const frontmatter = transaction.state.field(frontmatterState);
+  if (frontmatter.kind !== "valid" || !frontmatter.managed || transaction.state.field(frontmatterSourceEditingState))
+    return null;
+  const { bodyRange, range } = frontmatter.envelope;
+  const { head } = transaction.newSelection.main;
+  return head >= bodyRange.from && head < range.to ? { effects: setFrontmatterSourceEditingEffect.of(true) } : null;
+});
+
 const setYamlEditing = (view: EditorView, editing: boolean) => {
-  const frontmatter = view.state.field(frontmatterState);
-  if (frontmatter.kind === "none" || !frontmatter.envelope) return;
-
+  const { state } = view;
+  const frontmatter = state.field(frontmatterState);
+  if (frontmatter.kind === "none") return;
+  let selection = state.selection;
   if (editing) {
-    view.dispatch({ effects: setFrontmatterSourceEditingEffect.of(true) });
-    window.requestAnimationFrame(() => {
-      if (!view.dom.isConnected || !view.state.field(frontmatterSourceEditingState)) return;
-      const current = view.state.field(frontmatterState);
-      if (current.kind === "none" || !current.envelope) return;
-      const openingLine = view.state.doc.lineAt(current.envelope.range.from);
-      const selection = view.state.doc.line(Math.min(view.state.doc.lines, openingLine.number + 1)).from;
-      view.focus();
-      view.dispatch({ selection: { anchor: selection }, scrollIntoView: true });
-    });
-    return;
+    if (!frontmatter.envelope) return;
+    selection = EditorSelection.single(frontmatter.envelope.bodyRange.from);
+  } else if (
+    frontmatter.kind === "valid" &&
+    frontmatter.managed &&
+    selection.main.from < frontmatter.envelope.range.to
+  ) {
+    selection = state.field(selectionBeforeYaml) ?? selection;
   }
-
   view.dispatch({
-    effects: setFrontmatterSourceEditingEffect.of(false),
-    selection: { anchor: noteBodyStart(view) },
+    effects: setFrontmatterSourceEditingEffect.of(editing),
+    selection,
     scrollIntoView: true,
   });
   view.focus();
@@ -261,58 +271,15 @@ const focusNoteDetails = (view: EditorView) => {
   };
   if (disclosure.getAttribute("aria-expanded") === "false") {
     disclosure.click();
-    window.requestAnimationFrame(focusBottom);
+    window.requestAnimationFrame(() => {
+      if (view.hasFocus && view.state.selection.eq(selection) && disclosure.getAttribute("aria-expanded") === "true") {
+        focusBottom();
+      }
+    });
   } else {
     focusBottom();
   }
   return true;
-};
-
-const NoteTypeSelector = ({ properties, view }: Pick<NoteHeaderState, "properties"> & { view: EditorView }) => {
-  const noteType = deriveExactNoteType(properties);
-  const label = noteType.kind === "task" ? "Task" : "Note";
-  const replace = (target: "note" | "task") => {
-    if (target === "note") {
-      if (noteType.kind !== "note") editFrontmatter(view, { type: "remove", key: NOTE_TYPE_FIELD_KEY });
-    } else if (noteType.kind !== "task") {
-      convertNoteToTask(view);
-    }
-  };
-
-  return (
-    <DropdownMenu modal={false}>
-      <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          aria-label={`Note type: ${label}`}
-          className="cm-note-header-type -ms-1.5 gap-1.5 px-1.5 has-[>svg]:px-1.5"
-        >
-          {noteType.kind === "task" ? <IconTask aria-hidden="true" /> : getFileGlyph("note.md")}
-          {label}
-          <IconChevron className="size-3 text-muted-foreground" aria-hidden="true" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start">
-        <DropdownMenuRadioGroup
-          value={noteType.kind}
-          onValueChange={(value) => {
-            if (value === "note" || value === "task") replace(value);
-          }}
-        >
-          <DropdownMenuRadioItem value="note">
-            {getFileGlyph("note.md")}
-            Note
-          </DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value="task">
-            <IconTask />
-            Task
-          </DropdownMenuRadioItem>
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
 };
 
 const NoteTitle = ({
@@ -458,7 +425,7 @@ const NoteHeader = ({
   title || showDetails ? (
     <section className={`cm-note-header${dailyNoteDate ? " cm-note-header-daily" : ""}`} aria-label="Note header">
       {dailyNoteDate ? (
-        <DailyNoteHeading date={dailyNoteDate} showLabel={false} />
+        <DailyNoteHeading date={dailyNoteDate} />
       ) : title ? (
         onRenameTitle ? (
           <NoteTitle
@@ -477,18 +444,17 @@ const NoteHeader = ({
       ) : null}
       {showDetails ? (
         <div className="cm-note-header-bar">
-          {dailyNoteDate ? <DailyNoteLabel /> : <NoteTypeSelector properties={properties} view={view} />}
-          <div className="cm-note-header-details">
-            <NoteDetailsEditor
-              editingYaml={editingYaml}
-              hasFrontmatter={hasFrontmatter}
-              properties={properties}
-              onEdit={(edit) => editFrontmatter(view, edit)}
-              onEditYaml={() => setYamlEditing(view, !editingYaml)}
-              onReturnToEditor={() => focusEditorBody(view)}
-              onUndo={() => undo(view)}
-            />
-          </div>
+          <NoteDetailsEditor
+            editingYaml={editingYaml}
+            hasFrontmatter={hasFrontmatter}
+            isEditorFocused={() => view.hasFocus}
+            properties={properties}
+            onEdit={(edit) => editFrontmatter(view, edit)}
+            onEditYaml={() => setYamlEditing(view, !editingYaml)}
+            onReturnToEditor={() => focusEditorBody(view)}
+            onToggleWithEditorFocus={() => view.dispatch({ effects: noteHeaderLayoutChanged.of() })}
+            onUndo={() => undo(view)}
+          />
         </div>
       ) : null}
     </section>
@@ -501,8 +467,6 @@ const requestHeaderMeasure = (view: EditorView, dom: HTMLElement) => {
 };
 
 class NoteHeaderWidget extends WidgetType {
-  private readonly renderKey: string;
-
   constructor(
     private readonly headerState: NoteHeaderState,
     private readonly onRenameTitle?: RenameNoteTitle,
@@ -511,7 +475,6 @@ class NoteHeaderWidget extends WidgetType {
     private readonly renderInEditor?: RenderNoteHeader,
   ) {
     super();
-    this.renderKey = noteHeaderRenderKey(headerState);
   }
 
   private render(dom: HTMLElement, view: EditorView) {
@@ -541,16 +504,6 @@ class NoteHeaderWidget extends WidgetType {
     this.render(dom, view);
     requestHeaderMeasure(view, dom);
     return dom;
-  }
-
-  eq(other: NoteHeaderWidget) {
-    return (
-      this.renderKey === other.renderKey &&
-      this.onRenameTitle === other.onRenameTitle &&
-      this.onTitleEditRequestStarted === other.onTitleEditRequestStarted &&
-      this.dailyNoteDate?.getTime() === other.dailyNoteDate?.getTime() &&
-      this.renderInEditor === other.renderInEditor
-    );
   }
 
   updateDOM(dom: HTMLElement, view: EditorView, previous: NoteHeaderWidget) {
@@ -628,8 +581,11 @@ export const createNoteHeaderExtension = (
   return [
     frontmatterState,
     frontmatterSourceEditingState,
+    frontmatterSource,
+    selectionBeforeYaml,
     noteTitleEditRequestState,
-    createFrontmatterFromOpeningFence,
+    handleFrontmatterInput,
+    revealYamlOnHistory,
     openCreatedFrontmatterEditor,
     noteHeaderField,
     Prec.highest(

@@ -1,0 +1,58 @@
+diff --git a/dist/extensions/FrontmatterExtension.js b/dist/extensions/FrontmatterExtension.js
+--- a/dist/extensions/FrontmatterExtension.js
++++ b/dist/extensions/FrontmatterExtension.js
+@@ -64,12 +64,8 @@
+   if (parsed.kind === "valid") {
+     if (state.field(frontmatterSourceEditingState)) return Decoration.none;
+     if (parsed.managed) {
+-      const {
+-        range: { from, to },
+-        newline
+-      } = parsed.envelope;
+-      const empty = to === state.doc.length && state.doc.sliceString(to - newline.length, to) === newline;
+-      return Decoration.set([hiddenHeader.range(from, empty ? to - newline.length : to)]);
++      const { from, to } = parsed.envelope.range;
++      return Decoration.set([hiddenHeader.range(from, to)]);
+     }
+   }
+   const error = parsed.kind === "invalid" ? parsed.diagnostics[0]?.message ?? "Invalid frontmatter." : void 0;
+@@ -79,9 +75,7 @@
+ const frontmatterVisibilityField = StateField.define({
+   create: createFrontmatterDecorations,
+   update(decorations, { state, startState }) {
+-    const parsed = state.field(frontmatterState);
+-    const end = parsed.kind === "valid" ? parsed.envelope.range.to : null;
+-    if (parsed !== startState.field(frontmatterState, false) || state.field(frontmatterSourceEditingState) !== startState.field(frontmatterSourceEditingState, false) || end === state.doc.length !== (end === startState.doc.length))
++    if (state.field(frontmatterState) !== startState.field(frontmatterState, false) || state.field(frontmatterSourceEditingState) !== startState.field(frontmatterSourceEditingState, false))
+       return createFrontmatterDecorations(state);
+     return decorations;
+   },
+diff --git a/dist/extensions/FrontmatterExtension.cjs b/dist/extensions/FrontmatterExtension.cjs
+--- a/dist/extensions/FrontmatterExtension.cjs
++++ b/dist/extensions/FrontmatterExtension.cjs
+@@ -65,12 +65,8 @@
+   if (parsed.kind === "valid") {
+     if (state2.field(frontmatterSourceEditingState)) return view.Decoration.none;
+     if (parsed.managed) {
+-      const {
+-        range: { from, to },
+-        newline
+-      } = parsed.envelope;
+-      const empty = to === state2.doc.length && state2.doc.sliceString(to - newline.length, to) === newline;
+-      return view.Decoration.set([hiddenHeader.range(from, empty ? to - newline.length : to)]);
++      const { from, to } = parsed.envelope.range;
++      return view.Decoration.set([hiddenHeader.range(from, to)]);
+     }
+   }
+   const error = parsed.kind === "invalid" ? parsed.diagnostics[0]?.message ?? "Invalid frontmatter." : void 0;
+@@ -80,9 +76,7 @@
+ const frontmatterVisibilityField = state.StateField.define({
+   create: createFrontmatterDecorations,
+   update(decorations, { state: state2, startState }) {
+-    const parsed = state2.field(frontmatterState);
+-    const end = parsed.kind === "valid" ? parsed.envelope.range.to : null;
+-    if (parsed !== startState.field(frontmatterState, false) || state2.field(frontmatterSourceEditingState) !== startState.field(frontmatterSourceEditingState, false) || end === state2.doc.length !== (end === startState.doc.length))
++    if (state2.field(frontmatterState) !== startState.field(frontmatterState, false) || state2.field(frontmatterSourceEditingState) !== startState.field(frontmatterSourceEditingState, false))
+       return createFrontmatterDecorations(state2);
+     return decorations;
+   },
